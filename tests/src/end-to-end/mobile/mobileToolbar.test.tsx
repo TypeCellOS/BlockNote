@@ -61,6 +61,22 @@ afterEach(async () => {
 });
 
 describe("Mobile formatting toolbar", () => {
+  it("blurring preserves a block selection without showing a toolbar", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor({
+      initialContent: [{ id: "selected", type: "paragraph", content: "Selected block" }],
+    });
+    await focusOnEditor();
+    editor.setSelection("selected", "selected");
+
+    editor.domElement?.blur();
+
+    expect(editor.isFocused()).toBe(false);
+    expect(editor.getSelectionCutBlocks().blocks.map(({ id }) => id)).toEqual(["selected"]);
+    await expect.poll(() => document.querySelector(".bn-formatting-toolbar")).toBeNull();
+  });
+
   // Without the publisher count in `useVirtualKeyboard`, the `--bn-vv-*`
   // properties stay on `<html>` after the last editor unmounts, pinning a
   // `bn-scroll-container` to the keyboard-open height on the next page
