@@ -7,6 +7,7 @@ import {
 } from "@blocknote/xl-multi-column";
 import { describe, expect } from "vite-plus/test";
 import type { SetupEditor } from "../../commands/browser/setupEditor.js";
+import { selectText } from "../../commands/node/selectText.js";
 import { browserName, MOD, page, userEvent } from "../../utils/context.js";
 import {
   dragAndDropBlock,
@@ -143,15 +144,15 @@ describe("Check Multi-Column Drop Behaviour", () => {
     },
   );
 
-  // The drop leaves a text cursor at the end of the dropped block, so typing
-  // continues there (#3165).
+  // The drop retains focus (#3165) and the original cursor offset.
   it.skipIf(browserName === "firefox")(
     "Check typing after dragging a block to a new column",
     async ({ setupEditor }) => {
       const { editor } = await setupTwoColumns(setupEditor);
       const [moved, list] = editor.document;
       const [left, right] = list.children;
-      await focusOnOutsideParagraph();
+      editor.focus();
+      selectText(editor, "Par", { startBlockId: moved.id }).collapseToEnd();
 
       await dragAndDropBlock(
         page.getByText("Paragraph outside columns").element(),
@@ -168,7 +169,7 @@ describe("Check Multi-Column Drop Behaviour", () => {
       await userEvent.keyboard("X");
 
       expect(editor.getBlock(moved.id)?.content).toEqual([
-        { type: "text", text: "Paragraph outside columnsX", styles: {} },
+        { type: "text", text: "ParXagraph outside columns", styles: {} },
       ]);
     },
   );
