@@ -60,7 +60,7 @@ export const fileParse = () => (element: HTMLElement) => {
     }
 
     const parsedFigure = parseFigureElement(element, "embed");
-    if (!parsedFigure) {
+    if (!parsedFigure || isEmptyMediaElement(parsedFigure.targetElement)) {
       return undefined;
     }
 
