@@ -1,0 +1,63 @@
+.document-agent {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.document-agent-prompt {
+  display: flex;
+  gap: 8px;
+}
+
+.document-agent-prompt input {
+  flex: 1;
+  padding: 6px 10px;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  font: inherit;
+}
+
+.document-agent-prompt button {
+  padding: 6px 14px;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  background: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.document-agent-prompt button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.document-agent-status {
+  min-height: 1.5em;
+  font-size: 14px;
+  color: #57606a;
+}
+
+.document-agent-review {
+  display: flex;
+  gap: 8px;
+}
+
+.document-agent-review button {
+  padding: 6px 14px;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  background: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* The suggestions of the agent: inserted text is green, removed text is red. */
+.document-agent .bn-editor ins {
+  background: #dafbe1;
+  text-decoration: none;
+}
+
+.document-agent .bn-editor del {
+  background: #ffebe9;
+  color: #82071e;
+}

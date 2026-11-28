@@ -28,6 +28,7 @@
     "src/integration/**/*.browser.test.*",
     "vitestSetup.browser.ts",
     "vitestSetup.browser-fixtures.ts",
-    "../packages/*/src/**/*.browser.test.*"
+    "../packages/*/src/**/*.browser.test.*",
+    "../packages/*/src/**/*.eval.ts"
   ]
 }

@@ -1,0 +1,1942 @@
+[
+  {
+    "id": "b1",
+    "type": "heading",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left",
+      "level": 1,
+      "isToggleable": false
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Text Updates",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b2",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "With text updates, a client can read a document as markdown, HTML or plain text, change the text, and write it back. An example is an AI agent or a script that edits documents as text, or an HTTP API with a ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "GET",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " and a ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "PUT",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " for each format.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b3",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "A write does not replace the document. It applies only the changes of the text. Block IDs, colors, alignment, styles that the format does not show, nesting, and comments on text that did not change stay.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b4",
+    "type": "heading",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left",
+      "level": 2,
+      "isToggleable": false
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Installation",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b5",
+    "type": "codeBlock",
+    "props": {
+      "language": "bash"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "npm install @blocknote/xl-ai",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b6",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "The text updates are in the ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "@blocknote/xl-ai/text-lens",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " entry point. On a server, the markdown and HTML conversions need a DOM (see ",
+        "styles": {}
+      },
+      {
+        "type": "link",
+        "href": "/docs/features/server-processing",
+        "content": [
+          {
+            "type": "text",
+            "text": "Server-side Processing",
+            "styles": {}
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "text": "). For a Y.Doc, also install ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "yjs",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " (see ",
+        "styles": {}
+      },
+      {
+        "type": "link",
+        "href": "#ydoc",
+        "content": [
+          {
+            "type": "text",
+            "text": "Y.Doc",
+            "styles": {}
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "text": ").",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b7",
+    "type": "heading",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left",
+      "level": 2,
+      "isToggleable": false
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Read and Write Text",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b8",
+    "type": "codeBlock",
+    "props": {
+      "language": "typescript"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "  getDocumentText,\n  markdownFormat,\n  updateDocument,\n} from \"@blocknote/xl-ai/text-lens\";\n\nconst editor = BlockNoteEditor.create({ initialContent });\n\n// Read the document as markdown.\nconst markdown = getDocumentText(editor, markdownFormat);\n\n// A client changes the markdown. Then write it back.\nconst result = updateDocument(editor, {\n  format: markdownFormat,\n  text: changedMarkdown,\n  base: \"current\", // the client read the current document\n});\nif (result.error === undefined) {\n  const { operations, warnings } = result;\n}",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b9",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "base",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " is the version that the client read. ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "\"current\"",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " is correct if no other writer can change the document between the read and the write, for example if the read and the write occur in the same tick. Else, give the version that the client read (see ",
+        "styles": {}
+      },
+      {
+        "type": "link",
+        "href": "#writes-from-an-older-version",
+        "content": [
+          {
+            "type": "text",
+            "text": "Writes From an Older Version",
+            "styles": {}
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "text": ").",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b10",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "updateDocument",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " applies the changes in one transaction. ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "operations",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " lists the changes by block ID, and ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "warnings",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " lists changes that did not apply as written (see ",
+        "styles": {}
+      },
+      {
+        "type": "link",
+        "href": "#warnings",
+        "content": [
+          {
+            "type": "text",
+            "text": "Warnings",
+            "styles": {}
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "text": "). To compute the operations, but not apply them, use ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "computeOperations",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " with the same change. Then ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "applyOperations(tr, operations)",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " applies them to a transaction of your own, for example to show them as suggestions.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b11",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "If the text gives blocks that do not fit the schema of the editor, the result is ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "{ error: \"invalid-document\" }",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ", and the document does not change. An example is an HTML table cell that spans more rows than the table has.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b12",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "The formats are ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "markdownFormat",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ", ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "htmlFormat",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " and ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "plainTextFormat",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ". HTML shows more data than markdown (for example colors and underline), thus a client can also change that data. In HTML, some data shows two times: as a ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "data-*",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " attribute and in the visible markup (for example ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "data-text-alignment",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " and ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "style=\"text-align: …\"",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ", or ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "data-caption",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " and ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "<figcaption>",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": "). The parse reads the attribute. Thus, to change such data, change the ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "data-*",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " attribute too.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b13",
+    "type": "heading",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left",
+      "level": 2,
+      "isToggleable": false
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Which Block Is the Same Block",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b14",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "The text does not contain block IDs. The identity of a block follows the location of its text:",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b15",
+    "type": "numberedListItem",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Two blocks are the same block if each one is the best match of the other, and they share at least half of the letters and digits of the shorter block. One comparison of all the words of the document decides this. Thus, a block with equal text is the same block, and a paragraph with many new sentences keeps its ID and props. If a block moves past changed blocks, the changed blocks also keep their IDs.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b16",
+    "type": "numberedListItem",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "A block that the text moves keeps its ID, if no other block has the same text.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b17",
+    "type": "numberedListItem",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "If one block on each side stays between two pairs, the two blocks are the same block. Thus, a paragraph with fully new text at the same position keeps its ID.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b18",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "A split paragraph keeps its ID on the part with most of its text. Two joined paragraphs keep the ID of the first paragraph.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b19",
+    "type": "heading",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left",
+      "level": 2,
+      "isToggleable": false
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Writes From an Older Version",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b20",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "A client can take time to change the text, for example an AI agent. Other users can change the document in that time. Give the document at the version that the client read as ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "base",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ". Then the write keeps the changes of the other users:",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b21",
+    "type": "codeBlock",
+    "props": {
+      "language": "typescript"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "const { text, base } = {\n  text: getDocumentText(editor, markdownFormat),\n  base: editor.document, // keep this version, for example in your version history\n};\n\n// ... later, after other users changed the document:\nupdateDocument(editor, {\n  format: markdownFormat,\n  text: changedText,\n  base,\n});",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b22",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "src={{\nlight: \"/img/features/text-updates/concurrent-light.svg\",\ndark: \"/img/features/text-updates/concurrent-dark.svg\",\n}}\nclassName=\"my-4\"\nalt=\"A client reads version 1 and edits block A. Another writer changes block C. The write from version 1 keeps the change of C.\"\nwidth={900}\nheight={270}\n/>",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b23",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "The client's changes apply to the current document, by block ID. If both sides changed the same part of a block (for example the same words, or the same prop), the change of the other user stays, and the client gets the warning ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "conflicting-change",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ". Thus, a write from an older version never reverts a change that it did not see. If the client removes a block that another user changed, the block stays, with the warning ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "removed-changed-block",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ". With ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "base: \"current\"",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ", the text applies to the current document without a merge, thus a text from an older version changes the newer changes back.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b24",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "base",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " must be the full document (BlockNote JSON) of that version. A version history keeps full documents anyway, because only a full document shows props and nesting.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b25",
+    "type": "heading",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left",
+      "level": 3,
+      "isToggleable": false
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Reject Conflicts",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b26",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Some clients must not lose a change, for example a tool that syncs a file that a person edits. For them, set ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "onConflict: \"reject\"",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ". Then a write with a conflict changes nothing, and the result is an error with the conflicts. The client can show them, or read the document again:",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b27",
+    "type": "codeBlock",
+    "props": {
+      "language": "typescript"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "const result = updateDocument(editor, {\n  format: markdownFormat,\n  text: changedText,\n  base,\n  onConflict: \"reject\",\n});\nif (result.error === \"conflict\") {\n  // result.conflicts: the warnings `conflicting-change`, `removed-changed-block`\n  // and `change-to-removed-block`, with the block IDs.\n}",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b28",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "The default is ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "onConflict: \"keep-current\"",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ": the other changes of the client apply, and the result has the warnings. ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "onConflict",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " needs a version as ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "base",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ", because a write with ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "base: \"current\"",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " has no conflicts. A change as BlockNote JSON and the Y.Doc write have the same option.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b29",
+    "type": "heading",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left",
+      "level": 2,
+      "isToggleable": false
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "BlockNote JSON",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b30",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "updateDocument",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " and ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "computeOperations",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " also take a full document as BlockNote JSON: ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "{ document, base }",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " in place of ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "{ format, text, base }",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ". The JSON contains the block IDs, thus the blocks pair by ID. Only the changed blocks and fields change, and with ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "base",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ", the changes of other users stay. A field that the JSON of a block does not have gets its default value, thus send each block with all its fields:",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b31",
+    "type": "codeBlock",
+    "props": {
+      "language": "typescript"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "\nconst result = updateDocument(editor, {\n  document: changedBlocks,\n  base,\n});",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b32",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "A block without an ID is a new block. An ID can identify only one block. Thus, a document with two blocks with one ID gives the error ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "invalid-document",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ". With ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "base",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ", a block also gets a new ID if another user added a block with that ID after the client read the document.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b33",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "If the JSON does not fit the schema of the editor, the result is ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "{ error: \"invalid-document\" }",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ", as for a text. Examples are an unknown block type or style, and a prop value that the block type does not have.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b34",
+    "type": "heading",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left",
+      "level": 2,
+      "isToggleable": false
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Y.Doc",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b35",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "For a collaborative document in a Y.Doc, use ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "updateYDoc",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " of the ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "@blocknote/xl-ai/text-lens/yjs",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " entry point. It takes the same change as ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "updateDocument",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " (a text or BlockNote JSON). The lens writes through an editor that is bound to the Y.Doc, as a client. Create it with ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "withCollaboration",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ", with the schema and the extensions of your other clients, and mount it: the Yjs binding works in the editor view. On a server, mount it on an element that is not in a page. ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "base",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " is ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "\"current\"",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ", or the Yjs state of the version that the client read:",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b36",
+    "type": "codeBlock",
+    "props": {
+      "language": "typescript"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "\nconst fragment = ydoc.getXmlFragment(\"document-store\");\nconst editor = BlockNoteEditor.create(\n  withCollaboration({\n    collaboration: { fragment, user: { name: \"Server\", color: \"#888888\" } },\n  }),\n);\neditor.mount(document.createElement(\"div\"));\n\nconst text = getDocumentText(editor, markdownFormat);\nconst base = Y.encodeStateAsUpdate(ydoc);\n\n// ... later:\nconst result = updateYDoc(editor, fragment, {\n  format: markdownFormat,\n  text: changedText,\n  base,\n});\nif (result.error === undefined) {\n  // Send `result.update` to the other clients, if no provider does that.\n}",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b37",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "When an editor binds to a Y.Doc, the Yjs binding removes the content that the schema of the editor cannot read. Thus, give the editor the same schema and extensions as your other clients (for example comments).",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b38",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "The write merges with the changes of other users by block ID, as for a document without Yjs. The Yjs binding (y-prosemirror v13) has limits for moves: if two users move the same block at the same time, the block can be there two times.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b39",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "With ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "merge: \"yjs\"",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ", Yjs merges the write instead. The changes of the client apply to a copy of the Y.Doc at ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "base",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ", and Yjs merges that copy into the Y.Doc. This option needs a Yjs state as ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "base",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ". It does not allow ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "onConflict",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ", because Yjs merges without conflicts. With y-prosemirror v13, this option has more limits. A change of another user can be lost if the client moves, splits or joins the block, or changes its type. Also, a block that the client removes goes, with the changes of other users in it.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b40",
+    "type": "heading",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left",
+      "level": 2,
+      "isToggleable": false
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Warnings",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b41",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "A result can contain these warnings:",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b42",
+    "type": "table",
+    "props": {
+      "textColor": "default"
+    },
+    "content": {
+      "type": "tableContent",
+      "columnWidths": [null, null],
+      "headerRows": 1,
+      "rows": [
+        {
+          "cells": [
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Warning",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            },
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Meaning",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            }
+          ]
+        },
+        {
+          "cells": [
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "multi-part-block-replaced",
+                  "styles": {
+                    "code": true
+                  }
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            },
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "The format shows the block as more than one block (for example a code block with blank lines, in plain text), and the text moved, removed or split a part. The blocks of the text replace the block. A change of the text of the parts merges into the block, without this warning.",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            }
+          ]
+        },
+        {
+          "cells": [
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "unlinked-block-changed",
+                  "styles": {
+                    "code": true
+                  }
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            },
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "The text changed a part of the text that does not come from one block. The change does not apply.",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            }
+          ]
+        },
+        {
+          "cells": [
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "block-shape-replaced",
+                  "styles": {
+                    "code": true
+                  }
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            },
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "The format shows the block with content of a different shape (for example a table as text), and the text changed it. The block becomes a block of the text.",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            }
+          ]
+        },
+        {
+          "cells": [
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "change-to-removed-block",
+                  "styles": {
+                    "code": true
+                  }
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            },
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "The client changed or moved a block that another user removed. The change does not apply.",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            }
+          ]
+        },
+        {
+          "cells": [
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "removed-changed-block",
+                  "styles": {
+                    "code": true
+                  }
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            },
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "The client removed a block that another user changed (or a block in it). The blocks with a change of the other user stay.",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            }
+          ]
+        },
+        {
+          "cells": [
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "conflicting-change",
+                  "styles": {
+                    "code": true
+                  }
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            },
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "The client and another user changed the same part of a block (a part of its text, a style, a prop, its parent or its place). The change of the other user stays there.",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            }
+          ]
+        },
+        {
+          "cells": [
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "merged-cells-removed",
+                  "styles": {
+                    "code": true
+                  }
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            },
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "A table lost its merged cells. Markdown and plain text show merged cells as separate cells, thus a change of the table there removes them.",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "children": []
+  },
+  {
+    "id": "b43",
+    "type": "heading",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left",
+      "level": 2,
+      "isToggleable": false
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Example Server",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b44",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "The ",
+        "styles": {}
+      },
+      {
+        "type": "link",
+        "href": "https://github.com/TypeCellOS/BlockNote/tree/main/examples/02-backend/05-text-lens-server",
+        "content": [
+          {
+            "type": "text",
+            "text": "text lens server example",
+            "styles": {}
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "text": " is an HTTP server with Hono. It gives a document as BlockNote JSON, markdown, HTML and plain text, and accepts a changed document back in each format. It keeps the versions in memory, and uses the ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "Base-Version",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " header for writes from an older version. The response of a write gives the document after the write, with the changes of other users, and its version for the next write.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b45",
+    "type": "heading",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left",
+      "level": 2,
+      "isToggleable": false
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "How It Works",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b46",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "src={{\nlight: \"/img/features/text-updates/pipeline-light.svg\",\ndark: \"/img/features/text-updates/pipeline-dark.svg\",\n}}\nclassName=\"my-4\"\nalt=\"The pipeline: project the document, parse the text, align the blocks, merge and plan the target document, diff it into operations, and apply them.\"\nwidth={900}\nheight={395}\n/>",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b47",
+    "type": "numberedListItem",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Project",
+        "styles": {
+          "bold": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ": the document goes through the format and back. The result is the view: the document as the format shows it. Most view blocks show a document block as it is: the same text at the same place. Each other block also goes through the format alone. Thus, each view block links to the document block that gave it.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b48",
+    "type": "numberedListItem",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Parse",
+        "styles": {
+          "bold": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ": the text of the client gives the blocks of the text.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b49",
+    "type": "numberedListItem",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Align",
+        "styles": {
+          "bold": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ": the view blocks and the blocks of the text pair by the location of their text (see ",
+        "styles": {}
+      },
+      {
+        "type": "link",
+        "href": "#which-block-is-the-same-block",
+        "content": [
+          {
+            "type": "text",
+            "text": "Which Block Is the Same Block",
+            "styles": {}
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "text": ").",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b50",
+    "type": "numberedListItem",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Merge and plan",
+        "styles": {
+          "bold": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ": each pair merges three ways. The base is the view block, \"ours\" is the block of the text, and \"theirs\" is the document block. A field that the text changed takes the value of the text. Other fields keep the value of the document, thus data that the format does not show stays. The result is the target document.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b51",
+    "type": "numberedListItem",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Diff",
+        "styles": {
+          "bold": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ": the target document and the document give the operations, by block ID. For an older ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "base",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ", the target first merges with the current document (a three-way merge of the block trees), and the diff is against the current document.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b52",
+    "type": "numberedListItem",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Apply",
+        "styles": {
+          "bold": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ": the operations become the smallest ProseMirror steps. Unchanged text keeps its identity and its comments, and a collaboration binding sees only the small changes.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  }
+]

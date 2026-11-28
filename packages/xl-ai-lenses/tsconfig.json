@@ -1,0 +1,33 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "useDefineForClassFields": true,
+    "module": "ESNext",
+    "lib": ["ESNext", "DOM"],
+    "moduleResolution": "bundler",
+    "strict": true,
+    "sourceMap": false,
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+    "noEmit": false,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitReturns": true,
+    "outDir": "dist",
+    "declaration": true,
+    "declarationDir": "types",
+    "emitDeclarationOnly": true,
+    "composite": true,
+    "skipLibCheck": true
+  },
+  "include": ["src", "src/**/*.json"],
+  "exclude": ["src/**/*.test.*", "src/**/*.eval.ts"],
+  "references": [
+    {
+      "path": "../core"
+    },
+    {
+      "path": "../xl-ai"
+    }
+  ]
+}

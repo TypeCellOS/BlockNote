@@ -33,6 +33,9 @@ overrides:
 
 packageExtensionsChecksum: sha256-d4GXJaIZsbRvd952RJd16FiZ7jvMaV2lkTJGgfyhW68=
 
+patchedDependencies:
+  '@handlewithcare/prosemirror-suggest-changes@0.1.8': 304eef67c11d4518a19e144ee2c3073a20125ae36e6f8c268ebccee36e623263
+
 importers:
 
   .:
@@ -150,7 +153,7 @@ importers:
         version: 16.5.0(@date-fns/tz@1.4.1)(@types/react@19.2.14)(date-fns@4.1.0)(fumadocs-core@16.5.0(@types/react@19.2.14)(lucide-react@0.562.0(react@19.2.5))(next@16.3.0(@babel/core@7.29.7)(@opentelemetry/api@1.10.0)(@playwright/test@1.65.1)(@types/node@25.9.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.5(react@19.2.5))(react@19.2.5))(react-dom@19.2.5(react@19.2.5))(react@19.2.5)(zod@4.6.7))(next@16.3.0(@babel/core@7.29.7)(@opentelemetry/api@1.10.0)(@playwright/test@1.65.1)(@types/node@25.9.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.5(react@19.2.5))(react@19.2.5))(react-dom@19.2.5(react@19.2.5))(react@19.2.5)(tailwindcss@4.2.2)
       '@handlewithcare/prosemirror-suggest-changes':
         specifier: ^0.1.8
-        version: 0.1.8(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.1)(prosemirror-view@1.42.5)
+        version: 0.1.8(patch_hash=304eef67c11d4518a19e144ee2c3073a20125ae36e6f8c268ebccee36e623263)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.1)(prosemirror-view@1.42.5)
       '@liveblocks/client':
         specifier: ^3.19.5
         version: 3.19.5(@types/json-schema@7.0.15)
@@ -4569,7 +4572,7 @@ importers:
         version: link:../../../packages/xl-ai
       '@handlewithcare/prosemirror-suggest-changes':
         specifier: ^0.1.8
-        version: 0.1.8(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.1)(prosemirror-view@1.42.5)
+        version: 0.1.8(patch_hash=304eef67c11d4518a19e144ee2c3073a20125ae36e6f8c268ebccee36e623263)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.1)(prosemirror-view@1.42.5)
       '@mantine/core':
         specifier: ^9.0.2
         version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
@@ -4579,6 +4582,52 @@ importers:
       prosemirror-transform:
         specifier: ^1.12.1
         version: 1.12.1
+      react:
+        specifier: ^19.2.3
+        version: 19.2.5
+      react-dom:
+        specifier: ^19.2.3
+        version: 19.2.5(react@19.2.5)
+    devDependencies:
+      '@types/react':
+        specifier: ^19.2.3
+        version: 19.2.14
+      '@types/react-dom':
+        specifier: ^19.2.3
+        version: 19.2.3(@types/react@19.2.14)
+      '@vitejs/plugin-react':
+        specifier: ^6.0.1
+        version: 6.0.1(babel-plugin-react-compiler@1.0.0)(vite@8.0.8(@types/node@25.9.5)(esbuild@0.27.5)(jiti@2.7.0)(terser@5.51.2)(tsx@4.21.0)(yaml@2.9.1))
+      vite:
+        specifier: ^8.0.0
+        version: 8.0.8(@types/node@25.9.5)(esbuild@0.27.5)(jiti@2.7.0)(terser@5.51.2)(tsx@4.21.0)(yaml@2.9.1)
+
+  examples/09-ai/09-document-agent:
+    dependencies:
+      '@ai-sdk/react':
+        specifier: ^4.0.157
+        version: 4.0.157(react@19.2.5)(zod@4.6.7)
+      '@blocknote/core':
+        specifier: latest
+        version: link:../../../packages/core
+      '@blocknote/mantine':
+        specifier: latest
+        version: link:../../../packages/mantine
+      '@blocknote/react':
+        specifier: latest
+        version: link:../../../packages/react
+      '@blocknote/xl-ai-lenses':
+        specifier: latest
+        version: link:../../../packages/xl-ai-lenses
+      '@mantine/core':
+        specifier: ^9.0.2
+        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+      '@mantine/hooks':
+        specifier: ^9.0.2
+        version: 9.1.1(react@19.2.5)
+      ai:
+        specifier: ^7.0.153
+        version: 7.0.153(zod@4.6.7)
       react:
         specifier: ^19.2.3
         version: 19.2.5
@@ -5344,7 +5393,7 @@ importers:
         version: 0.27.19(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@handlewithcare/prosemirror-suggest-changes':
         specifier: ^0.1.8
-        version: 0.1.8(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.1)(prosemirror-view@1.42.5)
+        version: 0.1.8(patch_hash=304eef67c11d4518a19e144ee2c3073a20125ae36e6f8c268ebccee36e623263)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.1)(prosemirror-view@1.42.5)
       '@tiptap/core':
         specifier: ^3.31.4
         version: 3.31.4(@tiptap/pm@3.31.4)
@@ -5440,6 +5489,52 @@ importers:
         specifier: ^13.6.33
         version: 13.6.33
 
+  packages/xl-ai-lenses:
+    dependencies:
+      '@ai-sdk/provider-utils':
+        specifier: ^5.0.68
+        version: 5.0.68(zod@4.6.7)
+      '@blocknote/core':
+        specifier: workspace:^
+        version: link:../core
+      '@blocknote/xl-ai':
+        specifier: workspace:^
+        version: link:../xl-ai
+      '@handlewithcare/prosemirror-suggest-changes':
+        specifier: ^0.1.8
+        version: 0.1.8(patch_hash=304eef67c11d4518a19e144ee2c3073a20125ae36e6f8c268ebccee36e623263)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.1)(prosemirror-view@1.42.5)
+      '@tiptap/core':
+        specifier: ^3.31.4
+        version: 3.31.4(@tiptap/pm@3.31.4)
+      ai:
+        specifier: ^7.0.153
+        version: 7.0.153(zod@4.6.7)
+      prosemirror-model:
+        specifier: 1.25.12
+        version: 1.25.12
+      prosemirror-state:
+        specifier: ^1.4.4
+        version: 1.4.4
+      zod:
+        specifier: ^4.3.5
+        version: 4.6.7
+    devDependencies:
+      '@ai-sdk/react':
+        specifier: ^4.0.157
+        version: 4.0.157(react@19.2.5)(zod@4.6.7)
+      '@types/node':
+        specifier: 25.9.5
+        version: 25.9.5
+      rimraf:
+        specifier: ^5.0.10
+        version: 5.0.10
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.7.0(@opentelemetry/api@1.10.0)(@types/node@25.9.5)(@vitest/browser-playwright@5.0.5)(@vitest/coverage-v8@5.0.5)(esbuild@0.27.5)(jiti@2.7.0)(jsdom@29.0.2(@noble/hashes@2.4.0)(canvas@3.1.0))(msw@2.11.5(@types/node@25.9.5)(typescript@7.0.2))(oxlint-tsgolint@7.0.2007)(playwright@1.65.1)(terser@5.51.2)(tsx@4.21.0)(typescript@7.0.2)(yaml@2.9.1)
+
   packages/xl-ai-server:
     dependencies:
       '@ai-sdk/anthropic':
@@ -5463,6 +5558,9 @@ importers:
       '@blocknote/xl-ai':
         specifier: workspace:^
         version: link:../xl-ai
+      '@blocknote/xl-ai-lenses':
+        specifier: workspace:^
+        version: link:../xl-ai-lenses
       '@hono/node-server':
         specifier: ^1.19.5
         version: 1.19.14(hono@4.12.14)
@@ -5827,6 +5925,9 @@ importers:
       '@blocknote/xl-ai':
         specifier: workspace:^
         version: link:../packages/xl-ai
+      '@blocknote/xl-ai-lenses':
+        specifier: workspace:^
+        version: link:../packages/xl-ai-lenses
       '@blocknote/xl-docx-exporter':
         specifier: workspace:^
         version: link:../packages/xl-docx-exporter
@@ -17069,7 +17170,7 @@ snapshots:
       prosemirror-transform: 1.12.1
       prosemirror-view: 1.42.5
 
-  '@handlewithcare/prosemirror-suggest-changes@0.1.8(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.1)(prosemirror-view@1.42.5)':
+  '@handlewithcare/prosemirror-suggest-changes@0.1.8(patch_hash=304eef67c11d4518a19e144ee2c3073a20125ae36e6f8c268ebccee36e623263)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.1)(prosemirror-view@1.42.5)':
     dependencies:
       prosemirror-model: 1.25.12
       prosemirror-state: 1.4.4

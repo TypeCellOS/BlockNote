@@ -69,6 +69,7 @@
     "@ai-sdk/openai": "^4.0.102",
     "@ai-sdk/openai-compatible": "^3.0.78",
     "@blocknote/xl-ai": "workspace:^",
+    "@blocknote/xl-ai-lenses": "workspace:^",
     "@hono/node-server": "^1.19.5",
     "ai": "^7.0.153",
     "hono": "^4.10.3"

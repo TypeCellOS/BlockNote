@@ -1,0 +1,201 @@
+diff --git a/dist/commands.d.ts b/dist/commands.d.ts
+index c08c602361135ae79e48d50379b02140805f32ea..d7119f315293f112760a4134da6d38c5883d1b71 100644
+--- a/dist/commands.d.ts
++++ b/dist/commands.d.ts
+@@ -12,6 +12,15 @@ export declare function applySuggestionsToRange(doc: Node, from: number, to: num
+  * contents left in the doc.
+  */
+ export declare function applySuggestions(state: EditorState, dispatch?: EditorView["dispatch"]): boolean;
++/** Options for the commands that apply suggestions. */
++export interface ApplySuggestionsOptions {
++    /**
++     * If true (the default), a deletion between two spaces also removes
++     * one of the spaces when it is applied. If false, the result is
++     * exactly the suggested document.
++     */
++    collapseSpaces?: boolean;
++}
+ /**
+  * Command that applies all tracked changes in specified range.
+  *
+@@ -19,7 +28,7 @@ export declare function applySuggestions(state: EditorState, dispatch?: EditorVi
+  * Insertion marks and modification marks will be removed, and their
+  * contents left in the doc.
+  */
+-export declare function applySuggestionsInRange(from?: number, to?: number): Command;
++export declare function applySuggestionsInRange(from?: number, to?: number, options?: ApplySuggestionsOptions): Command;
+ /**
+  * Command that applies a given tracked change to a document.
+  *
+@@ -27,7 +36,7 @@ export declare function applySuggestionsInRange(from?: number, to?: number): Com
+  * The insertion mark and modification mark will be removed, and their
+  * contents left in the doc.
+  */
+-export declare function applySuggestion(suggestionId: SuggestionId, from?: number, to?: number): Command;
++export declare function applySuggestion(suggestionId: SuggestionId, from?: number, to?: number, options?: ApplySuggestionsOptions): Command;
+ /**
+  * Command that reverts all tracked changes in a document.
+  *
+diff --git a/dist/commands.js b/dist/commands.js
+index c6606e7c6cb3b6269d9e0a6bb8bceeaae88e9c63..c8b4bb5cd38ae23bcb2d9a756f2fd2cda82b3684 100644
+--- a/dist/commands.js
++++ b/dist/commands.js
+@@ -10,7 +10,15 @@ import { getSuggestionMarks } from "./utils.js";
+  *
+  * If suggestionId is provided, will only add steps that impact
+  * deletions, insertions, and modifications with that id.
++ *
++ * If collapseSpaces is true, an applied deletion between two spaces
++ * also removes one of the spaces.
+  */ function applySuggestionsToTransform(node, tr, markTypeToApply, markTypeToRevert, suggestionId, from, to) {
++    let collapseSpacesOption = arguments.length > 7 && arguments[7] !== void 0 ? arguments[7] : true;
++    const { deletion } = getSuggestionMarks(node.type.schema);
++    // Only an applied deletion joins two spaces. A reverted insertion must
++    // give back the original text, with all of its spaces.
++    const collapseSpaces = collapseSpacesOption && markTypeToRevert === deletion;
+     const toApplyIsInSet = suggestionId === undefined ? (marks)=>markTypeToApply.isInSet(marks) : (marks)=>{
+         const mark = markTypeToApply.isInSet(marks);
+         return mark && mark.attrs["id"] === suggestionId ? mark : undefined;
+@@ -50,7 +58,7 @@ import { getSuggestionMarks } from "./utils.js";
+             // but it errors if passed a position greater than the
+             // size of the doc
+             deletionTo <= tr.doc.content.size ? tr.doc.textBetween(deletionTo, deletionTo + 1, "x", "x") : "";
+-            const addedRange = prevChar === " " && nextChar === " " ? 1 : 0;
++            const addedRange = collapseSpaces && prevChar === " " && nextChar === " " ? 1 : 0;
+             tr.deleteRange(deletionFrom, deletionTo + addedRange);
+             return false;
+         }
+@@ -70,7 +78,13 @@ import { getSuggestionMarks } from "./utils.js";
+ function revertModifications(node, pos, tr) {
+     const { modification } = getSuggestionMarks(node.type.schema);
+     const existingMods = node.marks.filter((mark)=>mark.type === modification);
+-    for (const mod of existingMods){
++    // Revert a type change first. It keeps the attrs that the previous type
++    // also has, and the attr modifications then restore their previous values.
++    const orderedMods = [
++        ...existingMods.filter((mod)=>mod.attrs["type"] === "nodeType"),
++        ...existingMods.filter((mod)=>mod.attrs["type"] !== "nodeType")
++    ];
++    for (const mod of orderedMods){
+         if (mod.attrs["type"] === "attr" && typeof mod.attrs["attrName"] === "string") {
+             tr.setNodeAttribute(pos, mod.attrs["attrName"], mod.attrs["previousValue"]);
+         } else if (mod.attrs["type"] === "mark") {
+@@ -80,7 +94,7 @@ function revertModifications(node, pos, tr) {
+                 tr.removeNodeMark(pos, node.type.schema.markFromJSON(mod.attrs["previousValue"]));
+             }
+         } else if (mod.attrs["type"] === "nodeType") {
+-            tr.setNodeMarkup(pos, node.type.schema.nodes[mod.attrs["previousValue"]], null);
++            tr.setNodeMarkup(pos, node.type.schema.nodes[mod.attrs["previousValue"]], node.attrs);
+         } else {
+             throw new Error("Unknown modification type");
+         }
+@@ -170,10 +184,11 @@ export function applySuggestionsToRange(doc, from, to) {
+  * Insertion marks and modification marks will be removed, and their
+  * contents left in the doc.
+  */ export function applySuggestionsInRange(from, to) {
++    let options = arguments.length > 2 && arguments[2] !== void 0 ? arguments[2] : {};
+     return (state, dispatch)=>{
+         const { deletion, insertion } = getSuggestionMarks(state.schema);
+         const tr = state.tr;
+-        applySuggestionsToTransform(state.doc, tr, insertion, deletion, undefined, from, to);
++        applySuggestionsToTransform(state.doc, tr, insertion, deletion, undefined, from, to, options.collapseSpaces);
+         applyModificationsToTransform(tr.doc, tr, 1, undefined, from, to);
+         tr.setMeta(suggestChangesKey, {
+             skip: true
+@@ -189,11 +204,12 @@ export function applySuggestionsToRange(doc, from, to) {
+  * The insertion mark and modification mark will be removed, and their
+  * contents left in the doc.
+  */ export function applySuggestion(suggestionId, from, to) {
++    let options = arguments.length > 3 && arguments[3] !== void 0 ? arguments[3] : {};
+     return (state, dispatch)=>{
+         const { deletion, insertion } = getSuggestionMarks(state.schema);
+         const tr = state.tr;
+-        applySuggestionsToTransform(state.doc, tr, insertion, deletion, suggestionId, from, to);
+-        applyModificationsToTransform(tr.doc, tr, 1, undefined, from, to);
++        applySuggestionsToTransform(state.doc, tr, insertion, deletion, suggestionId, from, to, options.collapseSpaces);
++        applyModificationsToTransform(tr.doc, tr, 1, suggestionId, from, to);
+         if (!tr.steps.length) return false;
+         tr.setMeta(suggestChangesKey, {
+             skip: true
+@@ -249,11 +265,11 @@ export function applySuggestionsToRange(doc, from, to) {
+         const { deletion, insertion } = getSuggestionMarks(state.schema);
+         const tr = state.tr;
+         applySuggestionsToTransform(state.doc, tr, deletion, insertion, suggestionId, from, to);
++        applyModificationsToTransform(tr.doc, tr, -1, suggestionId, from, to);
+         if (!tr.steps.length) return false;
+         tr.setMeta(suggestChangesKey, {
+             skip: true
+         });
+-        applyModificationsToTransform(tr.doc, tr, -1, undefined, from, to);
+         dispatch?.(tr);
+         return true;
+     };
+diff --git a/dist/index.d.ts b/dist/index.d.ts
+index 2b570ce3e67e21b0df0867a421528a376d8b354d..7360f7727859fc4f680767bc6c53012178b75938 100644
+--- a/dist/index.d.ts
++++ b/dist/index.d.ts
+@@ -1,4 +1,4 @@
+ export { addSuggestionMarks, insertion, deletion, modification, } from "./schema.js";
+-export { selectSuggestion, revertSuggestion, revertSuggestions, applySuggestion, applySuggestions, enableSuggestChanges, disableSuggestChanges, toggleSuggestChanges, } from "./commands.js";
++export { selectSuggestion, revertSuggestion, revertSuggestions, revertSuggestionsInRange, applySuggestion, applySuggestions, applySuggestionsInRange, enableSuggestChanges, disableSuggestChanges, toggleSuggestChanges, type ApplySuggestionsOptions, } from "./commands.js";
+ export { suggestChanges, suggestChangesKey, isSuggestChangesEnabled, } from "./plugin.js";
+ export { withSuggestChanges, transformToSuggestionTransaction, } from "./withSuggestChanges.js";
+diff --git a/dist/index.js b/dist/index.js
+index e31ebab61a990484cdc1d293dc8a4ecad56cf4c4..611b09f169a83e2c94db536f569e1cd265d0eafd 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -1,4 +1,4 @@
+ export { addSuggestionMarks, insertion, deletion, modification } from "./schema.js";
+-export { selectSuggestion, revertSuggestion, revertSuggestions, applySuggestion, applySuggestions, enableSuggestChanges, disableSuggestChanges, toggleSuggestChanges } from "./commands.js";
++export { selectSuggestion, revertSuggestion, revertSuggestions, revertSuggestionsInRange, applySuggestion, applySuggestions, applySuggestionsInRange, enableSuggestChanges, disableSuggestChanges, toggleSuggestChanges } from "./commands.js";
+ export { suggestChanges, suggestChangesKey, isSuggestChangesEnabled } from "./plugin.js";
+ export { withSuggestChanges, transformToSuggestionTransaction } from "./withSuggestChanges.js";
+diff --git a/dist/replaceAroundStep.js b/dist/replaceAroundStep.js
+index 4b012764b588a9486423d3c886932ccca871d28f..313c88ad1fea46bf52f52a4417fceb69b8c87bb4 100644
+--- a/dist/replaceAroundStep.js
++++ b/dist/replaceAroundStep.js
+@@ -38,6 +38,10 @@ import { applySuggestionsToRange } from "./commands.js";
+             }
+             suggestRemoveNodeMarkStep(trackedTransaction, state, doc, new RemoveNodeMarkStep(step.from, mark), prevSteps, suggestionId);
+         });
++        const attrNames = new Set([
++            ...Object.keys(newNode.attrs),
++            ...Object.keys(oldNode.attrs)
++        ]);
+         if (newNode.type.name !== oldNode.type.name) {
+             // Code below is similar to trackAttrStep()
+             const rebasedPos = rebasePos(step.from, prevSteps, trackedTransaction.steps);
+@@ -57,12 +61,28 @@ import { applySuggestionsToRange } from "./commands.js";
+                 previousValue: node.type.name,
+                 newValue: newNode.type.name
+             }).addToSet(marks);
+-            trackedTransaction.setNodeMarkup(rebasedPos, newNode.type, null, marks);
++            // Track the attrs here, with the values of the old node. The new
++            // type can lack an attr of the old type, so trackAttrStep, which
++            // reads the node after the type change, cannot do it.
++            for (const attr of attrNames){
++                if (newNode.attrs[attr] === oldNode.attrs[attr]) continue;
++                const existingAttrMod = marks.find((mark)=>mark.type === modification && mark.attrs["type"] === "attr" && mark.attrs["attrName"] === attr);
++                if (existingAttrMod) {
++                    marks = existingAttrMod.removeFromSet(marks);
++                }
++                marks = modification.create({
++                    id: suggestionId,
++                    type: "attr",
++                    attrName: attr,
++                    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
++                    previousValue: oldNode.attrs[attr],
++                    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
++                    newValue: newNode.attrs[attr]
++                }).addToSet(marks);
++            }
++            trackedTransaction.setNodeMarkup(rebasedPos, newNode.type, newNode.attrs, marks);
++            return true;
+         }
+-        const attrNames = new Set([
+-            ...Object.keys(newNode.attrs),
+-            ...Object.keys(oldNode.attrs)
+-        ]);
+         for (const attr of attrNames){
+             if (newNode.attrs[attr] !== oldNode.attrs[attr]) {
+                 // delegate to trackAttrStep to handle the attribute change

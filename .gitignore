@@ -50,3 +50,6 @@ release
 !.claude/skills
 .playwright-cli
 .claude/skills/playwright-cli/screenshots
+
+# The results of the evals of xl-ai-lenses (real model runs).
+packages/xl-ai-lenses/eval-results/

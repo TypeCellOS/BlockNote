@@ -76,6 +76,13 @@ export default defineConfig({
         cwd: "tests",
         cache: false,
       },
+      // The evals of the document agent, with real models (needs
+      // AI_GATEWAY_API_KEY). See packages/xl-ai-lenses/src/evals.
+      eval: {
+        command: "vp test -c vite.config.browser.ts --mode evals --run",
+        cwd: "tests",
+        cache: false,
+      },
       "e2e:updateSnaps": {
         command: "bash tests/docker-run.sh -e CI=1 -- --run --update=true",
         cache: false,
@@ -126,6 +133,7 @@ export default defineConfig({
       "./packages/server-util/vite.config.ts",
       "./packages/shadcn/vite.config.ts",
       "./packages/xl-ai/vite.config.ts",
+      "./packages/xl-ai-lenses/vite.config.ts",
       "./packages/xl-ai-server/vite.config.ts",
       "./packages/xl-docx-exporter/vite.config.ts",
       "./packages/xl-email-exporter/vite.config.ts",
@@ -214,7 +222,11 @@ export default defineConfig({
         // The text lens: each module imports only modules before it (see its
         // README), and the size of a function has limits. A function above a
         // limit has a disable comment with the reason.
-        files: ["packages/xl-ai/src/api/v2/**/*.ts"],
+        // The document agent (`xl-ai-lenses`) has the same rules.
+        files: [
+          "packages/xl-ai/src/api/v2/**/*.ts",
+          "packages/xl-ai-lenses/src/**/*.{ts,tsx}",
+        ],
         rules: {
           "import/no-cycle": "error",
           // A file imports a file of a different folder only through the
@@ -272,10 +284,71 @@ export default defineConfig({
         },
       },
       {
+        // The part of the document agent that the chat route of a server
+        // loads (the entry point `./route`). It has no code of an editor:
+        // it imports no BlockNote package, and no file of the package
+        // outside this part. This rule replaces the import rule of the
+        // block above for these files.
+        files: [
+          "packages/xl-ai-lenses/src/definitions/**/*.ts",
+          "packages/xl-ai-lenses/src/toolkit/**/*.ts",
+          "packages/xl-ai-lenses/src/route.ts",
+        ],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            {
+              patterns: [
+                {
+                  group: ["@blocknote/**"],
+                  message:
+                    "A chat route loads this file: it must import no BlockNote package.",
+                },
+                {
+                  group: [
+                    "./*/**",
+                    "../**",
+                    "./index.js",
+                    "!./definitions/index.js",
+                    "!../definitions/index.js",
+                    "!./toolkit/index.js",
+                  ],
+                  message:
+                    "A chat route loads this file: it imports only the files of the folders `definitions` and `agent`.",
+                },
+                {
+                  group: ["**/*.test", "**/*.test.*"],
+                  message: "Production code must not import test files.",
+                },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        // The document agent: no ternary in a ternary (see "Keep ternaries
+        // small" in AGENTS.md), and `await` in the place of `then`, `catch`
+        // and `finally`. The rules are also for the tests.
+        // TODO: enable `no-nested-ternary` for the full repository (move it
+        // to the `rules` above). On 2026-11-24 it gave 94 reports there, 17
+        // of them in the text lens.
+        files: ["packages/xl-ai-lenses/src/**/*.{ts,tsx}"],
+        plugins: ["promise"],
+        rules: {
+          "no-nested-ternary": "error",
+          // `strict`: also in an expression with `await`.
+          "promise/prefer-await-to-then": ["error", { strict: true }],
+        },
+      },
+      {
         files: [
           "packages/xl-ai/src/api/v2/**/*.test.ts",
           "packages/xl-ai/src/api/v2/benchmarks/**",
           "packages/xl-ai/src/api/v2/testUtil/**",
+          "packages/xl-ai-lenses/src/**/*.test.{ts,tsx}",
+          "packages/xl-ai-lenses/src/testUtil*.ts",
+          // The evals are test code: no entry point of the package has them.
+          "packages/xl-ai-lenses/src/evals/**",
         ],
         // Tests can use the exports of each file.
         rules: {
@@ -426,6 +499,9 @@ export default defineConfig({
       "**/blob-report/**",
       "**/*.mdx",
       "pnpm-lock.yaml",
+      // Made by a test of the evals of xl-ai-lenses, which compares the page
+      // with this file.
+      "packages/xl-ai-lenses/src/evals/CASES.md",
     ],
   },
 });

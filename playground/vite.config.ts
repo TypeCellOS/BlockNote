@@ -15,6 +15,7 @@ const devAliases: Record<string, string> = {
   "@blocknote/mantine": resolve(__dirname, "../packages/mantine/src"),
   "@blocknote/shadcn": resolve(__dirname, "../packages/shadcn/src"),
   "@blocknote/xl-ai": resolve(__dirname, "../packages/xl-ai/src"),
+  "@blocknote/xl-ai-lenses": resolve(__dirname, "../packages/xl-ai-lenses/src"),
   "@blocknote/xl-docx-exporter": resolve(
     __dirname,
     "../packages/xl-docx-exporter/src",

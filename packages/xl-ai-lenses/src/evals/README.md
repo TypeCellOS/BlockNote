@@ -1,0 +1,85 @@
+# The evals of the document agent
+
+An eval runs the agent with a real model on a set of cases, and measures
+the result of each case: did the agent make the change, did it keep the
+rest of the document, how long did it take, and what did it cost.
+
+## The folders
+
+| Folder or file   | Content                                                                                                                                                                                                                                                                                                                                       |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scenario/`      | What a case is: a document, a prompt and a check of the result. Also the helpers to write a check and to test it.                                                                                                                                                                                                                             |
+| `suites/`        | The cases. A suite is a list of cases for one type of change. The part of its cases that pass is the accuracy of the agent. The larger documents are in `suites/documents`: pages of the BlockNote docs (`docsPages/`), and documents that are written for the evals (`written/`), which were not public before they were in this repository. |
+| `run/`           | A run: the toolkits and the models (the variants), the chat that measures each request, the runner for one case, the backend with the models, and the eval file.                                                                                                                                                                              |
+| `CASES.md`       | The list of all cases. A test makes it (`collection.test.ts`).                                                                                                                                                                                                                                                                                |
+| `EXPERIMENTS.md` | The experiments that decided a design choice: the question, the numbers and the decision.                                                                                                                                                                                                                                                     |
+
+## A toolkit and its limits
+
+A toolkit is the tools and the instructions of an agent, for example
+`markdownToolkit` of the package. An eval runs the cases on a toolkit
+(`run/toolkit.ts`). Different toolkits can run the same cases. The model is
+not a part of a toolkit.
+
+A toolkit can lack data of a document: the markdown tools cannot change the
+alignment of a block. A case names the data that it needs (`needs`), and a
+toolkit names the data that it cannot change. A case that needs such data
+is a limit of that toolkit. Its correct result is then no change, and an
+answer that says so. That result does not count for the accuracy: a report
+shows the limits of a toolkit apart from its scores.
+
+## How to run the evals
+
+From the root of the repository, with the toolkits, the models and the
+number of passes of the run in the environment of the command:
+
+```sh
+AI_GATEWAY_API_KEY=... \
+VITE_BLOCKNOTE_EVAL_TOOLKITS=markdown \
+VITE_BLOCKNOTE_EVAL_MODELS=anthropic/claude-haiku-5.5@anthropic \
+VITE_BLOCKNOTE_EVAL_TRIALS=1 \
+vp run eval
+```
+
+The run starts its own backend and stops it at its end. It calls a real
+model, so it costs money. A run has no default for its three names: the
+command shows what runs.
+
+| Name                           | Meaning                                                           |
+| ------------------------------ | ----------------------------------------------------------------- |
+| `VITE_BLOCKNOTE_EVAL_TOOLKITS` | The toolkits, by name with commas between them.                   |
+| `VITE_BLOCKNOTE_EVAL_MODELS`   | The models, as `creator/model@upstream` with commas between them. |
+| `VITE_BLOCKNOTE_EVAL_TRIALS`   | The number of passes over all cases.                              |
+
+Each model call goes through the Vercel AI Gateway, with one key for the
+models of each company (`AI_GATEWAY_API_KEY`). The cost of each model call
+comes with its response, so the evals have no price table.
+
+A model has the name `creator/model@upstream`. The gateway has more than
+one upstream provider for most models, and an eval must not let it choose:
+the run names the upstream provider, and the gateway uses only that one.
+For example: `anthropic/claude-haiku-5.5@anthropic`, `openai/gpt-6-luna@openai`,
+`google/gemini-3.1-flash-lite@google`, `openai/gpt-oss-120b@groq`.
+
+The times of a run include the gateway. In one comparison with Haiku 5.5,
+it added about 0.3 seconds to each model call.
+
+A run runs each case on each toolkit with each model. Such a pair is a
+variant, and the report of the run has one row for each variant. Trials
+run at the same time (6 at most, the number of connections that Chrome
+opens to one origin; see `maxConcurrency` in `tests/vite.config.browser.ts`). They start in the order of the cases, so
+the variants of one case run at about the same time. To run a
+part of the cases, add a filter for the test names, for example
+`-t "tables:"`.
+
+The results go to `packages/xl-ai-lenses/eval-results`, which is not in git.
+A run writes a folder there, with the time of its start as its name: one
+file for each trial, and the summary (`summary.md`). The run writes the file
+of a trial when the trial ends, and then the summary again. Thus a run that
+stops early keeps the results that it has.
+
+## The tests of the eval code
+
+The files `*.test.ts` and `*.browser.test.ts` in these folders test the eval
+code with a scripted model. They call no real model, and they run with the
+other tests of the package.

@@ -84,6 +84,9 @@ const LOCAL_BROWSER_FILES = [
   // snapshots, clipboard or mobile input. Check a new lens file before it
   // uses such a feature.
   "../packages/xl-ai/src/api/v2/**/*.browser.test.ts",
+  // The document agent: tool calls on a document, with the same limits as
+  // the text lens.
+  "../packages/xl-ai-lenses/src/**/*.browser.test.ts",
 ];
 
 function localBrowserTestOptions() {
@@ -108,6 +111,35 @@ function localBrowserTestOptions() {
     },
     retry: 0,
     update: "none",
+    reporters: ["default"],
+  };
+}
+
+// The evals of the document agent (`packages/xl-ai-lenses/src/evals`) call a
+// real model. They are a mode of their own, with the command `vp run eval`:
+// no other mode has the eval file. The run starts its own backend in Node
+// (`globalSetup`), which needs AI_GATEWAY_API_KEY.
+function evalOptions() {
+  return {
+    name: "evals",
+    include: ["../packages/xl-ai-lenses/src/evals/**/*.eval.ts"],
+    globalSetup: ["../packages/xl-ai-lenses/src/evals/run/globalSetup.ts"],
+    // The largest number of trials that run at the same time (see the eval
+    // file). Chrome opens at most 6 connections to one origin over HTTP/1.1,
+    // and the backend of the evals is one origin. A request of a seventh
+    // trial waits in the browser, and the wait is in the time of the
+    // request and in its time limit. In a run with 24 (27 November 2026), a
+    // request of Haiku took 3.9 times as long as in a run of one trial at a
+    // time, with the same model calls, and 18 requests reached their limit.
+    maxConcurrency: 6,
+    // Vitest 5.0.5 reads a module from this cache as bytes, not as text.
+    // Then its hook for stack traces in Node throws for that module, and a
+    // stopped request of the backend to the gateway (the time limit of a
+    // trial) ended the full run (27 November 2026). Vitest 5.1.0 corrects
+    // this (vitest-dev/vitest#11709). Remove this line after the update of
+    // Vite Plus to that version.
+    fsModuleCache: false,
+    retry: 0,
     reporters: ["default"],
   };
 }
@@ -200,6 +232,7 @@ export default defineConfig(
         // `@vitest/ui`, whose version must match Vite Plus's bundled Vitest.
         reporters: ["default", ["html", { outputDir: "./playwright-report" }]],
         ...(mode === "browser-local" && localBrowserTestOptions()),
+        ...(mode === "evals" && evalOptions()),
         browser: {
           enabled: true,
           // Keep Vitest 4's partial, case-insensitive locator matching.
@@ -331,7 +364,8 @@ export default defineConfig(
               include: ["./src/end-to-end/mobile/**/*.test.tsx"],
             },
           ],
-          ...(mode === "browser-local" && {
+          // The local runs and the evals use only native Chromium.
+          ...((mode === "browser-local" || mode === "evals") && {
             instances: [{ browser: "chromium" }],
           }),
         },

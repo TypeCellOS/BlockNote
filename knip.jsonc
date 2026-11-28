@@ -44,6 +44,16 @@
       // Colocated browser tests are run from tests/, which provides this.
       "ignoreDependencies": ["vitest-browser-react"],
     },
+    "packages/xl-ai-lenses": {
+      // The eval mode of tests/vite.config.browser.ts runs these two files.
+      "entry": [
+        "src/evals/run/evals.eval.ts",
+        "src/evals/run/globalSetup.ts",
+      ],
+      // No source file imports it, but the declarations of the tool
+      // definitions name its type `Context`.
+      "ignoreDependencies": ["@ai-sdk/provider-utils"],
+    },
     "packages/xl-docx-exporter": {
       // The @shared image utility is bundled, but image-meta stays external.
       "ignoreDependencies": ["image-meta"],

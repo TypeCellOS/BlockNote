@@ -1,0 +1,2132 @@
+[
+  {
+    "id": "b1",
+    "type": "heading",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left",
+      "level": 1,
+      "isToggleable": false
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Format Interoperability",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b2",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "BlockNote is compatible with a few different storage formats, each with its own advantages and disadvantages. This guide will show you how to use each of them.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b3",
+    "type": "heading",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left",
+      "level": 2,
+      "isToggleable": false
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Overview",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b4",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "When it comes to editors, formats can be tricky. The editor needs to be able to both read and write to each format.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b5",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "If elements are not preserved in this transformation, we call the conversion\n",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "lossy",
+        "styles": {
+          "italic": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ". While we'd ideally support every format, ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "other formats may not\nsupport all BlockNote content.",
+        "styles": {
+          "bold": true
+        }
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b6",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "See the table below for a summary of the formats we support and their lossiness:",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b7",
+    "type": "table",
+    "props": {
+      "textColor": "default"
+    },
+    "content": {
+      "type": "tableContent",
+      "columnWidths": [null, null, null, null],
+      "headerRows": 1,
+      "rows": [
+        {
+          "cells": [
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Format",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            },
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Import",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            },
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Export",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            },
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "link",
+                  "href": "/pricing",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Pro Only",
+                      "styles": {}
+                    }
+                  ]
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            }
+          ]
+        },
+        {
+          "cells": [
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "BlockNote JSON (",
+                  "styles": {
+                    "bold": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "editor.document",
+                  "styles": {
+                    "code": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": ")",
+                  "styles": {
+                    "bold": true
+                  }
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            },
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "✅",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            },
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "✅",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            },
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "❌",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            }
+          ]
+        },
+        {
+          "cells": [
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "BlockNote HTML (",
+                  "styles": {
+                    "bold": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "blocksToFullHTML",
+                  "styles": {
+                    "code": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": ")",
+                  "styles": {
+                    "bold": true
+                  }
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            },
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "✅",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            },
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "✅",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            },
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "❌",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            }
+          ]
+        },
+        {
+          "cells": [
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Standard HTML (",
+                  "styles": {
+                    "bold": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "blocksToHTMLLossy",
+                  "styles": {
+                    "code": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": ")",
+                  "styles": {
+                    "bold": true
+                  }
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            },
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "✅ (lossy)",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            },
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "✅ (lossy)",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            },
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "❌",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            }
+          ]
+        },
+        {
+          "cells": [
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Markdown (",
+                  "styles": {
+                    "bold": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "blocksToMarkdownLossy",
+                  "styles": {
+                    "code": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": ")",
+                  "styles": {
+                    "bold": true
+                  }
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            },
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "✅ (lossy)",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            },
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "✅ (lossy)",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            },
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "❌",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            }
+          ]
+        },
+        {
+          "cells": [
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "link",
+                  "href": "/docs/features/export/pdf",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "PDF",
+                      "styles": {
+                        "bold": true
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " (",
+                  "styles": {}
+                },
+                {
+                  "type": "text",
+                  "text": "@blocknote/xl-pdf-exporter",
+                  "styles": {
+                    "code": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": ")",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            },
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "❌",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            },
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "✅",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            },
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "✅",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            }
+          ]
+        },
+        {
+          "cells": [
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "link",
+                  "href": "/docs/features/export/docx",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "DOCX",
+                      "styles": {
+                        "bold": true
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " (",
+                  "styles": {}
+                },
+                {
+                  "type": "text",
+                  "text": "@blocknote/xl-docx-exporter",
+                  "styles": {
+                    "code": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": ")",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            },
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "❌",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            },
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "✅",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            },
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "✅",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            }
+          ]
+        },
+        {
+          "cells": [
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "link",
+                  "href": "/docs/features/export/odt",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "ODT",
+                      "styles": {
+                        "bold": true
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " (",
+                  "styles": {}
+                },
+                {
+                  "type": "text",
+                  "text": "@blocknote/xl-odt-exporter",
+                  "styles": {
+                    "code": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": ")",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            },
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "❌",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            },
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "✅",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            },
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "✅",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            }
+          ]
+        },
+        {
+          "cells": [
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "link",
+                  "href": "/docs/features/export/email",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Email",
+                      "styles": {
+                        "bold": true
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " (",
+                  "styles": {}
+                },
+                {
+                  "type": "text",
+                  "text": "@blocknote/xl-email-exporter",
+                  "styles": {
+                    "code": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": ")",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            },
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "❌",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            },
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "✅",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            },
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "✅",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            }
+          ]
+        },
+        {
+          "cells": [
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "link",
+                  "href": "/docs/features/export/typst",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Typst",
+                      "styles": {
+                        "bold": true
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " (",
+                  "styles": {}
+                },
+                {
+                  "type": "text",
+                  "text": "@blocknote/xl-typst-exporter",
+                  "styles": {
+                    "code": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": ")",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            },
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "❌",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            },
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "✅",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            },
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "✅",
+                  "styles": {}
+                }
+              ],
+              "props": {
+                "colspan": 1,
+                "rowspan": 1,
+                "backgroundColor": "default",
+                "textColor": "default",
+                "textAlignment": "left"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "children": []
+  },
+  {
+    "id": "b8",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Tip:",
+        "styles": {
+          "bold": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " It's recommended to use ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "BlockNote JSON (",
+        "styles": {
+          "bold": true
+        }
+      },
+      {
+        "type": "text",
+        "text": "editor.document",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ")",
+        "styles": {
+          "bold": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " for\nstoring your documents, as it's the most durable format & guaranteed to be\nlossless.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b9",
+    "type": "heading",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left",
+      "level": 2,
+      "isToggleable": false
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Working with Blocks (JSON)",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b10",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "BlockNote uses a JSON structure (an array of ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "Block",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " objects) as its native format. This is the recommended way to store documents as it's ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "lossless",
+        "styles": {
+          "bold": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ", preserving the exact structure and all attributes of your content.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b11",
+    "type": "heading",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left",
+      "level": 3,
+      "isToggleable": false
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Saving Blocks",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b12",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "The best way to get the latest content is to use the ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "editor.onChange",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " callback if using vanilla JS or ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "useEditorChange",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " hook if using React. This function is called every time the editor's content changes.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b13",
+    "type": "codeBlock",
+    "props": {
+      "language": "tsx twoslash"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "\n// ---cut-start---\nfunction storeToDB(blocks: string) {\n  console.log(blocks);\n}\n// ---cut-end---\n\n  const editor = useCreateBlockNote();\n\n  useEditorChange((editor) => {\n    // The current document content as a string\n    const savedBlocks = JSON.stringify(editor.document);\n    //                                 ^^^^^^^^^^^^^^^\n\n    storeToDB(savedBlocks);\n  }, editor);\n\n  return <BlockNoteView editor={editor} />;\n}",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b14",
+    "type": "heading",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left",
+      "level": 3,
+      "isToggleable": false
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Loading Blocks",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b15",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "To load content, you can use the ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "initialContent",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " prop when creating the editor. You can pass the array of ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "Block",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " objects you previously saved.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b16",
+    "type": "codeBlock",
+    "props": {
+      "language": "tsx"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "\n  initialContent,\n}: {\n  initialContent?: Block<any, any, any>[];\n}) {\n  const editor = useCreateBlockNote({\n    initialContent,\n  });\n\n  return <BlockNoteView editor={editor} />;\n}",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b17",
+    "type": "heading",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left",
+      "level": 2,
+      "isToggleable": false
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Working with HTML",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b18",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "BlockNote provides utilities to convert content between ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "Block",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " objects and HTML. Note that converting to standard HTML can be ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "lossy",
+        "styles": {
+          "bold": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ".",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b19",
+    "type": "heading",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left",
+      "level": 3,
+      "isToggleable": false
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Saving as HTML",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b20",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "To convert the document to an HTML string, you can use ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "editor.blocksToFullHTML(blocks: Block[])",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ":",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b21",
+    "type": "codeBlock",
+    "props": {
+      "language": "tsx twoslash"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "\n// ---cut-start---\nfunction storeToDB(html: string) {\n  console.log(html);\n}\n// ---cut-end---\n\n  const editor = useCreateBlockNote();\n\n  useEditorChange(async (editor) => {\n    const html = await editor.blocksToFullHTML(editor.document);\n    //                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    // You can now save this HTML string\n    storeToDB(html);\n  }, editor);\n\n  return <BlockNoteView editor={editor} />;\n}",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b22",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "The ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "editor.blocksToFullHTML",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " method will output HTML in the BlockNote\ninternal format. If you want to export to standard HTML, you can use\n",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "editor.blocksToHTMLLossy",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " instead.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b23",
+    "type": "heading",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left",
+      "level": 3,
+      "isToggleable": false
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Loading from HTML",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b24",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "To load HTML content, you first need to convert it to an array of ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "Block",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " objects using ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "editor.tryParseHTMLToBlocks()",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ". Then, you can insert it into the editor.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b25",
+    "type": "codeBlock",
+    "props": {
+      "language": "tsx twoslash"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "\nconst myHTML = \"<p>This is a paragraph.</p>\";\n\n  const editor = useCreateBlockNote();\n\n  useEffect(() => {\n    // Replaces the blocks on initialization\n    // But, you can also call this before rendering the editor\n    async function loadHTML() {\n      const blocks = await editor.tryParseHTMLToBlocks(myHTML);\n      //                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n      editor.replaceBlocks(editor.document, blocks);\n    }\n    loadHTML();\n  }, [editor]);\n\n  return <BlockNoteView editor={editor} />;\n}",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b26",
+    "type": "heading",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left",
+      "level": 2,
+      "isToggleable": false
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Working with Markdown",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b27",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "BlockNote also supports converting to and from Markdown. However, converting to and from Markdown is a ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "lossy",
+        "styles": {
+          "bold": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " conversion.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b28",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "BlockNote ships a ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "minimal",
+        "styles": {
+          "bold": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " Markdown parser/serializer that targets the\ncommon CommonMark + GFM subset (headings, paragraphs, lists, task lists,\ntables, code, blockquotes, links, images, emphasis, strikethrough, hard\nbreaks). Supporting every Markdown dialect (CommonMark, GFM, MDX, Pandoc,\nand various extensions) is not a goal for the editor. If your use case\nrequires Markdown features beyond this subset, ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "parse the Markdown to\nHTML yourself",
+        "styles": {
+          "bold": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " (with a library like ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "marked",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ",\n",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "markdown-it",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ", or\n",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "remark",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ") and feed the resulting\nHTML to ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "editor.tryParseHTMLToBlocks",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " — HTML is the format BlockNote uses\nfor arbitrary pastes and has much broader interoperability.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b29",
+    "type": "heading",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left",
+      "level": 3,
+      "isToggleable": false
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Saving as Markdown",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b30",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "To convert the document to a Markdown string, you can use ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "editor.blocksToMarkdownLossy()",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ":",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b31",
+    "type": "codeBlock",
+    "props": {
+      "language": "tsx twoslash"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "\n// ---cut-start---\nfunction storeToDB(markdown: string) {\n  console.log(markdown);\n}\n// ---cut-end---\n\n  const editor = useCreateBlockNote();\n\n  useEditorChange(async (editor) => {\n    const markdown = await editor.blocksToMarkdownLossy(editor.document);\n    //                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    // You can now save this Markdown string\n    storeToDB(markdown);\n  }, editor);\n\n  return <BlockNoteView editor={editor} />;\n}",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b32",
+    "type": "heading",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left",
+      "level": 3,
+      "isToggleable": false
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Loading from Markdown",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b33",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "To load Markdown content, you first need to convert it to an array of ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "Block",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " objects using ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "editor.tryParseMarkdownToBlocks()",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ". Then, you can insert it into the editor.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b34",
+    "type": "codeBlock",
+    "props": {
+      "language": "tsx twoslash"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "\nconst myMarkdown = \"This is a paragraph with **bold** text.\";\n\n  const editor = useCreateBlockNote();\n\n  useEffect(() => {\n    async function loadMarkdown() {\n      const blocks = await editor.tryParseMarkdownToBlocks(myMarkdown);\n      //                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n      editor.replaceBlocks(editor.document, blocks);\n    }\n    loadMarkdown();\n  }, [editor]);\n\n  return <BlockNoteView editor={editor} />;\n}",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b35",
+    "type": "heading",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left",
+      "level": 2,
+      "isToggleable": false
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Export Only",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b36",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "BlockNote can also export to these additional formats:",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b37",
+    "type": "bulletListItem",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "DOCX",
+        "styles": {}
+      }
+    ],
+    "children": [
+      {
+        "id": "b37.1",
+        "type": "bulletListItem",
+        "props": {
+          "backgroundColor": "default",
+          "textColor": "default",
+          "textAlignment": "left"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "Via the ",
+            "styles": {}
+          },
+          {
+            "type": "text",
+            "text": "@blocknote/xl-docx-exporter",
+            "styles": {
+              "code": true
+            }
+          },
+          {
+            "type": "link",
+            "href": "/docs/features/export/docx",
+            "content": [
+              {
+                "type": "text",
+                "text": " package",
+                "styles": {}
+              }
+            ]
+          }
+        ],
+        "children": []
+      }
+    ]
+  },
+  {
+    "id": "b38",
+    "type": "bulletListItem",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "PDF",
+        "styles": {}
+      }
+    ],
+    "children": [
+      {
+        "id": "b38.1",
+        "type": "bulletListItem",
+        "props": {
+          "backgroundColor": "default",
+          "textColor": "default",
+          "textAlignment": "left"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "Via the ",
+            "styles": {}
+          },
+          {
+            "type": "text",
+            "text": "@blocknote/xl-pdf-exporter",
+            "styles": {
+              "code": true
+            }
+          },
+          {
+            "type": "link",
+            "href": "/docs/features/export/pdf",
+            "content": [
+              {
+                "type": "text",
+                "text": " package",
+                "styles": {}
+              }
+            ]
+          }
+        ],
+        "children": []
+      }
+    ]
+  },
+  {
+    "id": "b39",
+    "type": "bulletListItem",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "ODT",
+        "styles": {}
+      }
+    ],
+    "children": [
+      {
+        "id": "b39.1",
+        "type": "bulletListItem",
+        "props": {
+          "backgroundColor": "default",
+          "textColor": "default",
+          "textAlignment": "left"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "Via the ",
+            "styles": {}
+          },
+          {
+            "type": "text",
+            "text": "@blocknote/xl-odt-exporter",
+            "styles": {
+              "code": true
+            }
+          },
+          {
+            "type": "link",
+            "href": "/docs/features/export/odt",
+            "content": [
+              {
+                "type": "text",
+                "text": " package",
+                "styles": {}
+              }
+            ]
+          }
+        ],
+        "children": []
+      }
+    ]
+  },
+  {
+    "id": "b40",
+    "type": "bulletListItem",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Email",
+        "styles": {}
+      }
+    ],
+    "children": [
+      {
+        "id": "b40.1",
+        "type": "bulletListItem",
+        "props": {
+          "backgroundColor": "default",
+          "textColor": "default",
+          "textAlignment": "left"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "Via the ",
+            "styles": {}
+          },
+          {
+            "type": "text",
+            "text": "@blocknote/xl-email-exporter",
+            "styles": {
+              "code": true
+            }
+          },
+          {
+            "type": "link",
+            "href": "/docs/features/export/email",
+            "content": [
+              {
+                "type": "text",
+                "text": " package",
+                "styles": {}
+              }
+            ]
+          }
+        ],
+        "children": []
+      }
+    ]
+  },
+  {
+    "id": "b41",
+    "type": "bulletListItem",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Typst",
+        "styles": {}
+      }
+    ],
+    "children": [
+      {
+        "id": "b41.1",
+        "type": "bulletListItem",
+        "props": {
+          "backgroundColor": "default",
+          "textColor": "default",
+          "textAlignment": "left"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "Via the ",
+            "styles": {}
+          },
+          {
+            "type": "text",
+            "text": "@blocknote/xl-typst-exporter",
+            "styles": {
+              "code": true
+            }
+          },
+          {
+            "type": "link",
+            "href": "/docs/features/export/typst",
+            "content": [
+              {
+                "type": "text",
+                "text": " package",
+                "styles": {}
+              }
+            ]
+          }
+        ],
+        "children": []
+      }
+    ]
+  }
+]

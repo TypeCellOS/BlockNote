@@ -1,0 +1,59 @@
+{
+  "name": "@blocknote/xl-ai-lenses",
+  "homepage": "https://github.com/TypeCellOS/BlockNote",
+  "private": true,
+  "sideEffects": false,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TypeCellOS/BlockNote.git",
+    "directory": "packages/xl-ai-lenses"
+  },
+  "license": "GPL-3.0 OR PROPRIETARY",
+  "version": "0.57.0",
+  "description": "A document agent for BlockNote: an AI agent that edits a document through the text lens.",
+  "type": "module",
+  "source": "src/index.ts",
+  "types": "./types/src/index.d.ts",
+  "main": "./dist/blocknote-xl-ai-lenses.js",
+  "module": "./dist/blocknote-xl-ai-lenses.js",
+  "exports": {
+    ".": {
+      "types": "./types/src/index.d.ts",
+      "import": "./dist/blocknote-xl-ai-lenses.js",
+      "default": "./dist/blocknote-xl-ai-lenses.js"
+    },
+    "./client": {
+      "types": "./types/src/client/index.d.ts",
+      "import": "./dist/client.js",
+      "default": "./dist/client.js"
+    },
+    "./route": {
+      "types": "./types/src/route.d.ts",
+      "import": "./dist/route.js",
+      "default": "./dist/route.js"
+    }
+  },
+  "scripts": {
+    "lint": "vp lint src",
+    "test": "vp test --run",
+    "clean": "rimraf dist && rimraf types"
+  },
+  "dependencies": {
+    "@ai-sdk/provider-utils": "^5.0.68",
+    "@blocknote/core": "workspace:^",
+    "@blocknote/xl-ai": "workspace:^",
+    "@handlewithcare/prosemirror-suggest-changes": "^0.1.8",
+    "@tiptap/core": "^3.31.4",
+    "ai": "^7.0.153",
+    "prosemirror-model": "^1.25.11",
+    "prosemirror-state": "^1.4.4",
+    "zod": "^4.3.5"
+  },
+  "devDependencies": {
+    "@ai-sdk/react": "^4.0.157",
+    "@types/node": "22.13.13",
+    "rimraf": "^5.0.10",
+    "typescript": "^7.0.2",
+    "vite-plus": "catalog:"
+  }
+}

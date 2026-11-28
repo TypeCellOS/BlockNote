@@ -110,3 +110,16 @@ minimumReleaseAgeExclude:
 # rendering, which we never do - pdf.js only runs in the browser suite.
 ignoredOptionalDependencies:
   - "@napi-rs/canvas"
+
+# prosemirror-suggest-changes 0.1.8 (the newest release) with fixes for the
+# suggestions of the document agent (packages/xl-ai-lenses): a decision on one
+# suggestion changes only the attributes of that suggestion; a revert of a
+# suggestion with only attribute changes works; a revert of an insertion
+# between two spaces keeps both spaces; a type change keeps and tracks the
+# attributes of the node; the option `collapseSpaces`; the exports of the
+# `InRange` commands. The fixes on upstream main are on the branch
+# `fix/per-id-modifications-and-type-changes` of the fork
+# YousefED/prosemirror-suggest-changes. Remove the patch when a release has
+# them.
+patchedDependencies:
+  '@handlewithcare/prosemirror-suggest-changes@0.1.8': patches/@handlewithcare__prosemirror-suggest-changes@0.1.8.patch

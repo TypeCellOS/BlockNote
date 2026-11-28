@@ -1,0 +1,12 @@
+{
+  "playground": true,
+  "docs": false,
+  "author": "yousefed",
+  "tags": ["AI", "llm"],
+  "dependencies": {
+    "@ai-sdk/react": "^4.0.157",
+    "@blocknote/xl-ai-lenses": "latest",
+    "@mantine/core": "^9.0.2",
+    "ai": "^7.0.153"
+  }
+}
