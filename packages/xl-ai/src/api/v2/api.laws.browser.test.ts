@@ -64,7 +64,12 @@ const edits: Edit[] = [
   {
     name: "insert a paragraph in the middle",
     apply: (parts, codec) => {
-      const middle = Math.floor(parts.length / 2);
+      // The middle, at the top level: a part with an indent continues the
+      // list item before it, and a paragraph before that part ends the item.
+      let middle = Math.floor(parts.length / 2);
+      while (middle < parts.length && /^[ \t]/.test(parts[middle])) {
+        middle++;
+      }
       return [
         ...parts.slice(0, middle),
         codec.paragraph("Inserted paragraph"),
