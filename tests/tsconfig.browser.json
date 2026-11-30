@@ -21,6 +21,7 @@
     }
   },
   "include": [
+    "src/examples.d.ts",
     "src/utils/**/*.ts",
     "src/utils/**/*.tsx",
     "src/fixtures/**/*.tsx",
