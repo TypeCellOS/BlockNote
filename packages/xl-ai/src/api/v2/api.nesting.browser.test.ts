@@ -287,11 +287,8 @@ describe("core: the markdown parse of nesting that the exporter does not write",
   });
 
   // CommonMark: a line without indent after the first line of a list item
-  // continues its paragraph (a lazy continuation line). The tokenizer of a
-  // list item ends the item at a line with less indent than its content.
-  it.fails("KNOWN: keeps a lazy continuation line in its list item", ({
-    editor,
-  }) => {
+  // continues its paragraph (a lazy continuation line).
+  it("keeps a lazy continuation line in its list item", ({ editor }) => {
     expect(parse(editor, "* a\nb\n")).toBe("bullet:a\nb");
   });
 });
