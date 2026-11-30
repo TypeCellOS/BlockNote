@@ -165,10 +165,11 @@ it("rejects oversized uploads without reading them", async () => {
   expect(read).not.toHaveBeenCalled();
 });
 
-it("treats a missing browser backing file as unreadable", async () => {
-  const file = new Blob();
-  vi.spyOn(file, "arrayBuffer").mockRejectedValue(
-    new DOMException("Backing file was removed.", "NotFoundError"),
-  );
-  expect(await decodeWebFont(file)).toEqual({ error: "unreadable" });
-});
+it.for(["NotFoundError", "SecurityError"])(
+  "treats a browser %s as unreadable",
+  async (name) => {
+    const file = new Blob();
+    vi.spyOn(file, "arrayBuffer").mockRejectedValue(new DOMException("", name));
+    expect(await decodeWebFont(file)).toEqual({ error: "unreadable" });
+  },
+);

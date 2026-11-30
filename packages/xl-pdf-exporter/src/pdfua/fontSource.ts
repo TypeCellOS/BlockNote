@@ -10,7 +10,9 @@ export async function readFontBytes(
   } catch (error) {
     if (
       !(error instanceof DOMException) ||
-      (error.name !== "NotReadableError" && error.name !== "NotFoundError")
+      (error.name !== "NotReadableError" &&
+        error.name !== "NotFoundError" &&
+        error.name !== "SecurityError")
     ) {
       throw error;
     }

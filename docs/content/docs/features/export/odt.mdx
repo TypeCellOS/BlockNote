@@ -117,6 +117,8 @@ scripts, such as Arabic. To use a custom
 family on devices where it isn't installed, embed it with `fonts`:
 
 ```typescript
+import { ODTExporter, odtDefaultSchemaMappings } from "@blocknote/xl-odt-exporter";
+
 const response = await fetch("/fonts/Lato-Regular.ttf");
 if (!response.ok) throw new Error("Could not load Lato");
 
