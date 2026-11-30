@@ -134,8 +134,10 @@ including the code font; use `fonts: []` to embed none.
 
 To use a font installed on the reader's machine without embedding it, set
 its family name (for example, `fontFamily: "Marianne"`). For WOFF or WOFF2,
-[unpack the webfont](/docs/features/export/pdf#unpacking-webfonts) and
-embed the result if it is static TrueType. For other outlines, use the
-installed family or obtain a static TrueType version for this exporter.
+[unpack it once at build time](/docs/features/export/pdf#unpacking-webfonts)
+and pass the resulting static `.ttf` file to `fonts`. For other outlines,
+use the installed family or obtain a static TrueType version.
+
 An unreadable file or unsupported format rejects the export with a
-`FontEmbeddingError` identifying the family and face.
+`FontEmbeddingError`. Use the family and face in the error to identify
+which file to replace before retrying.

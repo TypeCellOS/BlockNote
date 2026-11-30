@@ -168,7 +168,8 @@ Use the family names declared in the files. Typst reports unknown names
 in `compileWarnings`. Pass TTF, OTF, or TTC files as `Blob` (including
 `File`), `ArrayBuffer`, or `Uint8Array`. Unsupported or unreadable files
 produce a `compileErrors` entry with the file's position in the body or
-emoji list (starting at 1). If you only have WOFF or WOFF2 files, see
+emoji list (starting at 1), so you can replace the offending file before
+retrying. If you only have WOFF or WOFF2 files, see
 [Unpacking webfonts](#unpacking-webfonts).
 
 To add a fallback font alongside the defaults, use `loadDefaultBodyFonts()`:
@@ -189,39 +190,15 @@ const exporter = new PDFExporter(editor.schema, typstDefaultSchemaMappings, {
 
 #### Unpacking webfonts
 
-Use the original desktop font if available, and check that its license
-allows unpacking and embedding. For webfonts selected at runtime,
-`decodeWebFont` detects WOFF and WOFF2 from the file bytes. It accepts a
-`Blob` (including `File`), `ArrayBuffer`, or `Uint8Array`:
+Use the original desktop font if available. If you only have webfonts and
+know which ones you need before deployment, **decode them once at build
+time**. Then pass the unpacked files to the exporters for embedding. This
+saves each browser from repeating the conversion. Use static `.ttf` files
+for fonts shared across PDF, DOCX, and ODT, and check that the font license
+allows unpacking and embedding.
 
-```typescript
-import { decodeWebFont } from "@blocknote/xl-pdf-exporter/font";
-
-const response = await fetch("/fonts/MyFont.woff2");
-if (!response.ok) throw new Error("Could not fetch the font");
-
-const result = await decodeWebFont(await response.blob());
-if (result.error !== undefined) {
-  throw new Error(`Could not unpack the font: ${result.error}`);
-}
-// Pass result.bytes to the exporter's fonts option.
-```
-
-On success, the result includes `bytes` and `extension` (`"ttf"` or
-`"otf"`). Unpacking preserves the outlines: PDF accepts either output,
-while DOCX and ODT embedding require static TrueType.
-
-WOFF uses the runtime's `DecompressionStream` API (Chrome 80+,
-Firefox 113+, Safari 16.4+, or Node.js 18+). WOFF2 loads a WebAssembly
-decoder on demand and requires Node.js 22.12+ when used on a server.
-If your browser's Content Security Policy blocks WebAssembly or runtime
-JavaScript generation, WOFF2 decoding returns `unsupported-runtime`.
-Use the build step below in that case. The helper limits both input
-and unpacked output to 30 MiB.
-
-If the font is known before deployment, use the same helper in a build
-step so your app can load the unpacked font directly. Save this script as
-`unpack-font.mjs` and run `node unpack-font.mjs Font-Regular.woff2`:
+On Node.js 22.12 or later, save this script as `unpack-font.mjs` and run
+`node unpack-font.mjs Font-Regular.woff2`:
 
 ```js
 import { readFile, writeFile } from "node:fs/promises";
@@ -239,7 +216,30 @@ await writeFile(
 ```
 
 The script accepts either `.woff` or `.woff2`. Repeat for each face you
-need and pass the resulting files to the exporter.
+need. Unpacking preserves the outlines: the result is `.ttf` or `.otf`.
+PDF accepts either; DOCX and ODT embedding require static TrueType.
+
+For fonts selected at runtime, such as a user upload, the same opt-in
+helper runs in the browser. It detects the format from the bytes and
+accepts a `Blob` (including `File`), `ArrayBuffer`, or `Uint8Array`:
+
+```typescript
+import { decodeWebFont } from "@blocknote/xl-pdf-exporter/font";
+
+const result = await decodeWebFont(uploadedFile);
+if (result.error !== undefined) {
+  throw new Error(`Could not unpack the font: ${result.error}`);
+}
+// Pass result.bytes to the exporter's fonts option.
+```
+
+WOFF uses the runtime's `DecompressionStream` API (Chrome 80+,
+Firefox 113+, Safari 16.4+, or Node.js 18+). WOFF2 loads a WebAssembly
+decoder on demand and requires Node.js 22.12+ on the server. If your
+browser's Content Security Policy blocks WebAssembly or runtime JavaScript
+generation, WOFF2 decoding returns `unsupported-runtime`. Use the build-time
+approach for known fonts in that case. The helper limits both input and
+unpacked output to 30 MiB.
 
 ### Self-hosting the compiler
 
