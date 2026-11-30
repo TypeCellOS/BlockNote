@@ -45,6 +45,13 @@ See the [full example](/examples/interoperability/converting-blocks-to-docx) bel
 
 <Example name="interoperability/converting-blocks-to-docx" />
 
+### Image formats
+
+Browser exports convert WebP to PNG and include a PNG fallback alongside SVG.
+For server-side exports, return a PNG `Blob` from
+[`resolveFileUrl`](#exporter-options) to embed WebP or to support DOCX viewers
+that can't display SVG. Without conversion, server-side exports link to WebP images.
+
 ### Customizing the Docx output file
 
 `toDocxJsDocument` takes an optional `options` parameter, which allows you to customize document metadata (like the author) and section options (like headers and footers).

@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { Entry, FileEntry, TextWriter, Uint8ArrayWriter } from "@zip.js/zip.js";
 
 // Only for snapshots: docx 9.15.1 uses Word-style image1.gif names instead
@@ -45,7 +44,10 @@ export async function readDocumentImages(entries: Entry[]) {
     const entry = readEntry(`word/${target}`);
     const bytes = await entry.getData!(new Uint8ArrayWriter());
     imagesById.set(id, bytes);
-    const hash = createHash("sha1").update(bytes).digest("hex");
+    const digest = await crypto.subtle.digest("SHA-1", Uint8Array.from(bytes));
+    const hash = Array.from(new Uint8Array(digest), (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
     relationships = relationships.replace(
       tag,
       tag.replace(`Target="${target}"`, `Target="media/${hash}.${extension}"`),
@@ -63,5 +65,5 @@ export async function readDocumentImages(entries: Entry[]) {
       return bytes;
     },
   );
-  return { relationships, images };
+  return { relationships, images, document };
 }
