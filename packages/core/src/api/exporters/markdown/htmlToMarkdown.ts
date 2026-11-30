@@ -926,6 +926,7 @@ function serializeDetails(el: HTMLElement, ctx: SerializeContext): string {
 function serializeInlineContent(el: Element, inTable = false): string {
   let result = "";
 
+  removeNewlineBeforeLineBreaks(el);
   mergeAdjacentItalicElements(el);
 
   for (const child of Array.from(el.childNodes)) {
@@ -1021,6 +1022,34 @@ function serializeInlineContent(el: Element, inTable = false): string {
   }
 
   return result;
+}
+
+/**
+ * Removes the newline at the end of the text that is directly before each
+ * `<br>` child of the element. A `\r\n` in the text of a block is one line
+ * break. In the external HTML, it is a `\r` at the end of a text node and
+ * then a `<br>` (the `\n` is a hard break), and the HTML parse in
+ * `htmlToMarkdown` reads the `\r` as a newline. Written before the hard
+ * break, this newline is a second line break, and two of these pairs give a
+ * blank line: the markdown parser then reads two blocks. The nodes are in the
+ * serializer's own copy of the document, so the change has no other effect.
+ */
+function removeNewlineBeforeLineBreaks(parent: Element) {
+  for (const child of Array.from(parent.children)) {
+    if (child.tagName.toLowerCase() !== "br") {
+      continue;
+    }
+    // The text can be at the end of a styled run or of inline code, as in
+    // `<strong>a\r</strong><br>`. The search goes only into the node before
+    // the `<br>`, so it does not leave the element.
+    let node = child.previousSibling;
+    while (node?.lastChild) {
+      node = node.lastChild;
+    }
+    if (node?.nodeType === 3 /* Node.TEXT_NODE */) {
+      node.textContent = (node.textContent || "").replace(/\n$/, "");
+    }
+  }
 }
 
 // Merge siblings in the temporary export DOM before serializing their children.
