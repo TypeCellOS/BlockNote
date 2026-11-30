@@ -16,29 +16,6 @@ import { createDefaultBlockDOMOutputSpec } from "../defaultBlockHelpers.js";
 import { defaultProps } from "../defaultProps.js";
 import { EMPTY_CELL_WIDTH, TableExtension } from "./TableExtension.js";
 
-/**
- * Parses the `colwidth` attribute of a table cell: one width for each column
- * that the cell spans, separated by commas. An empty or invalid width is
- * `undefined`. If no width is valid, the result is `null` (no widths), as
- * for a cell without the attribute.
- */
-function parseColwidth(
-  value: string | null,
-  colspan: number,
-): (number | undefined)[] | null {
-  if (!value) {
-    return null;
-  }
-  const widths = value
-    .split(",")
-    .slice(0, colspan)
-    .map((width) => {
-      const parsed = parseInt(width, 10);
-      return Number.isNaN(parsed) ? undefined : parsed;
-    });
-  return widths.some((width) => width !== undefined) ? widths : null;
-}
-
 export const tablePropSchema = {
   textColor: defaultProps.textColor,
 };
@@ -105,11 +82,17 @@ const TiptapTableHeader = Node.create<{
       },
       colwidth: {
         default: null,
-        parseHTML: (element) =>
-          parseColwidth(
-            element.getAttribute("colwidth"),
-            parseTableSpan(element, "colspan"),
-          ),
+        parseHTML: (element) => {
+          const colwidth = element.getAttribute("colwidth");
+          const value = colwidth
+            ? colwidth
+                .split(",")
+                .slice(0, parseTableSpan(element, "colspan"))
+                .map((width) => parseInt(width, 10))
+            : null;
+
+          return value;
+        },
       },
     };
   },
@@ -168,11 +151,17 @@ const TiptapTableCell = Node.create<{
       },
       colwidth: {
         default: null,
-        parseHTML: (element) =>
-          parseColwidth(
-            element.getAttribute("colwidth"),
-            parseTableSpan(element, "colspan"),
-          ),
+        parseHTML: (element) => {
+          const colwidth = element.getAttribute("colwidth");
+          const value = colwidth
+            ? colwidth
+                .split(",")
+                .slice(0, parseTableSpan(element, "colspan"))
+                .map((width) => parseInt(width, 10))
+            : null;
+
+          return value;
+        },
       },
     };
   },
