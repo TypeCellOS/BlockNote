@@ -121,7 +121,7 @@ export async function prepareImageMedia(
   const data = await blob.arrayBuffer();
   const meta = readImageMetadata(new Uint8Array(data));
   const inBrowser = typeof document !== "undefined";
-  const canDecodeBitmap = inBrowser && typeof createImageBitmap === "function";
+  let nativeRaster: PreparedImage | undefined;
 
   if (
     meta &&
@@ -144,33 +144,30 @@ export async function prepareImageMedia(
       };
     }
     if (type === "jpg" || type === "png" || type === "gif" || type === "bmp") {
-      if (canDecodeBitmap) {
-        // Reading image headers alone cannot detect truncated pixel data.
-        // Clear the declared MIME type so the decoder can sniff the bytes too.
-        const bitmap = await decodeBitmap(blob.slice());
-        if (!bitmap) {
-          return undefined;
-        }
-        bitmap.close();
-      }
       // EXIF orientations 5–8 swap the display axes.
-      return type === "jpg" &&
-        orientation &&
-        orientation >= 5 &&
-        orientation <= 8
-        ? { media: { type, data }, width: height, height: width }
-        : { media: { type, data }, width, height };
+      const swapAxes =
+        type === "jpg" && orientation && orientation >= 5 && orientation <= 8;
+      nativeRaster = {
+        media: { type, data },
+        width: swapAxes ? height : width,
+        height: swapAxes ? width : height,
+      };
     }
   }
 
-  if (!canDecodeBitmap) {
-    return undefined;
+  if (!inBrowser || typeof createImageBitmap !== "function") {
+    return nativeRaster;
   }
-  const bitmap = await decodeBitmap(blob);
+  // Decode native images too: a valid header can hide truncated pixel data.
+  // Clear the declared MIME type for known formats so the decoder sniffs the bytes.
+  const bitmap = await decodeBitmap(nativeRaster ? blob.slice() : blob);
   if (!bitmap) {
     return undefined;
   }
   try {
+    if (nativeRaster) {
+      return nativeRaster;
+    }
     const { width, height } = bitmap;
     const png = await encodePng(bitmap, width, height);
     return png && { media: { type: "png", data: png }, width, height };
