@@ -284,7 +284,7 @@ describe("exporter", () => {
     ).toHaveLength(2);
   });
 
-  it("embeds native images with their actual formats and display aspect ratios", async ({
+  it("embeds native images with their actual formats and pixel aspect ratios", async ({
     partialBlocksToBlocksForTesting,
   }) => {
     const png = Uint8Array.from(
@@ -303,10 +303,18 @@ describe("exporter", () => {
         "base64",
       ),
     );
+    // 24×12 BMP with a BITMAPCOREHEADER (16-bit dimensions).
+    const bmp = Uint8Array.from(
+      Buffer.from(
+        "Qk1QAAAAAAAAACAAAAAMAAAAGAAMAAEAAQAAAAD///8AAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wA=",
+        "base64",
+      ),
+    );
     const sources = new Map([
       ["first", png],
       ["second", svg],
       ["third", jpeg],
+      ["fourth", bmp],
     ]);
     const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
       // Neither the file name nor the Blob's MIME type is reliable.
@@ -319,19 +327,20 @@ describe("exporter", () => {
         { type: "image", props: { url: "first", previewWidth: 96 } },
         { type: "image", props: { url: "second", previewWidth: 96 } },
         { type: "image", props: { url: "third", previewWidth: 96 } },
+        { type: "image", props: { url: "fourth", previewWidth: 96 } },
       ]),
       xmlOnlyOptions,
     );
     const { images, relationships, document } = await readExportedImages(docx);
 
-    expect(images).toEqual([png, expect.any(Uint8Array), svg, jpeg]);
+    expect(images).toEqual([png, expect.any(Uint8Array), svg, jpeg, bmp]);
     expect(relationships.match(/Target="media\/[^"]+\.png"/g)).toHaveLength(2);
     expect(relationships).toMatch(/Target="media\/[^"]+\.svg"/);
     expect(relationships).toMatch(/Target="media\/[^"]+\.jpg"/);
+    expect(relationships).toMatch(/Target="media\/[^"]+\.bmp"/);
     expect(document.match(/<wp:extent cx="914400" cy="457200"/g)).toHaveLength(
-      2,
+      4,
     );
-    expect(document).toContain('<wp:extent cx="914400" cy="1828800"');
   });
 
   it("links to WebP when exporting headlessly without a converted image", async ({
