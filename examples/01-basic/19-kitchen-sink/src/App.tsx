@@ -29,9 +29,13 @@ import { BlockNoteView } from "@blocknote/mantine";
 import {
   useCreateBlockNote,
   useExtensionState,
+  usePrefersColorScheme,
   SuggestionMenuController,
   getDefaultReactSlashMenuItems,
   getPageBreakReactSlashMenuItems,
+  FloatingComposerController,
+  RenderInPortalElement,
+  ThreadsSidebar,
   FormattingToolbar,
   FormattingToolbarController,
   blockTypeSelectItems,
@@ -70,7 +74,22 @@ const session = createSession();
 
 export default function App() {
   const [editable, setEditable] = useState(true);
-  const [dark, setDark] = useState(false);
+  const [themePreference, setThemePreference] = useState<
+    "auto" | "light" | "dark"
+  >("auto");
+  const systemTheme = usePrefersColorScheme();
+  const theme =
+    themePreference === "auto"
+      ? systemTheme === "dark"
+        ? "dark"
+        : "light"
+      : themePreference;
+  const [commentsLayout, setCommentsLayout] = useState<"floating" | "sidebar">(
+    "floating",
+  );
+  const [sidebarElement, setSidebarElement] = useState<HTMLDivElement | null>(
+    null,
+  );
 
   const settings = session.doc.get("settings");
   const [preset, setPreset] = useState(
@@ -172,14 +191,12 @@ export default function App() {
   }, [editor, settings]);
 
   return (
-    <div className="kitchen-sink" data-theme={dark ? "dark" : "light"}>
+    <div className="kitchen-sink" data-theme={theme}>
       <aside className="kitchen-sink-options" aria-label="Editor options">
-        <header className="kitchen-sink-brand">
+        <header>
           <h1 className="kitchen-sink-title">BlockNote Features Demo</h1>
         </header>
-
         <div className="kitchen-sink-settings-group">
-          <h2 className="kitchen-sink-group-title">Appearance</h2>
           <label className="kitchen-sink-toggle">
             Editable
             <input
@@ -189,19 +206,26 @@ export default function App() {
               onChange={(event) => setEditable(event.target.checked)}
             />
           </label>
-          <label className="kitchen-sink-toggle">
-            Dark mode
-            <input
-              className="kitchen-sink-checkbox"
-              type="checkbox"
-              checked={dark}
-              onChange={(event) => setDark(event.target.checked)}
-            />
+          <label className="kitchen-sink-field">
+            Theme
+            <select
+              className="kitchen-sink-select"
+              value={themePreference}
+              onChange={(event) => {
+                const value = event.target.value;
+
+                if (value === "auto" || value === "light" || value === "dark") {
+                  setThemePreference(value);
+                }
+              }}
+            >
+              <option value="auto">Auto</option>
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+            </select>
           </label>
         </div>
-
         <div className="kitchen-sink-settings-group">
-          <h2 className="kitchen-sink-group-title">Collaboration</h2>
           <p className="kitchen-sink-identity">
             <span className="kitchen-sink-avatar" aria-hidden="true">
               {session.user.name.slice(-2).toUpperCase()}
@@ -220,8 +244,22 @@ export default function App() {
           >
             Open another collaborator tab <span aria-hidden="true">↗</span>
           </a>
+          <label className="kitchen-sink-field">
+            Comments UI
+            <select
+              className="kitchen-sink-select"
+              value={commentsLayout}
+              onChange={(event) =>
+                setCommentsLayout(
+                  event.target.value === "sidebar" ? "sidebar" : "floating",
+                )
+              }
+            >
+              <option value="floating">Floating</option>
+              <option value="sidebar">Sidebar</option>
+            </select>
+          </label>
         </div>
-
         <div className="kitchen-sink-settings-group">
           <label className="kitchen-sink-field">
             Document
@@ -271,61 +309,85 @@ export default function App() {
           <PdfDownload editor={editor} disabled={loading} />
         </div>
       </aside>
-
       <main className="kitchen-sink-main">
-        <section
-          className="kitchen-sink-editor"
-          aria-label="Document editor"
-          aria-busy={loading}
-        >
-          <header className="kitchen-sink-panel-header">
-            <h2 className="kitchen-sink-panel-title">Document editor</h2>
-            <span className="kitchen-sink-badge">
-              {editable ? "Editable" : "Read only"}
-            </span>
-          </header>
-          {loading && (
-            <p className="kitchen-sink-loading-status" role="status">
-              Loading shared document…
-            </p>
-          )}
-          <div className="kitchen-sink-editor-scroll">
-            <BlockNoteView
-              editor={editor}
-              editable={editable}
-              theme={dark ? "dark" : "light"}
-              slashMenu={false}
-              formattingToolbar={false}
-            >
-              <FormattingToolbarController
-                formattingToolbar={() => (
-                  <FormattingToolbar
-                    blockTypeSelectItems={[
-                      ...blockTypeSelectItems(editor),
-                      ...getMathBlockTypeSelectItems(editor),
-                      ...getDiagramBlockTypeSelectItems(editor),
-                    ]}
-                  />
+        <div className="kitchen-sink-views">
+          <section
+            className="kitchen-sink-editor"
+            aria-label="Document editor"
+            aria-busy={loading}
+          >
+            <header className="kitchen-sink-panel-header">
+              <h2 className="kitchen-sink-panel-title">Document editor</h2>
+              <span className="kitchen-sink-badge">
+                {editable ? "Editable" : "Read only"}
+              </span>
+            </header>
+            {loading && (
+              <p className="kitchen-sink-loading-status" role="status">
+                Loading shared document…
+              </p>
+            )}
+            <div className="kitchen-sink-editor-scroll">
+              <BlockNoteView
+                editor={editor}
+                editable={editable}
+                theme={theme}
+                slashMenu={false}
+                formattingToolbar={false}
+                comments={commentsLayout === "floating"}
+              >
+                {commentsLayout === "sidebar" && (
+                  <>
+                    {/* Keep thread creation available while existing threads appear in the sidebar. */}
+                    <FloatingComposerController />
+                    {sidebarElement && (
+                      <RenderInPortalElement target={sidebarElement}>
+                        <ThreadsSidebar filter="all" sort="position" />
+                      </RenderInPortalElement>
+                    )}
+                  </>
                 )}
+                <FormattingToolbarController
+                  formattingToolbar={() => (
+                    <FormattingToolbar
+                      blockTypeSelectItems={[
+                        ...blockTypeSelectItems(editor),
+                        ...getMathBlockTypeSelectItems(editor),
+                        ...getDiagramBlockTypeSelectItems(editor),
+                      ]}
+                    />
+                  )}
+                />
+                <SuggestionMenuController
+                  triggerCharacter="/"
+                  getItems={async (query) =>
+                    filterSuggestionItems(
+                      combineByGroup(
+                        getDefaultReactSlashMenuItems(editor),
+                        getPageBreakReactSlashMenuItems(editor),
+                        getMultiColumnSlashMenuItems(editor),
+                        getMathSlashMenuItems(editor),
+                        getDiagramSlashMenuItems(editor),
+                      ),
+                      query,
+                    )
+                  }
+                />
+              </BlockNoteView>
+            </div>
+          </section>
+          {commentsLayout === "sidebar" && (
+            <aside className="kitchen-sink-comments" aria-label="Comments">
+              <header className="kitchen-sink-panel-header">
+                <h2 className="kitchen-sink-panel-title">Comments</h2>
+              </header>
+              <div
+                className="kitchen-sink-comments-slot"
+                ref={setSidebarElement}
               />
-              <SuggestionMenuController
-                triggerCharacter="/"
-                getItems={async (query) =>
-                  filterSuggestionItems(
-                    combineByGroup(
-                      getDefaultReactSlashMenuItems(editor),
-                      getPageBreakReactSlashMenuItems(editor),
-                      getMultiColumnSlashMenuItems(editor),
-                      getMathSlashMenuItems(editor),
-                      getDiagramSlashMenuItems(editor),
-                    ),
-                    query,
-                  )
-                }
-              />
-            </BlockNoteView>
-          </div>
-        </section>
+            </aside>
+          )}
+        </div>
         <Shortcuts />
       </main>
     </div>

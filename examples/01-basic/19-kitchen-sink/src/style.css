@@ -49,6 +49,9 @@ body:has(.kitchen-sink) {
 }
 
 .kitchen-sink-options {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
@@ -57,29 +60,29 @@ body:has(.kitchen-sink) {
   background: var(--ks-surface);
 }
 
-.kitchen-sink-brand {
-  margin-bottom: 32px;
+.kitchen-sink-options > * {
+  flex-shrink: 0;
 }
 
 .kitchen-sink-title {
   margin: 0;
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 650;
   line-height: 1.35;
   letter-spacing: -0.025em;
 }
 
-.kitchen-sink-settings-group + .kitchen-sink-settings-group {
-  margin-top: 24px;
+.kitchen-sink-settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
   padding-top: 24px;
   border-top: 1px solid var(--ks-border);
 }
 
-.kitchen-sink-group-title {
-  margin: 0 0 14px;
-  color: var(--ks-muted);
-  font-size: 12px;
-  font-weight: 600;
+.kitchen-sink-toggle,
+.kitchen-sink-field {
+  font-weight: 550;
 }
 
 .kitchen-sink-toggle {
@@ -87,7 +90,6 @@ body:has(.kitchen-sink) {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 36px;
   cursor: pointer;
 }
 
@@ -100,9 +102,9 @@ body:has(.kitchen-sink) {
 }
 
 .kitchen-sink-field {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 8px;
-  font-weight: 550;
 }
 
 .kitchen-sink-select {
@@ -125,7 +127,7 @@ body:has(.kitchen-sink) {
 }
 
 .kitchen-sink-help {
-  margin: 10px 0 20px;
+  margin: 0;
   color: var(--ks-muted);
   font-size: 12px;
   line-height: 1.65;
@@ -180,7 +182,15 @@ body:has(.kitchen-sink) {
   padding: 24px;
 }
 
-.kitchen-sink-editor {
+.kitchen-sink-views {
+  display: flex;
+  gap: 16px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.kitchen-sink-editor,
+.kitchen-sink-comments {
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
@@ -191,6 +201,24 @@ body:has(.kitchen-sink) {
   border-radius: 12px;
   background: var(--ks-surface);
   box-shadow: 0 2px 8px #00000004;
+}
+
+.kitchen-sink-comments {
+  flex: 0 0 400px;
+}
+
+.kitchen-sink-comments-slot,
+.kitchen-sink-comments-slot > .bn-root {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.kitchen-sink-comments-slot .bn-threads-sidebar {
+  gap: 12px;
+  padding: 12px;
+  overscroll-behavior: contain;
 }
 
 .kitchen-sink-panel-header {
@@ -232,7 +260,6 @@ body:has(.kitchen-sink) {
 
 .kitchen-sink-download {
   width: 100%;
-  margin-top: 12px;
   justify-content: center;
 }
 
@@ -305,6 +332,15 @@ body:has(.kitchen-sink) {
   outline-offset: -3px;
 }
 
+@media (max-width: 1100px) {
+  .kitchen-sink-views {
+    flex-direction: column;
+  }
+  .kitchen-sink-comments {
+    flex: 0 0 40%;
+  }
+}
+
 @media (max-width: 900px) {
   .kitchen-sink {
     grid-template-columns: 220px minmax(0, 1fr);
@@ -326,9 +362,6 @@ body:has(.kitchen-sink) {
     max-height: 28dvh;
     border-right: 0;
     border-bottom: 1px solid var(--ks-border);
-  }
-  .kitchen-sink-brand {
-    margin-bottom: 20px;
   }
   .kitchen-sink-main {
     padding: 12px;
