@@ -34,7 +34,9 @@ export async function readTrueTypeFace(
     bytes = await readFontBytes(source);
   } catch (error) {
     if (
-      !(error instanceof DOMException) ||
+      typeof error !== "object" ||
+      error === null ||
+      !("name" in error) ||
       (error.name !== "NotReadableError" &&
         error.name !== "NotFoundError" &&
         error.name !== "SecurityError")

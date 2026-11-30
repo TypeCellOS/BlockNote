@@ -173,3 +173,12 @@ it.for(["NotFoundError", "SecurityError"])(
     expect(await decodeWebFont(file)).toEqual({ error: "unreadable" });
   },
 );
+
+it("handles file-read errors from another realm", async () => {
+  const file = new Blob();
+  const error: unknown = runInNewContext(
+    'new class DOMException extends Error { name = "NotReadableError"; }',
+  );
+  vi.spyOn(file, "arrayBuffer").mockRejectedValue(error);
+  expect(await decodeWebFont(file)).toEqual({ error: "unreadable" });
+});
