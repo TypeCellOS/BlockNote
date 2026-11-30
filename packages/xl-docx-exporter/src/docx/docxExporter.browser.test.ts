@@ -1,9 +1,8 @@
-import { BlockNoteSchema } from "@blocknote/core";
-import { BlobReader, ZipReader } from "@zip.js/zip.js";
+import { BlockNoteSchema, type Block } from "@blocknote/core";
 import { describe, expect } from "vite-plus/test";
 import { docxDefaultSchemaMappings } from "./defaultSchema/index.js";
 import { DOCXExporter } from "./docxExporter.js";
-import { readDocumentImages } from "./imageRelationships.testUtil.js";
+import { readExportedImages } from "./imageRelationships.testUtil.js";
 
 const schema = BlockNoteSchema.create();
 const options = { sectionOptions: {}, documentOptions: { fonts: [] } };
@@ -24,13 +23,11 @@ const svg = new Blob(
   { type: "image/svg+xml" },
 );
 
-async function readImages(docx: Blob) {
-  const zip = new ZipReader(new BlobReader(docx));
-  try {
-    return await readDocumentImages(await zip.getEntries());
-  } finally {
-    await zip.close();
-  }
+async function exportImages(source: Blob, blocks: Block[]) {
+  const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
+    resolveFileUrl: async () => source,
+  });
+  return readExportedImages(await exporter.toBlob(blocks, options));
 }
 
 describe("DOCX image formats in the browser", () => {
@@ -40,16 +37,12 @@ describe("DOCX image formats in the browser", () => {
   ])(
     "embeds $format as a PNG with the source dimensions and transparency",
     async ({ format, source }, { partialBlocksToBlocksForTesting }) => {
-      const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
-        resolveFileUrl: async () => source,
-      });
-      const docx = await exporter.toBlob(
+      const { images, relationships } = await exportImages(
+        source,
         partialBlocksToBlocksForTesting(schema, [
           { type: "image", props: { url: "example", previewWidth: 96 } },
         ]),
-        options,
       );
-      const { images, relationships } = await readImages(docx);
       expect(relationships).toMatch(/Target="media\/[^"]+\.png"/);
       expect(images).toHaveLength(format === "WebP" ? 1 : 2);
       if (format === "SVG fallback") {
@@ -85,20 +78,16 @@ describe("DOCX image formats in the browser", () => {
       atob("iVBORw0KGgoAAAANSUhEUgAAABgAAAAMCAYAAAB4MH11"),
       (char) => char.charCodeAt(0),
     );
-    const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
-      resolveFileUrl: async () => new Blob([header], { type: "image/png" }),
-    });
-    const docx = await exporter.toBlob(
-      partialBlocksToBlocksForTesting(schema, [
-        { type: "image", props: { url, caption: "Caption" } },
-      ]),
-      options,
-    );
     const {
       images,
       relationships,
       document: documentXml,
-    } = await readImages(docx);
+    } = await exportImages(
+      new Blob([header], { type: "image/png" }),
+      partialBlocksToBlocksForTesting(schema, [
+        { type: "image", props: { url, caption: "Caption" } },
+      ]),
+    );
     expect(images).toEqual([]);
     expect(relationships).toContain(`Target="${url}" TargetMode="External"`);
     expect(documentXml).toContain(">Caption</w:t>");
@@ -113,16 +102,12 @@ describe("DOCX image formats in the browser", () => {
       ],
       { type: "image/svg+xml" },
     );
-    const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
-      resolveFileUrl: async () => largeSvg,
-    });
-    const docx = await exporter.toBlob(
+    const { images, document: documentXml } = await exportImages(
+      largeSvg,
       partialBlocksToBlocksForTesting(schema, [
         { type: "image", props: { url: "large.svg", previewWidth: 1024 } },
       ]),
-      options,
     );
-    const { images, document: documentXml } = await readImages(docx);
     expect(images[1]).toEqual(new Uint8Array(await largeSvg.arrayBuffer()));
     expect(documentXml).toContain('<wp:extent cx="9753600" cy="19050"');
     const png = new Blob([Uint8Array.from(images[0])], { type: "image/png" });

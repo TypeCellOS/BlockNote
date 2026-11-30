@@ -1,4 +1,20 @@
-import { Entry, FileEntry, TextWriter, Uint8ArrayWriter } from "@zip.js/zip.js";
+import {
+  BlobReader,
+  Entry,
+  FileEntry,
+  TextWriter,
+  Uint8ArrayWriter,
+  ZipReader,
+} from "@zip.js/zip.js";
+
+export async function readExportedImages(docx: Blob) {
+  const zip = new ZipReader(new BlobReader(docx));
+  try {
+    return await readDocumentImages(await zip.getEntries());
+  } finally {
+    await zip.close();
+  }
+}
 
 // Only for snapshots: docx 9.15.1 uses Word-style image1.gif names instead
 // of content hashes (dolanmiu/docx#3872). Resolve the REAL relationships first,
