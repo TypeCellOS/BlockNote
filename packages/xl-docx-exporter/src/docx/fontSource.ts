@@ -9,9 +9,11 @@ export class FontEmbeddingError extends Error {
     public readonly family: string,
     public readonly face: "regular" | "bold" | "italic" | "boldItalic",
     reason: string,
+    options?: ErrorOptions,
   ) {
     super(
       `DOCX: ${family} ${face}: ${reason} Supply a static TrueType font file.`,
+      options,
     );
     this.name = "FontEmbeddingError";
   }
@@ -33,11 +35,20 @@ export async function readTrueTypeFace(
   } catch (error) {
     if (
       !(error instanceof DOMException) ||
-      (error.name !== "NotReadableError" && error.name !== "NotFoundError")
+      (error.name !== "NotReadableError" &&
+        error.name !== "NotFoundError" &&
+        error.name !== "SecurityError")
     ) {
       throw error;
     }
-    throw new FontEmbeddingError(family, face, "Could not read the font file.");
+    throw new FontEmbeddingError(
+      family,
+      face,
+      "Could not read the font file.",
+      {
+        cause: error,
+      },
+    );
   }
   const signature = String.fromCharCode(...bytes.subarray(0, 4));
   switch (signature) {

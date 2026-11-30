@@ -140,6 +140,8 @@ Set `fontFamily` or `monoFontFamily` to change the styles. To use a custom
 family on devices where it isn't installed, embed it with `fonts`:
 
 ```typescript
+import { DOCXExporter, docxDefaultSchemaMappings } from "@blocknote/xl-docx-exporter";
+
 const response = await fetch("/fonts/Lato-Regular.ttf");
 if (!response.ok) throw new Error("Could not load Lato");
 
