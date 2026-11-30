@@ -21,6 +21,22 @@ function isPositiveDimension(value: number | undefined): value is number {
 function readImageMetadata(bytes: Uint8Array) {
   try {
     const meta = imageMeta(bytes);
+    if (meta.type === "bmp" && bytes.length >= 26) {
+      const header = new DataView(
+        bytes.buffer,
+        bytes.byteOffset,
+        bytes.byteLength,
+      );
+      // BITMAPCOREHEADER stores dimensions as 16-bit values; image-meta
+      // assumes the 32-bit fields of later BMP headers.
+      if (header.getUint32(14, true) === 12) {
+        return {
+          type: meta.type,
+          width: header.getUint16(18, true),
+          height: header.getUint16(20, true),
+        };
+      }
+    }
     if (
       meta.type !== "svg" ||
       (isPositiveDimension(meta.width) && isPositiveDimension(meta.height))
@@ -128,7 +144,7 @@ export async function prepareImageMedia(
     isPositiveDimension(meta.width) &&
     isPositiveDimension(meta.height)
   ) {
-    const { type, width, height, orientation } = meta;
+    const { type, width, height } = meta;
     if (type === "svg") {
       const fallback = inBrowser
         ? await rasterizeSvg(data, width, height)
@@ -144,14 +160,8 @@ export async function prepareImageMedia(
       };
     }
     if (type === "jpg" || type === "png" || type === "gif" || type === "bmp") {
-      // EXIF orientations 5–8 swap the display axes.
-      const swapAxes =
-        type === "jpg" && orientation && orientation >= 5 && orientation <= 8;
-      nativeRaster = {
-        media: { type, data },
-        width: swapAxes ? height : width,
-        height: swapAxes ? width : height,
-      };
+      // Size the JPEG frame to its stored pixels: not all DOCX viewers apply EXIF.
+      nativeRaster = { media: { type, data }, width, height };
     }
   }
 
