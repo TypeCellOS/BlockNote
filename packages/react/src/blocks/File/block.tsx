@@ -8,8 +8,9 @@ export const ReactFileBlock = createReactBlockSpec(createFileBlockConfig, {
   render: (props) => <FileBlockWrapper {...props} />,
   parse: fileParse(),
   toExternalHTML: (props) => {
-    if (!props.block.props.url) {
-      return <p>Add file</p>;
+    // The upload placeholder (no URL) is not in the export.
+    if (!props.block.props.url?.trim()) {
+      return null;
     }
 
     return (

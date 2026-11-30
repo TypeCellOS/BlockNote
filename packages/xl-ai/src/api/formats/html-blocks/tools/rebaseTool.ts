@@ -33,7 +33,11 @@ export function createHTMLRebaseTool(
       initialMockID;
   }
 
-  if (blocks.length !== 1) {
+  if (blocks.length === 0) {
+    // A block with no HTML projection still needs to be targetable by ID.
+    return rebaseTool(editor, tr);
+  }
+  if (blocks.length > 1) {
     throw new Error("html diff invalid block count");
   }
 

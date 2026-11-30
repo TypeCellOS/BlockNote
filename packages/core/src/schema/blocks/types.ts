@@ -405,6 +405,7 @@ export type LooseBlockSpec<
           contentDOM?: HTMLElement;
           childrenDOM?: HTMLElement;
         }
+      | null
       | undefined;
 
     node: Node;
@@ -478,6 +479,7 @@ export type BlockSpecs = {
             contentDOM?: HTMLElement;
             childrenDOM?: HTMLElement;
           }
+        | null
         | undefined;
     };
     extensions?: BlockSpec<k>["extensions"];
@@ -869,9 +871,15 @@ export type BlockImplementation<
     | undefined;
 
   /**
-   * Exports block to external HTML. If not defined, the output will be the same
-   * as `render(...).dom`, inside the block's frame (`renderFrame`) if it has
-   * one. When defined, it replaces both.
+   * Controls how this block is exported to external HTML.
+   *
+   * - Return `undefined` (or omit this hook) to use the default export:
+   *   `render` inside the block's frame if it has one, or just the frame for
+   *   a layout-only block.
+   * - Return `null` to omit the block itself. Any child blocks are still
+   *   exported in its place. For example, a media block without a URL can omit
+   *   its upload placeholder.
+   * - Return a DOM result to replace the default export, including the frame.
    */
   toExternalHTML?: (
     this: Partial<{
@@ -891,6 +899,7 @@ export type BlockImplementation<
         contentDOM?: HTMLElement;
         childrenDOM?: HTMLElement;
       }
+    | null
     | undefined;
 
   /**

@@ -194,7 +194,8 @@ type BlockOutput = {
  * block's own `toExternalHTML` replaces the default export, frame included.
  * By default, a layout block is its frame, with the children in the slot, and
  * any other block is `render`'s output, which the caller puts into the
- * block's frame (if it draws one).
+ * block's frame (if it draws one). The output is `null` if the block's
+ * `toExternalHTML` leaves the block out of the export.
  */
 function renderBlockOutput(
   blockImplementation: BlockImplementation,
@@ -202,11 +203,14 @@ function renderBlockOutput(
   editor: BlockNoteEditor<any, any, any>,
   isLayoutBlock: boolean,
   nestingLevel: number,
-): { output: BlockOutput; frame?: { dom: HTMLElement; slot: HTMLElement } } {
+): {
+  output: BlockOutput | null;
+  frame?: { dom: HTMLElement; slot: HTMLElement };
+} {
   const external = blockImplementation.toExternalHTML?.call({}, block, editor, {
     nestingLevel,
   });
-  if (external) {
+  if (external !== undefined) {
     return { output: external };
   }
 
@@ -245,8 +249,9 @@ function serializeBlock<
   orderedListItemBlockTypes: Set<string>,
   unorderedListItemBlockTypes: Set<string>,
   nestingLevel: number,
+  canContinueList: boolean,
   options?: { document?: Document },
-) {
+): boolean {
   const doc = options?.document ?? document;
   const BC_NODE = editor.pmSchema.nodes["blockContainer"];
 
@@ -285,6 +290,26 @@ function serializeBlock<
     isLayoutBlock,
     nestingLevel,
   );
+
+  if (ret === null) {
+    // The block leaves itself out of the export. It adds no element and it is
+    // not an item of a list, so its children go to this place in the output,
+    // and not into a list item before it.
+    const childFragment = doc.createDocumentFragment();
+    serializeBlocksToFragment(
+      childFragment,
+      editor,
+      blockWithDefaults.children,
+      serializer,
+      orderedListItemBlockTypes,
+      unorderedListItemBlockTypes,
+      nestingLevel + 1,
+      options,
+    );
+    fragment.append(childFragment);
+    // The block still separates the list runs on either side of it.
+    return false;
+  }
 
   const elementFragment = doc.createDocumentFragment();
 
@@ -396,7 +421,7 @@ function serializeBlock<
   }
 
   if (listType) {
-    if (fragment.lastChild?.nodeName !== listType) {
+    if (!canContinueList || fragment.lastChild?.nodeName !== listType) {
       const list = doc.createElement(listType);
 
       if (
@@ -427,17 +452,12 @@ function serializeBlock<
       nestingLevel + 1,
       options,
     );
-    if (childrenDOM) {
-      // block specifies where children should go (e.g. toggle blocks
-      // place children inside <details>, or a frame's slot). All children
-      // go there, also nested lists, so that the children keep their order.
-      childrenDOM.append(childFragment);
-      return;
-    }
-
     if (
-      fragment.lastChild?.nodeName === "UL" ||
-      fragment.lastChild?.nodeName === "OL"
+      // A block that specifies where its children go (see below) gets all of
+      // them there, nested lists too, so that the children keep their order.
+      !childrenDOM &&
+      (fragment.lastChild?.nodeName === "UL" ||
+        fragment.lastChild?.nodeName === "OL")
     ) {
       // add nested lists to the last list item
       while (
@@ -448,7 +468,11 @@ function serializeBlock<
       }
     }
 
-    if (
+    if (childrenDOM) {
+      // block specifies where children should go (e.g. toggle blocks
+      // place children inside <details>, or a frame's slot)
+      childrenDOM.append(childFragment);
+    } else if (
       editor.pmSchema.nodes[block.type as any].isInGroup("blockContent") ||
       !ret.contentDOM
     ) {
@@ -460,6 +484,7 @@ function serializeBlock<
       ret.contentDOM.append(childFragment);
     }
   }
+  return true;
 }
 
 const serializeBlocksToFragment = <
@@ -476,8 +501,9 @@ const serializeBlocksToFragment = <
   nestingLevel = 0,
   options?: { document?: Document },
 ) => {
+  let canContinueList = false;
   for (const block of blocks) {
-    serializeBlock(
+    canContinueList = serializeBlock(
       fragment,
       editor,
       block,
@@ -485,6 +511,7 @@ const serializeBlocksToFragment = <
       orderedListItemBlockTypes,
       unorderedListItemBlockTypes,
       nestingLevel,
+      canContinueList,
       options,
     );
   }

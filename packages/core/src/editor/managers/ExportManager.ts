@@ -2,8 +2,10 @@ import { createExternalHTMLExporter } from "../../api/exporters/html/externalHTM
 import { createInternalHTMLSerializer } from "../../api/exporters/html/internalHTMLSerializer.js";
 import { blocksToMarkdown } from "../../api/exporters/markdown/markdownExporter.js";
 import { HTMLToBlocks } from "../../api/parsers/html/parseHTML.js";
-import { markdownToBlocks } from "../../api/parsers/markdown/parseMarkdown.js";
-import { markdownToHtml } from "../../api/parsers/markdown/markdownToHtml.js";
+import {
+  markdownToBlocks,
+  markdownToHTML,
+} from "../../api/parsers/markdown/parseMarkdown.js";
 import {
   Block,
   DefaultBlockSchema,
@@ -129,9 +131,7 @@ export class ExportManager<
    * @param markdown The markdown to paste.
    */
   public pasteMarkdown(markdown: string) {
-    // The HTML goes to BlockNote's HTML parser (in `pasteHTML`), so make it
-    // for that parser, the same as `tryParseMarkdownToBlocks`.
-    const html = markdownToHtml(markdown, { target: "blocks" });
+    const html = markdownToHTML(markdown);
     return this.pasteHTML(html);
   }
 }
