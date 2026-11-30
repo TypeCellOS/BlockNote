@@ -76,19 +76,21 @@ export const tools = {
 
       const block = editor.tryParseHTMLToBlocks(html)[0];
 
-      // console.log("update", operation.block);
-      // console.log("html", html);
       // hacky
       if ((window as any).__TEST_OPTIONS) {
         (window as Window & { __TEST_OPTIONS?: any }).__TEST_OPTIONS.mockID =
           undefined;
       }
 
-      delete (block as any).id;
+      if (!block) {
+        return undefined;
+      }
+
+      const { id: _id, ...blockWithoutId } = block;
 
       return {
         ...chunk.operation,
-        block,
+        block: blockWithoutId,
       } satisfies UpdateBlockToolCall<PartialBlock<any, any, any>>;
     },
   }),

@@ -2,6 +2,14 @@ import { describe, expect } from "vite-plus/test";
 import { markdownToHtml } from "./markdownToHtml.js";
 
 describe("markdownToHtml", () => {
+  it.each([
+    '<video src="clip.mp4"></video>',
+    '<video controls>\n  <source src="clip.mp4">\n</video>',
+    '<video controls>\n\n  <source src="clip.mp4">\n</VIDEO>',
+  ])("parses a heading immediately after a video: %j", (video) => {
+    expect(markdownToHtml(`${video}\n## Notes`)).toBe(`${video}<h2>Notes</h2>`);
+  });
+
   it("keeps an unmatched backtick run literal", () => {
     expect(markdownToHtml("``a`")).toBe("<p>``a`</p>");
   });
