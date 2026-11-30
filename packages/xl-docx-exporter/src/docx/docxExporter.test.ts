@@ -281,6 +281,118 @@ describe("exporter", () => {
     ).toHaveLength(2);
   });
 
+  it("embeds PNG and SVG with their actual media types and preserves the preview aspect ratio", async ({
+    partialBlocksToBlocksForTesting,
+  }) => {
+    const png = Uint8Array.from(
+      Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAABgAAAAMCAYAAAB4MH11AAAAJUlEQVR4nGN8KKn8n4EEIP/8LiMp6plIUUwOGLVg1IJRC4aDBQAHagQYwFnk8gAAAABJRU5ErkJggg==",
+        "base64",
+      ),
+    );
+    const svg = new TextEncoder().encode(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0, 0,  24, 12"><rect width="12" height="12"/></svg>',
+    );
+    const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
+      // Neither the file name nor the Blob's MIME type is reliable.
+      resolveFileUrl: async (url) =>
+        new Blob([url === "first" ? png : svg], { type: "image/gif" }),
+    });
+
+    const doc = await exporter.toDocxJsDocument(
+      partialBlocksToBlocksForTesting(schema, [
+        { type: "image", props: { url: "first", previewWidth: 96 } },
+        { type: "image", props: { url: "second", previewWidth: 96 } },
+      ]),
+      xmlOnlyOptions,
+    );
+    const entries = await new ZipReader(
+      new BlobReader(await Packer.toBlob(doc)),
+    ).getEntries();
+    const { images, relationships } = await readDocumentImages(entries);
+    const contentTypes = await getZIPEntryContent(
+      entries,
+      "[Content_Types].xml",
+    );
+    const document = await getZIPEntryContent(entries, "word/document.xml");
+
+    expect(images).toEqual([png, expect.any(Uint8Array), svg]);
+    expect(relationships.match(/Target="media\/[^"]+\.png"/g)).toHaveLength(2);
+    expect(relationships).toMatch(/Target="media\/[^"]+\.svg"/);
+    expect(contentTypes).toContain('ContentType="image/png" Extension="png"');
+    expect(contentTypes).toContain(
+      'ContentType="image/svg+xml" Extension="svg"',
+    );
+    expect(document.match(/<wp:extent cx="914400" cy="457200"/g)).toHaveLength(
+      2,
+    );
+  });
+
+  it("links to WebP when exporting headlessly without a converted image", async ({
+    partialBlocksToBlocksForTesting,
+  }) => {
+    const url = "https://example.test/image.webp";
+    const webp = Uint8Array.from(
+      Buffer.from(
+        "UklGRigAAABXRUJQVlA4TBsAAAAvF8ACEA8wGRM+I/Mf8BASEB74v1a3IKL/kQwA",
+        "base64",
+      ),
+    );
+    const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
+      resolveFileUrl: async () => new Blob([webp], { type: "image/webp" }),
+    });
+
+    const doc = await exporter.toDocxJsDocument(
+      partialBlocksToBlocksForTesting(schema, [
+        { type: "image", props: { url, name: "Example", caption: "Caption" } },
+      ]),
+      xmlOnlyOptions,
+    );
+    const entries = await new ZipReader(
+      new BlobReader(await Packer.toBlob(doc)),
+    ).getEntries();
+    const { images, relationships } = await readDocumentImages(entries);
+    const document = await getZIPEntryContent(entries, "word/document.xml");
+
+    expect(images).toEqual([]);
+    expect(relationships).toContain(`Target="${url}" TargetMode="External"`);
+    expect(document).toContain("<w:hyperlink");
+    expect(document).toContain(">Example</w:t>");
+    expect(document).toContain(">Caption</w:t>");
+  });
+
+  it("sizes an EXIF-rotated JPEG using its display orientation", async ({
+    partialBlocksToBlocksForTesting,
+  }) => {
+    // 24×12 JPEG with EXIF orientation 6 (90° clockwise).
+    const jpeg = Uint8Array.from(
+      Buffer.from(
+        "/9j/4AAQSkZJRgABAQAAAQABAAD/4QAiRXhpZgAATU0AKgAAAAgAAQESAAMAAAABAAYAAAAAAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAAMABgBAREA/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAA/AIYAP//Z",
+        "base64",
+      ),
+    );
+    const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
+      resolveFileUrl: async () => new Blob([jpeg], { type: "image/jpeg" }),
+    });
+    const docx = await exporter.toBlob(
+      partialBlocksToBlocksForTesting(schema, [
+        { type: "image", props: { url: "rotated.jpg", previewWidth: 96 } },
+      ]),
+      xmlOnlyOptions,
+    );
+    const zip = new ZipReader(new BlobReader(docx));
+    try {
+      const { images, relationships, document } = await readDocumentImages(
+        await zip.getEntries(),
+      );
+      expect(images).toEqual([jpeg]);
+      expect(relationships).toMatch(/Target="media\/[^"]+\.jpg"/);
+      expect(document).toContain('<wp:extent cx="914400" cy="1828800"');
+    } finally {
+      await zip.close();
+    }
+  });
+
   it(
     "should export a document with custom document options",
     { timeout: 10000 },
