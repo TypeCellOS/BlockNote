@@ -3,7 +3,12 @@ import {
   CommentsExtension,
   DefaultThreadStoreAuth,
 } from "@blocknote/core/comments";
-import { withCollaboration, YjsThreadStore } from "@blocknote/core/y";
+import {
+  withCollaboration,
+  YjsThreadStore,
+  YHubVersioningExtension,
+} from "@blocknote/core/y";
+import { VersioningSidebar } from "@blocknote/react/versioning";
 import {
   filterSuggestionItems,
   LoadingExtension,
@@ -87,6 +92,12 @@ export default function App() {
   const [commentsLayout, setCommentsLayout] = useState<"floating" | "sidebar">(
     "floating",
   );
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const sidebar = historyOpen
+    ? "history"
+    : commentsLayout === "sidebar"
+      ? "comments"
+      : undefined;
   const [sidebarElement, setSidebarElement] = useState<HTMLDivElement | null>(
     null,
   );
@@ -149,6 +160,7 @@ export default function App() {
       },
       extensions: [
         syntaxHighlighter,
+        YHubVersioningExtension(session.versioning),
         CommentsExtension({ threadStore, resolveUsers: userStore }),
       ],
       collaboration: {
@@ -203,6 +215,7 @@ export default function App() {
               className="kitchen-sink-checkbox"
               type="checkbox"
               checked={editable}
+              disabled={historyOpen}
               onChange={(event) => setEditable(event.target.checked)}
             />
           </label>
@@ -249,6 +262,7 @@ export default function App() {
             <select
               className="kitchen-sink-select"
               value={commentsLayout}
+              disabled={historyOpen}
               onChange={(event) =>
                 setCommentsLayout(
                   event.target.value === "sidebar" ? "sidebar" : "floating",
@@ -259,6 +273,15 @@ export default function App() {
               <option value="sidebar">Sidebar</option>
             </select>
           </label>
+          <button
+            className="kitchen-sink-button"
+            type="button"
+            disabled={loading || historyOpen}
+            aria-expanded={historyOpen}
+            onClick={() => setHistoryOpen(true)}
+          >
+            Version history
+          </button>
         </div>
         <div className="kitchen-sink-settings-group">
           <label className="kitchen-sink-field">
@@ -266,7 +289,7 @@ export default function App() {
             <select
               className="kitchen-sink-select"
               value={preset}
-              disabled={loading}
+              disabled={loading || historyOpen}
               aria-describedby="kitchen-sink-document-help"
               onChange={(event) => {
                 const selected = presets.find(
@@ -319,7 +342,7 @@ export default function App() {
             <header className="kitchen-sink-panel-header">
               <h2 className="kitchen-sink-panel-title">Document editor</h2>
               <span className="kitchen-sink-badge">
-                {editable ? "Editable" : "Read only"}
+                {editable && !historyOpen ? "Editable" : "Read only"}
               </span>
             </header>
             {loading && (
@@ -334,9 +357,9 @@ export default function App() {
                 theme={theme}
                 slashMenu={false}
                 formattingToolbar={false}
-                comments={commentsLayout === "floating"}
+                comments={!historyOpen && commentsLayout === "floating"}
               >
-                {commentsLayout === "sidebar" && (
+                {sidebar === "comments" && (
                   <>
                     {/* Keep thread creation available while existing threads appear in the sidebar. */}
                     <FloatingComposerController />
@@ -346,6 +369,11 @@ export default function App() {
                       </RenderInPortalElement>
                     )}
                   </>
+                )}
+                {sidebar === "history" && sidebarElement && (
+                  <RenderInPortalElement target={sidebarElement}>
+                    <VersioningSidebar onClose={() => setHistoryOpen(false)} />
+                  </RenderInPortalElement>
                 )}
                 <FormattingToolbarController
                   formattingToolbar={() => (
@@ -376,13 +404,20 @@ export default function App() {
               </BlockNoteView>
             </div>
           </section>
-          {commentsLayout === "sidebar" && (
-            <aside className="kitchen-sink-comments" aria-label="Comments">
-              <header className="kitchen-sink-panel-header">
-                <h2 className="kitchen-sink-panel-title">Comments</h2>
-              </header>
+          {sidebar && (
+            <aside
+              className="kitchen-sink-sidebar"
+              aria-label={
+                sidebar === "history" ? "Version history" : "Comments"
+              }
+            >
+              {sidebar === "comments" && (
+                <header className="kitchen-sink-panel-header">
+                  <h2 className="kitchen-sink-panel-title">Comments</h2>
+                </header>
+              )}
               <div
-                className="kitchen-sink-comments-slot"
+                className="kitchen-sink-sidebar-slot"
                 ref={setSidebarElement}
               />
             </aside>

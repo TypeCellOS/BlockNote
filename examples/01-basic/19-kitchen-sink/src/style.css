@@ -190,7 +190,7 @@ body:has(.kitchen-sink) {
 }
 
 .kitchen-sink-editor,
-.kitchen-sink-comments {
+.kitchen-sink-sidebar {
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
@@ -203,19 +203,19 @@ body:has(.kitchen-sink) {
   box-shadow: 0 2px 8px #00000004;
 }
 
-.kitchen-sink-comments {
+.kitchen-sink-sidebar {
   flex: 0 0 400px;
 }
 
-.kitchen-sink-comments-slot,
-.kitchen-sink-comments-slot > .bn-root {
+.kitchen-sink-sidebar-slot,
+.kitchen-sink-sidebar-slot > .bn-root {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-height: 0;
 }
 
-.kitchen-sink-comments-slot .bn-threads-sidebar {
+.kitchen-sink-sidebar-slot .bn-threads-sidebar {
   gap: 12px;
   padding: 12px;
   overscroll-behavior: contain;
@@ -336,7 +336,7 @@ body:has(.kitchen-sink) {
   .kitchen-sink-views {
     flex-direction: column;
   }
-  .kitchen-sink-comments {
+  .kitchen-sink-sidebar {
     flex: 0 0 40%;
   }
 }

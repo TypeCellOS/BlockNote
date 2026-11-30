@@ -18,10 +18,14 @@ export function createSession() {
     color: colors[doc.clientID % colors.length],
   };
 
+  const host = "yhub.teleportal.tools";
+  const org = "blocknote";
+  const docId = `kitchen-sink-${room}`;
+
   // Connect when the example mounts; the Yjs binding handles initial loading.
   const provider = new WebsocketProvider(
-    "wss://yhub.teleportal.tools/api/ws/v1",
-    `blocknote/kitchen-sink-${room}`,
+    `wss://${host}/api/ws/v1`,
+    `${org}/${docId}`,
     doc,
     { connect: false, params: { userid: user.id } },
   );
@@ -31,5 +35,11 @@ export function createSession() {
     provider,
     user,
     href: url.href,
+    versioning: {
+      baseUrl: `https://${host}/api`,
+      org,
+      docId,
+      queryParams: { userid: user.id },
+    },
   };
 }
