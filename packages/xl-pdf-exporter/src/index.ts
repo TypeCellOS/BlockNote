@@ -3,6 +3,7 @@
 // single Typst mapping serves both the standalone `.typ` export
 // (@blocknote/xl-typst-exporter) and the PDF export.
 export * from "@blocknote/xl-typst-exporter";
+export type { FontSource } from "./pdfua/fontSource.js";
 export {
   PDFExporter,
   type PdfExporterOptions,

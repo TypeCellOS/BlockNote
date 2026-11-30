@@ -6,7 +6,9 @@ import {
   PartialBlock,
 } from "@blocknote/core";
 import { de } from "@blocknote/core/locales";
+import { readFileSync } from "node:fs";
 import { testDocument } from "../../../../tests/src/fixtures/exporters/testDocument.js";
+import { unreadableFontBlob } from "../../../../tests/src/fixtures/exporters/unreadableFont.js";
 import {
   BlobReader,
   Entry,
@@ -61,6 +63,60 @@ function getZIPEntryContent(entries: Entry[], fileName: string) {
 }
 
 describe("exporter", () => {
+  it("rejects a TrueType table that points past the font file", async () => {
+    const regular = readFileSync(
+      new URL(
+        "../../../../shared/assets/fonts/GeistMono-Regular.ttf",
+        import.meta.url,
+      ),
+    );
+    regular.writeUInt32BE(regular.length + 4, 20);
+    const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
+      fonts: [{ name: "Geist Mono", regular }],
+    });
+    await expect(exporter.toBlob([])).rejects.toThrow(
+      "Invalid TrueType table directory.",
+    );
+  });
+
+  it("identifies an unreadable face in the export error", async () => {
+    const regular = await unreadableFontBlob();
+    const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
+      fonts: [{ name: "Marianne", regular }],
+    });
+    await expect(exporter.toBlob([])).rejects.toMatchObject({
+      name: "FontEmbeddingError",
+      family: "Marianne",
+      face: "regular",
+      message: expect.stringContaining("Could not read the font file."),
+    });
+  });
+
+  it("rejects duplicate custom font families before reading their faces", async () => {
+    const font = { name: "Marianne", regular: new Blob([]) };
+    const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
+      fonts: [font, font],
+    });
+    await expect(exporter.toBlob([])).rejects.toThrow(
+      'duplicate font family "Marianne"',
+    );
+  });
+
+  it("fails export when a supplied face is a webfont", async () => {
+    const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
+      fonts: [
+        { name: "Marianne", regular: new Blob(["wOF2"], { type: "font/ttf" }) },
+      ],
+    });
+    await expect(exporter.toBlob([])).rejects.toMatchObject({
+      name: "FontEmbeddingError",
+      message: expect.stringContaining("Marianne regular: WOFF2"),
+    });
+    await expect(exporter.toBlob([], xmlOnlyOptions)).resolves.toBeInstanceOf(
+      Blob,
+    );
+  });
+
   it(
     "should export a document",
     { timeout: 10000 },
@@ -80,12 +136,71 @@ describe("exporter", () => {
       const zip = new ZipReader(new BlobReader(blob));
       const entries = await zip.getEntries();
 
+      const fontTable = await getZIPEntryContent(entries, "word/fontTable.xml");
+      const inter = fontTable.match(
+        /<w:font w:name="Inter 18pt">.*?<\/w:font>/,
+      )?.[0];
+      for (const variant of ["Regular", "Bold", "Italic", "BoldItalic"]) {
+        expect(inter).toContain(`<w:embed${variant} `);
+      }
+      const geist = fontTable.match(
+        /<w:font w:name="Geist Mono">.*?<\/w:font>/,
+      )?.[0];
+      expect(geist).toContain("<w:embedRegular ");
+      expect(
+        entries.filter((entry) => entry.filename.endsWith(".odttf")),
+      ).toHaveLength(5);
+
       await expect(
         prettify(await getZIPEntryContent(entries, "word/document.xml")),
       ).toMatchFileSnapshot("__snapshots__/basic/document.xml");
       await expect(
         prettify(await getZIPEntryContent(entries, "word/styles.xml")),
       ).toMatchFileSnapshot(await stylesSnapshotPath("basic"));
+    },
+  );
+
+  it.each(["blob", "arrayBuffer", "uint8Array"] as const)(
+    "selects installed families independently of embedded families supplied as %s",
+    async (source) => {
+      const geist = new Uint8Array(
+        readFileSync(
+          new URL(
+            "../../../../shared/assets/fonts/GeistMono-Regular.ttf",
+            import.meta.url,
+          ),
+        ),
+      );
+      const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
+        fontFamily: "Geist Mono",
+        monoFontFamily: "Code & Mono",
+        fonts: [
+          {
+            name: "Geist Mono",
+            regular: {
+              blob: new Blob([geist]),
+              arrayBuffer: geist.buffer,
+              uint8Array: geist,
+            }[source],
+          },
+        ],
+      });
+      const zip = new ZipReader(new BlobReader(await exporter.toBlob([])));
+      try {
+        const entries = await zip.getEntries();
+        const styles = await getZIPEntryContent(entries, "word/styles.xml");
+        const fonts = await getZIPEntryContent(entries, "word/fontTable.xml");
+        expect(styles).toContain('w:ascii="Geist Mono"');
+        expect(styles).toContain('w:ascii="Code &amp; Mono"');
+        expect(fonts).not.toContain("Code &amp; Mono");
+        expect(fonts).not.toContain("Inter 18pt");
+        expect(
+          entries.filter((entry) => entry.filename.endsWith(".odttf")),
+        ).toHaveLength(1);
+        expect(fonts.match(/<w:font w:name="Geist Mono">/g)).toHaveLength(1);
+      } finally {
+        await zip.close();
+      }
     },
   );
 

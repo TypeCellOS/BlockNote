@@ -150,29 +150,28 @@ diagrams as embedded vector graphics. See
 
 ### Fonts
 
-By default, exports use a bundled font set matching the editor: Inter
-(body), Geist Mono (code), New Computer Modern Math (math), and Noto Color
-Emoji. To use your own fonts instead, pass the font bytes and the matching
-family names to the constructor:
+PDF exports bundle Inter 18pt (body), Geist Mono (code), New Computer
+Modern Math, and Noto Color Emoji. Set `fonts` to replace the body, code,
+and math fonts, and `emojiFont` to replace the emoji font independently.
+Omit either option to keep its defaults, or pass `[]` to load none.
 
 ```typescript
 const exporter = new PDFExporter(editor.schema, typstDefaultSchemaMappings, {
   fontFamily: "My Font",
   monoFontFamily: "My Mono Font",
-  // Uint8Array[], or a promise of them
-  fonts: [myFontBytes, myMonoFontBytes],
-  // An emoji-capable font; replaces the default independently of `fonts`
-  emojiFont: myEmojiFontBytes,
+  fonts: [myFontBlob, myMonoFontBlob],
+  emojiFont: myEmojiFontBlob,
 });
 ```
 
-Typst selects fonts by the family name embedded in the font file itself, so
-the `fontFamily` options must match what your files declare. A mismatch
-shows up as an `unknown font family` entry in the result's
-`compileWarnings`.
+Use the family names declared in the files. Typst reports unknown names
+in `compileWarnings`. Pass TTF, OTF, or TTC files as `Blob` (including
+`File`), `ArrayBuffer`, or `Uint8Array`. Unsupported or unreadable files
+produce a `compileErrors` entry with the file's position in the body or
+emoji list (starting at 1). If you only have WOFF or WOFF2 files, see
+[Unpacking webfonts](#unpacking-webfonts).
 
-To extend the defaults rather than replace them (e.g. adding a CJK font as
-a per-glyph fallback), spread the exported default loaders:
+To add a fallback font alongside the defaults, use `loadDefaultBodyFonts()`:
 
 ```typescript
 import {
@@ -187,6 +186,60 @@ const exporter = new PDFExporter(editor.schema, typstDefaultSchemaMappings, {
   fonts: loadDefaultBodyFonts().then((fonts) => [...fonts, notoSansSCBytes]),
 });
 ```
+
+#### Unpacking webfonts
+
+Use the original desktop font if available, and check that its license
+allows unpacking and embedding. For webfonts selected at runtime,
+`decodeWebFont` detects WOFF and WOFF2 from the file bytes. It accepts a
+`Blob` (including `File`), `ArrayBuffer`, or `Uint8Array`:
+
+```typescript
+import { decodeWebFont } from "@blocknote/xl-pdf-exporter/font";
+
+const response = await fetch("/fonts/MyFont.woff2");
+if (!response.ok) throw new Error("Could not fetch the font");
+
+const result = await decodeWebFont(await response.blob());
+if (result.error !== undefined) {
+  throw new Error(`Could not unpack the font: ${result.error}`);
+}
+// Pass result.bytes to the exporter's fonts option.
+```
+
+On success, the result includes `bytes` and `extension` (`"ttf"` or
+`"otf"`). Unpacking preserves the outlines: PDF accepts either output,
+while DOCX and ODT embedding require static TrueType.
+
+WOFF uses the runtime's `DecompressionStream` API (Chrome 80+,
+Firefox 113+, Safari 16.4+, or Node.js 18+). WOFF2 loads a WebAssembly
+decoder on demand and requires Node.js 22.12+ when used on a server.
+If your browser's Content Security Policy blocks WebAssembly or runtime
+JavaScript generation, WOFF2 decoding returns `unsupported-runtime`.
+Use the build step below in that case. The helper limits both input
+and unpacked output to 30 MiB.
+
+If the font is known before deployment, use the same helper in a build
+step so your app can load the unpacked font directly. Save this script as
+`unpack-font.mjs` and run `node unpack-font.mjs Font-Regular.woff2`:
+
+```js
+import { readFile, writeFile } from "node:fs/promises";
+import { decodeWebFont } from "@blocknote/xl-pdf-exporter/font";
+
+const source = process.argv[2];
+const result = await decodeWebFont(await readFile(source));
+if (result.error !== undefined) {
+  throw new Error(`Could not unpack ${source}: ${result.error}`);
+}
+await writeFile(
+  `${source.replace(/\.woff2?$/i, "")}.${result.extension}`,
+  result.bytes,
+);
+```
+
+The script accepts either `.woff` or `.woff2`. Repeat for each face you
+need and pass the resulting files to the exporter.
 
 ### Self-hosting the compiler
 
@@ -217,12 +270,9 @@ const defaultOptions = {
   dictionary: locales.en,
   // the colors used for highlighting, background colors and font colors
   colors: COLORS_DEFAULT, // defaults from @blocknote/core
-  // font families (DEFAULT_FONT_FAMILY / DEFAULT_MONO_FONT_FAMILY) and the
-  // font bytes they resolve against - see "Fonts" above
+  // font families; omit fonts and emojiFont to use the bundled files
   fontFamily: "Inter 18pt",
   monoFontFamily: "Geist Mono",
-  fonts: loadDefaultBodyFonts(),
-  emojiFont: loadDefaultEmojiFont(),
   // base font size in points
   fontSize: 12,
   // where the compiler wasm loads from - see "Self-hosting the compiler"

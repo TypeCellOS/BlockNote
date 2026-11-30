@@ -65,6 +65,7 @@ export default defineConfig(
               "src/index.ts",
             ),
             "react-pdf": path.resolve(__dirname, "src/react-pdf/index.ts"),
+            font: path.resolve(__dirname, "src/font/index.ts"),
           },
           name: "blocknote-xl-pdf-exporter",
           formats: ["es"],

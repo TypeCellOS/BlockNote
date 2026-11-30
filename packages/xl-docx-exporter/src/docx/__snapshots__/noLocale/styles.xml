@@ -487,7 +487,7 @@
             <w:spacing w:before="45" w:after="45" w:line="360" w:lineRule="auto"/>
         </w:pPr>
         <w:rPr>
-            <w:rFonts w:ascii="Inter" w:cs="Inter" w:eastAsia="Inter" w:hAnsi="Inter"/>
+            <w:rFonts w:ascii="Inter 18pt" w:cs="Inter 18pt" w:eastAsia="Inter 18pt" w:hAnsi="Inter 18pt"/>
         </w:rPr>
     </w:style>
     <w:style w:type="paragraph" w:styleId="Heading1">
@@ -684,7 +684,7 @@
         <w:name w:val="Verbatim Char"/>
         <w:basedOn w:val="DefaultParagraphFont"/>
         <w:rPr>
-            <w:rFonts w:ascii="GeistMono" w:cs="GeistMono" w:eastAsia="GeistMono" w:hAnsi="GeistMono"/>
+            <w:rFonts w:ascii="Geist Mono" w:cs="Geist Mono" w:eastAsia="Geist Mono" w:hAnsi="Geist Mono"/>
         </w:rPr>
     </w:style>
     <w:style w:type="table" w:default="1" w:styleId="TableNormal">
@@ -1049,7 +1049,7 @@
             <w:noProof/>
             <w:wordWrap w:val="off"/>
             <w:color w:val="ffffff"/>
-            <w:rFonts w:ascii="GeistMono" w:cs="GeistMono" w:eastAsia="GeistMono" w:hAnsi="GeistMono"/>
+            <w:rFonts w:ascii="Geist Mono" w:cs="Geist Mono" w:eastAsia="Geist Mono" w:hAnsi="Geist Mono"/>
         </w:rPr>
     </w:style>
     <w:style w:type="paragraph" w:styleId="BlockQuote">
