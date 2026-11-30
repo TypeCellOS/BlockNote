@@ -148,11 +148,15 @@ export type ReactCustomBlockImplementation<
   // only element. Its slot holds the content followed by the children (a
   // layout block: only the children).
   renderFrame?: FC<ReactCustomBlockFrameProps<B>>;
-  // Like core's `toExternalHTML`, which returns `contentDOM` and
-  // `childrenDOM`: `contentRef` marks where the block's content goes, and
-  // `childrenRef` where its children go. Without `childrenRef`, the children
-  // follow the block. A component that renders nothing (`null`) leaves the
-  // block out of the external HTML, like `null` from core's `toExternalHTML`.
+  /**
+   * Renders the block for external HTML. Leave this property unset to use the
+   * default export. For a regular block, rendering `null` (or `undefined`)
+   * omits the block itself and exports its child blocks in its place.
+   *
+   * `contentRef` marks where the block's content goes, and `childrenRef` marks
+   * where its child blocks go. Without `childrenRef`, the children follow
+   * the block.
+   */
   toExternalHTML?: FC<
     ReactCustomBlockRenderProps<B> & {
       childrenRef: (node: HTMLElement | null) => void;

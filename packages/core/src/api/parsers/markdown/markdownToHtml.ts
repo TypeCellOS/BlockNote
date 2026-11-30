@@ -812,6 +812,9 @@ const HTML_BLOCK_TAGS = new Set([
   "video",
 ]);
 
+const VIDEO_OPEN_RE = /^ {0,3}<video(?=\s|\/?>|$)/i;
+const VIDEO_CLOSE_RE = /<\/video\s*>/i;
+
 function isHtmlBlockStart(line: string): boolean {
   // <!-- ..., <?..., <![CDATA[..., <!DOCTYPE, etc.
   if (/^ {0,3}<(!--|\?|![A-Za-z]|!\[CDATA\[)/.test(line)) {
@@ -1191,17 +1194,34 @@ function tokenize(markdown: string): Token[] {
 
     // Block-level raw HTML: a line starting with `<tag>` (block-level tag),
     // `<!-- ... -->`, `<?...?>`, `<!DOCTYPE ...>`, or `<![CDATA[...]]>`.
-    // Lines are emitted verbatim until the next blank line.
+    // Lines are emitted verbatim until the next blank line, or through the
+    // closing tag for a complete video element (which can contain <source>).
     if (isHtmlBlockStart(line)) {
-      const htmlLines: string[] = [];
-      while (i < lines.length && lines[i].trim() !== "") {
-        htmlLines.push(lines[i]);
-        i++;
+      let end = i;
+      if (VIDEO_OPEN_RE.test(line)) {
+        // Stop looking at a new video so an unclosed tag can't swallow it.
+        let closingLine = i;
+        while (
+          !VIDEO_CLOSE_RE.test(lines[closingLine]) &&
+          closingLine + 1 < lines.length &&
+          !VIDEO_OPEN_RE.test(lines[closingLine + 1])
+        ) {
+          closingLine++;
+        }
+        if (VIDEO_CLOSE_RE.test(lines[closingLine])) {
+          end = closingLine + 1;
+        }
+      }
+      if (end === i) {
+        while (end < lines.length && lines[end].trim() !== "") {
+          end++;
+        }
       }
       tokens.push({
         type: "rawHtml",
-        content: htmlLines.join("\n"),
+        content: lines.slice(i, end).join("\n"),
       });
+      i = end;
       prevLineWasBlank = false;
       continue;
     }

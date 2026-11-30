@@ -71,18 +71,6 @@ const createHidden = createReactBlockSpec(
   },
 );
 
-const VanillaHidden = createBlockSpec(
-  { type: "vanillaHidden", propSchema: {}, content: "none" },
-  {
-    render: () => {
-      const dom = document.createElement("div");
-      dom.textContent = "Only in the editor";
-      return { dom };
-    },
-    toExternalHTML: () => null,
-  },
-);
-
 const schema = BlockNoteSchema.create().extend({
   blockSpecs: {
     disclosure: createDisclosure(),
@@ -90,7 +78,6 @@ const schema = BlockNoteSchema.create().extend({
     plainShelf: createPlainShelf(),
     vanillaShelf: VanillaShelf(),
     hidden: createHidden(),
-    vanillaHidden: VanillaHidden(),
   },
 });
 
@@ -156,16 +143,14 @@ describe("toExternalHTML that gives nothing", () => {
     setupEditor,
   }) => {
     const { editor } = await setupEditor({ mountType: false, schema });
-    for (const type of ["hidden", "vanillaHidden"] as const) {
-      const dom = exportHTML(editor, [
-        { type: "paragraph", content: "Before" },
-        { type, children: [{ type: "paragraph", content: "Child" }] },
-        { type: "paragraph", content: "After" },
-      ]);
-      expect(dom.innerHTML).toBe(
-        '<p>Before</p><p data-nesting-level="1">Child</p><p>After</p>',
-      );
-    }
+    const dom = exportHTML(editor, [
+      { type: "paragraph", content: "Before" },
+      { type: "hidden", children: [{ type: "paragraph", content: "Child" }] },
+      { type: "paragraph", content: "After" },
+    ]);
+    expect(dom.innerHTML).toBe(
+      '<p>Before</p><p data-nesting-level="1">Child</p><p>After</p>',
+    );
   });
 
   it("leaves a React media block without a URL out of the export", async ({
@@ -188,6 +173,7 @@ describe("toExternalHTML that gives nothing", () => {
       { type: "video" },
       { type: "audio" },
       { type: "file" },
+      { type: "image", props: { url: " \t" } },
       { type: "image", props: { url: "exampleURL" } },
     ]);
     // Only the image with a URL is in the export.

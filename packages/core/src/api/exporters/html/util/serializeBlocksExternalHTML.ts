@@ -249,8 +249,9 @@ function serializeBlock<
   orderedListItemBlockTypes: Set<string>,
   unorderedListItemBlockTypes: Set<string>,
   nestingLevel: number,
+  canContinueList: boolean,
   options?: { document?: Document },
-) {
+): boolean {
   const doc = options?.document ?? document;
   const BC_NODE = editor.pmSchema.nodes["blockContainer"];
 
@@ -306,7 +307,8 @@ function serializeBlock<
       options,
     );
     fragment.append(childFragment);
-    return;
+    // The block still separates the list runs on either side of it.
+    return false;
   }
 
   const elementFragment = doc.createDocumentFragment();
@@ -414,7 +416,7 @@ function serializeBlock<
   }
 
   if (listType) {
-    if (fragment.lastChild?.nodeName !== listType) {
+    if (!canContinueList || fragment.lastChild?.nodeName !== listType) {
       const list = doc.createElement(listType);
 
       if (
@@ -477,6 +479,7 @@ function serializeBlock<
       ret.contentDOM.append(childFragment);
     }
   }
+  return true;
 }
 
 const serializeBlocksToFragment = <
@@ -493,8 +496,9 @@ const serializeBlocksToFragment = <
   nestingLevel = 0,
   options?: { document?: Document },
 ) => {
+  let canContinueList = false;
   for (const block of blocks) {
-    serializeBlock(
+    canContinueList = serializeBlock(
       fragment,
       editor,
       block,
@@ -502,6 +506,7 @@ const serializeBlocksToFragment = <
       orderedListItemBlockTypes,
       unorderedListItemBlockTypes,
       nestingLevel,
+      canContinueList,
       options,
     );
   }

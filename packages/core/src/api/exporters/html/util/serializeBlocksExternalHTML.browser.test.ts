@@ -22,6 +22,41 @@ function parseHTML(html: string) {
 }
 
 describe("a block that exports as nothing", () => {
+  it("keeps the ordered list restart after an omitted image in HTML and Markdown", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor({ mountType: false });
+    const blocks = [
+      { type: "numberedListItem", content: "A" },
+      { type: "image" },
+      { type: "numberedListItem", content: "B", props: { start: 10 } },
+      { type: "numberedListItem", content: "C" },
+    ] as const;
+    const dom = parseHTML(editor.blocksToHTMLLossy([...blocks]));
+
+    expect(
+      Array.from(dom.children, (list) => [
+        list.tagName,
+        list.getAttribute("start"),
+        list.textContent,
+      ]),
+    ).toEqual([
+      ["OL", null, "A"],
+      ["OL", "10", "BC"],
+    ]);
+
+    const markdown = editor.blocksToMarkdownLossy([...blocks]);
+    expect(editor.tryParseMarkdownToBlocks(markdown)).toMatchObject([
+      { type: "numberedListItem", content: [{ text: "A" }] },
+      {
+        type: "numberedListItem",
+        props: { start: 10 },
+        content: [{ text: "B" }],
+      },
+      { type: "numberedListItem", content: [{ text: "C" }] },
+    ]);
+  });
+
   // The serializer puts a child list of a list item into the item before it.
   // The item before a block that is left out is not the item of that block.
   it("keeps its child list out of the list item before it", async ({

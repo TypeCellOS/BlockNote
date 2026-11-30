@@ -41,7 +41,7 @@ export const AudioToExternalHTML = (
   >,
 ) => {
   // The upload placeholder (no URL) is not in the export.
-  if (!props.block.props.url) {
+  if (!props.block.props.url?.trim()) {
     return null;
   }
 

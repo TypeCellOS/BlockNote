@@ -276,6 +276,10 @@ function serializeUnorderedList(
 
 function serializeOrderedList(el: HTMLElement, ctx: SerializeContext): string {
   let result = "";
+  if (el.previousElementSibling?.tagName.toLowerCase() === "ol") {
+    // A blank line alone would join these lists and lose the second start.
+    result = (ctx.inListItem ? "\n" : "") + ctx.indent + "<!-- -->\n\n";
+  }
   const items = Array.from(el.children).filter(
     (child) => child.tagName.toLowerCase() === "li",
   );
