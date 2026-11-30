@@ -26,7 +26,7 @@
   "exclude": [
     "src/**/*.test.*",
     "src/api/v2/testUtil/**",
-    "src/api/v2/benchmarks/**"
+    "src/api/v2/benchmarks/largeDocuments.bench.ts"
   ],
   "references": [
     {
