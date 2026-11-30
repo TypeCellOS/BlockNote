@@ -1,6 +1,26 @@
+import { BlockNoteSchema } from "@blocknote/core";
 import { SideMenuExtension } from "@blocknote/core/extensions";
 import { assert, describe, expect } from "vite-plus/test";
+import { createReactBlockSpec } from "../../schema/ReactBlockSpec.js";
 import { SideMenuController } from "./SideMenuController.js";
+
+const ReactPanel = createReactBlockSpec(
+  { type: "reactPanel", propSchema: {}, content: "none", layoutOnly: true },
+  {
+    renderFrame: ({ slotRef }) => (
+      <section style={{ border: "1px solid gray", padding: 8 }}>
+        <div className="panel-label" contentEditable={false}>
+          React panel
+        </div>
+        <div ref={slotRef} />
+      </section>
+    ),
+  },
+);
+
+const panelSchema = BlockNoteSchema.create().extend({
+  blockSpecs: { reactPanel: ReactPanel() },
+});
 
 describe("SideMenuController", () => {
   describe("unit", () => {
@@ -114,6 +134,43 @@ describe("SideMenuController", () => {
       await page.getByText("Target", { exact: true }).hover();
       await expect.element(handle).not.toBeInTheDocument();
       expect(editor.document).toEqual(before);
+    });
+
+    // These cases need the native gesture that starts from the hovered row's handle.
+    describe("dragging React layout blocks", () => {
+      it.for([
+        { row: "the layout frame", selector: ".panel-label" },
+        { row: "a child inside the frame", selector: '[data-id="child"]' },
+      ])(
+        "starts a drag from $row",
+        async ({ selector }, { setupEditor, blockDrag }) => {
+          const { editor } = await setupEditor({
+            schema: panelSchema,
+            initialContent: [
+              {
+                id: "panel",
+                type: "reactPanel",
+                children: [
+                  {
+                    id: "child",
+                    type: "paragraph",
+                    content: "Inside the panel",
+                  },
+                ],
+              },
+            ],
+          });
+          const row = editor.domElement!.querySelector(selector)!;
+          const drag = await blockDrag.start(row);
+          const preview = document.querySelector(".bn-drag-preview")!;
+          expect(preview.textContent).toContain("Inside the panel");
+          expect(preview.textContent?.includes("React panel")).toBe(
+            selector === ".panel-label",
+          );
+          expect(preview.getBoundingClientRect().height).toBeGreaterThan(0);
+          await drag.drop(row, true);
+        },
+      );
     });
   });
 });
