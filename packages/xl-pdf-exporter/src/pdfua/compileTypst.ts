@@ -2,7 +2,9 @@ import {
   TypstCompiler,
   type CompilePdfResult,
   type TypstCompilerOptions,
+  type TypstDiagnostic,
 } from "@blocknote/xl-typst-compiler";
+import { type FontSource, readFontBytes } from "./fontSource.js";
 
 export interface TypstCompileOptions {
   /**
@@ -14,7 +16,7 @@ export interface TypstCompileOptions {
    */
   wasm?: TypstCompilerOptions["wasm"];
   /**
-   * Fonts (as bytes) to load into the compiler - the body fonts the
+   * Font files to load into the compiler - the body fonts the
    * source references (e.g. Inter, Geist Mono). This low-level function
    * has no defaults (`PDFExporter` adds those); the compiler ships no
    * fonts of its own: text renders only with supplied fonts, and a
@@ -26,9 +28,10 @@ export interface TypstCompileOptions {
    * `fontFamily` options must match it exactly. A mismatch surfaces as an
    * `unknown font family` entry in the result's `compileWarnings`;
    * `TypstCompiler.fontFamilies` (from `@blocknote/xl-typst-compiler`)
-   * lists what a font file actually declares.
+   * lists what a font file actually declares. Supply TTF, OTF, or TTC
+   * files. Unsupported or unreadable font data fails compilation.
    */
-  fonts?: Uint8Array[];
+  fonts?: readonly FontSource[];
   /**
    * The emoji source: an emoji-capable font (or fonts) as bytes. Unlike
    * react-pdf's image-based `emojiSource`, Typst renders emoji from a font,
@@ -38,7 +41,7 @@ export interface TypstCompileOptions {
    * Loaded alongside {@link fonts} (this is just a clearer, dedicated
    * channel for it).
    */
-  emojiFont?: Uint8Array | Uint8Array[];
+  emojiFont?: FontSource | FontSource[];
   /**
    * Image/asset files to map into the compiler's virtual filesystem, keyed
    * by the Typst path referenced in the source (e.g. `/assets/asset-0`).
@@ -52,14 +55,36 @@ export interface TypstCompileOptions {
   creationTimestamp?: number;
 }
 
-function fontList(options: TypstCompileOptions): Uint8Array[] {
-  const emojiFonts =
-    options.emojiFont === undefined
-      ? []
-      : Array.isArray(options.emojiFont)
-        ? options.emojiFont
-        : [options.emojiFont];
-  return [...(options.fonts ?? []), ...emojiFonts];
+function fontError(
+  label: string,
+  reason: string,
+  hint?: string,
+): TypstDiagnostic {
+  return {
+    message: `${label}: ${reason}`,
+    hints: [hint ?? "Supply the original TTF, OTF, or TTC font file."],
+  };
+}
+
+function getFontFormatError(
+  bytes: Uint8Array,
+  label: string,
+): TypstDiagnostic | undefined {
+  const webFontHint =
+    "Unpack the webfont with decodeWebFont from @blocknote/xl-pdf-exporter/font before supplying it.";
+  switch (String.fromCharCode(...bytes.subarray(0, 4))) {
+    case "\0\x01\0\0":
+    case "true":
+    case "OTTO":
+    case "ttcf":
+      return undefined;
+    case "wOFF":
+      return fontError(label, "WOFF is not supported.", webFontHint);
+    case "wOF2":
+      return fontError(label, "WOFF2 is not supported.", webFontHint);
+    default:
+      return fontError(label, "Unrecognized font format.");
+  }
 }
 
 /**
@@ -79,14 +104,63 @@ export async function compileTypstToPdf(
     tagged?: boolean;
   } = {},
 ): Promise<CompilePdfResult> {
+  const emojiFonts = [options.emojiFont ?? []].flat();
+  const sources = [
+    ...(options.fonts ?? []).map((source, index) => ({
+      source,
+      label: `Body font ${index + 1}`,
+    })),
+    ...emojiFonts.map((source, index) => ({
+      source,
+      label: `Emoji font ${index + 1}`,
+    })),
+  ];
+  const inputs = await Promise.all(
+    sources.map(async ({ source, label }) => ({
+      font: await readFontBytes(source),
+      label,
+    })),
+  );
+  const fonts: { bytes: Uint8Array; label: string }[] = [];
+  const compileErrors: TypstDiagnostic[] = [];
+  for (const { font, label } of inputs) {
+    if (font.error !== undefined) {
+      compileErrors.push(fontError(label, font.error));
+      continue;
+    }
+    const problem = getFontFormatError(font.bytes, label);
+    if (problem) {
+      compileErrors.push(problem);
+    } else {
+      fonts.push({ bytes: font.bytes, label });
+    }
+  }
+  if (compileErrors.length) {
+    return { error: "compile-failed", compileErrors, compileWarnings: [] };
+  }
   // A fresh instance per compile: the wasm module is loaded once globally
   // and Typst's caches are module-wide, so instance creation (including
   // parsing the fonts) costs single-digit milliseconds - not worth any
   // reuse scheme, and it keeps compiles fully independent.
-  const compiler = await TypstCompiler.create({
-    wasm: options.wasm,
-    fonts: fontList(options),
-  });
+  const compiler = await TypstCompiler.create({ wasm: options.wasm });
+  const loaded: Uint8Array[] = [];
+  for (const { bytes, label } of fonts) {
+    if (compiler.addFont(bytes) > 0) {
+      loaded.push(bytes);
+    } else if (
+      !loaded.some(
+        (font) =>
+          font.length === bytes.length &&
+          font.every((byte, index) => byte === bytes[index]),
+      )
+    ) {
+      // Typst returns zero for both rejected files and byte-identical repeats.
+      compileErrors.push(fontError(label, "Typst could not load this font."));
+    }
+  }
+  if (compileErrors.length) {
+    return { error: "compile-failed", compileErrors, compileWarnings: [] };
+  }
   return compiler.compilePdf(typst, {
     assets: options.assets,
     pdfStandard: options.pdfStandard,

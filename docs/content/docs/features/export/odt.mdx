@@ -107,3 +107,35 @@ const defaultOptions = {
   colors: COLORS_DEFAULT, // defaults from @blocknote/core
 };
 ```
+
+### Fonts
+
+ODT embeds Inter 18pt for body text and Geist Mono for code by default.
+Set `fontFamily` or `monoFontFamily` to change the default body or code font.
+The ODT template keeps its script-specific fonts for East Asian and complex
+scripts, such as Arabic. To use a custom
+family on devices where it isn't installed, embed it with `fonts`:
+
+```typescript
+const response = await fetch("/fonts/Lato-Regular.ttf");
+if (!response.ok) throw new Error("Could not load Lato");
+
+const exporter = new ODTExporter(editor.schema, odtDefaultSchemaMappings, {
+  fontFamily: "Lato",
+  fonts: [{ name: "Lato", regular: await response.blob() }],
+});
+```
+
+Use static TrueType files that permit embedding, with one entry per family
+and the name declared in the files. Each face accepts a `Blob` (including
+`File`), `ArrayBuffer`, or `Uint8Array`. Add `bold`, `italic`, and
+`boldItalic` when available. A supplied list replaces all bundled faces,
+including the code font; use `fonts: []` to embed none.
+
+To use a font installed on the reader's machine without embedding it, set
+its family name (for example, `fontFamily: "Marianne"`). For WOFF or WOFF2,
+[unpack the webfont](/docs/features/export/pdf#unpacking-webfonts) and
+embed the result if it is static TrueType. For other outlines, use the
+installed family or obtain a static TrueType version for this exporter.
+An unreadable file or unsupported format rejects the export with a
+`FontEmbeddingError` identifying the family and face.
