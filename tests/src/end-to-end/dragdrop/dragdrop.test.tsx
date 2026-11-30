@@ -613,6 +613,31 @@ describe.skipIf(browserName === "firefox")("Dropping into a block", () => {
 describe.skipIf(browserName === "firefox")(
   "Focus after dragging a block",
   () => {
+    it("types into the moved block after dropping in the editor gutter", async ({
+      onTestFinished,
+      setupEditor,
+    }) => {
+      const { editor } = await setupEditor({
+        initialContent: [
+          { id: "a", type: "paragraph", content: "Block A" },
+          { id: "b", type: "paragraph", content: "Block B" },
+        ],
+      });
+      const target = getRect(block("b").querySelector(".bn-block-content")!);
+      await startBlockDrag(block("a"), onTestFinished);
+      await mouseSequence([
+        { type: "move", x: target.left - 8, y: target.bottom - 2, steps: 10 },
+        { type: "move", x: target.left - 7, y: target.bottom - 2 },
+        { type: "up" },
+      ]);
+
+      await expect.poll(() => ids(editor.document)).toEqual(["b", "a"]);
+      await waitForSelectorDetached(".bn-drag-preview");
+      await userEvent.keyboard("!");
+      expect(block("b").textContent).toBe("Block B");
+      expect(block("a").textContent).toBe("Block A!");
+    });
+
     // The drop leaves a text cursor in the editor, so the keyboard works on it
     // right away, e.g. to undo the drop (#3165).
     it("undoes a drop with the keyboard", async ({ setupEditor }) => {
