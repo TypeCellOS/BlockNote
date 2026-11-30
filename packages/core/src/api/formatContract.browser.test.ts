@@ -261,9 +261,9 @@ describe.each(FORMATS)(
     });
     afterAll(() => disposeEditor());
 
-    // The markdown export of a media block without a URL and without a
-    // caption (the upload placeholder of the editor) is empty, and the
-    // markdown export of a file block without a URL is empty.
+    // A media block or a file block without a URL (the upload placeholder
+    // of the editor) is not in the export, also with a caption (#3400).
+    // Thus the parse of such an element gives no media block.
     it.each([
       "<img>",
       '<img src="">',
@@ -274,26 +274,15 @@ describe.each(FORMATS)(
       "<figure><audio></audio></figure>",
       "<embed>",
       "<figure><embed><figcaption>Caption</figcaption></figure>",
+      "<figure><img><figcaption>Caption</figcaption></figure>",
+      "<figure><video></video><figcaption>Caption</figcaption></figure>",
+      "<figure><audio></audio><figcaption>Caption</figcaption></figure>",
+      '<img data-caption="Caption">',
     ])("gives no media block for %s", (html) => {
       const text = format.afterParagraph(html);
       expect(
         format.parse(editor, text).every((block) => block.type === "paragraph"),
       ).toBe(true);
-      expectShown(editor, format, text);
-    });
-
-    // The markdown export of an image, a video or an audio without a URL
-    // shows the caption.
-    it.each([
-      "<figure><img><figcaption>Caption</figcaption></figure>",
-      "<figure><video></video><figcaption>Caption</figcaption></figure>",
-      "<figure><audio></audio><figcaption>Caption</figcaption></figure>",
-      '<img data-caption="Caption">',
-    ])("gives a media block for %s, and shows it", (html) => {
-      const text = format.afterParagraph(html);
-      expect(format.parse(editor, text)[1]).toMatchObject({
-        props: { url: "", caption: "Caption" },
-      });
       expectShown(editor, format, text);
     });
   },
