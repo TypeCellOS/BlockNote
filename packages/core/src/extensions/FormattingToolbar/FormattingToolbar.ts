@@ -36,13 +36,15 @@ export const FormattingToolbarExtension = createExtension(({ editor }) => {
         return false;
       }
 
-      // Searches the content of the selection to see if it spans a node with
+      // Searches the content of the selection to see if it spans a block with
       // `"plain"` content (mapped to a `"text*"` node spec), i.e. plain,
-      // unformattable text such as a code block. Blocks without inline content
-      // but that aren't plain (e.g. images) should still show the toolbar.
+      // unformattable text such as a code block. Only blocks count: inline
+      // content can also hold `"text*"` (e.g. inline math), but text around it
+      // is still formattable. Blocks without inline content but that aren't
+      // plain (e.g. images) should still show the toolbar.
       let spansPlainContent = false;
       tr.selection.content().content.descendants((node) => {
-        if (node.type.spec.content === "text*") {
+        if (node.isBlock && node.type.spec.content === "text*") {
           spansPlainContent = true;
         }
         return !spansPlainContent; // keep descending until we find plain content
