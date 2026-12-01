@@ -1,6 +1,6 @@
 import { FileInput as MantineFileInput } from "@mantine/core";
 
-import { assertEmpty } from "@blocknote/core";
+import { assertEmpty, mergeCSSClasses } from "@blocknote/core";
 import { ComponentProps, useAutoFocus, useMergeRefs } from "@blocknote/react";
 import { forwardRef } from "react";
 
@@ -26,7 +26,7 @@ export const PanelFileInput = forwardRef<
   return (
     <MantineFileInput
       size={"xs"}
-      className={className}
+      className={mergeCSSClasses("bn-panel-file-input", className)}
       ref={mergedRef}
       accept={accept}
       value={value}
