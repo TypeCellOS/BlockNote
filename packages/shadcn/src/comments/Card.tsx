@@ -30,11 +30,8 @@ export const Card = forwardRef<
         className,
         // The padding and the gap are on the card (16px, as in the Mantine
         // skin), not on its sections: the floating composer puts its editor
-        // into the card directly, without a section. `p-4 gap-4` replace the
-        // spacing of a Card that an app passes. The bundled Card keeps its
-        // `py-(--card-spacing) gap-(--card-spacing)`, which `cn` does not
-        // replace, thus `--card-spacing` gives them the same 16px.
-        "w-[300px] gap-4 p-4 [--card-spacing:--spacing(4)]",
+        // into the card directly, without a section.
+        "w-[300px] gap-4 p-4",
         selected ? "bg-accent text-accent-foreground" : "",
       )}
       onFocus={onFocus}
