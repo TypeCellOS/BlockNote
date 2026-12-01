@@ -1,8 +1,10 @@
 import { DOMSerializer, Schema } from "prosemirror-model";
+import { uuidv4 } from "lib0/random";
 
 import { PartialBlock } from "../../../blocks/defaultBlocks.js";
 import { EMPTY_CELL_WIDTH } from "../../../blocks/index.js";
 import type { BlockNoteEditor } from "../../../editor/BlockNoteEditor.js";
+import { findFrameSlot } from "../../../schema/blocks/frame.js";
 import {
   BlockSchema,
   InlineContentSchema,
@@ -126,6 +128,73 @@ const addTrailingBreakToEmptyInlineContent = (element: HTMLElement) => {
   return element;
 };
 
+/**
+ * Give each run of same-type sibling list items an accessible list owner.
+ * `aria-owns` links the owner to the whole blocks in order, preserving the
+ * BlockNote structure needed to render and parse full HTML.
+ */
+function addListSemantics(
+  editor: Pick<BlockNoteEditor, "blockImplementations">,
+): (element: HTMLElement) => HTMLElement {
+  const blockSpecs = editor.blockImplementations;
+  return (element) => {
+    const remaining = new Map<Element, string>();
+    for (const block of element.querySelectorAll<HTMLElement>(
+      '[data-node-type="blockOuter"]',
+    )) {
+      const container = block.querySelector<HTMLElement>(
+        ':scope > [data-node-type="blockContainer"]',
+      );
+      if (!container) {
+        continue;
+      }
+
+      // Read only this block's own content, including when a frame supplies
+      // its slot. A nested list cannot make its parent a list item.
+      const content =
+        container.querySelector(":scope > [data-content-type]") ??
+        findFrameSlot(container)?.querySelector(":scope > [data-content-type]");
+      const type = content?.getAttribute("data-content-type") ?? undefined;
+      if (type && blockSpecs[type]?.implementation.meta?.listItem) {
+        remaining.set(block, type);
+      }
+    }
+
+    if (!remaining.size) {
+      return element;
+    }
+    const doc = element.ownerDocument;
+    const prefix = `bn-export-list-${uuidv4()}-`;
+    let index = 0;
+    // Map iteration visits each remaining run head in document order.
+    for (const [first, type] of remaining) {
+      const owner = doc.createElement("div");
+      owner.setAttribute("role", "list");
+      first.before(owner);
+      const ids: string[] = [];
+      let block: Element | null = first;
+      while (block && remaining.get(block) === type) {
+        remaining.delete(block);
+        const next: Element | null = block.nextElementSibling;
+        let item = block;
+        if (block.hasAttribute("id") || block.hasAttribute("role")) {
+          // Keep existing DOM attributes on the block itself.
+          item = doc.createElement("div");
+          block.before(item);
+          item.append(block);
+        }
+        item.id = `${prefix}${++index}`;
+        ids.push(item.id);
+        item.setAttribute("role", "listitem");
+        block = next;
+      }
+      owner.setAttribute("aria-owns", ids.join(" "));
+      owner.style.position = "absolute";
+    }
+    return element;
+  };
+}
+
 // Used to serialize BlockNote blocks and ProseMirror nodes to HTML without
 // losing data. Blocks are exported using the `toInternalHTML` method in their
 // `blockSpec`.
@@ -158,6 +227,8 @@ export const createInternalHTMLSerializer = <
     addTableMinCellWidths,
     addTableWrappers,
     addTrailingBreakToEmptyInlineContent,
+    // Numbering uses the original DOM siblings, before owners are inserted.
+    addListSemantics(editor),
   ];
 
   return {

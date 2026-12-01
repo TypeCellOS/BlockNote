@@ -99,6 +99,13 @@ export interface BlockConfigMeta<
    * block's source is hidden behind its preview and edited via the popup.
    */
   hasPreview?: boolean;
+
+  /**
+   * Expose consecutive sibling blocks of this type as an accessible list in
+   * the editor and full HTML output. Applies to regular (non-layout) blocks.
+   * @default false
+   */
+  listItem?: boolean;
 }
 
 /**
