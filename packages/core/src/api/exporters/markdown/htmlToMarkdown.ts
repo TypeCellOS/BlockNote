@@ -117,11 +117,21 @@ function serializeNode(node: Node, ctx: SerializeContext): string {
 // ─── Block Serializers ───────────────────────────────────────────────────────
 
 function serializeParagraph(el: HTMLElement, ctx: SerializeContext): string {
-  const content = serializeBlockText(el);
+  const content = serializeParagraphText(el);
   if (ctx.inListItem) {
     return content;
   }
   return ctx.indent + content + "\n\n";
+}
+
+/**
+ * The text of a paragraph. Markdown has no syntax for an empty paragraph, thus
+ * an empty paragraph is the HTML tag `<p></p>` on its own line. The markdown
+ * parser gives this line to the HTML parser, which reads an empty paragraph.
+ */
+function serializeParagraphText(el: Element): string {
+  const content = serializeBlockText(el);
+  return content === "" ? "<p></p>" : content;
 }
 
 function serializeHeading(el: HTMLElement, ctx: SerializeContext): string {
@@ -406,7 +416,7 @@ function serializeListItem(
 
 function serializeListContinuation(el: Element, indent: string): string {
   // Separate the paragraph from the marker line and keep every line in the item.
-  const content = serializeBlockText(el).replaceAll("\n", "\n" + indent);
+  const content = serializeParagraphText(el).replaceAll("\n", "\n" + indent);
   return "\n" + indent + content + "\n";
 }
 

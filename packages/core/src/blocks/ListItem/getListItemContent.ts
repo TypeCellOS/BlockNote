@@ -56,6 +56,19 @@ export function getListItemContent(
   for (const child of Array.from(node.childNodes)) {
     clonedNodeDiv.appendChild(detachedDoc().importNode(child, true));
   }
+  // A `<p>` without child nodes at the start of the `li` is the empty text of
+  // the list item, not an empty child paragraph (the paragraph parse reads
+  // such a `<p>` alone as an empty paragraph). Leave it out, so that the
+  // content after it is the text of the list item, as before.
+  while (
+    clonedNodeDiv.firstChild &&
+    ((clonedNodeDiv.firstChild.nodeType === 3 /* Node.TEXT_NODE */ &&
+      !clonedNodeDiv.firstChild.textContent?.trim()) ||
+      ((clonedNodeDiv.firstChild as Element).tagName === "P" &&
+        !clonedNodeDiv.firstChild.hasChildNodes()))
+  ) {
+    clonedNodeDiv.firstChild.remove();
+  }
 
   // Parses children of the `li` element into a `blockGroup` with `blockContainer` node children
   // This is the structure of list item children, so parsing into this structure allows for
