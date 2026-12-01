@@ -10,6 +10,30 @@ describe("markdownToHtml", () => {
     expect(markdownToHtml(`${video}\n## Notes`)).toBe(`${video}<h2>Notes</h2>`);
   });
 
+  // A block-level HTML tag in a paragraph is not valid HTML: the HTML parser
+  // closes the `<p>` before the tag, and makes an empty `<p>` from the end tag.
+  describe("a block-level HTML tag at the start of a list item", () => {
+    it.each([
+      ["1. <details>", "<ol><li><details></li></ol>"],
+      [
+        "- [ ] <details>",
+        '<ul><li><input type="checkbox" disabled><details></li></ul>',
+      ],
+      [
+        "1. <details>\n   <summary>Summary</summary>\n   Body\n   </details>",
+        "<ol><li><details>\n<summary>Summary</summary>\nBody\n</details></li></ol>",
+      ],
+    ])("is raw HTML, not the text of a paragraph: %j", (markdown, html) => {
+      expect(markdownToHtml(markdown)).toBe(html);
+    });
+
+    it("ends at a blank line, as at the top level", () => {
+      expect(markdownToHtml("* <div>a</div>\n\n  b")).toBe(
+        "<ul><li><div>a</div><p>b</p></li></ul>",
+      );
+    });
+  });
+
   it("keeps an unmatched backtick run literal", () => {
     expect(markdownToHtml("``a`")).toBe("<p>``a`</p>");
   });
