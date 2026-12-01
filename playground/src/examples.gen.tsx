@@ -1267,7 +1267,7 @@ export const examples = {
           author: "nperez0111",
           tags: ["Import/Export"],
           dependencies: {
-            "@blocknote/docx-importer": "workspace:^",
+            "@blocknote/docx-importer": "latest",
           } as any,
         },
         title: "Importing Word documents",

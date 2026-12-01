@@ -4,6 +4,6 @@
   "author": "nperez0111",
   "tags": ["Import/Export"],
   "dependencies": {
-    "@blocknote/docx-importer": "workspace:^"
+    "@blocknote/docx-importer": "latest"
   }
 }

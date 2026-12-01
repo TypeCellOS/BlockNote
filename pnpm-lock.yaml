@@ -12,6 +12,7 @@ catalogs:
 
 overrides:
   '@headlessui/react': ^2.2.4
+  '@blocknote/example-interoperability-importing-docx-with-docspec>@blocknote/docx-importer': workspace:^
   shiki: ^4.4.3
   '@shikijs/rehype': ^4.4.3
   '@shikijs/types': ^4.4.3
