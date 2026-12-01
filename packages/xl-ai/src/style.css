@@ -12,3 +12,23 @@
 .bn-combobox-items:empty {
   display: none;
 }
+
+/* The changes that the AI suggests (the marks of `AttributionMarks.ts`).
+   Core styles `ins` and `del` with the colors of an author, for the
+   attribution marks of Yjs. The marks of the AI have no author, so they have
+   their own rules. Only these marks have `data-id`, and `.bn-root
+   .bn-editor` makes the rules win over the core rules, also in dark mode and
+   on hover. */
+.bn-root .bn-editor ins[data-id],
+.bn-root .bn-editor [data-type="modification"][data-id] {
+  background: rgba(24, 122, 220, 0.1);
+  border-bottom: 2px solid rgba(24, 122, 220, 0.1);
+  color: rgb(20, 95, 170);
+  text-decoration: none;
+}
+
+.bn-root .bn-editor del[data-id] {
+  color: rgba(100, 90, 75, 0.3);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
