@@ -1256,6 +1256,28 @@ export const examples = {
         readme:
           '> **Deprecated:** this example uses the react-pdf based exporter\n> (`@blocknote/xl-pdf-exporter/react-pdf`), which is deprecated and will be\n> removed after a few releases. Use the Typst-based `PDFExporter` instead -\n> see the "Exporting documents to PDF (PDF/UA)" example - which\n> produces accessible, tagged PDF/UA-1 output.\n\nThis example exports the current document (all blocks) as a PDF file and downloads it to your computer.\n\n**Try it out:** Edit the document and click "Download .pdf" at the top to download the PDF file.',
       },
+      {
+        projectSlug: "importing-docx-with-docspec",
+        fullSlug: "interoperability/importing-docx-with-docspec",
+        pathFromRoot:
+          "examples/05-interoperability/12-importing-docx-with-docspec",
+        config: {
+          playground: true,
+          docs: false,
+          author: "nperez0111",
+          tags: ["Import/Export"],
+          dependencies: {
+            "@blocknote/docx-importer": "workspace:^",
+          } as any,
+        },
+        title: "Importing Word documents",
+        group: {
+          pathFromRoot: "examples/05-interoperability",
+          slug: "interoperability",
+        },
+        readme:
+          "Import a Word document directly into the BlockNote editor. The importer runs locally in the browser and is powered by [DocSpec](https://github.com/docspec/docspec) compiled to WebAssembly.\n\n**Try it out:** Click **Import DOCX** and choose a Word document.\n\n**Relevant Docs:**\n\n- [DocSpec DOCX reader](https://github.com/docspec/docspec/tree/v1.21.11/crates/docspec-docx-reader)\n- [DocSpec BlockNote writer](https://github.com/docspec/docspec/tree/v1.21.11/crates/docspec-blocknote-writer)",
+      },
     ],
   },
   "custom-schema": {

@@ -1,0 +1,9 @@
+{
+  "playground": true,
+  "docs": false,
+  "author": "nperez0111",
+  "tags": ["Import/Export"],
+  "dependencies": {
+    "@blocknote/docx-importer": "workspace:^"
+  }
+}
