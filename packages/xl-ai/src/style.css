@@ -40,8 +40,10 @@
 
 /* Lighter colors on a dark surface: in dark mode, and in a code block, which
    is dark in both themes. */
-.dark.bn-root .bn-editor ins[data-id],
-.dark.bn-root .bn-editor [data-type="modification"][data-id],
+.bn-root[data-color-scheme="dark"] .bn-editor ins[data-id],
+.bn-root[data-color-scheme="dark"]
+  .bn-editor
+  [data-type="modification"][data-id],
 .bn-root .bn-editor [data-content-type="codeBlock"] ins[data-id],
 .bn-root
   .bn-editor
@@ -52,7 +54,7 @@
   color: rgb(125, 180, 240);
 }
 
-.dark.bn-root .bn-editor del[data-id],
+.bn-root[data-color-scheme="dark"] .bn-editor del[data-id],
 .bn-root .bn-editor [data-content-type="codeBlock"] del[data-id] {
   color: rgba(200, 190, 175, 0.45);
 }
