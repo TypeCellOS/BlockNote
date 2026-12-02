@@ -14,6 +14,18 @@ describe("markdownToHtml", () => {
     expect(markdownToHtml("``a`")).toBe("<p>``a`</p>");
   });
 
+  it.each([
+    ["_order_id", "<p>_order_id</p>"],
+    ["_order_line_id_", "<p><em>order_line_id</em></p>"],
+    ["__order__line__id__", "<p><strong>order__line__id</strong></p>"],
+    ["_order_", "<p><em>order</em></p>"],
+    ["__foo___", "<p><strong>foo</strong>_</p>"],
+    ["_пристаням_стремятся", "<p>_пристаням_стремятся</p>"],
+    ["foo__bar_", "<p>foo__bar_</p>"],
+  ])("parses underscore emphasis in %j", (markdown, html) => {
+    expect(markdownToHtml(markdown)).toBe(html);
+  });
+
   it("unescapes ASCII punctuation in a link destination", () => {
     expect(markdownToHtml(String.raw`[x](https://example.com/a\?q\=1)`)).toBe(
       '<p><a href="https://example.com/a?q=1">x</a></p>',

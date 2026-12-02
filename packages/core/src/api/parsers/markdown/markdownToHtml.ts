@@ -15,18 +15,25 @@ function isAlphanumeric(char: string | undefined): boolean {
   if (!char) {
     return false;
   }
-  return /\w/.test(char);
+  return /[\p{L}\p{M}\p{N}]/u.test(char);
 }
 
 /**
  * Returns true when an underscore delimiter at position `i` is "intraword",
- * meaning the characters on both sides are alphanumeric (e.g. `snake_case`).
+ * meaning the characters on both sides of its underscore run are alphanumeric
+ * (e.g. `snake_case`, `name__startswith`).
  * In that case the underscore should NOT be treated as emphasis per CommonMark.
  */
 function isIntraword(text: string, i: number, delimLen: number): boolean {
-  const before = i > 0 ? text[i - 1] : undefined;
-  const after = i + delimLen < text.length ? text[i + delimLen] : undefined;
-  return isAlphanumeric(before) && isAlphanumeric(after);
+  let start = i;
+  while (start > 0 && text[start - 1] === "_") {
+    start--;
+  }
+  let end = i + delimLen;
+  while (end < text.length && text[end] === "_") {
+    end++;
+  }
+  return isAlphanumeric(text[start - 1]) && isAlphanumeric(text[end]);
 }
 
 // ─── Inline Parser ───────────────────────────────────────────────────────────
@@ -591,6 +598,14 @@ function removeBackslashEscapes(text: string): string {
   );
 }
 
+/**
+ * Positions where a closer search already looked and found no closer, per
+ * inline text, delimiter and link mode. The search only depends on its
+ * position, so a later search that reaches one of these fails the same way
+ * and can stop there. This keeps unclosed delimiters linear.
+ */
+const failedCloserScans = new Map<string, Map<string, Set<number>>>();
+
 function parseDelimited(
   text: string,
   start: number,
@@ -611,9 +626,23 @@ function parseDelimited(
     return null;
   }
 
+  let scansForText = failedCloserScans.get(text);
+  if (!scansForText) {
+    scansForText = new Map();
+    failedCloserScans.set(text, scansForText);
+  }
+  const scanKey = `${delimiter}${allowLinks}`;
+  const failedScan = scansForText.get(scanKey) ?? new Set<number>();
+  const scanned: number[] = [];
+
   // Find closing delimiter
   let j = afterOpen;
-  while (j < text.length) {
+  while (j < text.length && !failedScan.has(j)) {
+    // The closer right after the opener is rejected for this opener only
+    if (j > afterOpen) {
+      scanned.push(j);
+    }
+
     // Skip escaped characters
     if (text[j] === "\\" && j + 1 < text.length) {
       j += 2;
@@ -637,6 +666,12 @@ function parseDelimited(
     }
 
     if (text.substring(j, j + len) === delimiter) {
+      // An intraword underscore run can't close emphasis
+      if (delimiter[0] === "_" && isIntraword(text, j, len)) {
+        j++;
+        continue;
+      }
+
       // Closing delimiter must not be preceded by whitespace
       if (text[j - 1] === " " || text[j - 1] === "\t") {
         j++;
@@ -670,6 +705,10 @@ function parseDelimited(
     j++;
   }
 
+  for (const position of scanned) {
+    failedScan.add(position);
+  }
+  scansForText.set(scanKey, failedScan);
   return null;
 }
 
@@ -1552,5 +1591,9 @@ function emitTable(table: TableToken): string {
  */
 export function markdownToHtml(markdown: string): string {
   const tokens = tokenize(markdown);
-  return tokensToHtml(tokens);
+  try {
+    return tokensToHtml(tokens);
+  } finally {
+    failedCloserScans.clear();
+  }
 }
