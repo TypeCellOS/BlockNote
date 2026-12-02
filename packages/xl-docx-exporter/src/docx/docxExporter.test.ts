@@ -89,6 +89,49 @@ describe("exporter", () => {
     },
   );
 
+  it("keeps a grid track for each invalid or missing column width", async ({
+    partialBlocksToBlocksForTesting,
+    testResolveFileUrl,
+  }) => {
+    const [table] = partialBlocksToBlocksForTesting(schema, [
+      {
+        type: "table",
+        content: {
+          type: "tableContent",
+          rows: [
+            {
+              cells: [
+                { type: "tableCell", props: { colspan: 8 }, content: "Header" },
+              ],
+            },
+            { cells: ["A", "B", "C", "D", "E", "F", "G", "H"] },
+          ],
+        },
+      },
+    ]);
+    if (table.type !== "table") {
+      throw new Error("expected a table");
+    }
+    const widths = [80, NaN, Infinity, -Infinity, -48, 0];
+    widths[7] = 104.5; // Leave a hole at index 6.
+    Object.freeze(widths);
+    table.content.columnWidths = widths;
+    const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
+      resolveFileUrl: testResolveFileUrl,
+    });
+    const blob = await exporter.toBlob([table], xmlOnlyOptions);
+    const zip = new ZipReader(new BlobReader(blob));
+    const xml = await getZIPEntryContent(
+      await zip.getEntries(),
+      "word/document.xml",
+    );
+    await zip.close();
+    expect(
+      Array.from(xml.matchAll(/<w:gridCol w:w="([^"]+)"\/>/g), ([, w]) => w),
+    ).toEqual(["1200", "1800", "1800", "1800", "1800", "0", "1800", "1567"]);
+    expect(xml).toContain('<w:gridSpan w:val="8"/>');
+  });
+
   it("should resolve distinct and repeated images to their original bytes in drawing order", async ({
     partialBlocksToBlocksForTesting,
   }) => {
