@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { deflateSync } from "node:zlib";
 import { assert, expect, vi } from "vite-plus/test";
-import { compress } from "woff2-encoder";
+import { woff2Encode } from "woff-lib/woff2/encode";
 import { unreadableFontBlob } from "../../../../tests/src/fixtures/exporters/unreadableFont.js";
 import { decodeWebFont } from "./index.js";
 
@@ -54,29 +54,23 @@ function makeWoff(font: Buffer) {
   return woff;
 }
 
-it("reports when the browser blocks WebAssembly initialization", async () => {
-  const woff2 = await compress(readFont("GeistMono-Regular.ttf"));
-  const instantiate = vi
-    .spyOn(WebAssembly, "instantiate")
-    .mockRejectedValue(
-      new WebAssembly.CompileError("Blocked by Content Security Policy"),
-    );
-  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+it("decodes WOFF2 without WebAssembly", async () => {
+  const woff2 = woff2Encode(readFont("GeistMono-Regular.ttf"), { quality: 4 });
+  vi.stubGlobal("WebAssembly", undefined);
   try {
-    expect((await decodeWebFont(woff2)).error).toBe("unsupported-runtime");
+    const result = await decodeWebFont(woff2);
+    assert(result.error === undefined);
+    expect(result.extension).toBe("ttf");
   } finally {
-    instantiate.mockRestore();
-    log.mockRestore();
+    vi.unstubAllGlobals();
   }
-  expect((await decodeWebFont(woff2)).error).toBeUndefined();
 });
 
 it("decodes TrueType and CFF webfonts in parallel", async () => {
-  const [ttf, otf] = await Promise.all(
-    ["GeistMono-Regular.ttf", "newcm/NewCMMath-Regular.otf"].map((file) =>
-      compress(readFont(file)),
-    ),
-  );
+  const [ttf, otf] = [
+    "GeistMono-Regular.ttf",
+    "newcm/NewCMMath-Regular.otf",
+  ].map((file) => woff2Encode(readFont(file), { quality: 4 }));
   const [trueType, openType, repeated] = await Promise.all([
     decodeWebFont(new Blob([new Uint8Array(ttf)])),
     decodeWebFont(new Uint8Array(otf).buffer),
@@ -114,6 +108,26 @@ it.for([
   },
 );
 
+it.for([
+  ["GeistMono-Regular.ttf", "ttf"],
+  ["newcm/NewCMMath-Regular.otf", "otf"],
+] as const)(
+  "passes %s through without copying the bytes",
+  async ([file, extension]) => {
+    const bytes = readFont(file);
+    const result = await decodeWebFont(bytes);
+    assert(result.error === undefined);
+    expect(result.extension).toBe(extension);
+    expect(result.bytes).toBe(bytes);
+  },
+);
+
+it("reports an unrecognized font format", async () => {
+  expect(await decodeWebFont(Uint8Array.of(1, 2, 3, 4))).toEqual({
+    error: "unsupported-format",
+  });
+});
+
 it("rejects malformed WOFF files before exposing a partial font", async () => {
   const woff = makeWoff(readFont("GeistMono-Regular.ttf"));
   const oversized = Buffer.from(woff);
@@ -131,9 +145,6 @@ it("rejects malformed WOFF files before exposing a partial font", async () => {
       break;
     }
   }
-  expect(await decodeWebFont(new Uint8Array())).toEqual({
-    error: "not-webfont",
-  });
   expect(await decodeWebFont(woff.subarray(0, 12))).toEqual({
     error: "invalid-woff",
   });
@@ -145,16 +156,13 @@ it("rejects malformed WOFF files before exposing a partial font", async () => {
   expect(await decodeWebFont(oversized)).toEqual({ error: "too-large" });
 });
 
-it("returns explicit errors for unreadable, invalid, and oversized inputs", async () => {
+it("returns explicit errors for unreadable fonts and invalid WOFF2", async () => {
   const header = new Uint8Array(48);
   header.set([0x77, 0x4f, 0x46, 0x32]); // wOF2
-  const oversized = header.slice();
-  new DataView(oversized.buffer).setUint32(16, 31 * 1024 * 1024);
   expect(await decodeWebFont(await unreadableFontBlob())).toEqual({
     error: "unreadable",
   });
   expect(await decodeWebFont(header)).toEqual({ error: "invalid-woff2" });
-  expect(await decodeWebFont(oversized)).toEqual({ error: "too-large" });
 });
 
 it("rejects oversized uploads without reading them", async () => {
