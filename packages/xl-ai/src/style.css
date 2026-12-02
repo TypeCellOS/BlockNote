@@ -47,16 +47,18 @@
   text-decoration-thickness: 1px;
 }
 
-/* Lighter colors on a dark surface: in dark mode, and in a code block, which
-   is dark in both themes. */
+/* Lighter colors on a dark surface: in dark mode, and in the `pre` of a code
+   block, which is dark in both themes (the source popup of a block with a
+   preview is not dark). */
 .bn-root[data-color-scheme="dark"] .bn-editor ins[data-id],
 .bn-root[data-color-scheme="dark"]
   .bn-editor
   [data-type="modification"][data-id],
-.bn-root .bn-editor [data-content-type="codeBlock"] ins[data-id],
+.bn-root .bn-editor [data-content-type="codeBlock"] > pre ins[data-id],
 .bn-root
   .bn-editor
   [data-content-type="codeBlock"]
+  > pre
   [data-type="modification"][data-id] {
   background: rgba(24, 122, 220, 0.25);
   border-bottom-color: rgba(24, 122, 220, 0.4);
@@ -64,6 +66,14 @@
 }
 
 .bn-root[data-color-scheme="dark"] .bn-editor del[data-id],
-.bn-root .bn-editor [data-content-type="codeBlock"] del[data-id] {
+.bn-root .bn-editor [data-content-type="codeBlock"] > pre del[data-id],
+/* Core gives the text of a code block its own color, so the color of a mark
+   around the full block does not reach it. */
+.bn-root
+  .bn-editor
+  del[data-id][data-inline="false"]
+  [data-content-type="codeBlock"]
+  > pre
+  .bn-inline-content {
   color: rgba(200, 190, 175, 0.45);
 }
