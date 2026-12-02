@@ -16,6 +16,11 @@ type EditabilityState = {
   updatingView: boolean;
 };
 
+type TransactionBatch = {
+  tr: Transaction;
+  after?: Set<() => void>;
+};
+
 export class StateManager {
   private readonly editability: Store<EditabilityState>;
 
@@ -79,10 +84,16 @@ export class StateManager {
     }),
   ];
 
-  /**
-   * Stores the currently active transaction, which is the accumulated transaction from all {@link dispatch} calls during a {@link transact} calls
-   */
-  private activeTransaction: Transaction | null = null;
+  /** The transaction shared by nested calls to {@link transact}. */
+  private activeTransaction: TransactionBatch | null = null;
+
+  public afterTransaction(callback: () => void) {
+    if (this.activeTransaction) {
+      (this.activeTransaction.after ??= new Set()).add(callback);
+    } else {
+      callback();
+    }
+  }
 
   /**
    * For any command that can be executed, you can check if it can be executed by calling `editor.can(command)`.
@@ -188,28 +199,22 @@ export class StateManager {
   ): T {
     if (this.activeTransaction) {
       // Already in a transaction, so we can just callback immediately
-      return callback(this.activeTransaction);
+      return callback(this.activeTransaction.tr);
     }
 
+    const activeTr = this.editor._tiptapEditor.state.tr;
+    const batch: TransactionBatch = { tr: activeTr };
     try {
-      // Enter transaction mode, by setting a starting transaction
-      this.activeTransaction = this.editor._tiptapEditor.state.tr;
-
-      // Capture all dispatch'd transactions
-      const result = callback(this.activeTransaction);
-
-      // Any transactions captured by the `dispatch` call will be stored in `this.activeTransaction`
-      const activeTr = this.activeTransaction;
-
+      this.activeTransaction = batch;
+      const result = callback(activeTr);
       this.activeTransaction = null;
       if (
-        activeTr &&
         // Only dispatch if the transaction was actually modified in some way
-        (activeTr.docChanged ||
-          activeTr.selectionSet ||
-          activeTr.scrolledIntoView ||
-          activeTr.storedMarksSet ||
-          !activeTr.isGeneric)
+        activeTr.docChanged ||
+        activeTr.selectionSet ||
+        activeTr.scrolledIntoView ||
+        activeTr.storedMarksSet ||
+        !activeTr.isGeneric
       ) {
         // Dispatch the transaction if it was modified
         this.prosemirrorView.dispatch(activeTr);
@@ -219,6 +224,7 @@ export class StateManager {
     } finally {
       // We wrap this in a finally block to ensure we don't disable future transactions just because of an error in the callback
       this.activeTransaction = null;
+      batch.after?.forEach((callback) => callback());
     }
   }
   /**

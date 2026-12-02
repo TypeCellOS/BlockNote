@@ -721,6 +721,11 @@ export class BlockNoteEditor<
     return this._stateManager.transact(callback);
   }
 
+  /** @internal Run separately from the current batch of editor operations, if any. */
+  public _afterTransaction(callback: () => void) {
+    this._stateManager.afterTransaction(callback);
+  }
+
   /**
    * Remove extension(s) and return the removed instance(s) for later registration.
    * Removed ProseMirror plugin state is not retained.
