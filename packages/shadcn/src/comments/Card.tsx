@@ -28,7 +28,10 @@ export const Card = forwardRef<
     <ShadCNComponents.Card.Card
       className={cn(
         className,
-        "w-[300px]",
+        // The padding and the gap are on the card (16px, as in the Mantine
+        // skin), not on its sections: the floating composer puts its editor
+        // into the card directly, without a section.
+        "w-[300px] gap-4 p-4",
         selected ? "bg-accent text-accent-foreground" : "",
       )}
       onFocus={onFocus}
@@ -36,9 +39,7 @@ export const Card = forwardRef<
       tabIndex={tabIndex}
       ref={ref}
     >
-      {headerText && (
-        <div className={"px-4 pt-4 text-sm italic"}>{headerText}</div>
-      )}
+      {headerText && <div className={"text-sm italic"}>{headerText}</div>}
       {children}
     </ShadCNComponents.Card.Card>
   );
@@ -56,9 +57,10 @@ export const CardSection = forwardRef<
     <div
       className={cn(
         className,
-        "p-4",
+        // The line separates the comments from the section after them (the
+        // reply field), and a card without that section has no line.
         className?.includes("thread-comments")
-          ? "flex flex-col gap-6 border-b"
+          ? "flex flex-col gap-4 not-last:border-b not-last:pb-4"
           : "",
       )}
       ref={ref}

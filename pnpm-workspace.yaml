@@ -13,6 +13,9 @@ publicHoistPattern:
   # We have been preferring to use `prosemirror-*` packages instead of `@tiptap/pm` packages
   - "prosemirror-*"
 overrides:
+  # Keep the workspace's React 19 and React DOM 19 resolutions paired.
+  "react@^19": "19.2.5"
+  "react-dom@^19": "19.2.5"
   "@headlessui/react": "^2.2.4"
   # fumadocs-core still declares @shikijs/rehype ^3 while the rest of the
   # workspace (code-block, docs, fumadocs-twoslash) is on shiki 4.4.3 - two
