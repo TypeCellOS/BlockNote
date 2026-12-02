@@ -38,6 +38,15 @@
   text-decoration-thickness: 1px;
 }
 
+/* A mark around a block has `display: contents`: it draws no line of its
+   own, so the text in the block draws it. Table cells have a `p` without
+   `.bn-inline-content`. */
+.bn-root .bn-editor del[data-id][data-inline="false"] .bn-inline-content,
+.bn-root .bn-editor del[data-id][data-inline="false"] :is(td, th) p {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
 /* Lighter colors on a dark surface: in dark mode, and in a code block, which
    is dark in both themes. */
 .bn-root[data-color-scheme="dark"] .bn-editor ins[data-id],
