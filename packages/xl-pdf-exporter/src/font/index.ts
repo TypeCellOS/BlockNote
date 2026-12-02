@@ -3,23 +3,20 @@ import { type FontSource, readFontBytes } from "../pdfua/fontSource.js";
 const MAX_INPUT_SIZE = 30 * 1024 * 1024;
 
 /** The unpacked font bytes and their file format, or a reason decoding failed. */
-type DecodedFont =
-  | { error?: undefined; bytes: Uint8Array; extension: "ttf" | "otf" }
-  | { error: "unsupported-output" };
-
 export type DecodeWebFontResult =
-  | DecodedFont
+  | { error?: undefined; bytes: Uint8Array; extension: "ttf" | "otf" | "ttc" }
   | {
       error:
         | "unreadable"
-        | "not-webfont"
+        | "unsupported-format"
+        | "unsupported-output"
         | "invalid-woff"
         | "invalid-woff2"
         | "too-large"
         | "unsupported-runtime";
     };
 
-/** Unpack a single WOFF or WOFF2 font, detected from its signature. */
+/** Unpack WOFF or WOFF2, or pass through TTF, OTF, and TTC font bytes. */
 export async function decodeWebFont(
   source: FontSource,
 ): Promise<DecodeWebFontResult> {
@@ -36,17 +33,17 @@ export async function decodeWebFont(
       const { decodeWoff } = await import("./decodeWoff.js");
       const decoded = await decodeWoff(input.bytes);
       return decoded.error === undefined
-        ? describeFont(decoded.bytes)
+        ? describeFont(decoded.bytes, "unsupported-output")
         : decoded;
     }
     case "wOF2": {
       const decoded = await unpackWoff2(input.bytes);
       return decoded.error === undefined
-        ? describeFont(decoded.bytes)
+        ? describeFont(decoded.bytes, "unsupported-output")
         : decoded;
     }
     default:
-      return { error: "not-webfont" };
+      return describeFont(input.bytes, "unsupported-format");
   }
 }
 
@@ -54,62 +51,39 @@ async function unpackWoff2(
   input: Uint8Array,
 ): Promise<
   | { error?: undefined; bytes: Uint8Array }
-  | { error: "invalid-woff2" | "too-large" | "unsupported-runtime" }
+  | { error: "invalid-woff2" | "too-large" }
 > {
-  if (typeof WebAssembly === "undefined") {
-    return { error: "unsupported-runtime" };
-  }
-  const {
-    default: decompress,
-    isWoff2Error,
-    preload,
-  } = await import("woff2-encoder/decompress");
-  try {
-    await preload();
-  } catch (error) {
-    if (
-      error instanceof EvalError ||
-      error instanceof WebAssembly.CompileError ||
-      error instanceof WebAssembly.RuntimeError
-    ) {
-      // Emscripten wraps blocked WASM compilation in a RuntimeError.
-      return { error: "unsupported-runtime" };
-    }
-    throw error;
-  }
+  const { woff2Decode } = await import("woff-lib/woff2/decode");
+  let bytes: Uint8Array;
   try {
     // The decoder uses instanceof; normalize views from other realms.
-    const bytes = new Uint8Array(
-      input.buffer,
-      input.byteOffset,
-      input.byteLength,
+    bytes = await woff2Decode(
+      new Uint8Array(input.buffer, input.byteOffset, input.byteLength),
     );
-    return { bytes: await decompress(bytes) };
-  } catch (error) {
-    if (isWoff2Error(error)) {
-      if (error.code === "MAX_SIZE_EXCEEDED") {
-        return { error: "too-large" };
-      }
-      if (error.code === "DECOMPRESS_FAILED") {
-        return { error: "invalid-woff2" };
-      }
-    }
-    throw error;
+  } catch {
+    // woff-lib rejects malformed font data with ordinary errors.
+    return { error: "invalid-woff2" };
   }
+  return bytes.byteLength > MAX_INPUT_SIZE ? { error: "too-large" } : { bytes };
 }
 
 function fontSignature(bytes: Uint8Array) {
   return String.fromCharCode(...bytes.subarray(0, 4));
 }
 
-function describeFont(bytes: Uint8Array): DecodedFont {
+function describeFont(
+  bytes: Uint8Array,
+  error: "unsupported-format" | "unsupported-output",
+): DecodeWebFontResult {
   switch (fontSignature(bytes)) {
     case "\0\x01\0\0":
     case "true":
       return { bytes, extension: "ttf" };
     case "OTTO":
       return { bytes, extension: "otf" };
+    case "ttcf":
+      return { bytes, extension: "ttc" };
     default:
-      return { error: "unsupported-output" };
+      return { error };
   }
 }

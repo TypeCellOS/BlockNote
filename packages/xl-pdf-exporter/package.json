@@ -77,7 +77,7 @@
     "@blocknote/xl-multi-column": "workspace:^",
     "@blocknote/xl-typst-exporter": "workspace:^",
     "@blocknote/xl-typst-compiler": "workspace:^",
-    "woff2-encoder": "3.0.0-beta.1"
+    "woff-lib": "^0.1.0"
   },
   "devDependencies": {
     "@types/react": "^19.2.3",

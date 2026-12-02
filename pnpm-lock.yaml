@@ -5650,9 +5650,9 @@ importers:
       '@blocknote/xl-typst-exporter':
         specifier: workspace:^
         version: link:../xl-typst-exporter
-      woff2-encoder:
-        specifier: 3.0.0-beta.1
-        version: 3.0.0-beta.1
+      woff-lib:
+        specifier: ^0.1.0
+        version: 0.1.0
     devDependencies:
       '@cantoo/pdf-lib':
         specifier: ^2.9.1
@@ -11498,6 +11498,10 @@ packages:
     resolution: {integrity: sha512-VZznLgtwhn+Mact9tfiwx64fA9erHH/MCXEUfB/0bX/6Fz6ny5EGTXYltMocqg4xFAQZtnO3DHWWXi8RiuN7cQ==}
     engines: {node: 18 || 20 || >=22}
 
+  brotli-lib@0.1.1:
+    resolution: {integrity: sha512-cUUWFydSRbf9NltbIcuZHJ+4SvyXb8DvEMiCV/0jEuoDYpP6OE/gpvt4tFg8C48aDZyAOHwo3usZVe1EaYEv8w==}
+    engines: {node: '>=12'}
+
   brotli@1.3.3:
     resolution: {integrity: sha512-oTKjJdShmDuGW94SyyaoQvAjf30dZaHnjJ8uAF+u2/vGJkJbJPJAT1gDiOJP5v1Zb6f9KEyW/1HpuaWIXtGHPg==}
 
@@ -15483,9 +15487,9 @@ packages:
   wildcard@1.1.2:
     resolution: {integrity: sha512-DXukZJxpHA8LuotRwL0pP1+rS6CS7FF2qStDDE1C7DDg2rLud2PXRMuEDYIPhgEezwnlHNL4c+N6MfMTjCGTng==}
 
-  woff2-encoder@3.0.0-beta.1:
-    resolution: {integrity: sha512-OtKJpjJkwU2p38rdmQa71jzYXODz0GXC8smKYAbKjjLbhOq4BbGU4R47KkWIrXN7U2in7O+uAW/f0+/xTzJ89A==}
-    engines: {node: '>= 22.12'}
+  woff-lib@0.1.0:
+    resolution: {integrity: sha512-jFt2m+jG5FEi9X3ituNv5thtGC5hSFSP0CGkjwt6mCO2tMWLbC3bqV7qUh1SiwYLxHnn76U92OdtXzeI4/SUOA==}
+    engines: {node: '>=16'}
 
   word-wrap@1.2.5:
     resolution: {integrity: sha512-BN22B5eaMMI9UMtjrGd5g5eCYPpCPDUy0FJXbYsaT5zYxjFOckS53SQDE3pWkVoWpHXVb3BrYcEN4Twa55B5cA==}
@@ -21230,6 +21234,8 @@ snapshots:
     dependencies:
       balanced-match: 4.0.4
 
+  brotli-lib@0.1.1: {}
+
   brotli@1.3.3:
     dependencies:
       base64-js: 1.5.1
@@ -25984,7 +25990,9 @@ snapshots:
 
   wildcard@1.1.2: {}
 
-  woff2-encoder@3.0.0-beta.1: {}
+  woff-lib@0.1.0:
+    dependencies:
+      brotli-lib: 0.1.1
 
   word-wrap@1.2.5: {}
 

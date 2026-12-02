@@ -159,21 +159,24 @@ file. To disable the emoji fallback, set `emojiFont: []` and
 `emojiFontFamily: undefined`. Set `fonts: []` to skip the bundled body,
 code, and math fonts.
 
+Prefer static TTF files: all three exporters (PDF, DOCX, and ODT) can embed
+them directly. For other formats, start with
+[decodeWebFont()](#preparing-font-files) and use the resulting bytes if your
+exporter supports them.
+
 ```typescript
 const exporter = new PDFExporter(editor.schema, typstDefaultSchemaMappings, {
   fontFamily: "My Font",
   monoFontFamily: "My Mono Font",
-  fonts: [myFontBlob, myMonoFontBlob],
+  fonts: [bodyFontBytes, monoFontBytes],
 });
 ```
 
 Use the family names declared in the files. Typst reports unknown names
-in `compileWarnings`. Pass TTF, OTF, or TTC files as `Blob` (including
-`File`), `ArrayBuffer`, or `Uint8Array`. Unsupported or unreadable files
+in `compileWarnings`. The exporter accepts TTF, OTF, and TTC. Unsupported or unreadable files
 produce a `compileErrors` entry with the file's position in the body or
 emoji list (starting at 1), so you can replace the offending file before
-retrying. If you only have WOFF or WOFF2 files, see
-[Unpacking webfonts](#unpacking-webfonts).
+retrying.
 
 To add a fallback font alongside the defaults, use `loadDefaultBodyFonts()`:
 
@@ -191,16 +194,36 @@ const exporter = new PDFExporter(editor.schema, typstDefaultSchemaMappings, {
 });
 ```
 
-#### Unpacking webfonts
+#### Preparing font files
 
-Use the original desktop font if available. If you only have webfonts and
-know which ones you need before deployment, **decode them once at build
-time**. Then pass the unpacked files to the exporters for embedding. This
-saves each browser from repeating the conversion. Use static `.ttf` files
-for fonts shared across PDF, DOCX, and ODT, and check that the font license
-allows unpacking and embedding.
+Use `decodeWebFont()` to prepare fonts other than static TTF, or to handle
+mixed formats through one API. Pass it a `Blob` (including `File`),
+`ArrayBuffer`, or `Uint8Array`. It detects the format from the bytes, passes
+TTF, OTF, and TTC through unchanged, and unpacks WOFF and WOFF2. Unrecognized
+formats return `unsupported-format`.
+Use fonts whose licenses allow embedding and, for webfonts, unpacking.
 
-On Node.js 22.12 or later, save this script as `unpack-font.mjs` and run
+```typescript
+import { decodeWebFont } from "@blocknote/xl-pdf-exporter/font";
+
+const result = await decodeWebFont(fontFile);
+if (result.error !== undefined) {
+  throw new Error(`Could not prepare the font: ${result.error}`);
+}
+const fontBytes = result.bytes;
+```
+
+Decoding preserves the font's outlines. PDF accepts both TrueType and CFF
+outlines; DOCX and ODT embedding require static TrueType.
+
+##### Unpacking webfonts
+
+For webfonts you know before deployment, run the same helper **once at
+build time** and ship the resulting files. That saves each browser from
+repeating the conversion. For fonts selected at runtime, such as a user
+upload, call the helper in the browser as shown above.
+
+On Node.js 18 or later, save this script as `unpack-font.mjs` and run
 `node unpack-font.mjs Font-Regular.woff2`:
 
 ```js
@@ -218,31 +241,13 @@ await writeFile(
 );
 ```
 
-The script accepts either `.woff` or `.woff2`. Repeat for each face you
-need. Unpacking preserves the outlines: the result is `.ttf` or `.otf`.
-PDF accepts either; DOCX and ODT embedding require static TrueType.
-
-For fonts selected at runtime, such as a user upload, the same opt-in
-helper runs in the browser. It detects the format from the bytes and
-accepts a `Blob` (including `File`), `ArrayBuffer`, or `Uint8Array`:
-
-```typescript
-import { decodeWebFont } from "@blocknote/xl-pdf-exporter/font";
-
-const result = await decodeWebFont(uploadedFile);
-if (result.error !== undefined) {
-  throw new Error(`Could not unpack the font: ${result.error}`);
-}
-// Pass result.bytes to the exporter's fonts option.
-```
+The script accepts either `.woff` or `.woff2`. Repeat for each face you need.
 
 WOFF uses the runtime's `DecompressionStream` API (Chrome 80+,
-Firefox 113+, Safari 16.4+, or Node.js 18+). WOFF2 loads a WebAssembly
-decoder on demand and requires Node.js 22.12+ on the server. If your
-browser's Content Security Policy blocks WebAssembly or runtime JavaScript
-generation, WOFF2 decoding returns `unsupported-runtime`. Use the build-time
-approach for known fonts in that case. The helper limits both input and
-unpacked output to 30 MiB.
+Firefox 113+, Safari 16.4+, or Node.js 18+). WOFF2 loads a JavaScript
+decoder on demand and uses native Brotli when available. Neither decoder
+requires WebAssembly. The helper accepts files up to 30 MiB and rejects
+decoded fonts larger than 30 MiB.
 
 ### Self-hosting the compiler
 
