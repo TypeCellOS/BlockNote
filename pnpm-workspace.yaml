@@ -13,6 +13,9 @@ publicHoistPattern:
   # We have been preferring to use `prosemirror-*` packages instead of `@tiptap/pm` packages
   - "prosemirror-*"
 overrides:
+  # Keep the workspace's React 19 and React DOM 19 resolutions paired.
+  "react@^19": "19.2.5"
+  "react-dom@^19": "19.2.5"
   "@headlessui/react": "^2.2.4"
   # Standalone copies use npm's latest tag; the workspace uses the local importer.
   "@blocknote/example-interoperability-importing-docx-with-docspec>@blocknote/docx-importer": "workspace:^"

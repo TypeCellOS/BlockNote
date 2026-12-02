@@ -43,7 +43,8 @@ body {
   --bn-ui-base-z-index: 100;
 }
 
-.bn-comment-composer .bn-container {
+/* The editors in comments are not the editor of the example. */
+.bn-container.bn-comment-editor {
   padding-top: 0;
 }
 

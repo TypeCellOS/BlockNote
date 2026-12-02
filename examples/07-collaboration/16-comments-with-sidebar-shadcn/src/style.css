@@ -1,0 +1,134 @@
+/* The application's own layout and styling. BlockNote's `--bn-*` variables
+   only exist inside BlockNote's (themed) elements, so the app chrome uses its
+   own colors. */
+.sidebar-comments-main-container {
+  background-color: #f0f0f0;
+  color: #3f3f3f;
+  container-type: inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  height: 100%;
+  padding: 10px;
+  width: 100%;
+}
+
+@media (prefers-color-scheme: dark) {
+  .sidebar-comments-main-container {
+    background-color: #121212;
+    color: #cfcfcf;
+  }
+}
+
+.sidebar-comments-main-container .editor-layout-wrapper {
+  display: flex;
+  flex: 2;
+  justify-content: center;
+  width: 0;
+}
+
+.sidebar-comments-main-container .editor-section {
+  flex: 1;
+  max-width: 700px;
+}
+
+.sidebar-comments-main-container .editor-section,
+.sidebar-comments-main-container .threads-sidebar-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 100%;
+  min-width: 350px;
+  width: 0;
+}
+
+/* A fixed-width column; the editor column takes the remaining space. */
+.sidebar-comments-main-container .threads-sidebar-section {
+  flex: none;
+  width: 360px;
+}
+
+/* Stack when the example itself is too narrow for both columns. */
+@container (width < 720px) {
+  .sidebar-comments-main-container .editor-layout-wrapper,
+  .sidebar-comments-main-container .threads-sidebar-section {
+    flex: 1 0 100%;
+    min-height: 16rem;
+  }
+
+  .sidebar-comments-main-container .editor-section,
+  .sidebar-comments-main-container .threads-sidebar-section {
+    min-width: 0;
+  }
+}
+
+.sidebar-comments-main-container h1 {
+  font-size: 32px;
+  margin: 0;
+}
+
+.sidebar-comments-main-container .settings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.sidebar-comments-main-container .settings-select {
+  align-items: center;
+  display: flex;
+  font-size: 12px;
+  font-weight: 600;
+  gap: 8px;
+}
+
+.sidebar-comments-main-container .settings-select select {
+  background-color: #ffffff;
+  border: 1px solid #e0e0e0;
+  border-radius: 6px;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  padding: 6px 8px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .sidebar-comments-main-container .settings-select select {
+    background-color: #1f1f1f;
+    border-color: #333333;
+  }
+}
+
+/* The editor fills the rest of its section and scrolls on its own. */
+.sidebar-comments-main-container .editor-section .bn-container {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  margin: 0;
+  max-width: none;
+  min-height: 0;
+  padding: 0;
+}
+
+.sidebar-comments-main-container .editor-section .bn-editor {
+  border-radius: 8px;
+  flex: 1;
+  overflow: auto;
+}
+
+/* The slot the sidebar is rendered into, and the themed root BlockNote creates
+   inside it. */
+.sidebar-comments-main-container .threads-sidebar-slot,
+.sidebar-comments-main-container .threads-sidebar-slot > .bn-root {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.bn-threads-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  overflow: auto;
+}
