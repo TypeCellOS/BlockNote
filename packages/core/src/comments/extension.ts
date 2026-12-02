@@ -134,14 +134,7 @@ export const CommentsExtension = createExtension(
       },
     );
 
-    let pendingThreads: Map<string, ThreadData> | undefined;
-    const updateMarksFromThreads = () => {
-      const threads = pendingThreads;
-      pendingThreads = undefined;
-      if (!threads) {
-        return;
-      }
-
+    const updateMarksFromThreads = (threads: Map<string, ThreadData>) => {
       editor.transact((tr) => {
         tr.doc.descendants((node, pos) => {
           node.marks.forEach((mark) => {
@@ -313,14 +306,22 @@ export const CommentsExtension = createExtension(
       ],
       threadStore: threadStore,
       mount() {
-        // Store notifications can arrive inside a batch of user edits. Keep
-        // derived marks in their own transaction so undo still edits the text.
-        const notify = (threads: Map<string, ThreadData>) => {
+        let pendingThreads: Map<string, ThreadData> | undefined;
+        const unsubscribe = threadStore.subscribe((threads) => {
+          // A synchronous notification can run inside a user's editor.transact.
+          // Change the marks after that transaction so its text stays undoable.
+          if (!pendingThreads) {
+            queueMicrotask(() => {
+              const snapshot = pendingThreads;
+              pendingThreads = undefined;
+              if (snapshot) {
+                updateMarksFromThreads(snapshot);
+              }
+            });
+          }
           pendingThreads = threads;
-          editor._afterTransaction(updateMarksFromThreads);
-        };
-        const unsubscribe = threadStore.subscribe(notify);
-        notify(threadStore.getThreads());
+        });
+        updateMarksFromThreads(threadStore.getThreads());
 
         const unsubscribeOnSelectionChange = editor.onSelectionChange(() => {
           if (store.state.pendingComment) {
