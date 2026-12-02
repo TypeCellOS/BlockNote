@@ -1,0 +1,1 @@
+async function e(e,t){return e.default}async function t(t){return e(t,`font/ttf`)}async function n(e){{let t=e.default;return await(await fetch(t)).arrayBuffer()}}export{t as n,n as t};
