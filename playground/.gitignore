@@ -8,6 +8,7 @@ pnpm-debug.log*
 
 node_modules
 dist
+dist-pr-preview
 dist-ssr
 *.local
 

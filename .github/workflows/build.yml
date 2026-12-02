@@ -17,6 +17,11 @@ jobs:
     name: Build
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      # The shared Pages site has a 1 GB limit; a playground build is ~59 MiB.
+      BLOCKNOTE_PLAYGROUND_PR_PREVIEW: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.labels.*.name, 'playground-preview') && '1' || '0' }}
+    outputs:
+      playground-artifact-id: ${{ steps.playground-artifact.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -50,6 +55,16 @@ jobs:
         run: vp run -r build
         env:
           BLOCKNOTE_RELATIVE_CI_STATS: "1"
+
+      - name: Upload playground preview
+        id: playground-artifact
+        if: env.BLOCKNOTE_PLAYGROUND_PR_PREVIEW == '1'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: playground-preview
+          path: playground/dist-pr-preview/
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Lint packages
         run: vp run lint
@@ -270,6 +285,8 @@ jobs:
     needs: [e2e, e2e-pdf]
     if: ${{ !cancelled() }}
     timeout-minutes: 15
+    outputs:
+      report-artifact-id: ${{ steps.report-artifact.outputs.artifact-id }}
     # Keep the browser configuration to resolve the recorded projects, but
     # merging replays results without launching browsers or needing their image.
     steps:
@@ -310,6 +327,7 @@ jobs:
         working-directory: tests
 
       - name: Upload merged HTML report
+        id: report-artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: ${{ !cancelled() }}
         with:
@@ -317,41 +335,82 @@ jobs:
           path: tests/playwright-report/
           retention-days: 7
 
-  deploy-report:
-    # Publish the merged report to a GitHub Pages PR preview and comment the
-    # link on the PR (Vercel-style). Pages serves it over HTTP, so the report's
-    # data loads correctly — unlike opening the downloaded artifact over file://
-    # (the @vitest/ui report fetches its data and is blocked by CORS there).
-    #
-    # Default `needs` semantics: this runs only when `merge-reports` succeeded
-    # (i.e. a report exists) — but regardless of whether the tests passed, so a
-    # red run still gets a navigable preview. Skipped for fork PRs, whose
-    # read-only token can't push to gh-pages or comment (they keep the artifact).
-    name: "E2E Report Preview"
+  deploy-preview:
+    name: PR Preview
     runs-on: ubuntu-latest
-    needs: merge-reports
-    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+    timeout-minutes: 10
+    needs: [build, merge-reports]
+    # Publish any available artifact, even if a test or a later build step failed.
+    # Fork PR tokens cannot push to gh-pages or comment.
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (needs.build.outputs.playground-artifact-id != '' || needs.merge-reports.outputs.report-artifact-id != '') }}
     permissions:
       contents: write
       pull-requests: write
+    concurrency:
+      group: pr-preview-${{ github.event.pull_request.number }}
+      queue: max
     steps:
+      - name: Check that the preview is current
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PLAYGROUND_OPT_IN: ${{ contains(github.event.pull_request.labels.*.name, 'playground-preview') }}
+        run: |
+          current=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" \
+            --jq '[.state, .head.sha, any(.labels[]; .name == "playground-preview")] | join(" ")')
+          if [[ "$current" == "open $HEAD_SHA $PLAYGROUND_OPT_IN" ]]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.pr.outputs.current == 'true'
         with:
           persist-credentials: false
 
-      - name: Download merged report
+      - name: Download playground preview
+        if: steps.pr.outputs.current == 'true' && needs.build.outputs.playground-artifact-id != ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: e2e-report
-          path: e2e-report
+          artifact-ids: ${{ needs.build.outputs.playground-artifact-id }}
+          path: pr-preview
 
-      # Deploys to the `gh-pages` branch under `pr-preview/pr-<N>/` and posts a
-      # sticky comment with the URL. The companion `pr-preview-cleanup` workflow
-      # removes it when the PR closes.
-      - name: Deploy report to PR preview
+      - name: Download merged report
+        if: steps.pr.outputs.current == 'true' && needs.merge-reports.outputs.report-artifact-id != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          artifact-ids: ${{ needs.merge-reports.outputs.report-artifact-id }}
+          path: pr-preview/e2e
+
+      - name: Assemble PR preview
+        if: steps.pr.outputs.current == 'true'
+        run: |
+          if [[ -f pr-preview/e2e/index.html ]]; then
+            if [[ -f pr-preview/index.html ]]; then
+              # Only the playground pages have this marker, including example deep links.
+              find pr-preview -name index.html -not -path 'pr-preview/e2e/*' \
+                -exec sed -i 's/<meta name="blocknote-playground-root"/<meta data-e2e-report name="blocknote-playground-root"/' {} +
+            else
+              cat > pr-preview/index.html <<'HTML'
+          <!doctype html>
+          <html lang="en">
+            <meta charset="utf-8">
+            <meta http-equiv="refresh" content="0; url=./e2e/">
+            <title>Browser test report</title>
+            <a href="./e2e/">Open the browser test report</a>
+          </html>
+          HTML
+            fi
+          fi
+          test -f pr-preview/index.html
+
+      # The action replaces the whole PR directory and posts one sticky link.
+      - name: Deploy PR preview
+        if: steps.pr.outputs.current == 'true'
         uses: rossjrw/pr-preview-action@873417d2df72380da1f3978378fb58560bcde976 # v1
         with:
-          source-dir: e2e-report
+          source-dir: pr-preview
           preview-branch: gh-pages
           umbrella-dir: pr-preview
           action: deploy
