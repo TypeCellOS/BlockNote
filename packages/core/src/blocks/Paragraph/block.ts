@@ -30,8 +30,10 @@ export const createParagraphBlockSpec = createBlockSpec(
         return undefined;
       }
 
-      // Edge case for things like images directly inside paragraph.
-      if (!e.textContent?.trim()) {
+      // Edge case for things like images directly inside paragraph. A `<p>`
+      // without any child node is an empty paragraph (for example the
+      // markdown export of one).
+      if (e.hasChildNodes() && !e.textContent?.trim()) {
         return undefined;
       }
 

@@ -1177,8 +1177,15 @@ function tokenize(markdown: string): Token[] {
 
       // Build the list item token
       // If there are sub-lines, they become child content (recursively tokenized)
-      // Don't trim — preserve relative indentation of sub-lines
-      const childContent = subLines.join("\n").replace(/^\n+|\n+$/g, "");
+      // Don't trim — preserve relative indentation of sub-lines. After a
+      // block of raw HTML on the first line, a blank line stays: it ends that
+      // block (see `emitListItems`).
+      const childContent = subLines
+        .join("\n")
+        .replace(
+          isHtmlBlockStart(firstLineContent) ? /\n+$/ : /^\n+|\n+$/g,
+          "",
+        );
       tokens.push({
         type: "listItem",
         listType,
@@ -1474,17 +1481,29 @@ function emitListItems(
     }
 
     // Emit list item
+    html += "<li>";
     if (item.listType === "task") {
       const checkedAttr = item.checked ? " checked" : "";
-      html += `<li><input type="checkbox" disabled${checkedAttr}><p>${parseInline(item.content)}</p>`;
-    } else {
-      html += `<li><p>${parseInline(item.content)}</p>`;
+      html += `<input type="checkbox" disabled${checkedAttr}>`;
     }
 
-    // Render child content (nested items, continuation paragraphs, etc.)
-    if (item.childContent) {
-      const childTokens = tokenize(item.childContent);
-      html += tokensToHtml(childTokens);
+    if (isHtmlBlockStart(item.content)) {
+      // A block-level HTML tag at the start of the item is a block of raw
+      // HTML, as at the top level, together with the child lines that
+      // continue it. In a paragraph, the HTML parser would close the `<p>`
+      // before the tag and make an empty `<p>` from its end tag.
+      const content = item.childContent
+        ? `${item.content}\n${item.childContent}`
+        : item.content;
+      html += tokensToHtml(tokenize(content));
+    } else {
+      html += `<p>${parseInline(item.content)}</p>`;
+
+      // Render child content (nested items, continuation paragraphs, etc.)
+      if (item.childContent) {
+        const childTokens = tokenize(item.childContent);
+        html += tokensToHtml(childTokens);
+      }
     }
 
     html += `</li>`;

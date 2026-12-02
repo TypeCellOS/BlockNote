@@ -66,6 +66,56 @@ function tableText(text: string) {
 describe("Markdown export and reimport", () => {
   it.for<RoundTripCase>([
     {
+      name: "keeps an empty paragraph between two paragraphs",
+      input: [
+        { type: "paragraph", content: "Before" },
+        { type: "paragraph" },
+        { type: "paragraph", content: "After" },
+      ],
+      markdown: "Before\n\n<p></p>\n\nAfter\n",
+    },
+    {
+      name: "keeps an empty paragraph at the start of the document",
+      input: [{ type: "paragraph" }, { type: "paragraph", content: "After" }],
+      markdown: "<p></p>\n\nAfter\n",
+    },
+    {
+      name: "keeps an empty paragraph at the end of the document",
+      input: [{ type: "paragraph", content: "Before" }, { type: "paragraph" }],
+      markdown: "Before\n\n<p></p>\n",
+    },
+    {
+      name: "keeps a document with only an empty paragraph",
+      input: [{ type: "paragraph" }],
+      markdown: "<p></p>\n",
+    },
+    {
+      // Markdown has no toggle: the toggle list item comes back as a bullet
+      // list item, with its children.
+      name: "keeps an empty child paragraph of a list item",
+      input: [
+        {
+          type: "toggleListItem",
+          content: "Toggle",
+          children: [
+            { type: "paragraph" },
+            { type: "paragraph", content: "Child" },
+          ],
+        },
+      ],
+      output: [
+        {
+          type: "bulletListItem",
+          content: "Toggle",
+          children: [
+            { type: "paragraph" },
+            { type: "paragraph", content: "Child" },
+          ],
+        },
+      ],
+      markdown: "* Toggle\n\n  <p></p>\n\n  Child\n",
+    },
+    {
       name: "keeps spaces on both sides of inline code",
       input: [
         {
@@ -373,6 +423,20 @@ describe("Markdown import", () => {
           type: "numberedListItem",
           content: [{ type: "text", text: "Title", styles: { bold: true } }],
           children: [{ type: "paragraph", content: "Description" }],
+        },
+      ],
+    },
+    {
+      name: "reads an indented `<p></p>` line as an empty child paragraph",
+      markdown: "* a\n\n  <p></p>\n\n  b\n",
+      output: [
+        {
+          type: "bulletListItem",
+          content: "a",
+          children: [
+            { type: "paragraph" },
+            { type: "paragraph", content: "b" },
+          ],
         },
       ],
     },
