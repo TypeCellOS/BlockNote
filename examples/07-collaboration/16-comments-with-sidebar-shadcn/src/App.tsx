@@ -125,6 +125,7 @@ export default function App() {
             />
           </div>
           <BlockNoteView
+            key={activeUser.id}
             editor={editor}
             editable={activeUser.role === "editor"}
             // Comments are shown in the sidebar instead of floating in the editor.

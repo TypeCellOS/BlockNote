@@ -4,7 +4,9 @@
 .sidebar-comments-main-container {
   background-color: #f0f0f0;
   color: #3f3f3f;
+  container-type: inline-size;
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   height: 100%;
   padding: 10px;
@@ -44,6 +46,20 @@
 .sidebar-comments-main-container .threads-sidebar-section {
   flex: none;
   width: 360px;
+}
+
+/* Stack when the example itself is too narrow for both columns. */
+@container (width < 720px) {
+  .sidebar-comments-main-container .editor-layout-wrapper,
+  .sidebar-comments-main-container .threads-sidebar-section {
+    flex: 1 0 100%;
+    min-height: 16rem;
+  }
+
+  .sidebar-comments-main-container .editor-section,
+  .sidebar-comments-main-container .threads-sidebar-section {
+    min-width: 0;
+  }
 }
 
 .sidebar-comments-main-container h1 {
