@@ -44,6 +44,9 @@ export const Editor = forwardRef<
       onBlur={onBlur}
     >
       <FormattingToolbarController
+        // A sidebar can be narrower than the toolbar. Position the toolbar
+        // against the viewport while its reference stays in the reply editor.
+        floatingUIOptions={{ useFloatingOptions: { strategy: "fixed" } }}
         formattingToolbar={CustomFormattingToolbar}
       />
     </BlockNoteView>
