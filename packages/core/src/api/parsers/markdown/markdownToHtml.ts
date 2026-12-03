@@ -18,6 +18,14 @@ function isAlphanumeric(char: string | undefined): boolean {
   return /[\p{L}\p{M}\p{N}]/u.test(char);
 }
 
+/** Returns the position just after the underscore run at position `i`. */
+function underscoreRunEnd(text: string, i: number): number {
+  while (i < text.length && text[i] === "_") {
+    i++;
+  }
+  return i;
+}
+
 /**
  * Returns true when an underscore delimiter at position `i` is "intraword",
  * meaning the characters on both sides of its underscore run are alphanumeric
@@ -29,10 +37,7 @@ function isIntraword(text: string, i: number, delimLen: number): boolean {
   while (start > 0 && text[start - 1] === "_") {
     start--;
   }
-  let end = i + delimLen;
-  while (end < text.length && text[end] === "_") {
-    end++;
-  }
+  const end = underscoreRunEnd(text, i + delimLen);
   // Whole code points, so letters outside the BMP (e.g. `𝒜`) count too
   const before = Array.from(text.substring(start - 2, start)).pop();
   const after = Array.from(text.substring(end, end + 2))[0];
@@ -377,7 +382,11 @@ function parseInline(text: string, allowLinks = true): string {
     if (!matched) {
       // Batch consecutive plain-text characters and escape once
       const runStart = i;
-      i++;
+      // An intraword underscore run is plain text as a whole
+      i =
+        text[i] === "_" && isIntraword(text, i, 1)
+          ? underscoreRunEnd(text, i)
+          : i + 1;
       while (i < text.length && !canStartInlineToken(text, i)) {
         i++;
       }
@@ -647,9 +656,9 @@ function parseDelimited(
     }
 
     if (text.substring(j, j + len) === delimiter) {
-      // An intraword underscore run can't close emphasis
+      // An intraword underscore run can't close emphasis, so skip all of it
       if (delimiter[0] === "_" && isIntraword(text, j, len)) {
-        j++;
+        j = underscoreRunEnd(text, j);
         continue;
       }
 
