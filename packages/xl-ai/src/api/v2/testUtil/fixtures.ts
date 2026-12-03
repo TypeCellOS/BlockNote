@@ -7,7 +7,7 @@ import {
   type PartialBlock,
 } from "@blocknote/core";
 import { withMultiColumn } from "@blocknote/xl-multi-column";
-import { testDocumentBlocks } from "@shared/testDocument.js";
+import { testDocumentBlocks } from "../../../../../../tests/src/fixtures/exporters/testDocumentBlocks.js";
 
 import {
   type ChangeOperations,

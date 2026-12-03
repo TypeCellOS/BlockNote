@@ -11,6 +11,67 @@ describe("StateManager editability", () => {
     prosemirrorPlugins: [new Plugin({ props: { editable: () => false } })],
   }));
 
+  it("uses document semantics while an editing lock is held", async ({
+    setupEditor,
+    page,
+    onTestFinished,
+  }) => {
+    const { editor } = await setupEditor({ mountType: "dom" });
+    const textbox = page.getByRole("textbox");
+    const readOnlyDocument = page.getByRole("document");
+    await expect.element(textbox).toHaveAttribute("aria-autocomplete", "list");
+    await expect.element(textbox).toHaveAttribute("aria-haspopup", "listbox");
+
+    const release = editor.acquireEditingLock();
+    onTestFinished(release);
+
+    await expect
+      .element(readOnlyDocument)
+      .toHaveAttribute("contenteditable", "false");
+    await expect
+      .element(readOnlyDocument)
+      .not.toHaveAttribute("aria-autocomplete");
+    await expect.element(readOnlyDocument).not.toHaveAttribute("aria-haspopup");
+
+    release();
+
+    await expect.element(textbox).toHaveAttribute("contenteditable", "true");
+    await expect.element(textbox).toHaveAttribute("aria-autocomplete", "list");
+    await expect.element(textbox).toHaveAttribute("aria-haspopup", "listbox");
+  });
+
+  it("uses document semantics when a plugin restricts editing", async ({
+    setupEditor,
+    page,
+  }) => {
+    const { editor } = await setupEditor({
+      mountType: "dom",
+      extensions: [restriction()],
+    });
+
+    await expect.element(page.getByRole("document")).toBeVisible();
+
+    editor.unregisterExtension(restriction);
+
+    await expect.element(page.getByRole("textbox")).toBeVisible();
+  });
+
+  it("preserves an explicit editor role across editability changes", async ({
+    setupEditor,
+    page,
+  }) => {
+    const { editor } = await setupEditor({
+      mountType: "dom",
+      domAttributes: { editor: { role: "region", "aria-label": "Notes" } },
+    });
+    const region = page.getByRole("region", { name: "Notes" });
+    await expect.element(region).toHaveAttribute("contenteditable", "true");
+
+    editor.isEditable = false;
+
+    await expect.element(region).toHaveAttribute("contenteditable", "false");
+  });
+
   it.for(["application", "plugin"] as const)(
     "reconciles inline popup state after remounting with the %s restriction",
     async (source, { setupEditor }) => {

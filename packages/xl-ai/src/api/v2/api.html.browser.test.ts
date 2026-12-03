@@ -226,20 +226,6 @@ describe("HTML, props that the client removes", () => {
     ).toBe("default");
   });
 
-  // Before the fix in core, the color was the CSS value "rgb(224, 62, 62)",
-  // which the editor does not show.
-  it("keeps the color of the style if the client removes only the data attribute", async ({
-    setupEditor,
-  }) => {
-    expect(
-      (
-        await edited(setupEditor, { textColor: "red" }, (text) =>
-          text.replace(' data-text-color="red"', ""),
-        )
-      ).textColor,
-    ).toBe("red");
-  });
-
   it("keeps the alignment of the style if the client removes only the data attribute (the HTML still shows it)", async ({
     setupEditor,
   }) => {

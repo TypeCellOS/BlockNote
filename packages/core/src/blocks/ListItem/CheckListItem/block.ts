@@ -34,6 +34,7 @@ export const createCheckListItemBlockSpec = createBlockSpec(
     },
     meta: {
       isolating: false,
+      listItem: true,
     },
     parse(element) {
       if (element.tagName === "input") {
@@ -61,8 +62,8 @@ export const createCheckListItemBlockSpec = createBlockSpec(
         parent.tagName === "UL" ||
         (parent.tagName === "DIV" && parent.parentElement?.tagName === "UL")
       ) {
-        // The checkbox of this list item, not of a nested list item (for
-        // example a check list item in a toggle list item).
+        // The checkbox of this list item, not of a list item that is nested in
+        // it (for example a check list item in a toggle list item).
         const checkbox =
           Array.from(
             element.querySelectorAll<HTMLInputElement>("input[type=checkbox]"),

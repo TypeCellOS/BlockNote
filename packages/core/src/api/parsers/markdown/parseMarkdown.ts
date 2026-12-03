@@ -18,7 +18,7 @@ export function markdownToBlocks<
   I extends InlineContentSchema,
   S extends StyleSchema,
 >(markdown: string, pmSchema: Schema): Block<BSchema, I, S>[] {
-  const htmlString = markdownToHtml(markdown, { target: "blocks" });
+  const htmlString = markdownToHTML(markdown);
 
-  return HTMLToBlocks(htmlString, pmSchema);
+  return HTMLToBlocks(htmlString, pmSchema, { fillEmpty: true });
 }

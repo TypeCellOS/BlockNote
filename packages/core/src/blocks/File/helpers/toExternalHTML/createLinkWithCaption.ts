@@ -1,20 +1,23 @@
 import { createFigureWithCaption } from "./createFigureWithCaption.js";
 
 /**
- * A link to the file of a block, as a block of external HTML. With a caption,
- * it is a figure with the caption in a `figcaption`: the parse reads the
- * figure back as one block (see `fileParse`). Without a caption, it is in a
- * paragraph: a link alone is inline content, and the HTML parser joins two
- * adjacent links into one paragraph.
+ * Puts the link to the file of a block into a block-level element. With a
+ * caption, this is a figure, as for an image with a caption. Without a
+ * caption, this is a paragraph. A link alone is inline content: the HTML
+ * parse joins two adjacent links into one paragraph.
  */
 export const createLinkWithCaption = (
   element: HTMLElement,
   caption: string,
 ) => {
-  if (caption) {
-    return createFigureWithCaption(element, caption);
+  if (!caption) {
+    const paragraph = document.createElement("p");
+    paragraph.appendChild(element);
+
+    return {
+      dom: paragraph,
+    };
   }
-  const paragraph = document.createElement("p");
-  paragraph.appendChild(element);
-  return { dom: paragraph };
+
+  return createFigureWithCaption(element, caption);
 };

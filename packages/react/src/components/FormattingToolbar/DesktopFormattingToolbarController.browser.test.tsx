@@ -83,6 +83,54 @@ describe("DesktopFormattingToolbarController", () => {
   });
 
   describe("integration", () => {
+    it("does not show a toolbar while dragging an image block", async ({
+      setupEditor,
+      blockDrag,
+    }) => {
+      const { editor, rootNode } = await setupEditor({
+        initialContent: [
+          { id: "image", type: "image" },
+          { id: "target", type: "paragraph", content: "Target" },
+        ],
+        props: { formattingToolbar: false },
+        children: <DesktopFormattingToolbarController />,
+      });
+      editor.setTextCursorPosition("target");
+      editor.focus();
+      const editable = editor.domElement!;
+      const selector = ".bn-formatting-toolbar";
+      expect(rootNode.querySelector(selector)).toBeNull();
+
+      // Observe mounts during the gesture, including a toolbar that disappears on drop.
+      let toolbarMounted = false;
+      function recordToolbar(records: MutationRecord[]) {
+        toolbarMounted ||= records.some((record) =>
+          [...record.addedNodes].some(
+            (node) =>
+              node instanceof Element &&
+              (node.matches(selector) || node.querySelector(selector) !== null),
+          ),
+        );
+      }
+      const observer = new MutationObserver(recordToolbar);
+      observer.observe(rootNode, { childList: true, subtree: true });
+      try {
+        await blockDrag.move(
+          editable.querySelector('[data-id="image"] .bn-block-content')!,
+          editable.querySelector('[data-id="target"] .bn-block-content')!,
+          false,
+        );
+        await expect
+          .poll(() => editor.document.map(({ id }) => id))
+          .toEqual(["target", "image"]);
+        recordToolbar(observer.takeRecords());
+      } finally {
+        observer.disconnect();
+      }
+      expect(toolbarMounted).toBe(false);
+      expect(rootNode.querySelector(selector)).toBeNull();
+    });
+
     it("does not steal editor focus when the default toolbar appears", async ({
       setupEditor,
       selectText,

@@ -1,8 +1,6 @@
 import { escapeHtml } from "../../../util/escapeHtml.js";
 import { isVideoUrl } from "../../../util/string.js";
 import { findLinks } from "../../../extensions/tiptap-extensions/Link/helpers/linkDetector.js";
-import { EMPTY_BLOCK_PLACEHOLDER } from "../../exporters/html/util/serializeBlocksExternalHTML.js";
-import { detachedDoc } from "../html/util/nestedLists.js";
 import { parseAutolinkLiteral } from "./autolink.js";
 
 /**
@@ -39,11 +37,15 @@ type InlineTokenizer = (
   allowLinks: boolean,
 ) => { html: string; end: number } | null;
 
-/**
- * The ASCII punctuation characters. As in CommonMark, a backslash before one
- * of these characters gives the literal character.
- */
-const ASCII_PUNCTUATION = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
+/** CommonMark backslash escapes apply to ASCII punctuation. */
+const ESCAPABLE_CHARACTERS = /[\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e]/;
+
+function skipIndent(text: string, i: number): number {
+  while (text[i] === " " || text[i] === "\t") {
+    i++;
+  }
+  return i;
+}
 
 function tryBackslashEscape(
   text: string,
@@ -53,13 +55,14 @@ function tryBackslashEscape(
     return null;
   }
   const next = text[i + 1];
-  // A backslash at the end of a line is a hard break. Do not put a newline
-  // after the `<br>`, because the HTML parser changes it into a space at the
-  // start of the next line.
+  // Hard line break: backslash at end of line. No newline follows the `<br>`:
+  // the HTML parser reads that newline as a space at the start of the next
+  // line.
   if (next === "\n") {
-    return { html: "<br>", end: i + 2 };
+    return { html: "<br>", end: skipIndent(text, i + 2) };
   }
-  if (ASCII_PUNCTUATION.includes(next)) {
+  // Escapable characters
+  if (ESCAPABLE_CHARACTERS.test(next)) {
     return { html: escapeHtml(next), end: i + 2 };
   }
   return null;
@@ -72,7 +75,34 @@ function tryInlineCode(
   if (text[i] !== "`") {
     return null;
   }
-  return parseInlineCode(text, i);
+  const backticks = /`+/g;
+  backticks.lastIndex = i;
+  const opening = backticks.exec(text)![0];
+  const codeStart = backticks.lastIndex;
+
+  for (
+    let closing = backticks.exec(text);
+    closing;
+    closing = backticks.exec(text)
+  ) {
+    if (closing[0].length !== opening.length) {
+      continue;
+    }
+
+    // A code span keeps indentation after a newline; only the newline itself
+    // becomes a space. Trim one space from each end unless it is all spaces.
+    let code = text.slice(codeStart, closing.index).replace(/\n/g, " ");
+    if (code.startsWith(" ") && code.endsWith(" ") && /[^ ]/.test(code)) {
+      code = code.slice(1, -1);
+    }
+    return {
+      html: `<code>${escapeHtml(code)}</code>`,
+      end: backticks.lastIndex,
+    };
+  }
+
+  // Consume the whole unmatched run so a suffix cannot become another opener.
+  return { html: opening, end: codeStart };
 }
 
 function tryImage(
@@ -223,16 +253,6 @@ function tryItalic(
   return null;
 }
 
-function trySoftBreak(
-  text: string,
-  i: number,
-): { html: string; end: number } | null {
-  if (text[i] === "\n") {
-    return { html: "<br>", end: i + 1 };
-  }
-  return null;
-}
-
 // Inline raw HTML: pass through tags, comments, CDATA, processing
 // instructions, and declarations verbatim so authors can mix HTML into
 // markdown (e.g. `text <em>foo</em> more`). Anything that doesn't match
@@ -302,7 +322,6 @@ const inlineTokenizers: InlineTokenizer[] = [
   tryBold, // ** / __
   tryItalic, // * / _
   tryInlineHtml,
-  trySoftBreak,
 ];
 
 const linkTextTokenizers = inlineTokenizers.filter(
@@ -320,19 +339,14 @@ function parseInline(text: string, allowLinks = true): string {
   const tokenizers = allowLinks ? inlineTokenizers : linkTextTokenizers;
 
   while (i < text.length) {
-    // Hard line break: 2+ trailing spaces immediately before a newline.
-    // (The other hard-break form, backslash + newline, is handled by
-    // tryBackslashEscape.) Strip the trailing spaces from the accumulated
-    // result before emitting the <br>.
-    if (
-      text[i] === "\n" &&
-      i >= 2 &&
-      text[i - 1] === " " &&
-      text[i - 2] === " "
-    ) {
-      result = result.replace(/ +$/, "");
+    // BlockNote renders both soft breaks and hard breaks as <br>. An inline
+    // code span consumes its own newlines before they reach this branch.
+    if (text[i] === "\n") {
+      if (text[i - 1] === " " && text[i - 2] === " ") {
+        result = result.replace(/ +$/, "");
+      }
       result += "<br>";
-      i++;
+      i = skipIndent(text, i + 1);
       continue;
     }
 
@@ -364,80 +378,19 @@ function parseInline(text: string, allowLinks = true): string {
   return result;
 }
 
-function parseInlineCode(
-  text: string,
-  start: number,
-): { html: string; end: number } | null {
-  // Count opening backticks
-  let openCount = 0;
-  let i = start;
-  while (i < text.length && text[i] === "`") {
-    openCount++;
-    i++;
-  }
-
-  // Find matching closing backticks
-  let j = i;
-  while (j < text.length) {
-    if (text[j] === "`") {
-      let closeCount = 0;
-      const closeStart = j;
-      while (j < text.length && text[j] === "`") {
-        closeCount++;
-        j++;
-      }
-      if (closeCount === openCount) {
-        let code = text.substring(i, closeStart);
-        // Per CommonMark: line endings inside a code span are converted to
-        // single spaces, then if the result starts AND ends with a space and
-        // is not all-spaces, one leading + trailing space is stripped (so
-        // `` ` `foo` ` `` is `<code>`foo`</code>`).
-        code = code.replace(/\n/g, " ");
-        if (
-          code.length >= 2 &&
-          code[0] === " " &&
-          code.at(-1) === " " &&
-          /[^ ]/.test(code)
-        ) {
-          code = code.substring(1, code.length - 1);
-        }
-        return {
-          html: `<code>${escapeHtml(code)}</code>`,
-          end: j,
-        };
-      }
-    } else {
-      j++;
-    }
-  }
-  return null;
-}
-
 function parseImage(
   text: string,
   start: number,
 ): { html: string; end: number } | null {
-  // ![alt](url) or ![alt](url "title")
-  // Use balanced bracket matching to handle nested/escaped brackets in alt text
-  const altEnd = findClosingBracket(text, start + 1);
-  if (altEnd === -1) {
-    return null;
-  }
-  const altStart = start + 2; // after ![
-
-  if (text[altEnd + 1] !== "(") {
+  const resource = findResource(text, start + 1);
+  if (!resource) {
     return null;
   }
 
-  const urlStart = altEnd + 2;
-  const parenEnd = findClosingParen(text, urlStart - 1);
-  if (parenEnd === -1) {
-    return null;
-  }
-
-  const alt = text.substring(altStart, altEnd);
+  const alt = removeBackslashEscapes(text.slice(start + 2, resource.labelEnd));
   const { url, title } = parseDestinationAndTitle(
-    text.substring(urlStart, parenEnd),
+    text.slice(resource.labelEnd + 2, resource.end - 1),
+    "media",
   );
 
   if (isVideoUrl(url)) {
@@ -448,14 +401,14 @@ function parseImage(
     const name = alt || title;
     return {
       html: `<video src="${escapeHtml(url)}"${name ? ` data-name="${escapeHtml(name)}"` : ""} data-url="${escapeHtml(url)}" controls></video>`,
-      end: parenEnd + 1,
+      end: resource.end,
     };
   }
 
   const titleAttr = title !== undefined ? ` title="${escapeHtml(title)}"` : "";
   return {
     html: `<img src="${escapeHtml(url)}" alt="${escapeHtml(alt)}"${titleAttr}>`,
-    end: parenEnd + 1,
+    end: resource.end,
   };
 }
 
@@ -463,33 +416,31 @@ function parseLink(
   text: string,
   start: number,
 ): { html: string; end: number } | null {
-  // [text](url)
-  const textStart = start + 1;
-  const textEnd = findClosingBracket(text, start);
-  if (textEnd === -1) {
+  const resource = findResource(text, start);
+  if (!resource) {
     return null;
   }
 
-  if (text[textEnd + 1] !== "(") {
-    return null;
-  }
-
-  const urlStart = textEnd + 2;
-  const parenEnd = findClosingParen(text, textEnd + 1);
-  if (parenEnd === -1) {
-    return null;
-  }
-
-  const linkText = text.substring(textStart, textEnd);
+  const linkText = text.slice(start + 1, resource.labelEnd);
   const { url, title } = parseDestinationAndTitle(
-    text.substring(urlStart, parenEnd),
+    text.slice(resource.labelEnd + 2, resource.end - 1),
+    "link",
   );
 
   const titleAttr = title !== undefined ? ` title="${escapeHtml(title)}"` : "";
   return {
     html: `<a href="${escapeHtml(url)}"${titleAttr}>${parseInline(linkText, false)}</a>`,
-    end: parenEnd + 1,
+    end: resource.end,
   };
+}
+
+function findResource(text: string, open: number) {
+  const labelEnd = findClosingBracket(text, open);
+  if (labelEnd === -1 || text[labelEnd + 1] !== "(") {
+    return null;
+  }
+  const destinationEnd = findLinkEnd(text, labelEnd + 2);
+  return destinationEnd === -1 ? null : { labelEnd, end: destinationEnd + 1 };
 }
 
 function findClosingBracket(text: string, openPos: number): number {
@@ -512,12 +463,42 @@ function findClosingBracket(text: string, openPos: number): number {
   return -1;
 }
 
-function findClosingParen(text: string, openPos: number): number {
-  let depth = 0;
-  for (let i = openPos; i < text.length; i++) {
+const LINK_TITLE = /^"([^"]*)"$|^'([^']*)'$|^\(([^)]*)\)$/;
+const LINK_END = /^\s*(?:(?:"[^"]*"|'[^']*'|\([^)]*\))\s*)?\)/;
+
+function findLinkEnd(text: string, start: number): number {
+  let destStart = start;
+  while (/\s/.test(text[destStart] ?? "")) {
+    destStart++;
+  }
+  if (text[destStart] === "<") {
+    const angleEnd = findClosingAngle(text, destStart);
+    if (angleEnd !== -1) {
+      const end = text.slice(angleEnd + 1).match(LINK_END);
+      if (end) {
+        return angleEnd + end[0].length;
+      }
+    }
+  }
+  // If the angle form is incomplete, still accept the older lenient syntax.
+  return findClosingParen(text, start);
+}
+
+function findClosingParen(text: string, start: number): number {
+  let depth = 1;
+  for (let i = start; i < text.length; i++) {
     if (text[i] === "\\" && i + 1 < text.length) {
       i++;
       continue;
+    }
+    if (depth === 1 && /\s/.test(text[i])) {
+      const end = text.slice(i).match(LINK_END);
+      if (end) {
+        return i + end[0].length - 1;
+      }
+      while (/\s/.test(text[i + 1] ?? "")) {
+        i++;
+      }
     }
     if (text[i] === "(") {
       depth++;
@@ -532,14 +513,31 @@ function findClosingParen(text: string, openPos: number): number {
   return -1;
 }
 
+function findClosingAngle(text: string, openPos: number): number {
+  for (let i = openPos + 1; i < text.length; i++) {
+    if (text[i] === "\n" || (text[i] === "\\" && text[i + 1] === "\n")) {
+      return -1;
+    }
+    if (text[i] === "\\" && i + 1 < text.length) {
+      i++;
+    } else if (text[i] === ">") {
+      return i;
+    }
+  }
+  return -1;
+}
+
 /**
  * Parse the inside of `(...)` from a link/image (the URL and optional title).
- * Handles three URL forms:
+ * Handles two URL forms:
  *   - bare:           `/uri` or `/uri "title"`
  *   - angle-bracket:  `<url>` or `<url> "title"` (brackets are stripped)
  * And three title-quote forms:  `"..."`, `'...'`, `(...)`.
  */
-function parseDestinationAndTitle(raw: string): {
+function parseDestinationAndTitle(
+  raw: string,
+  kind: "link" | "media",
+): {
   url: string;
   title?: string;
 } {
@@ -548,7 +546,7 @@ function parseDestinationAndTitle(raw: string): {
   let rest: string;
 
   if (raw.startsWith("<")) {
-    const close = raw.indexOf(">");
+    const close = findClosingAngle(raw, 0);
     if (close === -1) {
       // Unmatched `<` — treat the whole thing as the URL minus the `<`.
       url = raw.substring(1);
@@ -574,38 +572,23 @@ function parseDestinationAndTitle(raw: string): {
     rest = raw.substring(split).trim();
   }
 
-  let title: string | undefined;
-  if (rest.length > 0) {
-    const titleMatch = rest.match(/^"([^"]*)"$|^'([^']*)'$|^\(([^)]*)\)$/);
-    if (titleMatch) {
-      title = titleMatch[1] ?? titleMatch[2] ?? titleMatch[3];
-    }
-  }
-
-  // As in CommonMark, backslash escapes also apply in the URL and the title.
+  const title = rest.match(LINK_TITLE);
+  // Older exports left Windows media paths bare, with literal backslashes.
+  const isLegacyWindowsPath =
+    kind === "media" && !raw.startsWith("<") && /^(?:[a-z]:\\|\\\\)/i.test(url);
   return {
-    url: removeBackslashEscapes(url),
-    title: title === undefined ? undefined : removeBackslashEscapes(title),
+    url: isLegacyWindowsPath ? url : removeBackslashEscapes(url),
+    title: title?.[1] ?? title?.[2] ?? title?.[3],
   };
 }
 
 /**
- * Remove the backslash from each backslash escape (a backslash before an
- * ASCII punctuation character).
+ * Link destinations recognize the same escaped punctuation as inline text.
  */
 function removeBackslashEscapes(text: string): string {
-  let result = "";
-  for (let i = 0; i < text.length; i++) {
-    if (
-      text[i] === "\\" &&
-      i + 1 < text.length &&
-      ASCII_PUNCTUATION.includes(text[i + 1])
-    ) {
-      i++;
-    }
-    result += text[i];
-  }
-  return result;
+  return text.replace(/\\(.)/g, (match, char: string) =>
+    ESCAPABLE_CHARACTERS.test(char) ? char : match,
+  );
 }
 
 function parseDelimited(
@@ -634,6 +617,22 @@ function parseDelimited(
     // Skip escaped characters
     if (text[j] === "\\" && j + 1 < text.length) {
       j += 2;
+      continue;
+    }
+
+    // A delimiter belongs to the token that contains it. In particular a
+    // backtick in a destination or HTML attribute cannot open a code span.
+    const token =
+      tryInlineCode(text, j) ??
+      (text[j] === "<"
+        ? ((allowLinks ? tryAutolink(text, j) : null) ?? tryInlineHtml(text, j))
+        : text[j] === "!" && text[j + 1] === "["
+          ? findResource(text, j + 1)
+          : allowLinks && text[j] === "["
+            ? findResource(text, j)
+            : null);
+    if (token) {
+      j = token.end;
       continue;
     }
 
@@ -699,7 +698,7 @@ interface CodeBlockToken extends BlockToken {
 
 interface BlockquoteToken extends BlockToken {
   type: "blockquote";
-  content: string;
+  children: Token[];
 }
 
 interface HorizontalRuleToken extends BlockToken {
@@ -741,7 +740,8 @@ type Token =
 /**
  * HTML block-level tag names (from the CommonMark type-6 list, plus `audio`
  * which BlockNote serializes as raw HTML since markdown has no shorthand
- * for it). When a line starts with `<` followed by one of these tag names,
+ * for it, and `video`, so that its `<source>` lines stay in the element).
+ * When a line starts with `<` followed by one of these tag names,
  * the run of non-blank lines is emitted verbatim as raw HTML rather than
  * wrapped in a paragraph.
  */
@@ -809,7 +809,11 @@ const HTML_BLOCK_TAGS = new Set([
   "tr",
   "track",
   "ul",
+  "video",
 ]);
+
+const VIDEO_OPEN_RE = /^ {0,3}<video(?=\s|\/?>|$)/i;
+const VIDEO_CLOSE_RE = /<\/video\s*>/i;
 
 function isHtmlBlockStart(line: string): boolean {
   // <!-- ..., <?..., <![CDATA[..., <!DOCTYPE, etc.
@@ -823,35 +827,92 @@ function isHtmlBlockStart(line: string): boolean {
   return HTML_BLOCK_TAGS.has(m[1].toLowerCase());
 }
 
+// A table row that starts and ends with a pipe. Do not write `(.+\|)+` here:
+// it matches the same lines, but for a line without the last pipe its time
+// grows exponentially with the number of pipes.
+const TABLE_ROW_RE = /^\s*\|.+\|\s*$/;
+
 // ─── Block-Level Tokenizer ──────────────────────────────────────────────────
 
-/**
- * Match the opening line of a fenced code block. As in CommonMark, the info
- * string after a backtick fence cannot contain a backtick. Thus a line that
- * starts with a code span (for example ```` ```a``` ````) is not a fence.
- */
-function matchCodeFence(line: string): RegExpMatchArray | null {
-  return line.match(/^ {0,3}(?:(`{3,})([^`]*)|(~{3,})(.*))$/);
+// A backtick fence's info string cannot contain backticks, unlike its tilde
+// counterpart's. A line starting with a complete code span is therefore prose.
+const CODE_FENCE_OPENING = /^ {0,3}(`{3,}(?=[^`]*$)|~{3,})(.*)$/;
+
+function codeFenceClosing(fence: string): RegExp {
+  return new RegExp(`^ {0,3}${fence[0]}{${fence.length},}\\s*$`);
 }
 
-/** Returns true if the line starts a block, which ends a paragraph. */
-function interruptsParagraph(line: string): boolean {
+function legacyCodeFenceOpening(line: string) {
+  const opening = line.match(/^ {0,3}(`{3,})([^`]*`.*)$/);
+  if (!opening || line.trimEnd().endsWith("```")) {
+    return null;
+  }
+  const fenceStart = line.indexOf("`");
+  const span = tryInlineCode(line, fenceStart);
+  if (span && span.end > fenceStart + opening[1].length) {
+    return null;
+  }
+  return opening;
+}
+
+function laterBacktickCloserLengths(lines: string[]): number[] {
+  const lengths: number[] = new Array(lines.length);
+  let longest = 0;
+  for (let index = lines.length - 1; index >= 0; index--) {
+    lengths[index] = longest;
+    const closer = /^ {0,3}(`{3,})\s*$/.exec(lines[index]);
+    if (closer) {
+      longest = Math.max(longest, closer[1].length);
+    }
+  }
+  return lengths;
+}
+
+function quoteMarker(line: string): boolean {
+  return /^ {0,3}>/.test(line);
+}
+
+function endsInQuotedParagraph(tokens: Token[]): boolean {
+  let last = tokens.at(-1);
+  while (last) {
+    switch (last.type) {
+      case "paragraph":
+        return true;
+      case "blockquote":
+        last = last.children.at(-1);
+        break;
+      case "listItem":
+        if (!last.childContent) {
+          return canContinueParagraph(last.content);
+        }
+        last = tokenize(last.childContent).at(-1);
+        break;
+      default:
+        return false;
+    }
+  }
+  return false;
+}
+
+function canContinueParagraph(line: string): boolean {
   return (
-    /^#{1,6}(?:[ \t]|$)/.test(line) ||
-    /^(?:`{3,}[^`]*|~{3,}.*)$/.test(line) ||
-    /^\s{0,3}>/.test(line) ||
-    /^(\s{0,3})([-*_])\s*(\2\s*){2,}$/.test(line) ||
-    /^\s*([-*+]|\d+[.)])\s+/.test(line) ||
-    /^\s*\|(.+\|)+\s*$/.test(line) ||
-    isHtmlBlockStart(line)
+    line.trim() !== "" &&
+    !/^(#{1,6})\s/.test(line) &&
+    !CODE_FENCE_OPENING.test(line) &&
+    !/^\s{0,3}>/.test(line) &&
+    !/^(\s{0,3})([-*_])\s*(\2\s*){2,}$/.test(line) &&
+    !/^\s*([-*+]|\d+[.)])\s+/.test(line) &&
+    !TABLE_ROW_RE.test(line) &&
+    !isHtmlBlockStart(line)
   );
 }
 
 function tokenize(markdown: string): Token[] {
-  // A line ends with "\n", "\r\n" or "\r" (CommonMark). Text from a form or
-  // from a Windows file has "\r\n".
+  // A line ends with "\n", "\r\n" or "\r" (CommonMark). A file from Windows
+  // has "\r\n".
   const lines = markdown.split(/\r\n?|\n/);
   const tokens: Token[] = [];
+  let closerLengths: number[] | undefined;
   let i = 0;
   let prevLineWasBlank = true; // treat start of document as after blank
 
@@ -865,20 +926,26 @@ function tokenize(markdown: string): Token[] {
       continue;
     }
 
-    // Fenced code block (0-3 leading spaces allowed per CommonMark)
-    const fenceMatch = matchCodeFence(line);
+    let fenceMatch = line.match(CODE_FENCE_OPENING);
+    if (!fenceMatch && prevLineWasBlank) {
+      // Older BlockNote exports allowed backticks in info strings. Recover
+      // explicitly closed blocks without treating ordinary spans as fences.
+      const legacyOpening = legacyCodeFenceOpening(line);
+      if (legacyOpening) {
+        closerLengths ??= laterBacktickCloserLengths(lines);
+        if (closerLengths[i] >= legacyOpening[1].length) {
+          fenceMatch = legacyOpening;
+        }
+      }
+    }
     if (fenceMatch) {
-      const fence = fenceMatch[1] ?? fenceMatch[3];
-      const fenceChar = fence[0];
-      const fenceLen = fence.length;
-      const language = (fenceMatch[2] ?? fenceMatch[4]).trim();
+      const fence = fenceMatch[1];
+      const closing = codeFenceClosing(fence);
+      const language = fenceMatch[2].trim();
       const codeLines: string[] = [];
       i++;
       while (i < lines.length) {
-        const closingMatch = lines[i].match(
-          new RegExp(`^ {0,3}${fenceChar}{${fenceLen},}\\s*$`),
-        );
-        if (closingMatch) {
+        if (closing.test(lines[i])) {
           i++;
           break;
         }
@@ -898,16 +965,12 @@ function tokenize(markdown: string): Token[] {
     // - Closing `#` sequence requires a preceding space (so `### foo###`
     //   keeps the trailing #s as text, while `### foo ###` strips them).
     // - Trailing whitespace is always stripped from the heading content.
-    // - A line with only the `#` sequence is an empty heading (as in
-    //   CommonMark).
-    const headingMatch = line.match(
-      /^(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/,
-    );
+    const headingMatch = line.match(/^(#{1,6})\s+(.+?)(?:\s+#+\s*|\s*)$/);
     if (headingMatch) {
       tokens.push({
         type: "heading",
         level: headingMatch[1].length,
-        content: headingMatch[2] ?? "",
+        content: headingMatch[2],
       });
       prevLineWasBlank = false;
       i++;
@@ -966,55 +1029,55 @@ function tokenize(markdown: string): Token[] {
     }
 
     // Blockquote
-    if (/^\s{0,3}>/.test(line)) {
+    if (quoteMarker(line)) {
       const quoteLines: string[] = [];
-      while (i < lines.length && /^\s{0,3}>/.test(lines[i])) {
-        // Remove the > prefix
-        quoteLines.push(lines[i].replace(/^\s{0,3}>\s?/, ""));
-        i++;
-      }
-      // Lazy continuation: collect non-blank lines that don't start a new
-      // block-level element (per CommonMark spec)
-      while (i < lines.length) {
-        const cur = lines[i];
-        if (cur.trim() === "") {
-          break;
+      let children: Token[] | undefined;
+      let continuedParagraph = false;
+      do {
+        const markedStart = quoteLines.length;
+        while (i < lines.length && quoteMarker(lines[i])) {
+          quoteLines.push(lines[i++].replace(/^ {0,3}>[ \t]?/, ""));
         }
-        // Stop on block-level markers
-        if (/^\s{0,3}>/.test(cur)) {
-          break;
-        } // new blockquote
-        if (/^(#{1,6})\s/.test(cur)) {
-          break;
-        } // heading
-        if (/^(`{3,}|~{3,})/.test(cur)) {
-          break;
-        } // code fence
-        if (/^(\s{0,3})([-*_])\s*(\2\s*){2,}$/.test(cur)) {
-          break;
-        } // hr
-        if (/^\s*([-*+]|\d+[.)])\s+/.test(cur)) {
-          break;
-        } // list item
-        if (/^\s*\|(.+\|)+\s*$/.test(cur)) {
-          break;
-        } // table
-        quoteLines.push(cur);
-        i++;
-      }
+        let lastLine = quoteLines.at(-1) ?? "";
+        while (quoteMarker(lastLine)) {
+          lastLine = lastLine.replace(/^ {0,3}>[ \t]?/, "");
+        }
+        // Only a paragraph can continue without the container marker.
+        if (
+          i < lines.length &&
+          lastLine.trim() &&
+          canContinueParagraph(lines[i])
+        ) {
+          // The previous lazy line already established an open paragraph.
+          // Inspect only the newly marked lines for an interruption.
+          const marked = quoteLines.slice(markedStart).join("\n");
+          const tail = tokenize(
+            continuedParagraph ? `text\n${marked}` : marked,
+          );
+          if (!continuedParagraph) {
+            children = tail;
+          }
+          if (!endsInQuotedParagraph(tail)) {
+            break;
+          }
+          while (i < lines.length && canContinueParagraph(lines[i])) {
+            quoteLines.push(lines[i++]);
+          }
+          continuedParagraph = true;
+          children = undefined;
+        }
+      } while (i < lines.length && quoteMarker(lines[i]));
       tokens.push({
         type: "blockquote",
-        content: quoteLines.join("\n"),
+        children: children ?? tokenize(quoteLines.join("\n")),
       });
       prevLineWasBlank = false;
       continue;
     }
 
     // List item (bullet, ordered, or task)
-    // The marker and the checkbox can be at the end of the line, as in an
-    // empty list item.
     const listItemMatch = line.match(
-      /^(\s*)([-*+]|\d+[.)])(\s+|$)(\[[ xX]\](?:[ \t]+|$))?(.*)$/,
+      /^(\s*)([-*+]|\d+[.)])(\s+)(\[[ xX]\] )?(.*)$/,
     );
     if (listItemMatch) {
       const indent = listItemMatch[1].length;
@@ -1037,9 +1100,7 @@ function tokenize(markdown: string): Token[] {
         listType = "bullet";
       }
 
-      // The content indent is the column where the content starts. For a task
-      // list item, the checkbox is a part of the content (as in GFM). The
-      // child blocks align with the checkbox, not with the text after it.
+      // The checkbox is inline content, not part of the list marker.
       const contentIndent = indent + marker.length + markerSpaces.length;
 
       // Minimum indent for child content: anything indented past the marker
@@ -1068,6 +1129,18 @@ function tokenize(markdown: string): Token[] {
 
       // Consume ALL subsequent lines that belong to this list item
       i++;
+      const itemParagraph = [firstLineContent];
+      if (canContinueParagraph(firstLineContent)) {
+        // Markdown allows the list indentation to be omitted on paragraph
+        // continuations, even inside a blockquote.
+        while (
+          i < lines.length &&
+          !belongsToItem(lines[i]) &&
+          canContinueParagraph(lines[i])
+        ) {
+          itemParagraph.push(lines[i++]);
+        }
+      }
       const subLines: string[] = [];
       while (i < lines.length) {
         const cur = lines[i];
@@ -1102,41 +1175,15 @@ function tokenize(markdown: string): Token[] {
         i++;
       }
 
-      // The lines right after the first line continue its paragraph (for
-      // example after a hard break), up to a blank line or a line that starts
-      // a block. This is the same as for a paragraph outside a list. Also, a
-      // line with only a list marker (an empty list item at the end of the
-      // document) starts a block here.
-      let paragraphLineCount = 0;
-      if (firstLineContent.trim() !== "") {
-        while (
-          paragraphLineCount < subLines.length &&
-          subLines[paragraphLineCount].trim() !== "" &&
-          !interruptsParagraph(subLines[paragraphLineCount]) &&
-          !/^\s*([-*+]|\d+[.)])$/.test(subLines[paragraphLineCount])
-        ) {
-          paragraphLineCount++;
-        }
-      }
-      const paragraphLines = [
-        firstLineContent,
-        ...subLines
-          .slice(0, paragraphLineCount)
-          .map((l) => l.replace(/^[ \t]+/, "")),
-      ];
-
       // Build the list item token
       // If there are sub-lines, they become child content (recursively tokenized)
       // Don't trim — preserve relative indentation of sub-lines
-      const childContent = subLines
-        .slice(paragraphLineCount)
-        .join("\n")
-        .replace(/^\n+|\n+$/g, "");
+      const childContent = subLines.join("\n").replace(/^\n+|\n+$/g, "");
       tokens.push({
         type: "listItem",
         listType,
         indent,
-        content: paragraphLines.join("\n").trim(),
+        content: itemParagraph.join("\n").trim(),
         start,
         checked,
         childContent: childContent || undefined,
@@ -1147,59 +1194,63 @@ function tokenize(markdown: string): Token[] {
 
     // Block-level raw HTML: a line starting with `<tag>` (block-level tag),
     // `<!-- ... -->`, `<?...?>`, `<!DOCTYPE ...>`, or `<![CDATA[...]]>`.
-    // Lines are emitted verbatim until the next blank line.
+    // Lines are emitted verbatim until the next blank line, or through the
+    // closing tag for a complete video element (which can contain <source>).
     if (isHtmlBlockStart(line)) {
-      const htmlLines: string[] = [];
-      while (i < lines.length && lines[i].trim() !== "") {
-        htmlLines.push(lines[i]);
-        i++;
+      let end = i;
+      if (VIDEO_OPEN_RE.test(line)) {
+        // Stop looking at a new video so an unclosed tag can't swallow it.
+        let closingLine = i;
+        while (
+          !VIDEO_CLOSE_RE.test(lines[closingLine]) &&
+          closingLine + 1 < lines.length &&
+          !VIDEO_OPEN_RE.test(lines[closingLine + 1])
+        ) {
+          closingLine++;
+        }
+        if (VIDEO_CLOSE_RE.test(lines[closingLine])) {
+          end = closingLine + 1;
+        }
+      }
+      if (end === i) {
+        while (end < lines.length && lines[end].trim() !== "") {
+          end++;
+        }
       }
       tokens.push({
         type: "rawHtml",
-        content: htmlLines.join("\n"),
+        content: lines.slice(i, end).join("\n"),
       });
+      i = end;
       prevLineWasBlank = false;
       continue;
     }
 
     // Paragraph (default)
-    const paraLines: string[] = [line];
+    // Keep continuation indentation until inline parsing can distinguish a
+    // line break in prose from a newline inside a code span.
+    const paraLines = [line.replace(/^ {1,3}/, "")];
     i++;
-    while (i < lines.length) {
-      const nextLine = lines[i];
-      // Stop paragraph on blank line
-      if (nextLine.trim() === "") {
-        break;
-      }
-      // Stop on block-level element
-      if (interruptsParagraph(nextLine)) {
-        break;
-      }
+    while (i < lines.length && canContinueParagraph(lines[i])) {
       // Check if next-next line is setext marker
-      if (
-        i + 1 < lines.length &&
-        /^[=-]+\s*$/.test(lines[i + 1]) &&
-        nextLine.trim().length > 0
-      ) {
+      if (i + 1 < lines.length && /^[=-]+\s*$/.test(lines[i + 1])) {
         break;
       }
-      paraLines.push(nextLine);
+      paraLines.push(lines[i]);
       i++;
     }
-    // CommonMark removes the spaces and tabs at the start of each paragraph
-    // line. This parser has no indented code blocks, thus a line with 4 or
-    // more spaces is also a paragraph line. Without this, a paragraph with
-    // only an indented `<br>` is not an empty paragraph (see
-    // `EMPTY_PARAGRAPH`).
-    // Also strip trailing whitespace from the final line so a trailing
+    // Strip trailing whitespace from the final line so a trailing
     // hard-break sequence (`  \n` at end of paragraph) doesn't leak as
     // literal trailing spaces in the rendered output.
+    const lastLine = paraLines[paraLines.length - 1];
+    let end = lastLine.length;
+    while (lastLine[end - 1] === " " || lastLine[end - 1] === "\t") {
+      end--;
+    }
+    paraLines[paraLines.length - 1] = lastLine.slice(0, end);
     tokens.push({
       type: "paragraph",
-      content: paraLines
-        .map((l) => l.replace(/^[ \t]+/, ""))
-        .join("\n")
-        .replace(/[ \t]+$/, ""),
+      content: paraLines.join("\n"),
     });
     prevLineWasBlank = false;
   }
@@ -1314,31 +1365,7 @@ function parseAlignments(
 
 // ─── HTML Emitter ────────────────────────────────────────────────────────────
 
-/** Options for the HTML that `markdownToHtml` makes. */
-export type MarkdownToHtmlOptions = {
-  /**
-   * The reader of the HTML:
-   * - `"html"` (the default): any HTML reader.
-   * - `"blocks"`: BlockNote's HTML parser, which makes blocks from the HTML.
-   *   The HTML then has these changes:
-   *   - An empty block (an empty list item, an empty heading, or a paragraph
-   *     with only a `<br>` tag) gets `EMPTY_BLOCK_PLACEHOLDER`. Without it,
-   *     the HTML parser drops the block or makes a hard break. The HTML
-   *     parser removes the placeholder after the parse.
-   *   - An image in text moves out of the text (see `moveImagesOutOfText`).
-   *     BlockNote has no inline images, so the HTML parser drops them.
-   *   - The whitespace and the hard breaks at the start and at the end of a
-   *     text, and the whitespace after a hard break, are removed (see
-   *     `trimText`). The markdown exporter does not write them. Thus, the
-   *     parse gives the same blocks as a round trip of these blocks.
-   */
-  target?: "html" | "blocks";
-};
-
-/** A paragraph with only a `<br>` tag, which is an empty paragraph. */
-const EMPTY_PARAGRAPH = /^<br\s*\/?>$/i;
-
-function tokensToHtml(tokens: Token[], options: MarkdownToHtmlOptions): string {
+function tokensToHtml(tokens: Token[]): string {
   let html = "";
   let i = 0;
 
@@ -1348,22 +1375,14 @@ function tokensToHtml(tokens: Token[], options: MarkdownToHtmlOptions): string {
     switch (token.type) {
       case "heading": {
         const t = token as HeadingToken;
-        const content =
-          t.content === "" && options.target === "blocks"
-            ? EMPTY_BLOCK_PLACEHOLDER
-            : parseInline(t.content);
-        html += `<h${t.level}>${content}</h${t.level}>`;
+        html += `<h${t.level}>${parseInline(t.content)}</h${t.level}>`;
         i++;
         break;
       }
 
       case "paragraph": {
         const t = token as ParagraphToken;
-        const content =
-          options.target === "blocks" && EMPTY_PARAGRAPH.test(t.content)
-            ? EMPTY_BLOCK_PLACEHOLDER
-            : parseInline(t.content);
-        html += `<p>${content}</p>`;
+        html += `<p>${parseInline(t.content)}</p>`;
         i++;
         break;
       }
@@ -1380,9 +1399,7 @@ function tokensToHtml(tokens: Token[], options: MarkdownToHtmlOptions): string {
 
       case "blockquote": {
         const t = token as BlockquoteToken;
-        // Recursively parse blockquote content as markdown
-        const innerTokens = tokenize(t.content);
-        const innerHtml = tokensToHtml(innerTokens, options);
+        const innerHtml = tokensToHtml(t.children);
         html += `<blockquote>${innerHtml}</blockquote>`;
         i++;
         break;
@@ -1395,7 +1412,7 @@ function tokensToHtml(tokens: Token[], options: MarkdownToHtmlOptions): string {
 
       case "listItem": {
         // Collect consecutive list items and build nested list structure
-        const listHtml = emitListItems(tokens, i, options);
+        const listHtml = emitListItems(tokens, i);
         html += listHtml.html;
         i = listHtml.nextIndex;
         break;
@@ -1426,7 +1443,6 @@ function tokensToHtml(tokens: Token[], options: MarkdownToHtmlOptions): string {
 function emitListItems(
   tokens: Token[],
   startIdx: number,
-  options: MarkdownToHtmlOptions,
 ): { html: string; nextIndex: number } {
   let html = "";
   let i = startIdx;
@@ -1458,22 +1474,17 @@ function emitListItems(
     }
 
     // Emit list item
-    const inlineHtml = parseInline(item.content);
-    const content =
-      inlineHtml === "" && options.target === "blocks"
-        ? EMPTY_BLOCK_PLACEHOLDER
-        : inlineHtml;
     if (item.listType === "task") {
       const checkedAttr = item.checked ? " checked" : "";
-      html += `<li><input type="checkbox" disabled${checkedAttr}><p>${content}</p>`;
+      html += `<li><input type="checkbox" disabled${checkedAttr}><p>${parseInline(item.content)}</p>`;
     } else {
-      html += `<li><p>${content}</p>`;
+      html += `<li><p>${parseInline(item.content)}</p>`;
     }
 
     // Render child content (nested items, continuation paragraphs, etc.)
     if (item.childContent) {
       const childTokens = tokenize(item.childContent);
-      html += tokensToHtml(childTokens, options);
+      html += tokensToHtml(childTokens);
     }
 
     html += `</li>`;
@@ -1539,190 +1550,7 @@ function emitTable(table: TableToken): string {
  * Convert a markdown string to an HTML string.
  * This is a direct replacement for the unified/remark/rehype pipeline.
  */
-export function markdownToHtml(
-  markdown: string,
-  options: MarkdownToHtmlOptions = {},
-): string {
+export function markdownToHtml(markdown: string): string {
   const tokens = tokenize(markdown);
-  const html = tokensToHtml(tokens, options);
-  return options.target === "blocks" ? prepareForBlocks(html) : html;
-}
-
-/** The elements that contain the text of a block, or of a table cell. */
-const TEXT_ELEMENTS = "p, h1, h2, h3, h4, h5, h6, td, th";
-
-/** Changes the HTML for BlockNote's HTML parser (see `MarkdownToHtmlOptions`). */
-function prepareForBlocks(html: string): string {
-  // The HTML from the markdown does not load images or run event handlers
-  // in this document (see `detachedDoc`).
-  const container = detachedDoc().createElement("div");
-  container.innerHTML = html;
-  // A `<br>` outside a text, for example after an HTML block, is an empty
-  // paragraph, as a `<br>` line is. Without this, the HTML parser makes a
-  // paragraph with a hard break, which a round trip changes. The selector
-  // gives a static list: in jsdom, each item of the live `children` list
-  // walks the children again.
-  for (const br of Array.from(container.querySelectorAll(":scope > br"))) {
-    const paragraph = container.ownerDocument.createElement("p");
-    paragraph.textContent = EMPTY_BLOCK_PLACEHOLDER;
-    br.replaceWith(paragraph);
-  }
-  moveImagesOutOfText(container);
-  for (const element of Array.from(container.querySelectorAll(TEXT_ELEMENTS))) {
-    trimText(element);
-  }
-  return container.innerHTML;
-}
-
-/**
- * Removes the whitespace and the hard breaks at the start and at the end of
- * the text, and the whitespace after each hard break. The markdown exporter
- * does not write them. A block that becomes empty gets
- * `EMPTY_BLOCK_PLACEHOLDER`, as an empty paragraph does. Without it, the HTML
- * parser drops the block.
- */
-function trimText(element: Element) {
-  if (element.childNodes.length === 0) {
-    return;
-  }
-  trimParagraphEdge(element, "start");
-  trimParagraphEdge(element, "end");
-  for (const br of Array.from(element.getElementsByTagName("br"))) {
-    const next = br.nextSibling;
-    if (next?.nodeType === 3) {
-      next.textContent = (next.textContent ?? "").trimStart();
-    }
-  }
-  if (
-    element.childNodes.length === 0 &&
-    element.tagName !== "TD" &&
-    element.tagName !== "TH"
-  ) {
-    element.textContent = EMPTY_BLOCK_PLACEHOLDER;
-  }
-}
-
-// ─── Images In Text ──────────────────────────────────────────────────────────
-
-/**
- * BlockNote has no inline images: an image is a block. Thus move each image
- * (or video) out of the text, so that the HTML parser does not drop it:
- * - In a paragraph block, split the paragraph around the image. The result is
- *   a paragraph, an image block and a paragraph.
- * - In other text (for example in a link, in emphasis, in a heading or in the
- *   text of a list item), replace the image with a link to it. In a link (for
- *   example a README badge `[![x](y)](z)`), replace the image with its alt
- *   text, so that the link stays.
- *
- * An image that is the only content of a paragraph block stays, because the
- * HTML parser makes an image block from it. An image that is not in text (for
- * example in a `<figure>`) also stays.
- */
-function moveImagesOutOfText(container: Element) {
-  for (const media of Array.from(container.querySelectorAll("img, video"))) {
-    const textElement = media.closest(TEXT_ELEMENTS);
-    if (!textElement) {
-      continue;
-    }
-    if (
-      media.parentElement === textElement &&
-      isParagraphBlock(textElement, container)
-    ) {
-      if (hasOtherContent(textElement, media)) {
-        splitParagraphAt(media);
-      }
-    } else {
-      replaceWithLink(media);
-    }
-  }
-}
-
-/**
- * Returns true if the element is a paragraph block: a `<p>` at the top level,
- * or a child `<p>` of a list item (not the first `<p>`, which is the text of
- * the list item).
- */
-function isParagraphBlock(element: Element, container: Element): boolean {
-  if (element.tagName !== "P") {
-    return false;
-  }
-  const parent = element.parentElement;
-  return (
-    parent === container ||
-    (parent?.tagName === "LI" && parent.querySelector(":scope > p") !== element)
-  );
-}
-
-/** Returns true if the paragraph has content other than the image. */
-function hasOtherContent(paragraph: Element, media: Element): boolean {
-  return Array.from(paragraph.childNodes).some(
-    (node) =>
-      node !== media &&
-      !(node.nodeType === 3 && node.textContent?.trim() === "") &&
-      !(node.nodeType === 1 && (node as Element).tagName === "BR"),
-  );
-}
-
-/**
- * Split the paragraph of the image into the paragraph before the image, the
- * image, and a new paragraph after the image. Remove the whitespace and the
- * hard breaks at the split, and remove a paragraph that becomes empty.
- */
-function splitParagraphAt(media: Element) {
-  const before = media.parentElement!;
-  const after = before.ownerDocument.createElement("p");
-  while (media.nextSibling) {
-    after.append(media.nextSibling);
-  }
-  before.after(media, after);
-  trimParagraphEdge(before, "end");
-  trimParagraphEdge(after, "start");
-  for (const paragraph of [before, after]) {
-    if (paragraph.childNodes.length === 0) {
-      paragraph.remove();
-    }
-  }
-}
-
-/** Remove the whitespace and the `<br>` tags at one edge of a paragraph. */
-function trimParagraphEdge(paragraph: Element, edge: "start" | "end") {
-  for (;;) {
-    const node = edge === "start" ? paragraph.firstChild : paragraph.lastChild;
-    if (!node) {
-      return;
-    }
-    if (node.nodeType === 1 && (node as Element).tagName === "BR") {
-      node.remove();
-    } else if (node.nodeType === 3) {
-      const text = node.textContent ?? "";
-      const trimmed = edge === "start" ? text.trimStart() : text.trimEnd();
-      if (trimmed === "") {
-        node.remove();
-      } else {
-        node.textContent = trimmed;
-        return;
-      }
-    } else {
-      return;
-    }
-  }
-}
-
-/**
- * Replace the image with a link to it, with the alt text (or the URL) as the
- * link text. In a link, replace the image with the text only.
- */
-function replaceWithLink(media: Element) {
-  const url = media.getAttribute("src") || media.getAttribute("data-url") || "";
-  const text =
-    media.getAttribute("alt") || media.getAttribute("data-name") || url;
-  const doc = media.ownerDocument;
-  if (media.closest("a")) {
-    media.replaceWith(doc.createTextNode(text));
-    return;
-  }
-  const link = doc.createElement("a");
-  link.setAttribute("href", url);
-  link.textContent = text;
-  media.replaceWith(link);
+  return tokensToHtml(tokens);
 }

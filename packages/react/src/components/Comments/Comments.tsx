@@ -30,13 +30,6 @@ export const Comments = ({
 
   // Adds "resolved by" comment if needed.
   if (thread.resolved && thread.resolvedUpdatedAt && thread.resolvedBy) {
-    const resolvedByUser = users.get(thread.resolvedBy);
-    if (!resolvedByUser) {
-      throw new Error(
-        `User ${thread.resolvedBy} resolved thread ${thread.id}, but their data could not be found.`,
-      );
-    }
-
     const resolvedCommentIndex =
       thread.comments.findLastIndex(
         (comment) =>
@@ -49,9 +42,7 @@ export const Comments = ({
       <Components.Comments.Comment
         key={"resolved-comment"}
         className={"bn-thread-comment"}
-        authorInfo={
-          (thread.resolvedBy && users.get(thread.resolvedBy)) || "loading"
-        }
+        authorInfo={users.get(thread.resolvedBy) ?? "loading"}
         timeString={thread.resolvedUpdatedAt.toLocaleDateString(undefined, {
           month: "short",
           day: "numeric",

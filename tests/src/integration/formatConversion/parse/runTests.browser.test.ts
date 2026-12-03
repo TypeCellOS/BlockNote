@@ -1,4 +1,4 @@
-import { beforeAll, describe } from "vite-plus/test";
+import { beforeAll, describe, expect } from "vite-plus/test";
 
 import { useFileTestEditor } from "../../support/testEditorOptions.js";
 import { testParseHTML, testParseMarkdown } from "./parseTestExecutors.js";
@@ -25,6 +25,53 @@ describe("Parse tests (HTML)", () => {
       await testParseHTML(editor, testCase);
     });
   }
+
+  it("returns no blocks for media without a usable source", ({ editor }) => {
+    expect(
+      editor.tryParseHTMLToBlocks(
+        `<img src=" "><img data-url="" src="example.png">
+         <audio><source src=""></audio>
+         <video><div><source src="not-the-video.mp4"></div></video>`,
+      ),
+    ).toEqual([]);
+  });
+
+  it("keeps surrounding text and captions when it skips source-less media", ({
+    editor,
+  }) => {
+    expect(
+      editor.tryParseHTMLToBlocks(`<p>Before</p>
+        <img data-name="Image"><video></video><audio></audio><embed>
+        <figure><video></video><figcaption>Caption</figcaption></figure>
+        <ul><li>List item<img src=""></li></ul>`),
+    ).toMatchObject([
+      { type: "paragraph", content: [{ text: "Before" }] },
+      { type: "paragraph", content: [{ text: "Caption" }] },
+      {
+        type: "bulletListItem",
+        content: [{ text: "List item" }],
+        children: [],
+      },
+    ]);
+  });
+
+  it("prefers figure and element URLs, then uses the first usable direct source", ({
+    editor,
+  }) => {
+    expect(
+      editor.tryParseHTMLToBlocks(`<figure data-url="figure.png">
+          <img data-url="element.png" src="fallback.png"><figcaption>Caption</figcaption>
+        </figure>
+        <embed data-url="file.pdf" src="fallback.pdf">
+        <audio><source src="audio.mp3"></audio>
+        <video><source><source src=" "><source src="first.mp4"><source src="second.mp4"></video>`),
+    ).toMatchObject([
+      { type: "image", props: { url: "figure.png", caption: "Caption" } },
+      { type: "file", props: { url: "file.pdf" } },
+      { type: "audio", props: { url: "audio.mp3" } },
+      { type: "video", props: { url: "first.mp4" } },
+    ]);
+  });
 });
 
 describe("Parse tests (Markdown)", () => {
@@ -33,4 +80,20 @@ describe("Parse tests (Markdown)", () => {
       await testParseMarkdown(editor, testCase);
     });
   }
+
+  it("skips empty image syntax and imports multiline raw video before a heading", ({
+    editor,
+  }) => {
+    expect(
+      editor.tryParseMarkdownToBlocks(`![Image]()
+
+<video controls>
+  <source src="video.mp4">
+</video>
+## Notes`),
+    ).toMatchObject([
+      { type: "video", props: { url: "video.mp4" } },
+      { type: "heading", props: { level: 2 }, content: [{ text: "Notes" }] },
+    ]);
+  });
 });

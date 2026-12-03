@@ -1,6 +1,7 @@
 import {
   COLORS_DEFAULT,
   defaultBlockSpecs,
+  isDOMHTMLElement,
   type PartialBlock,
   type DefaultBlockSchema,
   type PartialInlineContentElement,
@@ -60,9 +61,10 @@ export async function renderTestEditor(
       </main>
     ),
   });
-  await expect.element(page.getByRole("textbox")).toBeVisible();
+  const content = page.getByRole(editable ? "textbox" : "document");
+  await expect.element(content).toBeVisible();
   await expect
-    .element(page.getByRole("textbox"))
+    .element(content)
     .toHaveAttribute("contenteditable", String(editable));
   page
     .getByRole("button", { name: "Before editor", exact: true })
@@ -414,6 +416,29 @@ const schemaDocument: PartialBlock[] = [
 // Register these suites only in the regular browser run.
 if (!screenReader) {
   describe("aria", () => {
+    it("exposes read-only content and restores textbox semantics when editing resumes", async ({
+      setupEditor,
+    }) => {
+      const { rerender } = await setupEditor({
+        initialContent: readOnlyLinkDocument,
+      });
+      await expect.element(page.getByRole("textbox")).toBeVisible();
+
+      rerender({ editable: false });
+
+      await expect.element(page.getByRole("document"))
+        .toMatchAriaInlineSnapshot(`
+        - document:
+          - paragraph:
+            - link "Documentation":
+              - /url: https://www.blocknotejs.org/
+      `);
+
+      rerender({ editable: true });
+
+      await expect.element(page.getByRole("textbox")).toBeVisible();
+    });
+
     // Numbered list item indices are separate text elements, among other issues.
     it.skip("default schema: accessibility tree snapshot", async ({
       setupEditor,
@@ -551,7 +576,7 @@ if (!screenReader) {
         { row: 1, column: 0 },
         { row: 1, column: 1 },
       ];
-      expect(readDOMSelection().tableCell).toEqual(route[0]);
+      await expect.poll(() => readDOMSelection().tableCell).toEqual(route[0]);
       for (const key of ["ArrowRight", "ArrowLeft"] as const) {
         const expected = key === "ArrowRight" ? route : route.toReversed();
         let index = 0;
@@ -587,10 +612,12 @@ if (!screenReader) {
         await pressKey("Tab");
         await expect.element(page.getByRole("textbox")).toHaveFocus();
         for (const column of [0, 1]) {
-          expect(readDOMSelection().tableCell).toEqual({
-            row: 0,
-            column,
-          });
+          await expect
+            .poll(() => readDOMSelection().tableCell)
+            .toEqual({
+              row: 0,
+              column,
+            });
           for (const key of ["ArrowDown", "ArrowUp"] as const) {
             const targetRow = key === "ArrowDown" ? 1 : 0;
             let selection = readDOMSelection();
@@ -711,10 +738,9 @@ if (!screenReader) {
     // size, not just the base editor font size.
     function resizeText(scale: number) {
       function rulesFor(element: Element, selector: string): string {
-        const rule =
-          element instanceof HTMLElement
-            ? `${selector} { font-size: ${Number.parseFloat(getComputedStyle(element).fontSize) * scale}px !important; }`
-            : "";
+        const rule = isDOMHTMLElement(element)
+          ? `${selector} { font-size: ${Number.parseFloat(getComputedStyle(element).fontSize) * scale}px !important; }`
+          : "";
         return [
           rule,
           ...Array.from(element.children, (child, index) =>

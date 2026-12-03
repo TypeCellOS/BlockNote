@@ -34,11 +34,12 @@ const AuthorInfo = forwardRef<
 
   return (
     <div className={"flex flex-row flex-nowrap items-center gap-4"}>
-      <ShadCNComponents.Avatar.Avatar>
+      {/* The size is on the avatar, not on its image: the image fills the
+          avatar, and the circle of the avatar has the same size. */}
+      <ShadCNComponents.Avatar.Avatar className={"size-7"}>
         <ShadCNComponents.Avatar.AvatarImage
           src={authorInfo.avatarUrl}
           alt={authorInfo.username}
-          className={"h-7 rounded-full"}
         />
         <ShadCNComponents.Avatar.AvatarFallback>
           {authorInfo.username[0]}

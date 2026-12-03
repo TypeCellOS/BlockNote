@@ -5,11 +5,15 @@ import { FileBlockWrapper } from "./helpers/render/FileBlockWrapper.js";
 import { LinkWithCaption } from "./helpers/toExternalHTML/LinkWithCaption.js";
 
 export const ReactFileBlock = createReactBlockSpec(createFileBlockConfig, {
+  meta: {
+    fileBlockAccept: ["*/*"],
+  },
   render: (props) => <FileBlockWrapper {...props} />,
   parse: fileParse(),
   toExternalHTML: (props) => {
-    if (!props.block.props.url) {
-      return <p>Add file</p>;
+    // The upload placeholder (no URL) is not in the export.
+    if (!props.block.props.url?.trim()) {
+      return null;
     }
 
     return (

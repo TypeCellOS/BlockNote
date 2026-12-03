@@ -1,6 +1,6 @@
 import { StrictMode, act, useEffect, useState, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
-import type { BlockNoteEditor } from "@blocknote/core";
+import { isDOMElement, type BlockNoteEditor } from "@blocknote/core";
 import type { SetupEditor } from "../../../../../tests/src/commands/browser/setupEditor.js";
 import { acquireTiptapFixtureStyles } from "../../../../../tests/src/commands/browser/tiptapFixtureStyles.js";
 import { de } from "@blocknote/core/locales";
@@ -210,15 +210,7 @@ async function setup(
 }
 
 function rows() {
-  return page
-    .getByRole("listitem")
-    .elements()
-    .map((element) => {
-      if (!(element instanceof HTMLElement)) {
-        throw new Error("Expected version rows to be HTML elements");
-      }
-      return element;
-    });
+  return page.getByRole("listitem").elements();
 }
 
 // The sidebar's loading indicator. Scoped to the sidebar because the editor
@@ -271,7 +263,7 @@ async function setupWithRun({
  * A row's name field. The selected row and comparison baseline have one;
  * other rows show text (see {@link nameText}).
  */
-function nameInput(row: HTMLElement) {
+function nameInput(row: Element) {
   const input = page
     .elementLocator(row)
     .getByRole("textbox", { name: "Version name", exact: true })
@@ -283,7 +275,7 @@ function nameInput(row: HTMLElement) {
 }
 
 /** What a row shows as its name: the field's value, or the text. */
-function nameText(row: HTMLElement) {
+function nameText(row: Element) {
   const input = page
     .elementLocator(row)
     .getByRole("textbox", { name: "Version name", exact: true })
@@ -297,13 +289,24 @@ function nameText(row: HTMLElement) {
   return row.querySelector(".bn-snapshot-name")!.textContent;
 }
 
+function previewButton(row: Element) {
+  const button = row.querySelector<HTMLButtonElement>(".bn-snapshot-preview");
+  if (!button) {
+    throw new Error("Expected a version preview button");
+  }
+  return button;
+}
+
 async function click(element: Parameters<typeof userEvent.click>[0]) {
+  if (isDOMElement(element) && element.getAttribute("role") === "listitem") {
+    element = previewButton(element);
+  }
   // The fake endpoints settle in microtasks unless the test gates them.
   await act(async () => userEvent.click(element));
 }
 
 /** Open the row's "..." menu and wait for the matching item to render. */
-async function openMenuItem(row: HTMLElement, label: RegExp) {
+async function openMenuItem(row: Element, label: RegExp) {
   const trigger = page
     .elementLocator(row)
     .getByRole("button", { name: "More actions", exact: true });
@@ -452,7 +455,7 @@ describe("VersioningSidebar", () => {
       const targetIndex = namedOnly ? 1 : 2;
       const target = namedOnly ? NAMED : AUTOMATIC;
       await act(async () => {
-        await userEvent.click(rows()[targetIndex]!);
+        await userEvent.click(previewButton(rows()[targetIndex]!));
       });
       expect(viewState(mode(editor))).toMatchObject({
         snapshotId: target.id,
@@ -473,7 +476,7 @@ describe("VersioningSidebar", () => {
       });
       expect(viewState(mode(editor))).toMatchObject({ compareToId: undefined });
       await act(async () => {
-        await userEvent.click(rows()[targetIndex]!);
+        await userEvent.click(previewButton(rows()[targetIndex]!));
       });
       expect(viewState(mode(editor))).toMatchObject({
         snapshotId: target.id,
@@ -481,7 +484,7 @@ describe("VersioningSidebar", () => {
       });
       const oldestIndex = namedOnly ? 2 : 3;
       await act(async () => {
-        await userEvent.click(rows()[oldestIndex]!);
+        await userEvent.click(previewButton(rows()[oldestIndex]!));
       });
       expect(viewState(mode(editor))).toMatchObject({
         snapshotId: older.id,
@@ -594,7 +597,7 @@ describe("VersioningSidebar", () => {
       .toMatchTextContent(de.versioning.history_load_failed);
     expect(listSnapshots).toHaveBeenCalledTimes(3);
     await act(async () => {
-      await userEvent.click(rows()[1]!);
+      await userEvent.click(previewButton(rows()[1]!));
     });
     await expect
       .element(page.getByRole("status", { name: "Preview" }))
@@ -606,7 +609,7 @@ describe("VersioningSidebar", () => {
     await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
     await expect.element(loadMore).not.toBeInTheDocument();
     await act(async () => {
-      await userEvent.click(rows()[1]!);
+      await userEvent.click(previewButton(rows()[1]!));
     });
     await expect
       .element(page.getByRole("status", { name: "Preview" }))
@@ -1370,7 +1373,7 @@ describe("VersioningSidebar", () => {
     const selectedRow = rows()[1]!;
     const restoreItem = await openMenuItem(selectedRow, /^Restore$/);
     const menu = restoreItem?.closest('[role="menu"]');
-    if (!(menu instanceof HTMLElement)) {
+    if (!menu) {
       throw new Error("Expected the snapshot menu to be open");
     }
     expect(
@@ -1390,7 +1393,7 @@ describe("VersioningSidebar", () => {
   // -------------------------------------------------------------------------
 
   describe("naming and renaming", () => {
-    const openRenameItem = (row: HTMLElement) =>
+    const openRenameItem = (row: Element) =>
       openMenuItem(row, /^(Name this version|Rename)$/);
 
     it.each([undefined, "Existing name"])(
@@ -1490,7 +1493,7 @@ describe("VersioningSidebar", () => {
       expect(fake.endpoints.create).not.toHaveBeenCalled();
       // Enter commits by moving focus to the row, keeping keyboard
       // navigation in the list rather than dropping focus to the body.
-      expect(document.activeElement).toBe(rows()[1]);
+      expect(document.activeElement).toBe(previewButton(rows()[1]!));
     });
 
     it.each([
@@ -1646,7 +1649,7 @@ describe("VersioningSidebar", () => {
       const item = await vi.waitFor(() => {
         const labelElement = page.getByText(label, { exact: true }).element();
         const menuItem = labelElement.closest('[role^="menuitem"]');
-        if (!(menuItem instanceof HTMLElement)) {
+        if (!menuItem) {
           throw new Error("Missing menu item");
         }
         return menuItem;
@@ -1812,29 +1815,29 @@ describe("VersioningSidebar", () => {
   it("scrubs previews with arrow keys, Home and End without wrapping", async () => {
     const { editor } = await setup();
 
-    expect(document.activeElement).toBe(rows()[0]);
+    expect(document.activeElement).toBe(previewButton(rows()[0]!));
     await act(async () => userEvent.keyboard("{ArrowDown}"));
-    expect(document.activeElement).toBe(rows()[1]);
+    expect(document.activeElement).toBe(previewButton(rows()[1]!));
     expect(viewState(mode(editor))).toMatchObject({ snapshotId: NAMED.id });
     expect(rows()[1]!.getAttribute("aria-current")).toBe("true");
 
     await act(async () => userEvent.keyboard("{End}"));
-    expect(document.activeElement).toBe(rows()[2]);
+    expect(document.activeElement).toBe(previewButton(rows()[2]!));
     expect(viewState(mode(editor))).toMatchObject({ snapshotId: AUTOMATIC.id });
     await act(async () => userEvent.keyboard("{ArrowDown}"));
-    expect(document.activeElement).toBe(rows()[2]);
+    expect(document.activeElement).toBe(previewButton(rows()[2]!));
     expect(rows()[2]!.getAttribute("aria-current")).toBe("true");
 
     await act(async () => userEvent.keyboard("{Home}"));
-    expect(document.activeElement).toBe(rows()[0]);
+    expect(document.activeElement).toBe(previewButton(rows()[0]!));
     expect(viewState(mode(editor)).mode).toBe("current");
     await act(async () => userEvent.keyboard("{ArrowUp}"));
-    expect(document.activeElement).toBe(rows()[0]);
+    expect(document.activeElement).toBe(previewButton(rows()[0]!));
     expect(rows()[0]!.getAttribute("aria-current")).toBe("true");
 
     await act(async () => userEvent.keyboard("{ArrowDown}"));
     await act(async () => userEvent.keyboard("{ArrowDown}{ArrowUp}"));
-    expect(document.activeElement).toBe(rows()[1]);
+    expect(document.activeElement).toBe(previewButton(rows()[1]!));
     expect(viewState(mode(editor))).toMatchObject({ snapshotId: NAMED.id });
     await act(async () => userEvent.keyboard("{Enter}"));
     await act(async () => userEvent.keyboard(" "));
@@ -1875,9 +1878,9 @@ describe("VersioningSidebar", () => {
       const index = namedOnly ? 1 : 2;
       const selected = namedOnly ? NAMED : AUTOMATIC;
       await click(rows()[index]!);
-      act(() => rows()[index]!.focus());
+      act(() => previewButton(rows()[index]!).focus());
       await act(async () => userEvent.keyboard("{ArrowDown}{ArrowDown}"));
-      expect(document.activeElement).toBe(rows()[index]);
+      expect(document.activeElement).toBe(previewButton(rows()[index]!));
       expect(viewState(mode(editor))).toMatchObject({
         snapshotId: selected.id,
       });
@@ -1904,7 +1907,7 @@ describe("VersioningSidebar", () => {
           { interval: 10 },
         );
       });
-      expect(document.activeElement).toBe(rows()[index + 1]);
+      expect(document.activeElement).toBe(previewButton(rows()[index + 1]!));
       await act(async () => userEvent.keyboard("{ArrowDown}"));
       expect(viewState(mode(editor))).toMatchObject({ snapshotId: start.id });
     },
@@ -1930,10 +1933,10 @@ describe("VersioningSidebar", () => {
     );
     await act(async () => {});
     await click(rows()[2]!);
-    act(() => rows()[2]!.focus());
+    act(() => previewButton(rows()[2]!).focus());
     await act(async () => userEvent.keyboard("{ArrowDown}{ArrowUp}"));
     await act(async () => olderPage.resolve(success({ snapshots: [older] })));
-    expect(document.activeElement).toBe(rows()[1]);
+    expect(document.activeElement).toBe(previewButton(rows()[1]!));
     expect(viewState(mode(editor))).toMatchObject({ snapshotId: NAMED.id });
   });
 
@@ -1945,23 +1948,23 @@ describe("VersioningSidebar", () => {
       { defaultNamedOnly: true, defaultComparisonMode: true },
       fake,
     );
-    act(() => rows()[0]!.focus());
+    act(() => previewButton(rows()[0]!).focus());
     await act(async () => userEvent.keyboard("{ArrowDown}"));
-    expect(document.activeElement).toBe(rows()[1]);
+    expect(document.activeElement).toBe(previewButton(rows()[1]!));
     expect(viewState(mode(editor))).toEqual({
       mode: "snapshot",
       snapshotId: NAMED.id,
       compareToId: older.id,
     });
     await act(async () => userEvent.keyboard("{ArrowDown}"));
-    expect(document.activeElement).toBe(rows()[2]);
+    expect(document.activeElement).toBe(previewButton(rows()[2]!));
     expect(viewState(mode(editor))).toEqual({
       mode: "snapshot",
       snapshotId: older.id,
       compareToId: undefined,
     });
     await act(async () => userEvent.keyboard("{ArrowUp}"));
-    expect(document.activeElement).toBe(rows()[1]);
+    expect(document.activeElement).toBe(previewButton(rows()[1]!));
     expect(viewState(mode(editor))).toMatchObject({
       snapshotId: NAMED.id,
       compareToId: older.id,
@@ -1972,7 +1975,7 @@ describe("VersioningSidebar", () => {
     const { editor, fake } = await setup({ defaultComparisonMode: true });
     const slow = deferred<VersionResult<unknown[]>>();
     fake.endpoints.getContent.mockReturnValueOnce(slow.promise);
-    act(() => rows()[0]!.focus());
+    act(() => previewButton(rows()[0]!).focus());
     await act(async () => userEvent.keyboard("{ArrowDown}"));
 
     expect(rows()[1]!.getAttribute("aria-current")).toBe("true");
@@ -1992,18 +1995,18 @@ describe("VersioningSidebar", () => {
     const { editor, fake } = await setup();
     const slow = deferred<VersionResult<unknown[]>>();
     fake.endpoints.getContent.mockReturnValueOnce(slow.promise);
-    act(() => rows()[0]!.focus());
+    act(() => previewButton(rows()[0]!).focus());
     await act(async () => userEvent.keyboard("{ArrowDown}"));
-    expect(document.activeElement).toBe(rows()[1]);
+    expect(document.activeElement).toBe(previewButton(rows()[1]!));
     expect(fake.endpoints.getContent).toHaveBeenCalledWith(
       NAMED.id,
       expect.any(AbortSignal),
     );
     await act(async () => userEvent.keyboard("{ArrowDown}"));
-    expect(document.activeElement).toBe(rows()[2]);
+    expect(document.activeElement).toBe(previewButton(rows()[2]!));
     expect(viewState(mode(editor))).toMatchObject({ snapshotId: AUTOMATIC.id });
     await act(async () => slow.resolve(success([])));
-    expect(document.activeElement).toBe(rows()[2]);
+    expect(document.activeElement).toBe(previewButton(rows()[2]!));
     expect(rows()[2]!.getAttribute("aria-current")).toBe("true");
     expect(viewState(mode(editor))).toMatchObject({ snapshotId: AUTOMATIC.id });
   });
@@ -2033,11 +2036,9 @@ describe("VersioningSidebar", () => {
   it("keeps a single tab stop for the whole list", async () => {
     await setup();
 
-    expect(rows().map((row) => row.getAttribute("tabindex"))).toEqual([
-      "0",
-      "-1",
-      "-1",
-    ]);
+    expect(
+      rows().map((row) => previewButton(row).getAttribute("tabindex")),
+    ).toEqual(["0", "-1", "-1"]);
   });
 
   // -------------------------------------------------------------------------
@@ -2224,8 +2225,8 @@ describe("VersioningSidebar", () => {
         await act(async () => {});
 
         expect(rows()).toHaveLength(2);
-        expect(document.activeElement).toBe(nextRow);
-        expect(nextRow.tabIndex).toBe(0);
+        expect(document.activeElement).toBe(previewButton(nextRow));
+        expect(previewButton(nextRow).tabIndex).toBe(0);
       },
     );
 
@@ -2251,12 +2252,12 @@ describe("VersioningSidebar", () => {
       const { editor } = await setup();
       const current = rows()[0]!;
       await act(async () => {
-        current.focus();
+        previewButton(current).focus();
         await mode(editor).remove(NAMED.id);
         await mode(editor).loadMore();
       });
 
-      expect(document.activeElement).toBe(current);
+      expect(document.activeElement).toBe(previewButton(current));
     });
 
     it.each([
@@ -2638,12 +2639,12 @@ describe("VersioningSidebar", () => {
 
   it("focuses a remaining row when the focused version is removed", async () => {
     const { editor } = await setup();
-    act(() => rows()[1]!.focus());
+    act(() => previewButton(rows()[1]!).focus());
     await act(async () => {
       await mode(editor).remove(NAMED.id);
       await mode(editor).loadMore();
     });
-    expect(document.activeElement).toBe(rows()[1]);
+    expect(document.activeElement).toBe(previewButton(rows()[1]!));
   });
 
   it("does not steal focus after a removed version has been left", async () => {
@@ -2652,7 +2653,7 @@ describe("VersioningSidebar", () => {
       .getByRole("button", { name: "Show changes", exact: true })
       .element();
     act(() => {
-      rows()[1]!.focus();
+      previewButton(rows()[1]!).focus();
       control.focus();
     });
     await act(async () => {

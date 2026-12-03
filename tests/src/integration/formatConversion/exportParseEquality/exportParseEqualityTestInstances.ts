@@ -182,8 +182,7 @@ export const htmlRoundTripCases: CoreExportCase[] = [
       },
     ],
   },
-  // The children of a toggle keep their order, also if some children are
-  // list items and some are not.
+  // Mixed list and non-list children keep their original order.
   {
     name: "lists/toggleListItemWithMixedChildren",
     content: [
@@ -202,6 +201,27 @@ export const htmlRoundTripCases: CoreExportCase[] = [
           {
             type: "bulletListItem",
             content: "Bullet child",
+          },
+        ],
+      },
+    ],
+  },
+  // The first child is exported inside the toggle, not mistaken for its checkbox.
+  {
+    name: "lists/toggleListItemWithCheckListFirstChild",
+    content: [
+      {
+        type: "toggleListItem",
+        content: "Toggle List Item",
+        children: [
+          {
+            type: "checkListItem",
+            props: { checked: true },
+            content: "Check child",
+          },
+          {
+            type: "paragraph",
+            content: "Paragraph child",
           },
         ],
       },

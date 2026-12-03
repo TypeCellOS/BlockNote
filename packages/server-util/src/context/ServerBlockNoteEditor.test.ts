@@ -115,7 +115,9 @@ describe("Test ServerBlockNoteEditor", () => {
 
   it("converts to HTML (blocksToFullHTML)", async () => {
     const html = await editor.blocksToFullHTML(blocks);
-    expect(html).toMatchSnapshot();
+    expect(
+      html.replace(/bn-export-list-[\da-f-]{36}-/g, "bn-export-list-"),
+    ).toMatchSnapshot();
   });
 
   it("converts to and from markdown (blocksToMarkdownLossy)", async () => {

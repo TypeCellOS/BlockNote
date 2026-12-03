@@ -323,6 +323,24 @@ export const examples = {
           "This example shows how to disable the automatic creation of a trailing block at the end of the editor by setting the `trailingBlock` option to `false`.\n\n**Relevant Docs:**\n\n- [Editor Setup](/docs/getting-started/editor-setup)",
       },
       {
+        projectSlug: "rtl",
+        fullSlug: "basic/rtl",
+        pathFromRoot: "examples/01-basic/18-rtl",
+        config: {
+          playground: true,
+          docs: false,
+          author: "",
+          tags: ["Basic"],
+        },
+        title: "Right-to-left (RTL)",
+        group: {
+          pathFromRoot: "examples/01-basic",
+          slug: "basic",
+        },
+        readme:
+          'Switch between Hebrew, Arabic, and Persian to try localized UI and sample content; changing language resets any edits. Use the selected dictionary, Mantine\'s `DirectionProvider`, and `dir="rtl"` on `BlockNoteView` to localize the UI and mirror the layout while keeping code left-to-right. The provider uses `initialDirection="rtl"` and `detectDirection={false}` so this example stays RTL independently of the surrounding playground.\n\n**Try it out!** Edit the nested lists, open a block menu, edit the link, or type `/` and `:sm` in the empty paragraph to try the slash menu and emoji picker.\n\n**Relevant Docs:**\n\n- [Editor Setup](/docs/getting-started/editor-setup)\n- [Localization](/docs/features/localization)\n- [Mantine RTL setup](https://mantine.dev/styles/rtl/)',
+      },
+      {
         projectSlug: "testing",
         fullSlug: "basic/testing",
         pathFromRoot: "examples/01-basic/testing",
@@ -1959,6 +1977,7 @@ export const examples = {
         pathFromRoot: "examples/07-collaboration/14-suggestion-gallery",
         config: {
           playground: true,
+          sharedTestDocument: true,
           docs: false,
           author: "yousefed",
           tags: ["Advanced", "Development", "Collaboration"],
@@ -2000,6 +2019,32 @@ export const examples = {
         },
         readme:
           "This example uses [YHub](https://github.com/yjs/yhub) and Yjs v14 to sync a BlockNote document and share user cursors over WebSocket. It connects to a public demo server, so don't enter private information.\n\n**Try it out:** Open this page in another browser tab or window to edit the same document together.\n\n**Relevant Docs:**\n\n- [Editor Setup](/docs/getting-started/editor-setup)\n- [Collaboration](/docs/features/collaboration)\n- [YHub](https://github.com/yjs/yhub)",
+      },
+      {
+        projectSlug: "comments-with-sidebar-shadcn",
+        fullSlug: "collaboration/comments-with-sidebar-shadcn",
+        pathFromRoot:
+          "examples/07-collaboration/16-comments-with-sidebar-shadcn",
+        config: {
+          playground: true,
+          docs: true,
+          author: "yousefed",
+          tags: ["Advanced", "Comments", "Collaboration"],
+          tailwind: true,
+          stackBlitz: false,
+          dependencies: {
+            "@blocknote/shadcn": "latest",
+            "y-partykit": "^0.0.25",
+            yjs: "^13.6.33",
+          } as any,
+        },
+        title: "Threads Sidebar with ShadCN",
+        group: {
+          pathFromRoot: "examples/07-collaboration",
+          slug: "collaboration",
+        },
+        readme:
+          'This example is the [Threads Sidebar](/examples/collaboration/comments-with-sidebar) example with the ShadCN components instead of Mantine. You can add comments to the document while collaborating with others, and the comments are shown in a separate sidebar using the `ThreadsSidebar` component.\n\n**Try it out:** Click the "Add comment" button in\nthe [Formatting Toolbar](/docs/react/components/formatting-toolbar) to add a\ncomment!\n\n**Relevant Docs:**\n\n- [Comments Sidebar](/docs/features/collaboration/comments#sidebar-view)\n- [Getting Started with ShadCN](/docs/getting-started/shadcn)\n- [Real-time collaboration](/docs/features/collaboration)',
       },
     ],
   },

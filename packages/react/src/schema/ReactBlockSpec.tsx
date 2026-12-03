@@ -12,6 +12,7 @@ import {
   Extension,
   ExtensionFactoryInstance,
   ExtractBlockConfigFromConfigOrCreator,
+  isDOMHTMLElement,
   markFrameSlot,
   mergeCSSClasses,
   nodeToBlock,
@@ -147,10 +148,15 @@ export type ReactCustomBlockImplementation<
   // only element. Its slot holds the content followed by the children (a
   // layout block: only the children).
   renderFrame?: FC<ReactCustomBlockFrameProps<B>>;
-  // Like core's `toExternalHTML`, which returns `contentDOM` and
-  // `childrenDOM`: `contentRef` marks where the block's content goes, and
-  // `childrenRef` where its children go. Without `childrenRef`, the children
-  // follow the block.
+  /**
+   * Renders the block for external HTML. Leave this property unset to use the
+   * default export. For a regular block, rendering `null` (or `undefined`)
+   * omits the block itself and exports its child blocks in its place.
+   *
+   * `contentRef` marks where the block's content goes, and `childrenRef` marks
+   * where its child blocks go. Without `childrenRef`, the children follow
+   * the block.
+   */
   toExternalHTML?: FC<
     ReactCustomBlockRenderProps<B> & {
       childrenRef: (node: HTMLElement | null) => void;
@@ -400,7 +406,7 @@ export function createReactBlockSpec<
     ) {
       markFrameSlot(slot);
       const root = slot.closest("[data-node-view-wrapper]")?.firstElementChild;
-      if (!(root instanceof HTMLElement)) {
+      if (!isDOMHTMLElement(root)) {
         throw new Error(
           "Layout block content must be inside its node view wrapper.",
         );
@@ -520,6 +526,11 @@ export function createReactBlockSpec<
               childrenRef: (element) =>
                 element?.setAttribute(CHILDREN_MARK, ""),
             });
+            // A component that renders nothing leaves the block out of the
+            // export. Only the wrapper of the block content is there then.
+            if (!isLayoutBlock && !output.dom.hasChildNodes()) {
+              return null;
+            }
             return { ...output, childrenDOM: takeMarked(output.dom) };
           },
         }),
