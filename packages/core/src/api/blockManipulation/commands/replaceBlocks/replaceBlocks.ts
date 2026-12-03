@@ -15,6 +15,7 @@ import { blockToNode } from "../../../nodeConversions/blockToNode.js";
 import { nodeToBlock } from "../../../nodeConversions/nodeToBlock.js";
 import { getPmSchema } from "../../../pmUtil.js";
 import { fixLayoutBlocksById } from "../../layoutBlocks/fixLayoutBlock.js";
+import { deleteBlockNode } from "./deleteBlockNode.js";
 
 /** Remove the block at this position and return the layout ancestors to repair. */
 export function removeBlockAt(tr: Transaction, $pos: ResolvedPos) {
@@ -29,7 +30,7 @@ export function removeBlockAt(tr: Transaction, $pos: ResolvedPos) {
   ) {
     tr.delete($pos.before(), $pos.after());
   } else {
-    tr.delete($pos.pos, $pos.pos + $pos.nodeAfter!.nodeSize);
+    deleteBlockNode(tr, $pos);
   }
   return layoutBlocks;
 }
