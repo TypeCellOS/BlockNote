@@ -4,7 +4,6 @@ import type { FrameView } from "./frame.js";
 import type { Node, NodeViewRendererProps } from "@tiptap/core";
 import type { Fragment, Node as PMNode, Schema } from "prosemirror-model";
 import type { ViewMutationRecord } from "prosemirror-view";
-import type { TableBehavior } from "../../blocks/Table/tableBehavior.js";
 import type { BlockNoteEditor } from "../../editor/BlockNoteEditor.js";
 import type {
   Extension,
@@ -997,9 +996,7 @@ export type BlockImplementation<
     el: HTMLElement;
     schema: Schema;
   }) => Fragment | undefined;
-} & (TContent extends "table"
-  ? { tableBehavior: TableBehavior }
-  : { tableBehavior?: TableBehavior });
+};
 
 /**
  * BlockImplementationOrCreator is a union type of BlockImplementation and a function that returns a BlockImplementation.
