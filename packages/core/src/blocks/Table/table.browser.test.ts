@@ -113,6 +113,28 @@ it("inserts ordinary empty blocks using the upstream row command", async ({
   expect(new Set(ids).size).toBe(2);
 });
 
+it("restores column widths after prepending a row through table behavior", async ({
+  setupEditor,
+}) => {
+  const { editor } = await setupEditor({
+    mountType: "dom",
+    schema,
+    initialContent,
+  });
+  const { tableBehavior } = editor.schema.blockSpecs.blockTable.implementation;
+
+  expect(
+    editor.exec(
+      tableBehavior.insertRow({ id: "blocks", rowIndex: 0, side: "before" }),
+    ),
+  ).toBe(true);
+
+  const table = editor.getBlock("blocks");
+  assert(table?.type === "blockTable");
+  expect(table.content.rows).toHaveLength(3);
+  expect(table.content.columnWidths).toEqual([100, 120]);
+});
+
 it("splits a spanning cell without replacing its original block", async ({
   setupEditor,
 }) => {

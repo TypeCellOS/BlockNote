@@ -10,6 +10,7 @@ import {
 import { BlockNoteSchema } from "./BlockNoteSchema.js";
 import { defaultBlockSpecs } from "./defaultBlocks.js";
 import tableExtensions, { TableNode, tablePropSchema } from "./Table/block.js";
+import { createTableBehavior } from "./Table/tableBehavior.js";
 
 const TiptapBlockTable = TableNode.extend({
   name: "blockTable",
@@ -26,7 +27,12 @@ const BlockTableCellContent = Node.create({
 
 /** Ready-to-register spec for tables containing ordinary blocks in their cells. */
 export const blockTable = createBlockSpecFromTiptapNode(
-  { node: TiptapBlockTable, type: "blockTable", content: "table" },
+  {
+    node: TiptapBlockTable,
+    type: "blockTable",
+    content: "table",
+    tableBehavior: createTableBehavior("blockTable"),
+  },
   tablePropSchema,
   [
     tableExtensions(),
