@@ -5,10 +5,12 @@ import {
   expect,
   it,
   vi,
+  assert,
 } from "vite-plus/test";
 
 import { BlockNoteSchema } from "../../blocks/BlockNoteSchema.js";
 import { defaultBlockSpecs } from "../../blocks/defaultBlocks.js";
+import { TableBehaviorExtension } from "../../blocks/Table/TableBehaviorExtension.js";
 import { BlockNoteEditor } from "../../editor/BlockNoteEditor.js";
 import { createBlockSpec } from "../../schema/index.js";
 import { TableHandlesExtension } from "./TableHandles.js";
@@ -308,7 +310,8 @@ describe("TableHandlesView mouse handling", () => {
   ] as const)(
     "adds a row %s through table behavior after the hovered table moves",
     ([side, commandSide, firstColumn], { onTestFinished }) => {
-      const { tableBehavior } = schema.blockSpecs.table.implementation;
+      const tableBehavior = editor.getExtension(TableBehaviorExtension);
+      assert(tableBehavior);
       const insertRow = vi.spyOn(tableBehavior, "insertRow");
       onTestFinished(() => {
         insertRow.mockRestore();

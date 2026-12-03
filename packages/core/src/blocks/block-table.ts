@@ -10,7 +10,6 @@ import {
 import { BlockNoteSchema } from "./BlockNoteSchema.js";
 import { defaultBlockSpecs } from "./defaultBlocks.js";
 import tableExtensions, { TableNode, tablePropSchema } from "./Table/block.js";
-import { createTableBehavior } from "./Table/tableBehavior.js";
 
 const TiptapBlockTable = TableNode.extend({
   name: "blockTable",
@@ -31,7 +30,6 @@ export const blockTable = createBlockSpecFromTiptapNode(
     node: TiptapBlockTable,
     type: "blockTable",
     content: "table",
-    tableBehavior: createTableBehavior("blockTable"),
   },
   tablePropSchema,
   [

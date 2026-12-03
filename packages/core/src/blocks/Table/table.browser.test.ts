@@ -11,6 +11,7 @@ import { blockToNode } from "../../api/nodeConversions/blockToNode.js";
 import { getNodeById } from "../../api/nodeUtil.js";
 import { blockTable, TableBlockSchema } from "../block-table.js";
 import { defaultBlockSpecs } from "../defaultBlocks.js";
+import { TableBehaviorExtension } from "./TableBehaviorExtension.js";
 
 const schema = TableBlockSchema.create({
   blockSpecs: { ...defaultBlockSpecs, blockTable },
@@ -121,13 +122,10 @@ it("restores column widths after prepending a row through table behavior", async
     schema,
     initialContent,
   });
-  const { tableBehavior } = editor.schema.blockSpecs.blockTable.implementation;
+  const tableBehavior = editor.getExtension(TableBehaviorExtension);
+  assert(tableBehavior);
 
-  expect(
-    editor.transact(
-      tableBehavior.insertRow({ id: "blocks", rowIndex: 0, side: "before" }),
-    ),
-  ).toBe(true);
+  tableBehavior.insertRow({ id: "blocks", rowIndex: 0, side: "before" });
 
   const table = editor.getBlock("blocks");
   assert(table?.type === "blockTable");
