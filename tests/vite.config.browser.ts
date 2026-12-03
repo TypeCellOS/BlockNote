@@ -81,6 +81,7 @@ const LOCAL_BROWSER_FILES = [
   "../packages/core/src/blocks/Heading/block.browser.test.tsx",
   "../packages/core/src/blocks/ListItem/CheckListItem/block.browser.test.tsx",
   "../packages/core/src/blocks/ListItem/ToggleListItem/block.browser.test.tsx",
+  "../packages/core/src/blocks/Table/table.browser.test.ts",
   "../packages/core/src/editor/managers/EventManager.browser.test.ts",
   "../packages/core/src/extensions/FormattingToolbar/FormattingToolbar.browser.test.ts",
   "../packages/core/src/extensions/ListAccessibility/ListAccessibility.browser.test.ts",
