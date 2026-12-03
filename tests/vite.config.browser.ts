@@ -77,6 +77,7 @@ const LOCAL_BROWSER_FILES = [
   "../packages/core/src/api/clipboard/fromClipboard/officeHTML.browser.test.ts",
   "../packages/core/src/api/exporters/markdown/htmlToMarkdown.browser.test.ts",
   "../packages/core/src/blocks/Code/block.browser.test.ts",
+  "../packages/core/src/blocks/Table/table.browser.test.ts",
   "../packages/core/src/editor/managers/EventManager.browser.test.ts",
   "../packages/core/src/extensions/FormattingToolbar/FormattingToolbar.browser.test.ts",
   "../packages/core/src/extensions/ListAccessibility/ListAccessibility.browser.test.ts",

@@ -101,7 +101,8 @@
   transition: all 0.2s;
 }
 
-.bn-editor [data-content-type="table"] .tableWrapper {
+.bn-editor [data-content-type="table"] .tableWrapper,
+.bn-editor [data-content-type="blockTable"] .tableWrapper {
   /* Size of + buttons to add rows/columns. */
   --bn-table-widget-size: 22px;
   /* Size of table handles, divided by 2 since half the element is in the cell. */
@@ -114,17 +115,21 @@
 }
 
 /* table related: */
-.bn-editor [data-content-type="table"] table {
+.bn-editor [data-content-type="table"] table,
+.bn-editor [data-content-type="blockTable"] table {
   width: auto !important;
   word-break: break-word;
 }
 .bn-editor [data-content-type="table"] th,
-.bn-editor [data-content-type="table"] td {
+.bn-editor [data-content-type="table"] td,
+.bn-editor [data-content-type="blockTable"] th,
+.bn-editor [data-content-type="blockTable"] td {
   border: 1px solid #ddd;
   padding: 5px 10px;
 }
 
-.bn-editor [data-content-type="table"] th {
+.bn-editor [data-content-type="table"] th,
+.bn-editor [data-content-type="blockTable"] th {
   font-weight: bold;
   text-align: start;
 }
