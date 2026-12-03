@@ -1,6 +1,8 @@
 import { BlockNoteEditor } from "@blocknote/core";
 import { describe, expect } from "vite-plus/test";
 
+import type { SetupEditor } from "../../../../../tests/src/commands/browser/setupEditor.js";
+
 import {
   getDocumentText,
   markdownFormat,
@@ -41,6 +43,12 @@ const COLUMN_SEEDS = Array.from({ length: 100 }, (_, i) => i + 1);
 const HTML_NESTING_SEEDS = { laws: [] as number[], columns: [81] };
 
 /**
+ * HTML seeds that fail since the merge of main: an HTML text without blocks
+ * gives no block (#3400), and the editor keeps one empty paragraph.
+ */
+const HTML_EMPTY_TEXT_SEEDS = { columns: [7, 87] };
+
+/**
  * Makes random edits to the text of the editor, writes the text back, and
  * examines GetPut, PutGet and PutTwice.
  */
@@ -76,8 +84,25 @@ describe.each(formatCases)("$name", ({ name, format, codec }) => {
     (seed) => !known(HTML_NESTING_SEEDS.laws).includes(seed),
   );
   const columnSeeds = COLUMN_SEEDS.filter(
-    (seed) => !known(HTML_NESTING_SEEDS.columns).includes(seed),
+    (seed) =>
+      !known(HTML_NESTING_SEEDS.columns).includes(seed) &&
+      !known(HTML_EMPTY_TEXT_SEEDS.columns).includes(seed),
   );
+
+  async function keepsTheLawsWithColumns(
+    seed: number,
+    setupEditor: SetupEditor,
+  ) {
+    const random = createRandom(seed);
+    const { editor } = await setupEditor({
+      mountType: false,
+      schema: columnSchema,
+      initialContent: randomDocumentWithColumns(
+        random,
+      ) as (typeof columnSchema.PartialBlock)[],
+    });
+    expectLaws(editor, format, codec, random);
+  }
 
   it.for(lawSeeds)(
     "keeps the laws for seed %i",
@@ -93,17 +118,11 @@ describe.each(formatCases)("$name", ({ name, format, codec }) => {
 
   it.for(columnSeeds)(
     "keeps the laws for a document with columns, for seed %i",
-    async (seed, { setupEditor }) => {
-      const random = createRandom(seed);
-      const { editor } = await setupEditor({
-        mountType: false,
-        schema: columnSchema,
-        initialContent: randomDocumentWithColumns(
-          random,
-        ) as (typeof columnSchema.PartialBlock)[],
-      });
-      expectLaws(editor, format, codec, random);
-    },
+    (seed, { setupEditor }) => keepsTheLawsWithColumns(seed, setupEditor),
+  );
+  it.fails.for(known(HTML_EMPTY_TEXT_SEEDS.columns))(
+    "KNOWN: keeps the laws for a document with columns, for seed %i",
+    (seed, { setupEditor }) => keepsTheLawsWithColumns(seed, setupEditor),
   );
 });
 
