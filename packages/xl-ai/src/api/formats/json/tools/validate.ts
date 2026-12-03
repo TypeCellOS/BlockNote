@@ -80,7 +80,7 @@ export function validateBlockFunction(
       };
     }
 
-    if (blockConfig.content === "table") {
+    if (blockConfig.content === "table" && blockConfig.type !== "blockTable") {
       // no validation for table content (TODO)
       return {
         ok: true,

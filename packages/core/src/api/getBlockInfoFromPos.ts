@@ -115,7 +115,7 @@ export type BlockInfo = {
 );
 
 /**
- * The caret position at an edge of a table content region: 4 levels in
+ * The caret position at an edge of a simple table content region: 4 levels in
  * (`table` → `tableRow` → `tableCell` → `tableParagraph`) from the region's
  * boundary — the first cell's paragraph start, or the last cell's paragraph
  * end.
@@ -129,7 +129,7 @@ export function tableContentCaretPos(
 
 /**
  * The caret position at an edge of a block's content, or `null` when the block
- * has none there: a container block, or content that holds no text (an image).
+ * has no direct text position there (for example an image or a block table).
  */
 export function blockEdgePos(
   info: BlockInfo,
@@ -138,11 +138,12 @@ export function blockEdgePos(
   if (!info.hasContent || info.contentKind === "none") {
     return null;
   }
-  return info.contentKind === "table"
-    ? tableContentCaretPos(info.content, edge)
-    : edge === "start"
-      ? info.contentStart
-      : info.contentEnd;
+  if (info.contentKind === "table") {
+    return info.blockNoteType === "blockTable"
+      ? null
+      : tableContentCaretPos(info.content, edge);
+  }
+  return edge === "start" ? info.contentStart : info.contentEnd;
 }
 
 /**

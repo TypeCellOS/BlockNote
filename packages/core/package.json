@@ -78,6 +78,11 @@
       "import": "./dist/blocks.js",
       "default": "./dist/blocks.js"
     },
+    "./blocks/block-table": {
+      "types": "./types/src/blocks/block-table.d.ts",
+      "import": "./dist/block-table.js",
+      "default": "./dist/block-table.js"
+    },
     "./locales": {
       "types": "./types/src/i18n/index.d.ts",
       "import": "./dist/locales.js",

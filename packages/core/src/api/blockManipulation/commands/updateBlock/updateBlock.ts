@@ -236,8 +236,10 @@ function updateBlockContentNode<
       content = inlineContentToNodes(block.content, pmSchema, newNodeType.name);
     } else if (block.content.type === "tableContent") {
       content = tableContentToNodes(block.content, pmSchema);
+    } else if (block.content.type === "blockTableContent") {
+      throw new Error("Updating block table content is not yet implemented");
     } else {
-      throw new UnreachableCaseError(block.content.type);
+      throw new UnreachableCaseError(block.content);
     }
   } else {
     // no custom content has been provided, use existing content IF possible
