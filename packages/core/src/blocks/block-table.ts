@@ -1,6 +1,5 @@
 import { Node } from "@tiptap/core";
 import { createExtension } from "../editor/BlockNoteExtension.js";
-import { suggestionMarks } from "../pm-nodes/suggestionMarks.js";
 import { BLOCK_GROUP_CHILD_GROUP } from "../schema/blocks/children.js";
 import {
   type BlockSpecs,
@@ -10,23 +9,19 @@ import {
 } from "../schema/index.js";
 import { BlockNoteSchema } from "./BlockNoteSchema.js";
 import { defaultBlockSpecs } from "./defaultBlocks.js";
-import tableExtensions, { tablePropSchema } from "./Table/block.js";
+import tableExtensions, { TableNode, tablePropSchema } from "./Table/block.js";
 
-const TiptapBlockTable = Node.create({
+const TiptapBlockTable = TableNode.extend({
   name: "blockTable",
-  content: "tableRow+",
-  group: "blockContent",
-  tableRole: "table",
-  isolating: true,
-  marks() {
-    return suggestionMarks(this.editor);
-  },
 });
 
 const BlockTableCellContent = Node.create({
   name: "blockTableCellContent",
   content: `${BLOCK_GROUP_CHILD_GROUP}+`,
   isolating: true,
+  renderHTML() {
+    return ["div", 0];
+  },
 });
 
 /** Ready-to-register spec for tables containing ordinary blocks in their cells. */
