@@ -1392,6 +1392,24 @@ export const examples = {
           'In this example, we create a custom `Alert` block which is used to emphasize text, same as in the [minimal `Alert` block example](/examples/custom-schema/alert-block). However, in this example, we also add a command to insert the block via the Slash Menu, and an entry in the Formatting Toolbar\'s Block Type Select to change the current block to an `Alert`.\n\n**Try it out:** Press the "/" key to open the Slash Menu and insert an `Alert` block! Or highlight text in a paragraph, then change the block type to an `Alert` using the Block Type Select in the Formatting Toolbar!\n\n**Relevant Docs:**\n\n- [Minimal Alert Block Example](/examples/custom-schema/alert-block)\n- [Alert Block with Title and Body](/examples/custom-schema/alert-block-with-title-and-body)\n- [Changing Slash Menu Items](/docs/react/components/suggestion-menus)\n- [Changing Block Type Select Items](/docs/react/components/formatting-toolbar)\n- [Custom Blocks](/docs/features/custom-schemas/custom-blocks)\n- [Editor Setup](/docs/getting-started/editor-setup)',
       },
       {
+        projectSlug: "block-table",
+        fullSlug: "custom-schema/block-table",
+        pathFromRoot: "examples/06-custom-schema/06-block-table",
+        config: {
+          playground: true,
+          docs: false,
+          author: "nperez0111",
+          tags: ["Blocks", "Custom Schemas"],
+        },
+        title: "Block Tables",
+        group: {
+          pathFromRoot: "examples/06-custom-schema",
+          slug: "custom-schema",
+        },
+        readme:
+          "This example opts into block tables, whose cells can contain ordinary blocks such as headings, lists, and checklists.\n\n**Try it out:** Edit the checklist, press Tab or Shift+Tab from a text cursor to move between cells, or drag a column boundary to resize it.\n\n**Relevant Docs:**\n\n- [Custom Schemas](/docs/features/custom-schemas)",
+      },
+      {
         projectSlug: "configuring-blocks",
         fullSlug: "custom-schema/configuring-blocks",
         pathFromRoot: "examples/06-custom-schema/07-configuring-blocks",
