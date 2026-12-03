@@ -454,21 +454,36 @@ export type TableBlockConfig = BlockConfig<
   "table"
 >;
 
+/** @internal Both table specs use the same key to register the shared nodes and plugins once. */
+const tableExtensions = createExtension(({ editor }) => {
+  const hasSimpleTable = "table" in editor.schema.blockSpecs;
+  const hasBlockTable = "blockTable" in editor.schema.blockSpecs;
+  const content = hasSimpleTable
+    ? hasBlockTable
+      ? "(tableContent+ | blockTableCellContent+)"
+      : "tableContent+"
+    : "blockTableCellContent+";
+
+  return {
+    key: "table-extensions",
+    tiptapExtensions: [
+      TableExtension,
+      ...(hasSimpleTable ? [TiptapTableParagraph] : []),
+      TiptapTableHeader.extend({ content }),
+      TiptapTableCell.extend({ content }),
+      TiptapTableRow,
+    ],
+  };
+});
+
+export default tableExtensions;
+
 export const createTableBlockSpec = () =>
   createBlockSpecFromTiptapNode(
     { node: TiptapTableNode, type: "table", content: "table" },
     tablePropSchema,
     [
-      createExtension({
-        key: "table-extensions",
-        tiptapExtensions: [
-          TableExtension,
-          TiptapTableParagraph,
-          TiptapTableHeader,
-          TiptapTableCell,
-          TiptapTableRow,
-        ],
-      }),
+      tableExtensions(),
       // Extension for keyboard shortcut which deletes the table if it's empty
       // and all cells are selected. Uses a separate extension as it needs
       // priority over keyboard handlers in the `TableExtension`'s
