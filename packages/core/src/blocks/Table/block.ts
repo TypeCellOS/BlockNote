@@ -1,6 +1,6 @@
 import { Node, mergeAttributes } from "@tiptap/core";
 import { DOMParser, Fragment, Node as PMNode, Schema } from "prosemirror-model";
-import { CellSelection, TableView } from "prosemirror-tables";
+import { CellSelection, findTable, TableView } from "prosemirror-tables";
 import { NodeView } from "prosemirror-view";
 
 import { createExtension } from "../../editor/BlockNoteExtension.js";
@@ -191,7 +191,8 @@ const TiptapTableCell = Node.create<{
   },
 });
 
-const TiptapTableNode = Node.create({
+/** @internal Shared mounted view and structure for both table roots. */
+export const TableNode = Node.create({
   name: "table",
   content: "tableRow+",
   group: "blockContent",
@@ -202,53 +203,6 @@ const TiptapTableNode = Node.create({
   },
   isolating: true,
 
-  parseHTML() {
-    return [
-      {
-        tag: "table",
-      },
-    ];
-  },
-
-  renderHTML({ node, HTMLAttributes }) {
-    const domOutputSpec = createDefaultBlockDOMOutputSpec(
-      this.name,
-      "table",
-      {
-        ...(this.options.domAttributes?.blockContent || {}),
-        ...HTMLAttributes,
-      },
-      this.options.domAttributes?.inlineContent || {},
-    );
-
-    // Need to manually add colgroup element
-    const colGroup = document.createElement("colgroup");
-    for (const tableCell of node.children[0].children) {
-      const colWidths: null | (number | undefined)[] =
-        tableCell.attrs["colwidth"];
-
-      if (colWidths) {
-        for (const colWidth of tableCell.attrs["colwidth"]) {
-          const col = document.createElement("col");
-          if (colWidth) {
-            col.style = `width: ${colWidth}px`;
-          }
-
-          colGroup.appendChild(col);
-        }
-      } else {
-        // A cell without widths has one `<col>` for each column in its span.
-        for (let i = 0; i < tableCell.attrs["colspan"]; i++) {
-          colGroup.appendChild(document.createElement("col"));
-        }
-      }
-    }
-
-    domOutputSpec.dom.firstChild?.appendChild(colGroup);
-
-    return domOutputSpec;
-  },
-
   // This node view is needed for the `columnResizing` plugin. By default, the
   // plugin adds its own node view, which overrides how the node is rendered vs
   // `renderHTML`. This means that the wrapping `blockContent` HTML element is
@@ -257,6 +211,7 @@ const TiptapTableNode = Node.create({
   // `blockContent` element, so the DOM structure is consistent with other block
   // types.
   addNodeView() {
+    const tableType = this.name;
     return ({ node, HTMLAttributes }) => {
       class BlockNoteTableView extends TableView {
         constructor(
@@ -271,7 +226,7 @@ const TiptapTableNode = Node.create({
             "bn-block-content",
             blockContentHTMLAttributes.class,
           );
-          blockContent.setAttribute("data-content-type", "table");
+          blockContent.setAttribute("data-content-type", tableType);
           for (const [attribute, value] of Object.entries(
             blockContentHTMLAttributes,
           )) {
@@ -327,6 +282,51 @@ const TiptapTableNode = Node.create({
         ...HTMLAttributes,
       }) as NodeView; // needs cast, tiptap types (wrongly) doesn't support return tableview here
     };
+  },
+});
+
+const TiptapTableNode = TableNode.extend({
+  parseHTML() {
+    return [{ tag: "table" }];
+  },
+
+  renderHTML({ node, HTMLAttributes }) {
+    const domOutputSpec = createDefaultBlockDOMOutputSpec(
+      this.name,
+      "table",
+      {
+        ...(this.options.domAttributes?.blockContent || {}),
+        ...HTMLAttributes,
+      },
+      this.options.domAttributes?.inlineContent || {},
+    );
+
+    // Need to manually add colgroup element
+    const colGroup = document.createElement("colgroup");
+    for (const tableCell of node.children[0].children) {
+      const colWidths: null | (number | undefined)[] =
+        tableCell.attrs["colwidth"];
+
+      if (colWidths) {
+        for (const colWidth of tableCell.attrs["colwidth"]) {
+          const col = document.createElement("col");
+          if (colWidth) {
+            col.style = `width: ${colWidth}px`;
+          }
+
+          colGroup.appendChild(col);
+        }
+      } else {
+        // A cell without widths has one `<col>` for each column in its span.
+        for (let i = 0; i < tableCell.attrs["colspan"]; i++) {
+          colGroup.appendChild(document.createElement("col"));
+        }
+      }
+    }
+
+    domOutputSpec.dom.firstChild?.appendChild(colGroup);
+
+    return domOutputSpec;
   },
 });
 
@@ -492,7 +492,11 @@ export const createTableBlockSpec = () =>
         key: "table-keyboard-delete",
         keyboardShortcuts: {
           Backspace: ({ editor }) => {
-            if (!(editor.prosemirrorState.selection instanceof CellSelection)) {
+            const { selection } = editor.prosemirrorState;
+            if (
+              !(selection instanceof CellSelection) ||
+              findTable(selection.$anchorCell)?.node.type.name !== "table"
+            ) {
               return false;
             }
 
@@ -516,7 +520,7 @@ export const createTableBlockSpec = () =>
 
             // Need to use ProseMirror API to check number of selected cells.
             let selectionNumCells = 0;
-            editor.prosemirrorState.selection.forEachCell(() => {
+            selection.forEachCell(() => {
               selectionNumCells++;
             });
 
