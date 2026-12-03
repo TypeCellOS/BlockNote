@@ -4,8 +4,6 @@ import {
   CellSelection,
   addColumnAfter,
   addColumnBefore,
-  addRowAfter,
-  addRowBefore,
   deleteColumn,
   deleteRow,
   mergeCells,
@@ -35,6 +33,7 @@ import {
   isTableCellSelection,
 } from "../../blocks/defaultBlockTypeGuards.js";
 import { DefaultBlockSchema } from "../../blocks/defaultBlocks.js";
+import { TableBehaviorExtension } from "../../blocks/Table/TableBehaviorExtension.js";
 import type { BlockNoteEditor } from "../../editor/BlockNoteEditor.js";
 import {
   createExtension,
@@ -1052,30 +1051,32 @@ export const TableHandlesExtension = createExtension(({ editor }) => {
         | { orientation: "row"; side: "above" | "below" }
         | { orientation: "column"; side: "left" | "right" },
     ) {
-      editor.exec((beforeState, dispatch) => {
-        const state = this.setCellSelection(
-          beforeState,
-          direction.orientation === "row"
-            ? { row: index, col: 0 }
-            : { row: 0, col: index },
-        );
+      if (direction.orientation === "row") {
+        const id = view?.tableId;
+        if (id !== undefined) {
+          editor.getExtension(TableBehaviorExtension)?.insertRow({
+            id,
+            rowIndex: index,
+            side: direction.side === "above" ? "before" : "after",
+          });
+        }
+        return;
+      }
 
-        if (direction.orientation === "row") {
-          if (direction.side === "above") {
-            return addRowBefore(state, dispatch);
-          } else {
-            return addRowAfter(state, dispatch);
-          }
+      editor.exec((beforeState, dispatch) => {
+        const state = this.setCellSelection(beforeState, {
+          row: 0,
+          col: index,
+        });
+
+        // The public sides are physical; ProseMirror's before/after commands
+        // operate on document order, which runs right-to-left in an RTL table.
+        const table = view?.tableElement?.querySelector("table");
+        const rtl = table && getComputedStyle(table).direction === "rtl";
+        if ((direction.side === "left") !== Boolean(rtl)) {
+          return addColumnBefore(state, dispatch);
         } else {
-          // The public sides are physical; ProseMirror's before/after commands
-          // operate on document order, which runs right-to-left in an RTL table.
-          const table = view?.tableElement?.querySelector("table");
-          const rtl = table && getComputedStyle(table).direction === "rtl";
-          if ((direction.side === "left") !== Boolean(rtl)) {
-            return addColumnBefore(state, dispatch);
-          } else {
-            return addColumnAfter(state, dispatch);
-          }
+          return addColumnAfter(state, dispatch);
         }
       });
     },

@@ -2,6 +2,7 @@ import { assert, expect } from "vite-plus/test";
 import type {} from "../../../../../tests/vitestSetup.node-fixtures.js";
 import { blockTable, TableBlockSchema } from "../block-table.js";
 import { defaultBlockSpecs } from "../defaultBlocks.js";
+import { TableBehaviorExtension } from "./TableBehaviorExtension.js";
 
 const schema = TableBlockSchema.create({
   blockSpecs: { ...defaultBlockSpecs, blockTable },
@@ -41,7 +42,11 @@ it.for([
   async ([type, id, otherId], { setupEditor }) => {
     const { editor } = await setupEditor({ schema, initialContent });
     const { tableBehavior } = editor.schema.blockSpecs[type].implementation;
-    const command = tableBehavior.insertRow({ id, rowIndex: 0, side: "after" });
+    const insertRow = tableBehavior.insertRow({
+      id,
+      rowIndex: 0,
+      side: "after",
+    });
     const target = editor.getBlock(id);
     assert(target?.type === type);
     const otherTable = editor.getBlock(otherId);
@@ -49,9 +54,7 @@ it.for([
     editor.isEditable = false;
     const before = editor.prosemirrorState;
 
-    expect(editor.canExec(command)).toBe(true);
-    expect(editor.prosemirrorState).toBe(before);
-    expect(editor.exec(command)).toBe(true);
+    expect(editor.transact(insertRow)).toBe(true);
 
     const updated = editor.getBlock(id);
     assert(updated?.type === type);
@@ -98,15 +101,45 @@ it("returns false for missing and stale table IDs without changing state", async
     rowIndex: 0,
     side: "after",
   });
-  expect(editor.canExec(stale)).toBe(true);
   editor.removeBlocks(["simple"]);
   const before = editor.prosemirrorState;
 
-  for (const command of [missing, stale]) {
-    expect(editor.canExec(command)).toBe(false);
-    expect(editor.exec(command)).toBe(false);
+  for (const insertRow of [missing, stale]) {
+    expect(editor.transact(insertRow)).toBe(false);
   }
   expect(editor.prosemirrorState).toBe(before);
+});
+
+it("inserts a row in a block table added earlier in the same transaction", async ({
+  setupEditor,
+}) => {
+  const { editor } = await setupEditor({ schema, initialContent });
+  const extension = editor.getExtension(TableBehaviorExtension);
+  assert(extension);
+
+  editor.transact(() => {
+    editor.insertBlocks(
+      [
+        {
+          id: "new-table",
+          type: "blockTable",
+          content: {
+            type: "blockTableContent",
+            rows: [{ cells: [{ type: "blockTableCell" }] }],
+          },
+        },
+      ],
+      "simple",
+      "before",
+    );
+    expect(
+      extension.insertRow({ id: "new-table", rowIndex: 0, side: "after" }),
+    ).toBe(true);
+  });
+
+  const table = editor.getBlock("new-table");
+  assert(table?.type === "blockTable");
+  expect(table.content.rows).toHaveLength(2);
 });
 
 it("rejects out-of-range rows and targets outside the behavior's table family", async ({
@@ -120,9 +153,8 @@ it("rejects out-of-range rows and targets outside the behavior's table family", 
     ["blocks", 0],
     ["caret", 0],
   ] as const) {
-    const command = tableBehavior.insertRow({ id, rowIndex, side: "after" });
-    expect(editor.canExec(command)).toBe(false);
-    expect(editor.exec(command)).toBe(false);
+    const insertRow = tableBehavior.insertRow({ id, rowIndex, side: "after" });
+    expect(editor.transact(insertRow)).toBe(false);
   }
   expect(editor.prosemirrorState).toBe(before);
 });
@@ -147,12 +179,12 @@ it("creates addressable paragraphs when inserting the first row in a block-only 
   });
   const { tableBehavior } = editor.schema.blockSpecs.blockTable.implementation;
 
-  const command = tableBehavior.insertRow({
+  const insertRow = tableBehavior.insertRow({
     id: "blocks",
     rowIndex: 0,
     side: "before",
   });
-  expect(editor.exec(command)).toBe(true);
+  expect(editor.transact(insertRow)).toBe(true);
 
   const table = editor.getBlock("blocks");
   assert(table?.type === "blockTable");
