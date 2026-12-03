@@ -252,4 +252,45 @@ export const TableBehaviorExtension = createExtension(({ editor }) => ({
       }
     });
   },
+
+  /** Set a zero-based logical column's width in pixels. */
+  setColumnWidth({
+    id,
+    columnIndex,
+    width,
+  }: {
+    id: string;
+    columnIndex: number;
+    width: number;
+  }): void {
+    editor.transact((tr) => {
+      const target = getTableTarget(tr, id, columnIndex, "column");
+      if (!target || !Number.isFinite(width) || width <= 0) {
+        return;
+      }
+
+      const { map, table, tableStart } = target;
+      for (let row = 0; row < map.height; row++) {
+        const index = row * map.width + columnIndex;
+        const pos = map.map[index];
+        if (row > 0 && pos === map.map[index - map.width]) {
+          continue;
+        }
+
+        const cell = table.nodeAt(pos)!;
+        const colwidth: number[] | null = cell.attrs.colwidth;
+        const colspan: number = cell.attrs.colspan;
+        const slot = colspan === 1 ? 0 : columnIndex - map.colCount(pos);
+        if (colwidth?.[slot] === width) {
+          continue;
+        }
+
+        const widths = colwidth
+          ? colwidth.slice()
+          : Array<number>(colspan).fill(0);
+        widths[slot] = width;
+        tr.setNodeAttribute(tableStart + pos, "colwidth", widths);
+      }
+    });
+  },
 }));

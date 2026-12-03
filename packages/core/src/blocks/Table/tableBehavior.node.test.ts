@@ -669,3 +669,136 @@ it("shrinks a colspan at the logical column while preserving its content and car
     expect(selection.$head.parentOffset).toBe("Spanning".length);
   });
 });
+
+it.for([
+  ["table", "simple", "blocks"],
+  ["blockTable", "blocks", "simple"],
+] as const)(
+  "sets the width in the explicit %s without changing either table's cells or the caret",
+  async ([type, id, otherId], { setupEditor }) => {
+    const { editor } = await setupEditor({ schema, initialContent });
+    const tableBehavior = editor.getExtension(TableBehaviorExtension);
+    assert(tableBehavior);
+    const table = editor.getBlock(id);
+    assert(table?.type === type);
+    const otherTable = editor.getBlock(otherId);
+    editor.setTextCursorPosition("caret", "end");
+
+    editor.transact((tr) => {
+      const { selection } = tr;
+      tableBehavior.setColumnWidth({ id, columnIndex: 0, width: 164.5 });
+
+      expect(tr.steps.map((step) => step.toJSON())).toEqual([
+        expect.objectContaining({
+          stepType: "attr",
+          attr: "colwidth",
+          value: [164.5],
+        }),
+        expect.objectContaining({
+          stepType: "attr",
+          attr: "colwidth",
+          value: [164.5],
+        }),
+      ]);
+      expect(tr.selection.eq(selection)).toBe(true);
+    });
+
+    expect(editor.getBlock(id)).toEqual({
+      ...table,
+      content: { ...table.content, columnWidths: [164.5] },
+    });
+    expect(editor.getBlock(otherId)).toEqual(otherTable);
+  },
+);
+
+it("composes width edits through a colspan and updates a rowspan only once", async ({
+  setupEditor,
+}) => {
+  const { editor } = await setupEditor({
+    schema,
+    initialContent: [
+      {
+        id: "spanned",
+        type: "blockTable",
+        content: {
+          type: "blockTableContent",
+          columnWidths: [undefined, undefined, 240],
+          rows: [
+            {
+              cells: [
+                {
+                  type: "blockTableCell",
+                  props: { colspan: 2, rowspan: 2, backgroundColor: "yellow" },
+                  content: [{ id: "span", content: "Spanning" }],
+                },
+                { type: "blockTableCell" },
+              ],
+            },
+            { cells: [{ type: "blockTableCell" }] },
+            {
+              cells: [
+                { type: "blockTableCell" },
+                { type: "blockTableCell" },
+                { type: "blockTableCell" },
+              ],
+            },
+          ],
+        },
+      },
+    ],
+  });
+  const tableBehavior = editor.getExtension(TableBehaviorExtension);
+  assert(tableBehavior);
+  const table = editor.getBlock("spanned");
+  assert(table?.type === "blockTable");
+  editor.setTextCursorPosition("span", "end");
+
+  editor.transact((tr) => {
+    const { selection } = tr;
+    tableBehavior.setColumnWidth({ id: "spanned", columnIndex: 1, width: 175 });
+    tableBehavior.setColumnWidth({ id: "spanned", columnIndex: 0, width: 130 });
+
+    expect(tr.steps.map((step) => step.toJSON().value)).toEqual([
+      [0, 175],
+      [175],
+      [130, 175],
+      [130],
+    ]);
+    expect(tr.selection.eq(selection)).toBe(true);
+  });
+
+  expect(editor.getBlock("spanned")).toEqual({
+    ...table,
+    content: { ...table.content, columnWidths: [130, 175, 240] },
+  });
+  expect(editor.getTextCursorPosition().block.id).toBe("span");
+});
+
+it("leaves the transaction unchanged for non-actionable column width requests", async ({
+  setupEditor,
+}) => {
+  const { editor } = await setupEditor({ schema, initialContent });
+  const tableBehavior = editor.getExtension(TableBehaviorExtension);
+  assert(tableBehavior);
+  editor.removeBlocks(["simple"]);
+  tableBehavior.setColumnWidth({ id: "blocks", columnIndex: 0, width: 120 });
+
+  editor.transact((tr) => {
+    for (const [id, columnIndex, width] of [
+      ["simple", 0, 140],
+      ["caret", 0, 140],
+      ["blocks", -1, 140],
+      ["blocks", 0.5, 140],
+      ["blocks", 1, 140],
+      ["blocks", 0, 0],
+      ["blocks", 0, -1],
+      ["blocks", 0, Infinity],
+      ["blocks", 0, NaN],
+      ["blocks", 0, 120],
+    ] as const) {
+      tableBehavior.setColumnWidth({ id, columnIndex, width });
+    }
+    expect(tr.docChanged).toBe(false);
+    expect(tr.selectionSet).toBe(false);
+  });
+});
