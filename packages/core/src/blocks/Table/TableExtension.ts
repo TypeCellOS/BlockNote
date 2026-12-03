@@ -1,7 +1,8 @@
 import { callOrReturn, Extension, getExtensionField } from "@tiptap/core";
-import { TextSelection } from "prosemirror-state";
+import { type EditorState, TextSelection } from "prosemirror-state";
 import {
   columnResizing,
+  findTable,
   goToNextCell,
   isInTable,
   moveCellForward,
@@ -9,15 +10,24 @@ import {
   selectionCell,
   tableEditing,
 } from "prosemirror-tables";
+import { repairBlockTableCellBodiesPlugin } from "./repairBlockTableCellBodies.js";
 
 const RESIZE_MIN_WIDTH = 35;
 export const EMPTY_CELL_WIDTH = 120;
 export const EMPTY_CELL_HEIGHT = 31;
 
+function isInSimpleTable(state: EditorState) {
+  return (
+    isInTable(state) &&
+    findTable(state.selection.$head)?.node.type.name === "table"
+  );
+}
+
 export const TableExtension = Extension.create({
   name: "BlockNoteTableExtension",
 
-  addProseMirrorPlugins: () => {
+  addProseMirrorPlugins() {
+    const schema = this.editor.schema;
     return [
       columnResizing({
         cellMinWidth: RESIZE_MIN_WIDTH,
@@ -28,6 +38,9 @@ export const TableExtension = Extension.create({
         View: null,
       }),
       tableEditing(),
+      ...(schema.nodes.tableParagraph && schema.nodes.blockTableCellContent
+        ? [repairBlockTableCellBodiesPlugin]
+        : []),
     ];
   },
 
@@ -35,7 +48,7 @@ export const TableExtension = Extension.create({
     return {
       // Moves the selection to the cell below.
       Enter: () => {
-        if (!isInTable(this.editor.state)) {
+        if (!isInSimpleTable(this.editor.state)) {
           return false;
         }
 
@@ -68,13 +81,14 @@ export const TableExtension = Extension.create({
         return (
           selectionIsEmpty &&
           selectionIsAtStartOfNode &&
-          selectionIsInTableParagraphNode
+          selectionIsInTableParagraphNode &&
+          isInSimpleTable(this.editor.state)
         );
       },
       // Enables navigating cells using the tab key.
       Tab: () => {
         return this.editor.commands.command(({ state, dispatch, view }) => {
-          if (!isInTable(state)) {
+          if (!isInSimpleTable(state)) {
             return false;
           }
 
@@ -86,7 +100,7 @@ export const TableExtension = Extension.create({
       },
       "Shift-Tab": () => {
         return this.editor.commands.command(({ state, dispatch, view }) => {
-          if (!isInTable(state)) {
+          if (!isInSimpleTable(state)) {
             return false;
           }
 
