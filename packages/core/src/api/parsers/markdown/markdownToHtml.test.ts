@@ -57,6 +57,14 @@ describe("markdownToHtml", () => {
   });
 
   it.each([
+    ["[foo`](/uri)`", "<p>[foo<code>](/uri)</code></p>"], // CommonMark #525
+    ["[a ``]`` b](/docs)", '<p><a href="/docs">a <code>]</code> b</a></p>'],
+    ["[a ` b](/docs)", '<p><a href="/docs">a ` b</a></p>'],
+    [String.raw`[a \` b](/docs)`, '<p><a href="/docs">a ` b</a></p>'],
+    [
+      '[<span title="`">a</span>](/docs) `b`',
+      '<p><a href="/docs"><span title="`">a</span></a> <code>b</code></p>',
+    ],
     [
       '[link](<my file> "some ) title")',
       '<p><a href="my file" title="some ) title">link</a></p>',

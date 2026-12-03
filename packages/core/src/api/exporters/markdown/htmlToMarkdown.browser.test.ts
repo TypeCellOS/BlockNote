@@ -49,11 +49,22 @@ describe("htmlToMarkdown", () => {
     "<ul><li><p>Item</p><p>First<br># second</p></li></ul>",
     "<ul><li><p>Item</p><p>First<br>* second</p></li></ul>",
     "<p>First<br># second</p>",
+    '<p><a href="https://example.com/draft.pdf">_draft_ ~~pending~~</a></p>',
     "<table><thead><tr><th>Header</th></tr></thead><tbody><tr><td>a\\<br>b</td></tr></tbody></table>",
     '<p><a href="https://example.com/my file&gt;v.pdf">link</a></p>',
     '<pre><code data-language="js`extra">code</code></pre>',
   ])("round-trips %s", (html) => {
     expect(markdownToHtml(htmlToMarkdown(html))).toBe(html);
+  });
+
+  it("keeps literal punctuation in a standalone link label", () => {
+    const markdown = htmlToMarkdown(
+      '<a href="https://example.com/draft.pdf">_draft_</a>',
+    );
+
+    expect(markdownToHtml(markdown)).toBe(
+      '<p><a href="https://example.com/draft.pdf">_draft_</a></p>',
+    );
   });
 
   // In the active document, an element of the HTML can load a resource and
