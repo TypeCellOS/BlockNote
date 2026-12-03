@@ -598,14 +598,6 @@ function removeBackslashEscapes(text: string): string {
   );
 }
 
-/**
- * Positions where a closer search already looked and found no closer, per
- * inline text, delimiter and link mode. The search only depends on its
- * position, so a later search that reaches one of these fails the same way
- * and can stop there. This keeps unclosed delimiters linear.
- */
-const failedCloserScans = new Map<string, Map<string, Set<number>>>();
-
 function parseDelimited(
   text: string,
   start: number,
@@ -626,23 +618,9 @@ function parseDelimited(
     return null;
   }
 
-  let scansForText = failedCloserScans.get(text);
-  if (!scansForText) {
-    scansForText = new Map();
-    failedCloserScans.set(text, scansForText);
-  }
-  const scanKey = `${delimiter}${allowLinks}`;
-  const failedScan = scansForText.get(scanKey) ?? new Set<number>();
-  const scanned: number[] = [];
-
   // Find closing delimiter
   let j = afterOpen;
-  while (j < text.length && !failedScan.has(j)) {
-    // The closer right after the opener is rejected for this opener only
-    if (j > afterOpen) {
-      scanned.push(j);
-    }
-
+  while (j < text.length) {
     // Skip escaped characters
     if (text[j] === "\\" && j + 1 < text.length) {
       j += 2;
@@ -705,10 +683,6 @@ function parseDelimited(
     j++;
   }
 
-  for (const position of scanned) {
-    failedScan.add(position);
-  }
-  scansForText.set(scanKey, failedScan);
   return null;
 }
 
@@ -1591,9 +1565,5 @@ function emitTable(table: TableToken): string {
  */
 export function markdownToHtml(markdown: string): string {
   const tokens = tokenize(markdown);
-  try {
-    return tokensToHtml(tokens);
-  } finally {
-    failedCloserScans.clear();
-  }
+  return tokensToHtml(tokens);
 }
