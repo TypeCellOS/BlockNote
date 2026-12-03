@@ -3,6 +3,7 @@ import {
   addColSpan,
   addRow,
   columnIsHeader,
+  removeColumn,
   removeRow,
   TableMap,
   tableNodeTypes,
@@ -212,6 +213,42 @@ export const TableBehaviorExtension = createExtension(({ editor }) => ({
           mapping.map(tableStart + map.positionAt(row, column, table)),
           cell,
         );
+      }
+    });
+  },
+
+  /** Delete a zero-based logical column, or remove the table if it was the last column. */
+  deleteColumn({ id, columnIndex }: { id: string; columnIndex: number }): void {
+    editor.transact((tr) => {
+      const target = getTableTarget(tr, id, columnIndex, "column");
+      if (!target) {
+        return;
+      }
+
+      const { map, tableStart } = target;
+      if (map.width === 1) {
+        const layoutBlocks = removeBlockAt(tr, tr.doc.resolve(tableStart - 2));
+        fixLayoutBlocksById(tr, layoutBlocks);
+        return;
+      }
+
+      const { selection } = tr;
+      const firstStep = tr.steps.length;
+      const cellDepth = tr.doc.resolve(tableStart).depth + 2;
+      removeColumn(tr, target, columnIndex);
+
+      if (
+        selection instanceof TextSelection &&
+        selection.empty &&
+        tr.mapping.slice(firstStep).mapResult(selection.head).deletedAcross
+      ) {
+        const oldCell = selection.$head.before(cellDepth) - tableStart;
+        const { top } = map.findCell(oldCell);
+        const table = tr.doc.nodeAt(tableStart - 1)!;
+        const updatedMap = TableMap.get(table);
+        const column = Math.min(columnIndex, updatedMap.width - 1);
+        const cell = updatedMap.map[top * updatedMap.width + column];
+        tr.setSelection(Selection.near(tr.doc.resolve(tableStart + cell + 1)));
       }
     });
   },
