@@ -8,6 +8,7 @@ import {
   TextSelection,
   Transaction,
 } from "prosemirror-state";
+import { cellAround, findTable, TableMap } from "prosemirror-tables";
 
 import {
   mergeBlocksCommand,
@@ -58,6 +59,40 @@ function nestingLevel($pos: ResolvedPos) {
     }
   }
   return level;
+}
+
+function selectAdjacentBlockTableCell(
+  tr: Transaction,
+  table: NonNullable<ReturnType<typeof findTable>>,
+  cellPos: number,
+  direction: -1 | 1,
+) {
+  // Spans repeat the same offset in the grid. Their first occurrence gives
+  // the traversal order and rows covered entirely by spans add no stops.
+  const offsets = [...new Set(TableMap.get(table.node).map)];
+  const index = offsets.indexOf(cellPos - table.start);
+  if (index === -1) {
+    return false;
+  }
+
+  for (
+    let next = index + direction;
+    next >= 0 && next < offsets.length;
+    next += direction
+  ) {
+    const cellPos = table.start + offsets[next];
+    const target = tr.doc.nodeAt(cellPos);
+    if (target?.firstChild?.type.name !== "blockTableCellContent") {
+      continue;
+    }
+    const selection = Selection.findFrom(tr.doc.resolve(cellPos + 2), 1);
+    if (selection && selection.to < cellPos + target.nodeSize) {
+      tr.setSelection(selection).scrollIntoView();
+      return true;
+    }
+  }
+
+  return false;
 }
 
 // Move a block across a layout block boundary, repair its former ancestors, and
@@ -1119,6 +1154,13 @@ export const KeyboardShortcutsExtension = Extension.create<{
       ) {
         // Let the browser navigate into and out of an open toolbar.
         return false;
+      }
+      const cell = cellAround(editor.prosemirrorState.selection.$head);
+      const table = cell && findTable(cell);
+      if (cell && table?.node.type.name === "blockTable") {
+        return editor.transact((tr) =>
+          selectAdjacentBlockTableCell(tr, table, cell.pos, shift ? -1 : 1),
+        );
       }
       const previousDoc = editor.prosemirrorState.doc;
       const moved = shift ? unnestBlock(editor) : nestBlock(editor);
