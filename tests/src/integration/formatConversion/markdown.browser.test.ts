@@ -103,6 +103,48 @@ describe("Markdown export and reimport", () => {
       ],
     },
     {
+      name: "keeps literal underscores and tildes next to formatted text",
+      input: [
+        {
+          type: "paragraph",
+          content: [
+            "Check _draft_, order_id, \\_notes_, and ~~pending~~ before ",
+            italic,
+            " and ~",
+            { type: "text", text: "obsolete", styles: { strike: true } },
+            "~.",
+          ],
+        },
+        { type: "paragraph", content: "~~~" },
+      ],
+    },
+    {
+      name: "keeps a URL with underscores and tildes as a bare link",
+      input: [
+        {
+          type: "paragraph",
+          content: [
+            {
+              type: "link",
+              content: "https://example.com/~user/order_id",
+              href: "https://example.com/~user/order_id",
+            },
+          ],
+        },
+      ],
+      markdown: "https://example.com/~user/order_id\n",
+    },
+    {
+      name: "does not turn a plain URL with escaped punctuation into a broken link",
+      input: [
+        {
+          type: "paragraph",
+          content:
+            "Use https://example.com/~user/order_id or www.example.com/a_b.",
+        },
+      ],
+    },
+    {
       name: "preserves parentheses and non-breaking spaces in link destinations",
       input: [
         {
@@ -361,18 +403,40 @@ describe("Markdown export and reimport", () => {
 describe("Markdown import", () => {
   it.for<{ name: string; markdown: string; output: Blocks }>([
     {
-      name: "reads indented list continuations as child paragraphs",
-      markdown: "- a\n  b\n1. **Title**\n   Description",
+      name: "keeps wrapped lines in the first paragraph of list items",
+      markdown:
+        "- a\n  b\nc\n12. **Title**\n    Description\n- [x] Done\\\n  Today",
       output: [
         {
           type: "bulletListItem",
-          content: "a",
-          children: [{ type: "paragraph", content: "b" }],
+          content: "a\nb\nc",
         },
         {
           type: "numberedListItem",
-          content: [{ type: "text", text: "Title", styles: { bold: true } }],
-          children: [{ type: "paragraph", content: "Description" }],
+          props: { start: 12 },
+          content: [
+            { type: "text", text: "Title\n", styles: { bold: true } },
+            "Description",
+          ],
+        },
+        {
+          type: "checkListItem",
+          props: { checked: true },
+          content: "Done\nToday",
+        },
+      ],
+    },
+    {
+      name: "keeps child paragraphs after a blank line and keeps nested items",
+      markdown: "- Parent\n  wrapped\n  - Nested\n    wrapped\n\n  Child",
+      output: [
+        {
+          type: "bulletListItem",
+          content: "Parent\nwrapped",
+          children: [
+            { type: "bulletListItem", content: "Nested\nwrapped" },
+            { type: "paragraph", content: "Child" },
+          ],
         },
       ],
     },

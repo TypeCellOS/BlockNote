@@ -14,6 +14,42 @@ describe("markdownToHtml", () => {
     expect(markdownToHtml("``a`")).toBe("<p>``a`</p>");
   });
 
+  it.each([
+    ["_order_id", "<p>_order_id</p>"],
+    ["_order_line_id_", "<p><em>order_line_id</em></p>"],
+    ["__order__line__id__", "<p><strong>order__line__id</strong></p>"],
+    ["_order_", "<p><em>order</em></p>"],
+    ["__foo___", "<p><strong>foo</strong>_</p>"],
+    ["_пристаням_стремятся", "<p>_пристаням_стремятся</p>"],
+    ["foo__bar_", "<p>foo__bar_</p>"],
+    ["_a_𝒜", "<p>_a_𝒜</p>"],
+    ["𝒜_a_", "<p>𝒜_a_</p>"],
+    ['aa_"bb"_cc', "<p>aa_&quot;bb&quot;_cc</p>"], // CommonMark #363
+    ["foo-_(bar)_", "<p>foo-<em>(bar)</em></p>"], // CommonMark #364
+    ["__\nfoo bar__", "<p>__<br>foo bar__</p>"], // CommonMark #384 with a soft break
+    [
+      "_customer_id and _order_id. Run it _before_ the sync.",
+      "<p>_customer_id and _order_id. Run it <em>before</em> the sync.</p>",
+    ],
+    [
+      "__customer__id and __order__id. Run it __before__ the sync.",
+      "<p>__customer__id and __order__id. Run it <strong>before</strong> the sync.</p>",
+    ],
+    [
+      "_Read the `_customer_id` field before syncing._",
+      "<p><em>Read the <code>_customer_id</code> field before syncing.</em></p>",
+    ],
+  ])("parses underscore emphasis in %j", (markdown, html) => {
+    expect(markdownToHtml(markdown)).toBe(html);
+  });
+
+  it("keeps repeated unclosed identifiers literal before an emphasized phrase", () => {
+    const identifiers = "_customer_id and __order__id. ".repeat(4_000);
+    expect(markdownToHtml(`${identifiers}Run it _now_.`)).toBe(
+      `<p>${identifiers}Run it <em>now</em>.</p>`,
+    );
+  });
+
   it("unescapes ASCII punctuation in a link destination", () => {
     expect(markdownToHtml(String.raw`[x](https://example.com/a\?q\=1)`)).toBe(
       '<p><a href="https://example.com/a?q=1">x</a></p>',
@@ -21,6 +57,14 @@ describe("markdownToHtml", () => {
   });
 
   it.each([
+    ["[foo`](/uri)`", "<p>[foo<code>](/uri)</code></p>"], // CommonMark #525
+    ["[a ``]`` b](/docs)", '<p><a href="/docs">a <code>]</code> b</a></p>'],
+    ["[a ` b](/docs)", '<p><a href="/docs">a ` b</a></p>'],
+    [String.raw`[a \` b](/docs)`, '<p><a href="/docs">a ` b</a></p>'],
+    [
+      '[<span title="`">a</span>](/docs) `b`',
+      '<p><a href="/docs"><span title="`">a</span></a> <code>b</code></p>',
+    ],
     [
       '[link](<my file> "some ) title")',
       '<p><a href="my file" title="some ) title">link</a></p>',
