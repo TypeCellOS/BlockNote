@@ -1,8 +1,9 @@
-import { isDOMNode } from "@blocknote/core";
+import { getNodeById, isDOMNode } from "@blocknote/core";
 import "@blocknote/core/fonts/inter.css";
 import { SideMenuExtension } from "@blocknote/core/extensions";
 import { afterEach, beforeEach, describe, expect, vi } from "vite-plus/test";
 
+import { MultipleNodeSelection } from "../../../../packages/core/src/extensions/SideMenu/MultipleNodeSelection.js";
 import { selectText } from "../../commands/node/selectText.js";
 import { page, userEvent } from "../../utils/context.js";
 import { EDITOR_SELECTOR, LINK_BUTTON_SELECTOR } from "../../utils/const.js";
@@ -65,16 +66,36 @@ describe("Mobile formatting toolbar", () => {
     setupEditor,
   }) => {
     const { editor } = await setupEditor({
-      initialContent: [{ id: "selected", type: "paragraph", content: "Selected block" }],
+      initialContent: [
+        { id: "selected", type: "paragraph", content: "Selected block" },
+      ],
     });
-    await focusOnEditor();
-    editor.setSelection("selected", "selected");
+    editor.focus();
+    await expect.poll(() => editor.isFocused()).toBe(true);
+    editor.transact((tr) => {
+      const { posBeforeNode, node } = getNodeById("selected", tr.doc)!;
+      tr.setSelection(
+        MultipleNodeSelection.create(
+          tr.doc,
+          posBeforeNode,
+          posBeforeNode + node.nodeSize,
+        ),
+      );
+    });
 
     editor.domElement?.blur();
 
     expect(editor.isFocused()).toBe(false);
-    expect(editor.getSelectionCutBlocks().blocks.map(({ id }) => id)).toEqual(["selected"]);
-    await expect.poll(() => document.querySelector(".bn-formatting-toolbar")).toBeNull();
+    expect(editor.getSelectionCutBlocks().blocks.map(({ id }) => id)).toEqual([
+      "selected",
+    ]);
+    await expect
+      .poll(() =>
+        document.querySelector(
+          `.bn-formatting-toolbar, ${MOBILE_TOOLBAR_SELECTOR}`,
+        ),
+      )
+      .toBeNull();
   });
 
   // Without the publisher count in `useVirtualKeyboard`, the `--bn-vv-*`

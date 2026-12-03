@@ -1,31 +1,30 @@
-// @vitest-environment node
-import type { Node } from "prosemirror-model";
 import { NodeSelection, TextSelection } from "prosemirror-state";
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vite-plus/test";
+import { describe, expect, vi } from "vite-plus/test";
+import type { SetupEditor } from "../../../../../tests/src/commands/node/setupEditor.js";
 
 import { getNodeById } from "../../api/nodeUtil.js";
 import type { PartialBlock } from "../../blocks/defaultBlocks.js";
-import { BlockNoteEditor } from "../../editor/BlockNoteEditor.js";
 import { MultipleNodeSelection } from "./MultipleNodeSelection.js";
 import { captureDragSelection, readDragSelection } from "./dragSelection.js";
-
-const editors: BlockNoteEditor[] = [];
 
 function block(id: string, text = "abcdef") {
   return { id, type: "paragraph" as const, content: text };
 }
 
-function document(...blocks: PartialBlock[]) {
-  const editor = BlockNoteEditor.create({ initialContent: blocks });
-  editors.push(editor);
-  return editor.prosemirrorState.doc;
+function documentBuilder(setupEditor: SetupEditor) {
+  return async function createDocument(...initialContent: PartialBlock[]) {
+    const { editor } = await setupEditor({ initialContent });
+    return editor.transact((tr) => tr.doc);
+  };
+}
+
+async function setupDragSelection(setupEditor: SetupEditor) {
+  const createDocument = documentBuilder(setupEditor);
+  const source = await createDocument(block("a"), block("b"));
+  const a = getNodeById("a", source)!.node;
+  const b = getNodeById("b", source)!.node;
+  const dragged = MultipleNodeSelection.create(source, 1, 1 + a.nodeSize);
+  return { createDocument, source, a, b, dragged };
 }
 
 function transfer() {
@@ -40,31 +39,18 @@ function transfer() {
   };
 }
 
-let source: Node;
-let a: Node;
-let b: Node;
-let dragged: MultipleNodeSelection;
-
-beforeEach(() => {
-  source = document(block("a"), block("b"));
-  a = getNodeById("a", source)!.node;
-  b = getNodeById("b", source)!.node;
-  dragged = MultipleNodeSelection.create(source, 1, 1 + a.nodeSize);
-});
-
-afterEach(() => {
-  for (const editor of editors) {
-    editor._tiptapEditor.destroy();
-  }
-  editors.length = 0;
-  vi.unstubAllGlobals();
-});
-
-describe("drag selection bookmarks", () => {
-  it("captures and restores on HTTP LAN origins without crypto.randomUUID", () => {
+describe("captureDragSelection and readDragSelection", () => {
+  it("captures and restores on HTTP LAN origins without crypto.randomUUID", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const { source, dragged } = await setupDragSelection(setupEditor);
     // getRandomValues is available in insecure contexts; randomUUID is not.
     vi.stubGlobal("crypto", {
       getRandomValues: crypto.getRandomValues.bind(crypto),
+    });
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
     });
     const data = transfer();
     const selection = TextSelection.create(source, 4, 6);
@@ -74,8 +60,11 @@ describe("drag selection bookmarks", () => {
     );
   });
 
-  it("maps a backwards multi-block text selection when moved earlier", () => {
-    const original = document(block("c"), block("a"), block("b"));
+  it("maps a backwards multi-block text selection when moved earlier", async ({
+    setupEditor,
+  }) => {
+    const { createDocument, a, b } = await setupDragSelection(setupEditor);
+    const original = await createDocument(block("c"), block("a"), block("b"));
     const c = getNodeById("c", original)!.node;
     const selection = TextSelection.create(
       original,
@@ -89,7 +78,7 @@ describe("drag selection bookmarks", () => {
     );
     const data = transfer();
     captureDragSelection(data, selection, wholeBlocks);
-    const target = document(block("a"), block("b"), block("c"));
+    const target = await createDocument(block("a"), block("b"), block("c"));
     const fallback = MultipleNodeSelection.create(
       target,
       1,
@@ -102,35 +91,44 @@ describe("drag selection bookmarks", () => {
     });
   });
 
-  it.each([
+  it.for([
     [4, 4],
     [4, 7],
     [7, 4],
-  ])("preserves text anchor %i and head %i when moved", (anchor, head) => {
-    const data = transfer();
-    captureDragSelection(
-      data,
-      TextSelection.create(source, anchor, head),
-      dragged,
-    );
-    const target = document(block("b"), block("a"));
-    const fallback = MultipleNodeSelection.create(
-      target,
-      1 + b.nodeSize,
-      1 + b.nodeSize + a.nodeSize,
-    );
-    const restored = readDragSelection(data).restore(target, fallback);
-    expect(restored.toJSON()).toEqual({
-      type: "text",
-      anchor: anchor + b.nodeSize,
-      head: head + b.nodeSize,
-    });
-  });
+  ])(
+    "preserves text anchor %i and head %i when moved",
+    async ([anchor, head], { setupEditor }) => {
+      const { createDocument, source, a, b, dragged } =
+        await setupDragSelection(setupEditor);
+      const data = transfer();
+      captureDragSelection(
+        data,
+        TextSelection.create(source, anchor, head),
+        dragged,
+      );
+      const target = await createDocument(block("b"), block("a"));
+      const fallback = MultipleNodeSelection.create(
+        target,
+        1 + b.nodeSize,
+        1 + b.nodeSize + a.nodeSize,
+      );
+      const restored = readDragSelection(data).restore(target, fallback);
+      expect(restored.toJSON()).toEqual({
+        type: "text",
+        anchor: anchor + b.nodeSize,
+        head: head + b.nodeSize,
+      });
+    },
+  );
 
-  it("restores the original node selection rather than converting its type", () => {
+  it("restores the original node selection rather than converting its type", async ({
+    setupEditor,
+  }) => {
+    const { createDocument, source, b, dragged } =
+      await setupDragSelection(setupEditor);
     const data = transfer();
     captureDragSelection(data, NodeSelection.create(source, 1), dragged);
-    const target = document(block("b"), block("a"));
+    const target = await createDocument(block("b"), block("a"));
     const restored = readDragSelection(data).restore(
       target,
       TextSelection.create(target, 3 + b.nodeSize),
@@ -138,10 +136,14 @@ describe("drag selection bookmarks", () => {
     expect(restored.toJSON()).toEqual({ type: "node", anchor: 1 + b.nodeSize });
   });
 
-  it("restores a whole-block bookmark after nesting the block", () => {
+  it("restores a whole-block bookmark after nesting the block", async ({
+    setupEditor,
+  }) => {
+    const { createDocument, a, dragged } =
+      await setupDragSelection(setupEditor);
     const data = transfer();
     captureDragSelection(data, dragged, dragged);
-    const target = document({
+    const target = await createDocument({
       id: "parent",
       type: "paragraph",
       content: "Parent",
@@ -159,7 +161,10 @@ describe("drag selection bookmarks", () => {
     });
   });
 
-  it("does not relocate a caret outside the dragged block", () => {
+  it("does not relocate a caret outside the dragged block", async ({
+    setupEditor,
+  }) => {
+    const { source, a, dragged } = await setupDragSelection(setupEditor);
     const data = transfer();
     captureDragSelection(
       data,
@@ -170,7 +175,10 @@ describe("drag selection bookmarks", () => {
     expect(readDragSelection(data).type).toBe("text");
   });
 
-  it("falls back to the transferred category without a matching local bookmark", () => {
+  it("falls back to the transferred category without a matching local bookmark", async ({
+    setupEditor,
+  }) => {
+    const { source, dragged } = await setupDragSelection(setupEditor);
     const data = transfer();
     data.setData("blocknote/selection-type", "block");
     data.setData("blocknote/selection-bookmark", "another-realm");
@@ -179,10 +187,14 @@ describe("drag selection bookmarks", () => {
     );
   });
 
-  it("falls back safely when schema conversion changes the block span", () => {
+  it("falls back safely when schema conversion changes the block span", async ({
+    setupEditor,
+  }) => {
+    const { createDocument, source, dragged } =
+      await setupDragSelection(setupEditor);
     const data = transfer();
     captureDragSelection(data, TextSelection.create(source, 7, 4), dragged);
-    const target = document(block("a", "x"));
+    const target = await createDocument(block("a", "x"));
     const fallback = MultipleNodeSelection.create(
       target,
       1,
@@ -195,7 +207,10 @@ describe("drag selection bookmarks", () => {
     ).toBe(true);
   });
 
-  it("expands a multi-block text fallback to whole blocks", () => {
+  it("expands a multi-block text fallback to whole blocks", async ({
+    setupEditor,
+  }) => {
+    const { source, a, b } = await setupDragSelection(setupEditor);
     const data = transfer();
     data.setData("blocknote/selection-type", "block");
     const fallback = TextSelection.create(source, 3, 3 + a.nodeSize);
@@ -210,10 +225,14 @@ describe("drag selection bookmarks", () => {
     );
   });
 
-  it("restores into the inserted range, not existing matching IDs", () => {
+  it("restores into the inserted range, not existing matching IDs", async ({
+    setupEditor,
+  }) => {
+    const { createDocument, source, dragged } =
+      await setupDragSelection(setupEditor);
     const data = transfer();
     captureDragSelection(data, TextSelection.create(source, 4), dragged);
-    const target = document(block("a"), block("new-a"));
+    const target = await createDocument(block("a"), block("new-a"));
     const inserted = getNodeById("new-a", target)!;
     const fallback = TextSelection.create(target, inserted.posBeforeNode + 2);
     expect(readDragSelection(data).restore(target, fallback).toJSON()).toEqual({

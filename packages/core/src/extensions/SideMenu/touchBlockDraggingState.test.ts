@@ -1,11 +1,11 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect } from "vite-plus/test";
 
 import {
   edgeScrollSpeed,
   keyboardAfterResize,
 } from "./touchBlockDraggingState.js";
 
-describe("touch drag policy", () => {
+describe("edgeScrollSpeed", () => {
   it("ramps scroll speed at either edge and leaves the middle neutral", () => {
     expect(edgeScrollSpeed(100, 100, 400)).toBe(-840);
     expect(edgeScrollSpeed(130, 100, 400)).toBe(-420);
@@ -20,7 +20,9 @@ describe("touch drag policy", () => {
     expect(edgeScrollSpeed(100, 100, 100)).toBe(0);
     expect(edgeScrollSpeed(100, 200, 100)).toBe(0);
   });
+});
 
+describe("keyboardAfterResize", () => {
   it("requires an observed keyboard shrink before treating recovery as dismissal", () => {
     const baseline = { type: "unseen" as const, height: 700, width: 400 };
     const viewport = { height: 650, layoutWidth: 400, scale: 1 };

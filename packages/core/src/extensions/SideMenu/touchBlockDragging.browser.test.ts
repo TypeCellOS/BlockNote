@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
-
+import { expect, vi, type TestContext } from "vite-plus/test";
+import type { SetupEditor } from "../../../../../tests/src/commands/browser/setupEditor.js";
+import type { PartialBlock } from "../../blocks/defaultBlocks.js";
 import "../../style.css";
 import "../../../../react/src/editor/styles.css";
-import { BlockNoteEditor } from "../../editor/BlockNoteEditor.js";
 import { BlockNoteSchema } from "../../blocks/BlockNoteSchema.js";
 import { defaultBlockSpecs } from "../../blocks/defaultBlocks.js";
 
@@ -10,41 +10,84 @@ import { defaultBlockSpecs } from "../../blocks/defaultBlocks.js";
 // viewport changes below are mocked inputs to our keyboard heuristic. These
 // tests do not establish native scrolling, iOS selection-handle suppression, or
 // software-keyboard behavior. Those require simulator/physical-device input.
-let editor: BlockNoteEditor;
-let root: HTMLDivElement;
+type Fixture = Pick<TestContext, "onTestFinished"> & {
+  setupEditor: SetupEditor;
+};
 
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  root = document.createElement("div");
+function initialContent(): PartialBlock[] {
+  return [
+    {
+      id: "a",
+      type: "heading",
+      props: { level: 1 },
+      content: "A large heading",
+    },
+    { id: "b", type: "paragraph", content: "Second paragraph" },
+    { id: "c", type: "paragraph", content: "Third paragraph" },
+  ];
+}
+
+async function setupTouchEditor(
+  { setupEditor, onTestFinished }: Fixture,
+  options: {
+    coarse?: boolean;
+    editable?: boolean;
+    nonDraggable?: boolean;
+    blocks?: PartialBlock[];
+  } = {},
+) {
+  if (options.coarse) {
+    const matchMedia = window.matchMedia.bind(window);
+    const media = vi.spyOn(window, "matchMedia").mockImplementation((query) => {
+      const result = matchMedia(query);
+      if (query === "(pointer: coarse)") {
+        Object.defineProperty(result, "matches", { value: true });
+      }
+      return result;
+    });
+    onTestFinished(() => media.mockRestore());
+  }
+
+  const root = document.createElement("div");
   root.className = "bn-root";
   root.style.cssText = "width:400px;height:300px;overflow:auto";
   document.body.append(root);
-  editor = BlockNoteEditor.create({
-    initialContent: [
-      {
-        id: "a",
-        type: "heading",
-        props: { level: 1 },
-        content: "A large heading",
-      },
-      { id: "b", type: "paragraph", content: "Second paragraph" },
-      { id: "c", type: "paragraph", content: "Third paragraph" },
-    ],
+  onTestFinished(() => root.remove());
+
+  const schema = BlockNoteSchema.create({
+    blockSpecs: {
+      ...defaultBlockSpecs,
+      paragraph: options.nonDraggable
+        ? {
+            ...defaultBlockSpecs.paragraph,
+            implementation: {
+              ...defaultBlockSpecs.paragraph.implementation,
+              meta: { draggable: false },
+            },
+          }
+        : defaultBlockSpecs.paragraph,
+    },
   });
+  const { editor } = await setupEditor({
+    mountType: false,
+    schema,
+    initialContent: options.blocks ?? initialContent(),
+  });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  editor.isEditable = options.editable ?? true;
   editor.mount(root);
-});
+  onTestFinished(() => editor.unmount());
 
-afterEach(() => {
-  editor._tiptapEditor.destroy();
-  root.remove();
-  vi.useRealTimers();
-  vi.restoreAllMocks();
-});
+  function content(id = "a") {
+    return root.querySelector<HTMLElement>(
+      `[data-id="${id}"] .bn-block-content`,
+    )!;
+  }
 
-function content(id = "a") {
-  return root.querySelector<HTMLElement>(
-    `[data-id="${id}"] .bn-block-content`,
-  )!;
+  return { editor, root, content, editable: editor.domElement! };
 }
 
 function point(element: HTMLElement) {
@@ -79,18 +122,25 @@ function touch(
   return event;
 }
 
-it("lifts a heading after a hold with a bounded thumbnail, preserving edit permission", async () => {
+it("lifts a heading after a hold with a bounded thumbnail, preserving edit permission", async ({
+  setupEditor,
+  onTestFinished,
+}) => {
+  const { editor, content, editable } = await setupTouchEditor({
+    setupEditor,
+    onTestFinished,
+  });
   const target = content();
   touch("touchstart", target);
   expect(editor.isEditable).toBe(true);
-  expect(editor.prosemirrorView.dom.contentEditable).toBe("false");
+  expect(editable.contentEditable).toBe("false");
   await vi.advanceTimersByTimeAsync(449);
   expect(document.querySelector(".bn-drag-preview")).toBeNull();
   await vi.advanceTimersByTimeAsync(2);
   const preview = document.querySelector<HTMLElement>(".bn-drag-preview")!;
   expect(preview).not.toBeNull();
   expect(getComputedStyle(preview).pointerEvents).toBe("none");
-  expect(editor.prosemirrorView.dom.contentEditable).toBe("false");
+  expect(editable.contentEditable).toBe("false");
   const rect = preview.getBoundingClientRect();
   expect(rect.width).toBeGreaterThan(0);
   expect(rect.width).toBeLessThanOrEqual(242.1);
@@ -117,11 +167,17 @@ it("lifts a heading after a hold with a bounded thumbnail, preserving edit permi
   expect(afterMove.top - beforeMove.top).toBeCloseTo(10, 1);
   touch("touchcancel", target);
   expect(document.querySelector(".bn-drag-preview")).toBeNull();
-  expect(editor.prosemirrorView.dragging).toBeNull();
-  expect(editor.prosemirrorView.hasFocus()).toBe(false);
+  expect(editor.isFocused()).toBe(false);
 });
 
-it("prevents selectstart during a lift but leaves it unclaimed while editing", async () => {
+it("prevents selectstart during a lift but leaves it unclaimed while editing", async ({
+  setupEditor,
+  onTestFinished,
+}) => {
+  const { content, editable } = await setupTouchEditor({
+    setupEditor,
+    onTestFinished,
+  });
   const target = content();
   touch("touchstart", target);
   await vi.advanceTimersByTimeAsync(451);
@@ -140,35 +196,36 @@ it("prevents selectstart during a lift but leaves it unclaimed while editing", a
   });
   target.dispatchEvent(editingSelectionStart);
   expect(editingSelectionStart.defaultPrevented).toBe(false);
-  expect(editor.prosemirrorView.dom.contentEditable).toBe("true");
+  expect(editable.contentEditable).toBe("true");
 });
 
-it("disables DOM editing before contact and after blur on coarse pointers", () => {
-  editor._tiptapEditor.destroy();
-  const matchMedia = window.matchMedia.bind(window);
-  vi.spyOn(window, "matchMedia").mockImplementation((query) => {
-    const result = matchMedia(query);
-    if (query === "(pointer: coarse)") {
-      Object.defineProperty(result, "matches", { value: true });
-    }
-    return result;
-  });
-  editor = BlockNoteEditor.create({
-    initialContent: [{ id: "a", type: "paragraph", content: "Touch browsing" }],
-  });
-  editor.mount(root);
-  const dom = editor.prosemirrorView.dom;
+it("disables DOM editing before contact and after blur on coarse pointers", async ({
+  setupEditor,
+  onTestFinished,
+}) => {
+  const {
+    editor,
+    content,
+    editable: dom,
+  } = await setupTouchEditor({ setupEditor, onTestFinished }, { coarse: true });
   expect(dom.contentEditable).toBe("false");
   expect(editor.isEditable).toBe(true);
   touch("touchstart", content());
   touch("touchend", content());
   expect(dom.contentEditable).toBe("true");
-  expect(editor.prosemirrorView.hasFocus()).toBe(true);
+  expect(editor.isFocused()).toBe(true);
   dom.blur();
   expect(dom.contentEditable).toBe("false");
 });
 
-it("leaves pre-hold movement unprevented and cancels pickup", async () => {
+it("leaves pre-hold movement unprevented and cancels pickup", async ({
+  setupEditor,
+  onTestFinished,
+}) => {
+  const { editor, content } = await setupTouchEditor({
+    setupEditor,
+    onTestFinished,
+  });
   const target = content();
   touch("touchstart", target);
   const event = touch("touchmove", target, {
@@ -181,19 +238,34 @@ it("leaves pre-hold movement unprevented and cancels pickup", async () => {
   expect(editor.document.map((block) => block.id)).toEqual(["a", "b", "c"]);
 });
 
-it("a tap enters text editing and a subsequent hold does not start block dragging", async () => {
+it("a tap enters text editing and a subsequent hold does not start block dragging", async ({
+  setupEditor,
+  onTestFinished,
+}) => {
+  const { editor, content, editable } = await setupTouchEditor({
+    setupEditor,
+    onTestFinished,
+  });
   const target = content("b");
   touch("touchstart", target);
   touch("touchend", target);
-  expect(editor.prosemirrorView.dom.contentEditable).toBe("true");
-  expect(editor.prosemirrorView.hasFocus()).toBe(true);
-  expect(editor.prosemirrorView.state.selection.toJSON().type).toBe("text");
+  expect(editable.contentEditable).toBe("true");
+  expect(editor.isFocused()).toBe(true);
+  expect(editor.getTextCursorPosition().block.id).toBe("b");
   touch("touchstart", target);
   await vi.advanceTimersByTimeAsync(500);
   expect(document.querySelector(".bn-drag-preview")).toBeNull();
 });
 
-it("moves the actual held block without regenerating IDs or opening text editing", async () => {
+it("moves the actual held block without regenerating IDs or opening text editing", async ({
+  setupEditor,
+  onTestFinished,
+  compareDocuments,
+}) => {
+  const { editor, content, editable } = await setupTouchEditor({
+    setupEditor,
+    onTestFinished,
+  });
   const before = editor.document;
   const source = content("c");
   touch("touchstart", source);
@@ -204,13 +276,33 @@ it("moves the actual held block without regenerating IDs or opening text editing
   };
   expect(touch("touchmove", source, destination).defaultPrevented).toBe(true);
   touch("touchend", source, destination);
-  expect(editor.document).toEqual([before[2], before[0], before[1]]);
-  expect(editor.prosemirrorView.hasFocus()).toBe(false);
-  expect(editor.prosemirrorView.dom.contentEditable).toBe("false");
-  expect(editor.prosemirrorView.state.selection.toJSON().type).toBe("node");
+
+  expect(compareDocuments(before, editor.document)).toMatchInlineSnapshot(`
+    "BEFORE:
+    <block-c path="2" type="paragraph">Third paragraph</block-c>
+
+    AFTER:
+    <block-c path="0" type="paragraph">Third paragraph</block-c>"
+  `);
+  expect(document.querySelector(".bn-drag-preview")).toBeNull();
+  expect(editor.isFocused()).toBe(false);
+  expect(editable.contentEditable).toBe("false");
+  expect(editor.getSelectionCutBlocks().blocks.map(({ id }) => id)).toEqual([
+    "c",
+  ]);
+
+  const moved = content("c");
+  touch("touchstart", moved);
+  touch("touchend", moved);
+  expect(editor.isFocused()).toBe(true);
+  expect(editor.getTextCursorPosition().block.id).toBe("c");
 });
 
-it("a second finger cancels the hold without preventing the touch event", async () => {
+it("a second finger cancels the hold without preventing the touch event", async ({
+  setupEditor,
+  onTestFinished,
+}) => {
+  const { content } = await setupTouchEditor({ setupEditor, onTestFinished });
   const target = content();
   touch("touchstart", target);
   expect(touch("touchstart", target, point(target), 2).defaultPrevented).toBe(
@@ -220,7 +312,14 @@ it("a second finger cancels the hold without preventing the touch event", async 
   expect(document.querySelector(".bn-drag-preview")).toBeNull();
 });
 
-it("a second finger outside the editor cancels an active lift", async () => {
+it("a second finger outside the editor cancels an active lift", async ({
+  setupEditor,
+  onTestFinished,
+}) => {
+  const { root, content, editable } = await setupTouchEditor({
+    setupEditor,
+    onTestFinished,
+  });
   touch("touchstart", content());
   await vi.advanceTimersByTimeAsync(451);
   expect(document.querySelector(".bn-drag-preview")).not.toBeNull();
@@ -228,71 +327,96 @@ it("a second finger outside the editor cancels an active lift", async () => {
     false,
   );
   expect(document.querySelector(".bn-drag-preview")).toBeNull();
-  expect(editor.prosemirrorView.dragging).toBeNull();
-  expect(editor.prosemirrorView.dom.contentEditable).toBe("false");
+  expect(editable.contentEditable).toBe("false");
 });
 
-it.each(["a", "button", "input", "div"])(
+it.for(["a", "button", "input", "div"])(
   "does not lift an interactive %s element",
-  async (tag) => {
+  async (tag, { setupEditor, onTestFinished }) => {
+    const { editor, content } = await setupTouchEditor({
+      setupEditor,
+      onTestFinished,
+    });
     const control = document.createElement(tag);
     if (tag === "div") {
       control.contentEditable = "true";
     }
     content().append(control);
+    onTestFinished(() => control.remove());
     touch("touchstart", control);
     await vi.advanceTimersByTimeAsync(500);
     expect(document.querySelector(".bn-drag-preview")).toBeNull();
     touch("touchend", control);
-    expect(editor.prosemirrorView.hasFocus()).toBe(false);
+    expect(editor.isFocused()).toBe(false);
   },
 );
 
-it("does not lift read-only content", async () => {
-  editor.isEditable = false;
+it("does not lift content mounted read-only", async ({
+  setupEditor,
+  onTestFinished,
+}) => {
+  const { content } = await setupTouchEditor(
+    { setupEditor, onTestFinished },
+    { editable: false },
+  );
   touch("touchstart", content());
   await vi.advanceTimersByTimeAsync(500);
   expect(document.querySelector(".bn-drag-preview")).toBeNull();
 });
 
-it("allows tapping non-draggable blocks into editing without lifting them", async () => {
-  editor._tiptapEditor.destroy();
-  const matchMedia = window.matchMedia.bind(window);
-  vi.spyOn(window, "matchMedia").mockImplementation((query) => {
-    const result = matchMedia(query);
-    if (query === "(pointer: coarse)") {
-      Object.defineProperty(result, "matches", { value: true });
-    }
-    return result;
+it("restores touch dragging when the same block becomes editable again", async ({
+  setupEditor,
+  onTestFinished,
+}) => {
+  const { editor, content } = await setupTouchEditor({
+    setupEditor,
+    onTestFinished,
   });
-  editor = BlockNoteEditor.create({
-    schema: BlockNoteSchema.create({
-      blockSpecs: {
-        ...defaultBlockSpecs,
-        paragraph: {
-          ...defaultBlockSpecs.paragraph,
-          implementation: {
-            ...defaultBlockSpecs.paragraph.implementation,
-            meta: { draggable: false },
-          },
-        },
-      },
-    }),
-    initialContent: [
-      { id: "a", type: "paragraph", content: "Editable, not draggable" },
-    ],
-  });
-  editor.mount(root);
-  expect(editor.prosemirrorView.dom.contentEditable).toBe("false");
+  const target = content();
+  editor.isEditable = false;
+  touch("touchstart", target);
+  await vi.advanceTimersByTimeAsync(500);
+  expect(document.querySelector(".bn-drag-preview")).toBeNull();
+  touch("touchend", target);
+
+  editor.isEditable = true;
+  touch("touchstart", target);
+  await vi.advanceTimersByTimeAsync(451);
+  expect(document.querySelector(".bn-drag-preview")).not.toBeNull();
+  touch("touchcancel", target);
+});
+
+it("allows tapping non-draggable blocks into editing without lifting them", async ({
+  setupEditor,
+  onTestFinished,
+}) => {
+  const { editor, content, editable } = await setupTouchEditor(
+    { setupEditor, onTestFinished },
+    {
+      coarse: true,
+      nonDraggable: true,
+      blocks: [
+        { id: "a", type: "paragraph", content: "Editable, not draggable" },
+      ],
+    },
+  );
+  expect(editable.contentEditable).toBe("false");
   touch("touchstart", content());
   await vi.advanceTimersByTimeAsync(451);
   expect(document.querySelector(".bn-drag-preview")).toBeNull();
   touch("touchend", content());
-  expect(editor.prosemirrorView.hasFocus()).toBe(true);
-  expect(editor.prosemirrorView.dom.contentEditable).toBe("true");
+  expect(editor.isFocused()).toBe(true);
+  expect(editable.contentEditable).toBe("true");
 });
 
-it("routes a touch drop inside dropMargin to the real editor, not its preview", async () => {
+it("routes a touch drop inside dropMargin to the real editor, not its preview", async ({
+  setupEditor,
+  onTestFinished,
+}) => {
+  const { editor, root, content } = await setupTouchEditor({
+    setupEditor,
+    onTestFinished,
+  });
   const before = editor.document;
   const source = content("c");
   touch("touchstart", source);
@@ -309,7 +433,14 @@ it("routes a touch drop inside dropMargin to the real editor, not its preview", 
   expect(editor.document).toEqual([before[0], before[2], before[1]]);
 });
 
-it("keeps browsing across document updates without overriding application read-only permission", () => {
+it("keeps browsing across document updates without overriding application read-only permission", async ({
+  setupEditor,
+  onTestFinished,
+}) => {
+  const { editor, content, editable } = await setupTouchEditor({
+    setupEditor,
+    onTestFinished,
+  });
   touch("touchstart", content());
   touch("touchcancel", content());
   editor.insertBlocks(
@@ -317,35 +448,50 @@ it("keeps browsing across document updates without overriding application read-o
     "c",
     "after",
   );
-  expect(editor.prosemirrorView.dom.contentEditable).toBe("false");
+  expect(editable.contentEditable).toBe("false");
   expect(editor.isEditable).toBe(true);
   editor.isEditable = false;
   content().dispatchEvent(
     new PointerEvent("pointerdown", { bubbles: true, pointerType: "mouse" }),
   );
-  expect(editor.prosemirrorView.dom.contentEditable).toBe("false");
+  expect(editable.contentEditable).toBe("false");
   expect(editor.isEditable).toBe(false);
 });
 
-it("keeps mouse editing focused after a desktop-sized viewport shrink and recovery", () => {
+it("keeps mouse editing focused after a desktop-sized viewport shrink and recovery", async ({
+  setupEditor,
+  onTestFinished,
+}) => {
+  const { editor, content, editable } = await setupTouchEditor({
+    setupEditor,
+    onTestFinished,
+  });
   const viewport = window.visualViewport!;
   const height = viewport.height;
   const mockHeight = vi
     .spyOn(viewport, "height", "get")
     .mockReturnValue(height);
+  onTestFinished(() => mockHeight.mockRestore());
   content().dispatchEvent(
     new PointerEvent("pointerdown", { bubbles: true, pointerType: "mouse" }),
   );
-  editor.prosemirrorView.focus();
+  editor.focus();
   mockHeight.mockReturnValue(height - 300);
   viewport.dispatchEvent(new Event("resize"));
   mockHeight.mockReturnValue(height);
   viewport.dispatchEvent(new Event("resize"));
-  expect(editor.prosemirrorView.hasFocus()).toBe(true);
-  expect(editor.prosemirrorView.dom.contentEditable).toBe("true");
+  expect(editor.isFocused()).toBe(true);
+  expect(editable.contentEditable).toBe("true");
 });
 
-it("isolates preview sizing from later application editor layout rules", async () => {
+it("isolates preview sizing from later application editor layout rules", async ({
+  setupEditor,
+  onTestFinished,
+}) => {
+  const { root, content } = await setupTouchEditor({
+    setupEditor,
+    onTestFinished,
+  });
   // Supply the outer themed root normally provided by UI integrations.
   const themedRoot = document.createElement("div");
   themedRoot.className = "bn-root";
@@ -371,12 +517,21 @@ it("isolates preview sizing from later application editor layout rules", async (
   }
 });
 
-it.each([false, true])(
+it.for([false, true])(
   "clears drop feedback when a touch lift over a toggle (%s) is canceled",
-  async (toggle) => {
+  async (toggle, { setupEditor, onTestFinished }) => {
+    const blocks = initialContent();
     if (toggle) {
-      editor.updateBlock("b", { type: "toggleListItem" });
+      blocks[1] = {
+        id: "b",
+        type: "toggleListItem",
+        content: "Second paragraph",
+      };
     }
+    const { content } = await setupTouchEditor(
+      { setupEditor, onTestFinished },
+      { blocks },
+    );
     const source = content("c");
     touch("touchstart", source);
     await vi.advanceTimersByTimeAsync(451);
@@ -395,32 +550,49 @@ it.each([false, true])(
   },
 );
 
-it("disables DOM editing after a mocked viewport shrink and recovery", () => {
+it("disables DOM editing after a mocked viewport shrink and recovery", async ({
+  setupEditor,
+  onTestFinished,
+}) => {
+  const { editor, content, editable } = await setupTouchEditor({
+    setupEditor,
+    onTestFinished,
+  });
   const viewport = window.visualViewport!;
   const height = viewport.height;
   const mockHeight = vi
     .spyOn(viewport, "height", "get")
     .mockReturnValue(height);
+  onTestFinished(() => mockHeight.mockRestore());
   const target = content("b");
   touch("touchstart", target);
   touch("touchend", target);
   mockHeight.mockReturnValue(height - 300);
   viewport.dispatchEvent(new Event("resize"));
-  expect(editor.prosemirrorView.hasFocus()).toBe(true);
+  expect(editor.isFocused()).toBe(true);
   mockHeight.mockReturnValue(height);
   viewport.dispatchEvent(new Event("resize"));
-  expect(editor.prosemirrorView.hasFocus()).toBe(false);
-  expect(editor.prosemirrorView.dom.contentEditable).toBe("false");
+  expect(editor.isFocused()).toBe(false);
+  expect(editable.contentEditable).toBe("false");
   expect(editor.isEditable).toBe(true);
 });
 
-it("keeps DOM editing enabled for small or zoomed mocked viewport resizes", () => {
+it("keeps DOM editing enabled for small or zoomed mocked viewport resizes", async ({
+  setupEditor,
+  onTestFinished,
+}) => {
+  const { editor, content } = await setupTouchEditor({
+    setupEditor,
+    onTestFinished,
+  });
   const viewport = window.visualViewport!;
   const height = viewport.height;
   const mockHeight = vi
     .spyOn(viewport, "height", "get")
     .mockReturnValue(height);
+  onTestFinished(() => mockHeight.mockRestore());
   const mockScale = vi.spyOn(viewport, "scale", "get").mockReturnValue(1);
+  onTestFinished(() => mockScale.mockRestore());
   const target = content("b");
   touch("touchstart", target);
   touch("touchend", target);
@@ -428,41 +600,61 @@ it("keeps DOM editing enabled for small or zoomed mocked viewport resizes", () =
   viewport.dispatchEvent(new Event("resize"));
   mockHeight.mockReturnValue(height);
   viewport.dispatchEvent(new Event("resize"));
-  expect(editor.prosemirrorView.hasFocus()).toBe(true);
+  expect(editor.isFocused()).toBe(true);
   mockScale.mockReturnValue(2);
   mockHeight.mockReturnValue(height / 2);
   viewport.dispatchEvent(new Event("resize"));
   mockScale.mockReturnValue(1);
   mockHeight.mockReturnValue(height);
   viewport.dispatchEvent(new Event("resize"));
-  expect(editor.prosemirrorView.hasFocus()).toBe(true);
+  expect(editor.isFocused()).toBe(true);
 });
 
-it("restores DOM editing for mouse input after touch browsing", () => {
+it("restores DOM editing for mouse input after touch browsing", async ({
+  setupEditor,
+  onTestFinished,
+}) => {
+  const { content, editable } = await setupTouchEditor({
+    setupEditor,
+    onTestFinished,
+  });
   touch("touchstart", content());
   touch("touchcancel", content());
-  expect(editor.prosemirrorView.dom.contentEditable).toBe("false");
+  expect(editable.contentEditable).toBe("false");
   content().dispatchEvent(
     new PointerEvent("pointerdown", { bubbles: true, pointerType: "mouse" }),
   );
-  expect(editor.prosemirrorView.dom.contentEditable).toBe("true");
+  expect(editable.contentEditable).toBe("true");
 });
 
-it("scrolls at the visible edge while lifted, then stops on cancellation", async () => {
-  editor.insertBlocks(
-    Array.from({ length: 20 }, (_, i) => ({
-      type: "paragraph" as const,
-      content: `Block ${i}`,
-    })),
-    "c",
-    "after",
+it("scrolls at the visible edge while lifted, then stops on cancellation", async ({
+  setupEditor,
+  onTestFinished,
+}) => {
+  const { root, content } = await setupTouchEditor(
+    { setupEditor, onTestFinished },
+    {
+      blocks: [
+        ...initialContent(),
+        ...Array.from({ length: 20 }, (_, i) => ({
+          type: "paragraph" as const,
+          content: `Block ${i}`,
+        })),
+      ],
+    },
   );
   const frames: FrameRequestCallback[] = [];
-  vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
-    frames.push(callback);
-    return frames.length;
-  });
+  const request = vi
+    .spyOn(window, "requestAnimationFrame")
+    .mockImplementation((callback) => {
+      frames.push(callback);
+      return frames.length;
+    });
   const cancel = vi.spyOn(window, "cancelAnimationFrame");
+  onTestFinished(() => {
+    request.mockRestore();
+    cancel.mockRestore();
+  });
   const target = content();
   touch("touchstart", target);
   await vi.advanceTimersByTimeAsync(451);
@@ -479,9 +671,13 @@ it("scrolls at the visible edge while lifted, then stops on cancellation", async
   expect(root.scrollTop).toBe(scrollTop);
 });
 
-it.each([100, 451])(
+it.for([100, 451])(
   "cleans up on unmount after %i ms without a delayed lift",
-  async (delay) => {
+  async (delay, { setupEditor, onTestFinished }) => {
+    const { editor, content } = await setupTouchEditor({
+      setupEditor,
+      onTestFinished,
+    });
     touch("touchstart", content());
     await vi.advanceTimersByTimeAsync(delay);
     expect(document.querySelector(".bn-drag-preview") !== null).toBe(

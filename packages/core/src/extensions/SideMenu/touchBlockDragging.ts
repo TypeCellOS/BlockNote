@@ -7,6 +7,7 @@ import {
 import type { EditorView } from "@tiptap/pm/view";
 
 import { getNodeById } from "../../api/nodeUtil.js";
+import { isDOMHTMLElement } from "../../util/browser.js";
 import { moveTouchDragImage } from "./dragging.js";
 import {
   edgeScrollSpeed,
@@ -94,7 +95,7 @@ function touchBlock(target: EventTarget | null, editor: HTMLElement) {
     }
     if (
       !block &&
-      element instanceof HTMLElement &&
+      isDOMHTMLElement(element) &&
       element.classList.contains("bn-block-outer") &&
       element.dataset.id
     ) {

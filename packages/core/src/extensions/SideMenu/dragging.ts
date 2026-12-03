@@ -9,6 +9,7 @@ import { getNodeById } from "../../api/nodeUtil.js";
 import { Block } from "../../blocks/defaultBlocks.js";
 import type { BlockNoteEditor } from "../../editor/BlockNoteEditor.js";
 import { applyBlockNoteRootTheme } from "../../util/applyBlockNoteRootTheme.js";
+import { isDOMHTMLElement } from "../../util/browser.js";
 import {
   BlockSchema,
   InlineContentSchema,
@@ -100,7 +101,7 @@ function setDragImage(view: EditorView, from: number, to = from) {
   // Keep skin-specific attributes from the clone, but apply only its theme,
   // not application layout. React's portal roots use the same theme contract.
   preview.removeAttribute("style");
-  if (container instanceof HTMLElement) {
+  if (isDOMHTMLElement(container)) {
     applyBlockNoteRootTheme(preview, {
       className: container.className,
       colorScheme: container.getAttribute("data-color-scheme"),
