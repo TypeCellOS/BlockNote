@@ -71,6 +71,10 @@ const blockNoteSrcAliases = Object.fromEntries(
 // matrix. Only admit files that don't read or write platform-specific artifacts
 // and don't need mobile, native clipboard, or Docker's OS-level dependencies.
 const LOCAL_BROWSER_FILES = [
+  "../packages/react/src/components/TableHandles/TableHandle.browser.test.tsx",
+  "../packages/react/src/components/TableHandles/TableCellButton.browser.test.tsx",
+  "../packages/react/src/components/TableHandles/TableHandlesController.browser.test.tsx",
+  "../packages/react/src/components/TableHandles/ExtendButton/ExtendButton.browser.test.tsx",
   "../packages/react/src/components/FormattingToolbar/MobileFormattingToolbarController.browser.test.tsx",
   "src/end-to-end/linktoolbar/linkToolbar.test.tsx",
   "src/integration/formatConversion/exportParseEquality/fileLinks.browser.test.ts",
