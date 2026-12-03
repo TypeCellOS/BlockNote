@@ -486,7 +486,7 @@ it("composes successive column insertions at logical indices through a colspan",
   });
 });
 
-it("leaves the transaction unchanged for invalid column targets", async ({
+it("leaves the transaction unchanged when inserting or deleting at invalid column targets", async ({
   setupEditor,
 }) => {
   const { editor } = await setupEditor({ schema, initialContent });
@@ -504,8 +504,168 @@ it("leaves the transaction unchanged for invalid column targets", async ({
       ["blocks", 1],
     ] as const) {
       tableBehavior.insertColumn({ id, columnIndex, side: "after" });
+      tableBehavior.deleteColumn({ id, columnIndex });
     }
     expect(tr.docChanged).toBe(false);
     expect(tr.selectionSet).toBe(false);
+  });
+});
+
+it.for(["table", "blockTable"] as const)(
+  "composes column deletions in the %s and removes it when no columns remain",
+  async (type, { setupEditor }) => {
+    const columnWidths = [120, 180, 240];
+    const { editor } = await setupEditor({
+      schema,
+      initialContent: [
+        type === "table"
+          ? {
+              id: "target",
+              type,
+              content: {
+                type: "tableContent",
+                columnWidths,
+                rows: [{ cells: ["First", "Keep", "Last"] }],
+              },
+            }
+          : {
+              id: "target",
+              type,
+              content: {
+                type: "blockTableContent",
+                columnWidths,
+                rows: [
+                  {
+                    cells: ["First", "Keep", "Last"].map((text) => ({
+                      type: "blockTableCell",
+                      content: [{ id: text, content: text }],
+                    })),
+                  },
+                ],
+              },
+            },
+        ...initialContent,
+      ],
+    });
+    const tableBehavior = editor.getExtension(TableBehaviorExtension);
+    assert(tableBehavior);
+    const before = editor.getBlock("target");
+    assert(before?.type === type);
+    editor.setTextCursorPosition("caret", "end");
+
+    editor.transact(() => {
+      tableBehavior.deleteColumn({ id: "target", columnIndex: 0 });
+      tableBehavior.deleteColumn({ id: "target", columnIndex: 1 });
+    });
+
+    const updated = editor.getBlock("target");
+    assert(updated?.type === type);
+    expect(updated.content.columnWidths).toEqual([180]);
+    expect(updated.content.rows).toEqual([
+      { cells: [before.content.rows[0].cells[1]] },
+    ]);
+
+    tableBehavior.deleteColumn({ id: "target", columnIndex: 0 });
+
+    expect(editor.getBlock("target")).toBeUndefined();
+    expect(editor.getTextCursorPosition().block.id).toBe("caret");
+    editor.transact(({ selection }) => {
+      expect(selection.empty).toBe(true);
+      expect(selection.$head.parentOffset).toBe("Keep this caret".length);
+    });
+  },
+);
+
+it.for([
+  { cells: ["left", "right"], columnIndex: 0, expected: "right" },
+  { cells: ["left", "right"], columnIndex: 1, expected: "left" },
+  { cells: ["left"], columnIndex: 0, expected: "after" },
+])(
+  "moves a caret in deleted content to $expected",
+  async ({ cells, columnIndex, expected }, { setupEditor }) => {
+    const { editor } = await setupEditor({
+      schema,
+      initialContent: [
+        {
+          id: "target",
+          type: "blockTable",
+          content: {
+            type: "blockTableContent",
+            rows: [
+              {
+                cells: cells.map((id) => ({
+                  type: "blockTableCell",
+                  content: [{ id, content: id }],
+                })),
+              },
+            ],
+          },
+        },
+        { id: "after", content: "After" },
+      ],
+    });
+    const tableBehavior = editor.getExtension(TableBehaviorExtension);
+    assert(tableBehavior);
+    const deleted = cells[columnIndex];
+    editor.setTextCursorPosition(deleted, "end");
+
+    tableBehavior.deleteColumn({ id: "target", columnIndex });
+
+    expect(editor.getBlock(deleted)).toBeUndefined();
+    expect(editor.getTextCursorPosition().block.id).toBe(expected);
+    editor.transact(({ selection }) => {
+      expect(selection.empty).toBe(true);
+      expect(selection.$head.parentOffset).toBe(0);
+    });
+  },
+);
+
+it("shrinks a colspan at the logical column while preserving its content and caret", async ({
+  setupEditor,
+}) => {
+  const { editor } = await setupEditor({
+    schema,
+    initialContent: [
+      {
+        id: "spanned",
+        type: "blockTable",
+        content: {
+          type: "blockTableContent",
+          columnWidths: [120, 180, 240],
+          rows: [
+            {
+              cells: [
+                {
+                  type: "blockTableCell",
+                  props: { colspan: 2 },
+                  content: [{ id: "span", content: "Spanning" }],
+                },
+                { type: "blockTableCell", content: [{ content: "Third" }] },
+              ],
+            },
+          ],
+        },
+      },
+    ],
+  });
+  const tableBehavior = editor.getExtension(TableBehaviorExtension);
+  assert(tableBehavior);
+  const before = editor.getBlock("spanned");
+  assert(before?.type === "blockTable");
+  const [span, third] = before.content.rows[0].cells;
+  editor.setTextCursorPosition("span", "end");
+
+  tableBehavior.deleteColumn({ id: "spanned", columnIndex: 1 });
+
+  const updated = editor.getBlock("spanned");
+  assert(updated?.type === "blockTable");
+  expect(updated.content.columnWidths).toEqual([120, 240]);
+  expect(updated.content.rows).toEqual([
+    { cells: [{ ...span, props: { ...span.props, colspan: 1 } }, third] },
+  ]);
+  expect(editor.getTextCursorPosition().block.id).toBe("span");
+  editor.transact(({ selection }) => {
+    expect(selection.empty).toBe(true);
+    expect(selection.$head.parentOffset).toBe("Spanning".length);
   });
 });
