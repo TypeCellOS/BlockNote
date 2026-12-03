@@ -33,7 +33,10 @@ function isIntraword(text: string, i: number, delimLen: number): boolean {
   while (end < text.length && text[end] === "_") {
     end++;
   }
-  return isAlphanumeric(text[start - 1]) && isAlphanumeric(text[end]);
+  // Whole code points, so letters outside the BMP (e.g. `𝒜`) count too
+  const before = Array.from(text.substring(start - 2, start)).pop();
+  const after = Array.from(text.substring(end, end + 2))[0];
+  return isAlphanumeric(before) && isAlphanumeric(after);
 }
 
 // ─── Inline Parser ───────────────────────────────────────────────────────────

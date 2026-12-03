@@ -22,6 +22,8 @@ describe("markdownToHtml", () => {
     ["__foo___", "<p><strong>foo</strong>_</p>"],
     ["_пристаням_стремятся", "<p>_пристаням_стремятся</p>"],
     ["foo__bar_", "<p>foo__bar_</p>"],
+    ["_a_𝒜", "<p>_a_𝒜</p>"],
+    ["𝒜_a_", "<p>𝒜_a_</p>"],
   ])("parses underscore emphasis in %j", (markdown, html) => {
     expect(markdownToHtml(markdown)).toBe(html);
   });
