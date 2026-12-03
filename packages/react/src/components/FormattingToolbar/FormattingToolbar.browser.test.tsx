@@ -1,4 +1,6 @@
-import { describe, expect } from "vite-plus/test";
+import { NodeSelection } from "@tiptap/pm/state";
+import { assert, describe, expect } from "vite-plus/test";
+import { TableBlockSchema } from "../../../../core/src/blocks/block-table.js";
 import { FormattingToolbar } from "./FormattingToolbar.js";
 
 describe("FormattingToolbar", () => {
@@ -143,6 +145,97 @@ describe("FormattingToolbar", () => {
       expect(editor.getSelectedText()).toBe("selected text");
       expect(editor.document).toEqual(documentBefore);
     });
+
+    it.for([
+      { key: "Tab", selectionKind: "text" },
+      { key: "Shift+Tab", selectionKind: "text" },
+      { key: "Tab", selectionKind: "divider" },
+    ])(
+      "lets the browser handle $key from a block-cell $selectionKind selection while the toolbar is open",
+      async (
+        { key, selectionKind },
+        { setupEditor, selectText, pressKey, page },
+      ) => {
+        const { editor, rootNode } = await setupEditor({
+          schema: TableBlockSchema.create(),
+          props: { sideMenu: false },
+          outside: ({ children }) => (
+            <>
+              <button type="button">Before editor</button>
+              {children}
+              <button type="button">After editor</button>
+            </>
+          ),
+          initialContent: [
+            {
+              type: "blockTable",
+              content: {
+                type: "blockTableContent",
+                rows: [
+                  {
+                    cells: [
+                      {
+                        type: "blockTableCell",
+                        content: [{ id: "first", content: "First cell" }],
+                      },
+                      {
+                        type: "blockTableCell",
+                        content:
+                          selectionKind === "divider"
+                            ? [{ type: "divider" }]
+                            : [{ content: "Selected text" }],
+                      },
+                      {
+                        type: "blockTableCell",
+                        content: [{ id: "next", content: "Next cell" }],
+                      },
+                    ],
+                  },
+                ],
+              },
+            },
+          ],
+        });
+        await page.getByRole("textbox").click();
+        if (selectionKind === "divider") {
+          editor.setTextCursorPosition("first");
+          await pressKey("Tab");
+        } else {
+          selectText(editor, "Selected text");
+        }
+        const selection = editor.transact((tr) => tr.selection);
+        const toolbarButton = page.getByRole("toolbar").getByRole("button", {
+          name: editor.dictionary.slash_menu.paragraph.title,
+          exact: true,
+        });
+        if (selectionKind === "divider") {
+          assert(selection instanceof NodeSelection);
+          expect(selection.node.type.name).toBe("divider");
+          await expect
+            .poll(
+              () =>
+                rootNode.querySelector(".bn-formatting-toolbar")
+                  ?.childElementCount,
+            )
+            .toBe(0);
+        } else {
+          await expect.element(toolbarButton).toBeVisible();
+        }
+        const before = editor.document;
+
+        await pressKey(key);
+
+        const target =
+          selectionKind === "divider"
+            ? page.getByRole("button", { name: "After editor" })
+            : key === "Tab"
+              ? toolbarButton
+              : page.getByRole("button", { name: "Before editor" });
+        await expect.element(target).toHaveFocus();
+        expect(editor.transact((tr) => tr.selection.eq(selection))).toBe(true);
+        expect(editor.document).toEqual(before);
+      },
+    );
   });
 
   describe("aria", () => {
