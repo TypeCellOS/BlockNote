@@ -18,7 +18,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      # The shared Pages site has a 1 GB limit; a playground build is ~59 MiB.
+      # On same-repository PRs, add or remove the playground-preview label,
+      # then push a commit or edit the PR description to publish the change.
+      # Without the label, the preview opens the browser test report. With it,
+      # the preview opens the playground and links to the report at e2e/ when available.
+      # Keep the trial small: each playground build adds ~58 MiB to the shared
+      # 1 GB Pages site. pr-preview-cleanup.yml removes previews on PR close.
       BLOCKNOTE_PLAYGROUND_PR_PREVIEW: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.labels.*.name, 'playground-preview') && '1' || '0' }}
     outputs:
       playground-artifact-id: ${{ steps.playground-artifact.outputs.artifact-id }}

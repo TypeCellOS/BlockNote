@@ -1,3 +1,4 @@
+import { docsAsset } from "@/lib/preview";
 import Image from "next/image";
 
 export default function ThemedImage(
@@ -13,12 +14,12 @@ export default function ThemedImage(
   return (
     <>
       <Image
-        src={src.light}
+        src={typeof src.light === "string" ? docsAsset(src.light) : src.light}
         className={className + " block dark:hidden"}
         {...rest}
       />
       <Image
-        src={src.dark}
+        src={typeof src.dark === "string" ? docsAsset(src.dark) : src.dark}
         className={className + " hidden dark:block"}
         {...rest}
       />

@@ -1,5 +1,6 @@
 import { AuthNavButton } from "@/components/AuthNavButton";
 import ThemedImage from "@/components/ThemedImage";
+import { docsPreviewBasePath, websiteLink } from "@/lib/preview";
 import LogoDark from "@/public/img/logos/banner.dark.svg";
 import LogoLight from "@/public/img/logos/banner.svg";
 import type { BaseLayoutProps, LinkItemType } from "fumadocs-ui/layouts/shared";
@@ -343,12 +344,12 @@ const links: LinkItemType[] = [
   },
   {
     text: "Examples",
-    url: "/examples",
+    url: websiteLink("/examples"),
     active: "nested-url",
   },
   {
     text: "Pricing",
-    url: "/pricing",
+    url: websiteLink("/pricing"),
     active: "url",
   },
   // {
@@ -368,12 +369,6 @@ const links: LinkItemType[] = [
     text: "GitHub",
     url: "https://github.com/TypeCellOS/BlockNote",
   },
-  {
-    type: "custom",
-    on: "all",
-    secondary: true,
-    children: <AuthNavButton />,
-  },
 ];
 export function baseOptions(): BaseLayoutProps {
   return {
@@ -381,6 +376,7 @@ export function baseOptions(): BaseLayoutProps {
       enabled: false,
     },
     nav: {
+      ...(docsPreviewBasePath && { url: "/docs" }),
       title: (
         <ThemedImage
           src={{ light: LogoLight, dark: LogoDark }}
@@ -389,6 +385,16 @@ export function baseOptions(): BaseLayoutProps {
         />
       ),
     },
-    links,
+    links: docsPreviewBasePath
+      ? links
+      : [
+          ...links,
+          {
+            type: "custom",
+            on: "all",
+            secondary: true,
+            children: <AuthNavButton />,
+          },
+        ],
   };
 }
