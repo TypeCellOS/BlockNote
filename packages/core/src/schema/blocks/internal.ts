@@ -2,7 +2,6 @@ import { Attribute, Attributes, Node } from "@tiptap/core";
 import type { Node as PMNode } from "prosemirror-model";
 import { nodeToBlock } from "../../api/nodeConversions/nodeToBlock.js";
 import { defaultBlockToHTML } from "../../blocks/defaultBlockHelpers.js";
-import type { TableBehavior } from "../../blocks/Table/tableBehavior.js";
 import type { ExtensionFactoryInstance } from "../../editor/BlockNoteExtension.js";
 import { mergeCSSClasses } from "../../util/browser.js";
 import { camelToDataKebab } from "../../util/string.js";
@@ -10,7 +9,7 @@ import { propsToDataAttributes, setDataAttributes } from "../dataAttributes.js";
 import { PropSchema, Props } from "../propTypes.js";
 import { createBlockKeyboard } from "./keyboard.js";
 import { resolveBlockMeta } from "./meta.js";
-import type { LooseBlockSpec } from "./types.js";
+import { LooseBlockSpec } from "./types.js";
 
 // Function that uses the 'propSchema' of a blockConfig to create a TipTap
 // node's `addAttributes` property.
@@ -256,43 +255,26 @@ export function wrapInBlockStructure<
   };
 }
 
-type TiptapBlockSpecConfig = {
-  node: Node;
-  type: string;
-} & (
-  | {
-      content: "table";
-      tableBehavior: TableBehavior;
-    }
-  | { content: "inline" | "none" | "plain"; tableBehavior?: never }
-);
-
 export function createBlockSpecFromTiptapNode<
-  const T extends TiptapBlockSpecConfig,
+  const T extends {
+    node: Node;
+    type: string;
+    content: "inline" | "table" | "none" | "plain";
+  },
   P extends PropSchema,
 >(
   config: T,
   propSchema: P,
   extensions?: ExtensionFactoryInstance[],
-): LooseBlockSpec<T["type"], P, T["content"]>;
-export function createBlockSpecFromTiptapNode<
-  TName extends string,
-  TContent extends TiptapBlockSpecConfig["content"],
-  P extends PropSchema,
->(
-  config: TiptapBlockSpecConfig & { type: TName; content: TContent },
-  propSchema: P,
-  extensions?: ExtensionFactoryInstance[],
-) {
+): LooseBlockSpec<T["type"], P, T["content"]> {
   return {
     config: {
-      type: config.type,
+      type: config.type as T["type"],
       content: config.content,
       propSchema,
     },
     implementation: {
       node: config.node,
-      ...(config.tableBehavior && { tableBehavior: config.tableBehavior }),
       meta: resolveBlockMeta(undefined, {}),
       keyboard: createBlockKeyboard(undefined, {
         isLayoutBlock: false,
@@ -302,5 +284,5 @@ export function createBlockSpecFromTiptapNode<
       toExternalHTML: defaultBlockToHTML,
     },
     extensions,
-  } satisfies LooseBlockSpec<TName, P>;
+  };
 }
