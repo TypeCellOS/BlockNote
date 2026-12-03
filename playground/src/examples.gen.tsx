@@ -2020,6 +2020,32 @@ export const examples = {
         readme:
           "This example uses [YHub](https://github.com/yjs/yhub) and Yjs v14 to sync a BlockNote document and share user cursors over WebSocket. It connects to a public demo server, so don't enter private information.\n\n**Try it out:** Open this page in another browser tab or window to edit the same document together.\n\n**Relevant Docs:**\n\n- [Editor Setup](/docs/getting-started/editor-setup)\n- [Collaboration](/docs/features/collaboration)\n- [YHub](https://github.com/yjs/yhub)",
       },
+      {
+        projectSlug: "comments-with-sidebar-shadcn",
+        fullSlug: "collaboration/comments-with-sidebar-shadcn",
+        pathFromRoot:
+          "examples/07-collaboration/16-comments-with-sidebar-shadcn",
+        config: {
+          playground: true,
+          docs: true,
+          author: "yousefed",
+          tags: ["Advanced", "Comments", "Collaboration"],
+          tailwind: true,
+          stackBlitz: false,
+          dependencies: {
+            "@blocknote/shadcn": "latest",
+            "y-partykit": "^0.0.25",
+            yjs: "^13.6.33",
+          } as any,
+        },
+        title: "Threads Sidebar with ShadCN",
+        group: {
+          pathFromRoot: "examples/07-collaboration",
+          slug: "collaboration",
+        },
+        readme:
+          'This example is the [Threads Sidebar](/examples/collaboration/comments-with-sidebar) example with the ShadCN components instead of Mantine. You can add comments to the document while collaborating with others, and the comments are shown in a separate sidebar using the `ThreadsSidebar` component.\n\n**Try it out:** Click the "Add comment" button in\nthe [Formatting Toolbar](/docs/react/components/formatting-toolbar) to add a\ncomment!\n\n**Relevant Docs:**\n\n- [Comments Sidebar](/docs/features/collaboration/comments#sidebar-view)\n- [Getting Started with ShadCN](/docs/getting-started/shadcn)\n- [Real-time collaboration](/docs/features/collaboration)',
+      },
     ],
   },
   extensions: {

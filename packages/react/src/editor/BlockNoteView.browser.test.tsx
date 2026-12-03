@@ -61,9 +61,10 @@ export async function renderTestEditor(
       </main>
     ),
   });
-  await expect.element(page.getByRole("textbox")).toBeVisible();
+  const content = page.getByRole(editable ? "textbox" : "document");
+  await expect.element(content).toBeVisible();
   await expect
-    .element(page.getByRole("textbox"))
+    .element(content)
     .toHaveAttribute("contenteditable", String(editable));
   page
     .getByRole("button", { name: "Before editor", exact: true })
@@ -415,6 +416,29 @@ const schemaDocument: PartialBlock[] = [
 // Register these suites only in the regular browser run.
 if (!screenReader) {
   describe("aria", () => {
+    it("exposes read-only content and restores textbox semantics when editing resumes", async ({
+      setupEditor,
+    }) => {
+      const { rerender } = await setupEditor({
+        initialContent: readOnlyLinkDocument,
+      });
+      await expect.element(page.getByRole("textbox")).toBeVisible();
+
+      rerender({ editable: false });
+
+      await expect.element(page.getByRole("document"))
+        .toMatchAriaInlineSnapshot(`
+        - document:
+          - paragraph:
+            - link "Documentation":
+              - /url: https://www.blocknotejs.org/
+      `);
+
+      rerender({ editable: true });
+
+      await expect.element(page.getByRole("textbox")).toBeVisible();
+    });
+
     // Numbered list item indices are separate text elements, among other issues.
     it.skip("default schema: accessibility tree snapshot", async ({
       setupEditor,

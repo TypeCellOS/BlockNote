@@ -434,7 +434,7 @@ describe("Heading", () => {
           initialContent: toggleHeadingDocument,
           props: { editable: false },
         });
-        const first = page.getByRole("textbox").nth(0);
+        const first = page.getByRole("document").nth(0);
         const toggle = first.getByRole("button", {
           name: editor.dictionary.toggle_blocks.toggle_button,
           exact: true,
@@ -470,7 +470,7 @@ describe("Heading", () => {
           props: { editable: false },
         });
         expect(recreated).not.toBe(editor);
-        const restored = page.getByRole("textbox").nth(1);
+        const restored = page.getByRole("document").nth(1);
         await expect
           .element(
             restored.getByRole("button", {
@@ -719,22 +719,22 @@ describe("Heading", () => {
         name: blockNoteEditor.dictionary.toggle_blocks.toggle_button,
         exact: true,
       });
-      const editor = page.getByRole("textbox");
+      const editor = page.getByRole("document");
       await expect.element(editor).toMatchAriaInlineSnapshot(`
-        - textbox:
+        - document:
           - button "Expand or collapse"
           - heading "Details" [level=2]
       `);
       await toggleButton.click();
       await expect.element(editor).toMatchAriaInlineSnapshot(`
-        - textbox:
+        - document:
           - button "Expand or collapse" [expanded]
           - heading "Details" [level=2]
           - paragraph: Nested read-only content
       `);
       await toggleButton.click();
       await expect.element(editor).toMatchAriaInlineSnapshot(`
-        - textbox:
+        - document:
           - button "Expand or collapse"
           - heading "Details" [level=2]
       `);
@@ -825,9 +825,9 @@ describe("Heading", () => {
         initialContent: toggleHeadingDocument,
         props: { editable: false, theme: "light" },
       });
-      const textbox = page.getByRole("textbox");
-      await expect.element(textbox).toBeVisible();
-      expect((await runAxe(textbox)).violations).toEqual([]);
+      const readOnlyDocument = page.getByRole("document");
+      await expect.element(readOnlyDocument).toBeVisible();
+      expect((await runAxe(readOnlyDocument)).violations).toEqual([]);
 
       await page
         .getByRole("button", {
@@ -838,7 +838,7 @@ describe("Heading", () => {
       await expect
         .element(page.getByText("Nested read-only content", { exact: true }))
         .toBeVisible();
-      expect((await runAxe(textbox)).violations).toEqual([]);
+      expect((await runAxe(readOnlyDocument)).violations).toEqual([]);
     });
   });
 

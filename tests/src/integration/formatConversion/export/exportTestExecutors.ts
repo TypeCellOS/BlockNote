@@ -30,7 +30,10 @@ export const testExportBlockNoteHTML = async <
   await expect(
     prettify(
       normalizeHTML(
-        normalizeHTMLStyleAttribute(editor.blocksToFullHTML(blocks)),
+        normalizeHTMLStyleAttribute(editor.blocksToFullHTML(blocks)).replace(
+          /\bbn-export-list-[\da-f-]{36}-/g,
+          "bn-export-list-",
+        ),
       ),
       PRETTIFY_OPTIONS,
     ),

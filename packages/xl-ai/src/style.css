@@ -12,3 +12,141 @@
 .bn-combobox-items:empty {
   display: none;
 }
+
+/* The changes that the AI suggests (the marks of `AttributionMarks.ts`).
+   Core styles `ins` and `del` with the colors of an author, for the
+   attribution marks of Yjs. The marks of the AI have no author, so they have
+   their own rules. Only these marks have `data-id`, and `.bn-root
+   .bn-editor` makes the rules win over the core rules (also over the rules
+   for dark mode and hover). */
+.bn-root .bn-editor ins[data-id],
+.bn-root .bn-editor [data-type="modification"][data-id] {
+  /* The tokens of a code block get the color of the mark (see `.shiki` in
+     core). */
+  --bn-suggestion-token-color: currentColor;
+  background: rgba(24, 122, 220, 0.1);
+  border-bottom: 2px solid rgba(24, 122, 220, 0.1);
+  border-radius: 0;
+  color: rgb(20, 95, 170);
+  text-decoration: none;
+}
+
+.bn-root .bn-editor del[data-id] {
+  --bn-suggestion-token-color: currentColor;
+  color: rgba(100, 90, 75, 0.3);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+/* A mark around a block has `display: contents`: it draws no line of its
+   own, so the text in the block draws it. Table cells have a `p` without
+   `.bn-inline-content`. */
+.bn-root .bn-editor del[data-id][data-inline="false"] .bn-inline-content,
+.bn-root .bn-editor del[data-id][data-inline="false"] :is(td, th) p {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+/* A block without text (an image, a file, a divider, a table, a block with a
+   preview) has nothing to color or strike, so it shows as a card, as core
+   does for the marks of Yjs. The card goes into the gutters, so the content
+   does not move. */
+.bn-root
+  .bn-editor
+  :is(ins, del)[data-id][data-inline="false"]
+  .bn-block-content:not(
+    :has(.bn-inline-content:not(.bn-source-block-popup *))
+  ) {
+  --bn-ai-suggestion-card-inset: 6px;
+  border-radius: 6px;
+  margin-left: calc(-1 * var(--bn-ai-suggestion-card-inset));
+  padding: 3px var(--bn-ai-suggestion-card-inset);
+  width: calc(100% + 2 * var(--bn-ai-suggestion-card-inset));
+}
+
+.bn-root
+  .bn-editor
+  ins[data-id][data-inline="false"]
+  .bn-block-content:not(
+    :has(.bn-inline-content:not(.bn-source-block-popup *))
+  ),
+/* A mark around a table row or a table cell. */
+.bn-root .bn-editor ins[data-id][data-inline="false"] > :is(tr, td, th) {
+  background: rgba(24, 122, 220, 0.1);
+  box-shadow: 0 0 0 1px rgba(24, 122, 220, 0.25);
+}
+
+.bn-root
+  .bn-editor
+  del[data-id][data-inline="false"]
+  .bn-block-content:not(:has(.bn-inline-content:not(.bn-source-block-popup *))),
+.bn-root .bn-editor del[data-id][data-inline="false"] > :is(tr, td, th) {
+  background: rgba(100, 90, 75, 0.08);
+  box-shadow: 0 0 0 1px rgba(100, 90, 75, 0.3);
+}
+
+/* A deleted block without text is faded, as deleted text is. The text of a
+   deleted table is already faded and struck through. */
+.bn-root
+  .bn-editor
+  del[data-id][data-inline="false"]
+  .bn-block-content:not([data-content-type="table"]):not(
+    :has(.bn-inline-content:not(.bn-source-block-popup *))
+  ) {
+  opacity: 0.4;
+}
+
+/* Lighter colors on a dark surface: in dark mode, and in the `pre` of a code
+   block, which is dark in both themes (the source popup of a block with a
+   preview is not dark). */
+.bn-root[data-color-scheme="dark"] .bn-editor ins[data-id],
+.bn-root[data-color-scheme="dark"]
+  .bn-editor
+  [data-type="modification"][data-id],
+.bn-root .bn-editor [data-content-type="codeBlock"] > pre ins[data-id],
+.bn-root
+  .bn-editor
+  [data-content-type="codeBlock"]
+  > pre
+  [data-type="modification"][data-id] {
+  background: rgba(24, 122, 220, 0.25);
+  border-bottom-color: rgba(24, 122, 220, 0.4);
+  color: rgb(125, 180, 240);
+}
+
+.bn-root[data-color-scheme="dark"] .bn-editor del[data-id],
+.bn-root .bn-editor [data-content-type="codeBlock"] > pre del[data-id],
+/* Core gives the text of a code block its own color, so the color of a mark
+   around the full block does not reach it. */
+.bn-root
+  .bn-editor
+  del[data-id][data-inline="false"]
+  [data-content-type="codeBlock"]
+  > pre
+  .bn-inline-content {
+  color: rgba(200, 190, 175, 0.45);
+}
+
+.bn-root[data-color-scheme="dark"]
+  .bn-editor
+  ins[data-id][data-inline="false"]
+  .bn-block-content:not(:has(.bn-inline-content:not(.bn-source-block-popup *))),
+.bn-root[data-color-scheme="dark"]
+  .bn-editor
+  ins[data-id][data-inline="false"]
+  > :is(tr, td, th) {
+  background: rgba(24, 122, 220, 0.25);
+  box-shadow: 0 0 0 1px rgba(24, 122, 220, 0.4);
+}
+
+.bn-root[data-color-scheme="dark"]
+  .bn-editor
+  del[data-id][data-inline="false"]
+  .bn-block-content:not(:has(.bn-inline-content:not(.bn-source-block-popup *))),
+.bn-root[data-color-scheme="dark"]
+  .bn-editor
+  del[data-id][data-inline="false"]
+  > :is(tr, td, th) {
+  background: rgba(200, 190, 175, 0.12);
+  box-shadow: 0 0 0 1px rgba(200, 190, 175, 0.45);
+}
