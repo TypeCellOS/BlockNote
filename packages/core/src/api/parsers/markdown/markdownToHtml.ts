@@ -11,13 +11,6 @@ import { parseAutolinkLiteral } from "./autolink.js";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-function isAlphanumeric(char: string | undefined): boolean {
-  if (!char) {
-    return false;
-  }
-  return /[\p{L}\p{M}\p{N}]/u.test(char);
-}
-
 /** Returns the position just after the underscore run at position `i`. */
 function underscoreRunEnd(text: string, i: number): number {
   while (i < text.length && text[i] === "_") {
@@ -26,22 +19,28 @@ function underscoreRunEnd(text: string, i: number): number {
   return i;
 }
 
-/**
- * Returns true when an underscore delimiter at position `i` is "intraword",
- * meaning the characters on both sides of its underscore run are alphanumeric
- * (e.g. `snake_case`, `name__startswith`).
- * In that case the underscore should NOT be treated as emphasis per CommonMark.
- */
-function isIntraword(text: string, i: number, delimLen: number): boolean {
-  let start = i;
-  while (start > 0 && text[start - 1] === "_") {
-    start--;
-  }
-  const end = underscoreRunEnd(text, i + delimLen);
-  // Whole code points, so letters outside the BMP (e.g. `𝒜`) count too
-  const before = Array.from(text.substring(start - 2, start)).pop();
-  const after = Array.from(text.substring(end, end + 2))[0];
-  return isAlphanumeric(before) && isAlphanumeric(after);
+// CommonMark treats ASCII punctuation and Unicode punctuation/symbols alike.
+const DELIMITER_PUNCTUATION =
+  /[\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e\p{P}\p{S}]/u;
+const DELIMITER_WHITESPACE = /[\t\n\f\r\p{Zs}]/u;
+
+function underscoreRun(text: string, start: number) {
+  const end = underscoreRunEnd(text, start);
+  const before = text.substring(start - 2, start).match(/.$/su)?.[0];
+  const after = text.substring(end, end + 2).match(/^./su)?.[0];
+  const beforeSpace = before === undefined || DELIMITER_WHITESPACE.test(before);
+  const afterSpace = after === undefined || DELIMITER_WHITESPACE.test(after);
+  const beforePunctuation =
+    before !== undefined && DELIMITER_PUNCTUATION.test(before);
+  const afterPunctuation =
+    after !== undefined && DELIMITER_PUNCTUATION.test(after);
+  // For underscores, the flanking rules reduce to requiring whitespace or
+  // punctuation on the outside and a non-whitespace character on the inside.
+  return {
+    end,
+    canOpen: !afterSpace && (beforeSpace || beforePunctuation),
+    canClose: !beforeSpace && (afterSpace || afterPunctuation),
+  };
 }
 
 // ─── Inline Parser ───────────────────────────────────────────────────────────
@@ -215,18 +214,11 @@ function tryBoldItalic(
   i: number,
   allowLinks: boolean,
 ): { html: string; end: number } | null {
-  if (
-    (text[i] === "*" && text[i + 1] === "*" && text[i + 2] === "*") ||
-    (text[i] === "_" &&
-      text[i + 1] === "_" &&
-      text[i + 2] === "_" &&
-      !isIntraword(text, i, 3))
-  ) {
-    const delimiter = text.substring(i, i + 3);
+  if (text.startsWith("***", i)) {
     return parseDelimited(
       text,
       i,
-      delimiter,
+      "***",
       "<strong><em>",
       "</em></strong>",
       allowLinks,
@@ -240,19 +232,8 @@ function tryBold(
   i: number,
   allowLinks: boolean,
 ): { html: string; end: number } | null {
-  if (
-    (text[i] === "*" && text[i + 1] === "*") ||
-    (text[i] === "_" && text[i + 1] === "_" && !isIntraword(text, i, 2))
-  ) {
-    const delimiter = text.substring(i, i + 2);
-    return parseDelimited(
-      text,
-      i,
-      delimiter,
-      "<strong>",
-      "</strong>",
-      allowLinks,
-    );
+  if (text.startsWith("**", i)) {
+    return parseDelimited(text, i, "**", "<strong>", "</strong>", allowLinks);
   }
   return null;
 }
@@ -262,10 +243,39 @@ function tryItalic(
   i: number,
   allowLinks: boolean,
 ): { html: string; end: number } | null {
-  if (text[i] === "*" || (text[i] === "_" && !isIntraword(text, i, 1))) {
-    return parseDelimited(text, i, text[i], "<em>", "</em>", allowLinks);
+  if (text[i] === "*") {
+    return parseDelimited(text, i, "*", "<em>", "</em>", allowLinks);
   }
   return null;
+}
+
+const UNDERSCORE_EMPHASIS = [
+  { delimiter: "___", open: "<strong><em>", close: "</em></strong>" },
+  { delimiter: "__", open: "<strong>", close: "</strong>" },
+  { delimiter: "_", open: "<em>", close: "</em>" },
+];
+
+function parseUnderscore(text: string, start: number, allowLinks: boolean) {
+  const run = underscoreRun(text, start);
+  if (run.canOpen) {
+    for (const { delimiter, open, close } of UNDERSCORE_EMPHASIS) {
+      if (delimiter.length <= run.end - start) {
+        const match = parseDelimited(
+          text,
+          start,
+          delimiter,
+          open,
+          close,
+          allowLinks,
+          run.end,
+        );
+        if (match) {
+          return match;
+        }
+      }
+    }
+  }
+  return { html: text.slice(start, run.end), end: run.end };
 }
 
 // Inline raw HTML: pass through tags, comments, CDATA, processing
@@ -333,9 +343,9 @@ const inlineTokenizers: InlineTokenizer[] = [
   tryLink,
   tryAutolink,
   tryStrikethrough,
-  tryBoldItalic, // *** / ___
-  tryBold, // ** / __
-  tryItalic, // * / _
+  tryBoldItalic,
+  tryBold,
+  tryItalic,
   tryInlineHtml,
 ];
 
@@ -365,6 +375,13 @@ function parseInline(text: string, allowLinks = true): string {
       continue;
     }
 
+    if (text[i] === "_") {
+      const run = parseUnderscore(text, i, allowLinks);
+      result += run.html;
+      i = run.end;
+      continue;
+    }
+
     // Try each tokenizer in priority order
     let matched = false;
     if (canStartInlineToken(text, i)) {
@@ -382,11 +399,7 @@ function parseInline(text: string, allowLinks = true): string {
     if (!matched) {
       // Batch consecutive plain-text characters and escape once
       const runStart = i;
-      // An intraword underscore run is plain text as a whole
-      i =
-        text[i] === "_" && isIntraword(text, i, 1)
-          ? underscoreRunEnd(text, i)
-          : i + 1;
+      i++;
       while (i < text.length && !canStartInlineToken(text, i)) {
         i++;
       }
@@ -617,6 +630,7 @@ function parseDelimited(
   openTag: string,
   closeTag: string,
   allowLinks: boolean,
+  underscoreOpenEnd?: number,
 ): { html: string; end: number } | null {
   const len = delimiter.length;
   const afterOpen = start + len;
@@ -630,8 +644,14 @@ function parseDelimited(
     return null;
   }
 
+  // Only three opening widths are supported; longer runs try triple first.
+  const openingWidth =
+    underscoreOpenEnd === undefined
+      ? undefined
+      : Math.min(underscoreOpenEnd - start, 3);
+
   // Find closing delimiter
-  let j = afterOpen;
+  let j = underscoreOpenEnd ?? afterOpen;
   while (j < text.length) {
     // Skip escaped characters
     if (text[j] === "\\" && j + 1 < text.length) {
@@ -655,13 +675,26 @@ function parseDelimited(
       continue;
     }
 
-    if (text.substring(j, j + len) === delimiter) {
-      // An intraword underscore run can't close emphasis, so skip all of it
-      if (delimiter[0] === "_" && isIntraword(text, j, len)) {
-        j = underscoreRunEnd(text, j);
+    if (underscoreOpenEnd !== undefined && text[j] === "_") {
+      const run = underscoreRun(text, j);
+      const width = run.end - j;
+      // Give a later opener of the same width the first chance to close.
+      // This also bounds the scan between repeated unmatched openers.
+      if (
+        !run.canClose &&
+        run.canOpen &&
+        (Math.min(width, 3) === openingWidth || width === len)
+      ) {
+        return null;
+      }
+      if (!run.canClose || width < len || (len === 1 && width !== 1)) {
+        j = run.end;
         continue;
       }
+      break;
+    }
 
+    if (text.substring(j, j + len) === delimiter) {
       // Closing delimiter must not be preceded by whitespace
       if (text[j - 1] === " " || text[j - 1] === "\t") {
         j++;
@@ -681,21 +714,24 @@ function parseDelimited(
         continue;
       }
 
-      const inner = text.substring(afterOpen, j);
-      if (inner.length === 0) {
+      if (j === afterOpen) {
         j++;
         continue;
       }
 
-      return {
-        html: openTag + parseInline(inner, allowLinks) + closeTag,
-        end: j + len,
-      };
+      break;
     }
     j++;
   }
 
-  return null;
+  if (j >= text.length) {
+    return null;
+  }
+  return {
+    html:
+      openTag + parseInline(text.slice(afterOpen, j), allowLinks) + closeTag,
+    end: j + len,
+  };
 }
 
 // ─── Block-Level Types ───────────────────────────────────────────────────────

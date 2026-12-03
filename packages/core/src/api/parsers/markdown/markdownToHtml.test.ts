@@ -24,8 +24,30 @@ describe("markdownToHtml", () => {
     ["foo__bar_", "<p>foo__bar_</p>"],
     ["_a_𝒜", "<p>_a_𝒜</p>"],
     ["𝒜_a_", "<p>𝒜_a_</p>"],
+    ['aa_"bb"_cc', "<p>aa_&quot;bb&quot;_cc</p>"], // CommonMark #363
+    ["foo-_(bar)_", "<p>foo-<em>(bar)</em></p>"], // CommonMark #364
+    ["__\nfoo bar__", "<p>__<br>foo bar__</p>"], // CommonMark #384 with a soft break
+    [
+      "_customer_id and _order_id. Run it _before_ the sync.",
+      "<p>_customer_id and _order_id. Run it <em>before</em> the sync.</p>",
+    ],
+    [
+      "__customer__id and __order__id. Run it __before__ the sync.",
+      "<p>__customer__id and __order__id. Run it <strong>before</strong> the sync.</p>",
+    ],
+    [
+      "_Read the `_customer_id` field before syncing._",
+      "<p><em>Read the <code>_customer_id</code> field before syncing.</em></p>",
+    ],
   ])("parses underscore emphasis in %j", (markdown, html) => {
     expect(markdownToHtml(markdown)).toBe(html);
+  });
+
+  it("keeps repeated unclosed identifiers literal before an emphasized phrase", () => {
+    const identifiers = "_customer_id and __order__id. ".repeat(4_000);
+    expect(markdownToHtml(`${identifiers}Run it _now_.`)).toBe(
+      `<p>${identifiers}Run it <em>now</em>.</p>`,
+    );
   });
 
   it("unescapes ASCII punctuation in a link destination", () => {
