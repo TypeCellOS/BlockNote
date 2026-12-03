@@ -235,7 +235,7 @@ type ResolvedBlockImplementation<
   TName extends string,
   TProps extends PropSchema,
   TContent extends "inline" | "none" | "table" | "plain",
-> = Omit<BlockImplementation<TName, TProps, TContent>, "meta"> & {
+> = BlockImplementation<TName, TProps, TContent> & {
   meta: ResolvedBlockConfigMeta<TName, TProps>;
 };
 
@@ -444,7 +444,23 @@ export function addNodeAndExtensionsToSpec<
   blockImplementation: BlockImplementation<TName, TProps, TContent>,
   extensions?: (ExtensionFactoryInstance | Extension)[],
   priority?: number,
-): LooseBlockSpec<TName, TProps, TContent> {
+): LooseBlockSpec<TName, TProps, TContent>;
+export function addNodeAndExtensionsToSpec<
+  TName extends string,
+  TProps extends PropSchema,
+  TContent extends "inline" | "none" | "table" | "plain",
+>(
+  blockConfig: BlockConfig<TName, TProps, TContent>,
+  blockImplementation: BlockImplementation<TName, TProps, TContent>,
+  extensions?: (ExtensionFactoryInstance | Extension)[],
+  priority?: number,
+): LooseBlockSpec<TName, TProps> {
+  if (blockConfig.content === "table" && !blockImplementation.tableBehavior) {
+    throw new Error(
+      `The "${blockConfig.type}" block spec requires a table behavior.`,
+    );
+  }
+
   // Only a block declared `layoutOnly: true` builds a layout block node, which
   // holds its children. Every other block keeps its ordinary shape.
   const isLayoutBlock = blockConfig.layoutOnly === true;
