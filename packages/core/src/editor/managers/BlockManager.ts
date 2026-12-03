@@ -117,23 +117,30 @@ export class BlockManager<
     callback: (block: Block<BSchema, ISchema, SSchema>) => boolean,
     reverse = false,
   ): void {
-    const blocks = this.document.slice();
-
-    if (reverse) {
-      blocks.reverse();
-    }
-
     function traverseBlockArray(
       blockArray: Block<BSchema, ISchema, SSchema>[],
     ): boolean {
-      for (const block of blockArray) {
+      for (const block of reverse ? blockArray.toReversed() : blockArray) {
         if (callback(block) === false) {
           return false;
         }
 
-        const children = reverse ? block.children.toReversed() : block.children;
+        const content = block.content;
+        if (
+          content &&
+          "type" in content &&
+          content.type === "blockTableContent"
+        ) {
+          for (const row of content.rows) {
+            for (const cell of row.cells) {
+              if (!traverseBlockArray(cell.content)) {
+                return false;
+              }
+            }
+          }
+        }
 
-        if (!traverseBlockArray(children)) {
+        if (!traverseBlockArray(block.children)) {
           return false;
         }
       }
@@ -141,7 +148,7 @@ export class BlockManager<
       return true;
     }
 
-    traverseBlockArray(blocks);
+    traverseBlockArray(this.document);
   }
 
   /**
