@@ -14,6 +14,7 @@ import { mergeCSSClasses } from "../../util/browser.js";
 import { suggestionMarks } from "../../pm-nodes/suggestionMarks.js";
 import { createDefaultBlockDOMOutputSpec } from "../defaultBlockHelpers.js";
 import { defaultProps } from "../defaultProps.js";
+import { createTableBehavior } from "./tableBehavior.js";
 import { EMPTY_CELL_WIDTH, TableExtension } from "./TableExtension.js";
 
 export const tablePropSchema = {
@@ -480,7 +481,12 @@ export default tableExtensions;
 
 export const createTableBlockSpec = () =>
   createBlockSpecFromTiptapNode(
-    { node: TiptapTableNode, type: "table", content: "table" },
+    {
+      node: TiptapTableNode,
+      type: "table",
+      content: "table",
+      tableBehavior: createTableBehavior("table"),
+    },
     tablePropSchema,
     [
       tableExtensions(),
