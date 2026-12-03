@@ -42,8 +42,12 @@ function serializeInlineContentInternalHTML<
     nodes = inlineContentToNodes(blockContent, editor.pmSchema, blockType);
   } else if (blockContent.type === "tableContent") {
     nodes = tableContentToNodes(blockContent, editor.pmSchema);
+  } else if (blockContent.type === "blockTableContent") {
+    throw new Error(
+      "Internal HTML serialization for block tables is not yet implemented",
+    );
   } else {
-    throw new UnreachableCaseError(blockContent.type);
+    throw new UnreachableCaseError(blockContent);
   }
 
   // Check if any of the nodes are custom inline content with toExternalHTML

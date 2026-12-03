@@ -163,7 +163,7 @@ export type AbsoluteCellIndices = {
  *
  * Since it allows us to resolve cell indices both {@link RelativeCellIndices} and {@link AbsoluteCellIndices}, it is the core data structure for table operations.
  */
-type OccupancyGrid = (RelativeCellIndices & {
+type OccupancyGrid<Cell = TableCell<any, any>> = (RelativeCellIndices & {
   /**
    * The rowspan of the cell.
    */
@@ -175,8 +175,23 @@ type OccupancyGrid = (RelativeCellIndices & {
   /**
    * The cell.
    */
-  cell: TableCell<any, any>;
+  cell: Cell;
 })[][];
+
+type GeometryCell =
+  | string
+  | readonly unknown[]
+  | { type: string; props?: { colspan?: number; rowspan?: number } }
+  | null
+  | undefined;
+
+type GeometryRows<Cell> = readonly { cells: readonly Cell[] }[];
+
+function cellSpan(cell: GeometryCell, axis: "colspan" | "rowspan") {
+  return typeof cell === "object" && cell !== null && "props" in cell
+    ? (cell.props?.[axis] ?? 1)
+    : 1;
+}
 
 /**
  * This will return the {@link OccupancyGrid} of the table.
@@ -187,14 +202,31 @@ type OccupancyGrid = (RelativeCellIndices & {
 export function getTableCellOccupancyGrid(
   block: BlockFromConfigNoChildren<DefaultBlockSchema["table"], any, any>,
 ): OccupancyGrid {
-  const { height, width } = getDimensionsOfTable(block);
+  return buildOccupancyGrid<
+    TableContent<any, any>["rows"][number]["cells"][number],
+    TableCell<any, any>
+  >(block.content.rows, mapTableCell);
+}
 
+function buildOccupancyGrid<InputCell extends GeometryCell, Cell>(
+  rows: GeometryRows<InputCell>,
+  readCell: (cell: InputCell) => Cell,
+): OccupancyGrid<Cell> {
+  const height = rows.length;
+  const width = rows.reduce(
+    (width, row) =>
+      Math.max(
+        width,
+        row.cells.reduce((sum, cell) => sum + cellSpan(cell, "colspan"), 0),
+      ),
+    0,
+  );
   /**
    * Create a grid to track occupied cells
    * This is used because rowspans and colspans take up multiple spaces
    * So, we need to track the occupied cells in the grid to know where to place the next cell
    */
-  const grid: OccupancyGrid = new Array(height)
+  const grid: OccupancyGrid<Cell> = new Array(height)
     .fill(false)
     .map(() => new Array(width).fill(null));
 
@@ -214,11 +246,12 @@ export function getTableCellOccupancyGrid(
   };
 
   // Build up the grid, trying to fill in the cells with the correct relative row and column indices
-  for (let row = 0; row < block.content.rows.length; row++) {
-    for (let col = 0; col < block.content.rows[row].cells.length; col++) {
-      const cell = mapTableCell(block.content.rows[row].cells[col]);
-      const rowspan = getRowspan(cell);
-      const colspan = getColspan(cell);
+  for (let row = 0; row < height; row++) {
+    for (let col = 0; col < rows[row].cells.length; col++) {
+      const input = rows[row].cells[col];
+      const cell = readCell(input);
+      const rowspan = cellSpan(input, "rowspan");
+      const colspan = cellSpan(input, "colspan");
 
       // Rowspan and colspan complicate things, by taking up multiple cells in the grid
       // We need to iterate over the cells that the rowspan and colspan take up
@@ -325,10 +358,10 @@ export function getAbsoluteTableCells(
  * Builds a lookup from relative cell indices to their top-left absolute position.
  * Reuse the returned function for constant-time lookups within the same table.
  */
-export function getRelativeToAbsoluteTableCellMapping(
-  block: BlockFromConfigNoChildren<DefaultBlockSchema["table"], any, any>,
-): (indices: RelativeCellIndices) => AbsoluteCellIndices {
-  const occupancyGrid = getTableCellOccupancyGrid(block);
+export function getRelativeToAbsoluteTableCellMapping<
+  Table extends { content: { rows: GeometryRows<GeometryCell> } },
+>(block: Table): (indices: RelativeCellIndices) => AbsoluteCellIndices {
+  const occupancyGrid = buildOccupancyGrid(block.content.rows, (cell) => cell);
   const absoluteIndices: (AbsoluteCellIndices | undefined)[][] = [];
   for (let row = 0; row < occupancyGrid.length; row++) {
     const gridRow = occupancyGrid[row];

@@ -2,16 +2,19 @@ import {
   Block,
   BlockNoteSchema,
   BlockSchema,
+  BlockTableContent,
   InlineContent,
   InlineContentSchema,
   isPartialLinkInlineContent,
   isStyledTextInlineContent,
   PartialBlock,
+  PartialBlockTableContent,
   PartialInlineContent,
   PartialTableCell,
   StyledText,
   StyleSchema,
   TableCell,
+  TableCellProps,
   TableContent,
 } from "@blocknote/core";
 import { UniqueID } from "@blocknote/core/extensions";
@@ -113,17 +116,55 @@ function partialContentToInlineContent(
         content.content,
         inlineContentSchema,
       ) as any[],
-      props: {
-        backgroundColor: content.props?.backgroundColor ?? "default",
-        textColor: content.props?.textColor ?? "default",
-        textAlignment: content.props?.textAlignment ?? "left",
-        colspan: content.props?.colspan ?? 1,
-        rowspan: content.props?.rowspan ?? 1,
-      },
+      props: tableCellProps(content.props),
     } satisfies TableCell<any, any>;
   }
 
   return content;
+}
+
+function tableCellProps(props?: Partial<TableCellProps>): TableCellProps {
+  return {
+    backgroundColor: props?.backgroundColor ?? "default",
+    textColor: props?.textColor ?? "default",
+    textAlignment: props?.textAlignment ?? "left",
+    colspan: props?.colspan ?? 1,
+    rowspan: props?.rowspan ?? 1,
+  };
+}
+
+function normalizeBlockTable<
+  B extends BlockSchema,
+  I extends InlineContentSchema,
+  S extends StyleSchema,
+>(
+  content: PartialBlockTableContent<B, I, S>,
+  normalizeBlock: (block: PartialBlock<B, I, S>) => Block<B, I, S>,
+): BlockTableContent<B, I, S> {
+  return {
+    ...content,
+    columnWidths:
+      content.columnWidths ??
+      content.rows[0]?.cells.flatMap(({ props }) =>
+        Array<undefined>(props?.colspan ?? 1).fill(undefined),
+      ) ??
+      [],
+    rows: content.rows.map(({ cells }) => ({
+      cells: cells.map((cell) => ({
+        type: cell.type,
+        props: tableCellProps(cell.props),
+        content: (cell.content?.length
+          ? cell.content
+          : [{ id: undefined }]
+        ).map((block) =>
+          normalizeBlock({
+            ...block,
+            id: block.id ?? UniqueID.options.generateID(),
+          }),
+        ),
+      })),
+    })),
+  };
 }
 
 export function partialBlocksToBlocksForTesting<
@@ -154,6 +195,8 @@ export function partialBlockToBlockForTesting<
 ): Block<BSchema, I, S> {
   const contentType: "inline" | "table" | "none" | "plain" =
     schema[partialBlock.type!].content;
+  const isSimpleTable =
+    contentType === "table" && partialBlock.type !== "blockTable";
 
   const withDefaults: Block<BSchema, I, S> = {
     id: "",
@@ -162,7 +205,7 @@ export function partialBlockToBlockForTesting<
     content:
       contentType === "inline" || contentType === "plain"
         ? []
-        : contentType === "table"
+        : isSimpleTable
           ? {
               type: "tableContent",
               columnWidths: undefined,
@@ -192,7 +235,7 @@ export function partialBlockToBlockForTesting<
       content,
       inlineContentSchema,
     ) as any;
-  } else if (contentType === "table") {
+  } else if (isSimpleTable) {
     const content = withDefaults.content as TableContent<I, S> | undefined;
     withDefaults.content = {
       type: "tableContent",
@@ -211,12 +254,22 @@ export function partialBlockToBlockForTesting<
     } as any;
   }
 
+  const content = withDefaults.content;
   return {
     ...withDefaults,
-    content: partialContentToInlineContent(
-      withDefaults.content,
-      inlineContentSchema,
-    ),
+    content:
+      typeof content === "object" &&
+      content !== null &&
+      "type" in content &&
+      content.type === "blockTableContent"
+        ? normalizeBlockTable<BSchema, I, S>(content, (block) =>
+            partialBlockToBlockForTesting(
+              schema,
+              { ...block, type: block.type ?? "paragraph" },
+              inlineContentSchema,
+            ),
+          )
+        : partialContentToInlineContent(content, inlineContentSchema),
     children: withDefaults.children.map((c) => {
       return partialBlockToBlockForTesting(schema, c, inlineContentSchema);
     }),
