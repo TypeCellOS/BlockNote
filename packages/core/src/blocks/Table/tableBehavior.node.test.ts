@@ -362,3 +362,150 @@ it("preserves a spanning cell when its starting row is deleted", async ({
     expect(selection.$head.parentOffset).toBe("Spans both rows".length);
   });
 });
+
+it.for([
+  ["table", "simple", "blocks"],
+  ["blockTable", "blocks", "simple"],
+] as const)(
+  "inserts an empty column in the explicit %s without moving the unrelated caret",
+  async ([type, id, otherId], { setupEditor }) => {
+    const { editor } = await setupEditor({ schema, initialContent });
+    const tableBehavior = editor.getExtension(TableBehaviorExtension);
+    assert(tableBehavior);
+    const target = editor.getBlock(id);
+    assert(target?.type === type);
+    const otherTable = editor.getBlock(otherId);
+    editor.setTextCursorPosition("caret", "end");
+    editor.isEditable = false;
+
+    tableBehavior.insertColumn({ id, columnIndex: 0, side: "before" });
+
+    const updated = editor.getBlock(id);
+    assert(updated?.type === type);
+    expect(updated.content.columnWidths).toEqual([undefined, undefined]);
+    expect(updated.content.rows).toHaveLength(2);
+    const paragraphIds = new Set<string>();
+    for (const [index, { cells }] of updated.content.rows.entries()) {
+      expect(cells).toHaveLength(2);
+      expect(cells[1]).toEqual(target.content.rows[index].cells[0]);
+      const empty = cells[0];
+      if (!Array.isArray(empty) && empty.type === "blockTableCell") {
+        expect(empty.content).toHaveLength(1);
+        const paragraph = empty.content[0];
+        expect(paragraph.id).toEqual(expect.stringMatching(/.+/));
+        expect(editor.getBlock(paragraph.id)).toMatchObject({
+          type: "paragraph",
+          content: [],
+        });
+        paragraphIds.add(paragraph.id);
+      } else {
+        expect(empty).toMatchObject({ type: "tableCell", content: [] });
+      }
+    }
+    expect(paragraphIds.size).toBe(type === "blockTable" ? 2 : 0);
+    expect(editor.getBlock(otherId)).toEqual(otherTable);
+    expect(editor.getTextCursorPosition().block.id).toBe("caret");
+    editor.transact(({ selection }) => {
+      expect(selection.empty).toBe(true);
+      expect(selection.$head.parentOffset).toBe("Keep this caret".length);
+    });
+  },
+);
+
+it("composes successive column insertions at logical indices through a colspan", async ({
+  setupEditor,
+}) => {
+  const { editor } = await setupEditor({
+    schema,
+    initialContent: [
+      {
+        id: "spanned",
+        type: "blockTable",
+        content: {
+          type: "blockTableContent",
+          columnWidths: [120, 180, 240],
+          rows: [
+            {
+              cells: [
+                {
+                  type: "blockTableCell",
+                  props: { colspan: 2 },
+                  content: [{ id: "span", content: "Spanning" }],
+                },
+                { type: "blockTableCell", content: [{ content: "Third" }] },
+              ],
+            },
+            {
+              cells: Array.from({ length: 3 }, () => ({
+                type: "blockTableCell",
+              })),
+            },
+          ],
+        },
+      },
+    ],
+  });
+  const tableBehavior = editor.getExtension(TableBehaviorExtension);
+  assert(tableBehavior);
+  const before = editor.getBlock("spanned");
+  assert(before?.type === "blockTable");
+  const [[span, third], [firstBelow, secondBelow, thirdBelow]] =
+    before.content.rows.map(({ cells }) => cells);
+  editor.setTextCursorPosition("span", "end");
+
+  editor.transact(() => {
+    tableBehavior.insertColumn({
+      id: "spanned",
+      columnIndex: 1,
+      side: "before",
+    });
+    tableBehavior.insertColumn({
+      id: "spanned",
+      columnIndex: 3,
+      side: "after",
+    });
+  });
+
+  const after = editor.getBlock("spanned");
+  assert(after?.type === "blockTable");
+  expect(after.content.columnWidths).toEqual([120, 0, 180, 240, undefined]);
+  const [top, bottom] = after.content.rows.map(({ cells }) => cells);
+  expect(top).toHaveLength(3);
+  expect(top[0]).toEqual({ ...span, props: { ...span.props, colspan: 3 } });
+  expect(top[1]).toEqual(third);
+  expect(bottom).toHaveLength(5);
+  expect([bottom[0], bottom[2], bottom[3]]).toEqual([
+    firstBelow,
+    secondBelow,
+    thirdBelow,
+  ]);
+  expect(editor.getTextCursorPosition().block.id).toBe("span");
+  editor.transact(({ selection }) => {
+    expect(selection.empty).toBe(true);
+    expect(selection.$head.parentOffset).toBe("Spanning".length);
+  });
+});
+
+it("leaves the transaction unchanged for invalid column targets", async ({
+  setupEditor,
+}) => {
+  const { editor } = await setupEditor({ schema, initialContent });
+  const tableBehavior = editor.getExtension(TableBehaviorExtension);
+  assert(tableBehavior);
+  editor.removeBlocks(["simple"]);
+
+  editor.transact((tr) => {
+    for (const [id, columnIndex] of [
+      ["missing", 0],
+      ["simple", 0],
+      ["caret", 0],
+      ["blocks", -1],
+      ["blocks", 0.5],
+      ["blocks", 1],
+    ] as const) {
+      tableBehavior.insertColumn({ id, columnIndex, side: "after" });
+    }
+    expect(tr.docChanged).toBe(false);
+    expect(tr.selectionSet).toBe(false);
+  });
+});
