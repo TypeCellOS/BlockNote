@@ -23,10 +23,20 @@ const initialContent: (typeof schema.PartialBlock)[] = [
       type: "blockTableContent",
       rows: [
         {
-          cells: [{ type: "blockTableCell", content: [{ content: "First" }] }],
+          cells: [
+            {
+              type: "blockTableCell",
+              content: [{ id: "first-cell", content: "First" }],
+            },
+          ],
         },
         {
-          cells: [{ type: "blockTableCell", content: [{ content: "Second" }] }],
+          cells: [
+            {
+              type: "blockTableCell",
+              content: [{ id: "second-cell", content: "Second" }],
+            },
+          ],
         },
       ],
     },
@@ -41,12 +51,8 @@ it.for([
   "inserts an empty row in the explicit %s without moving the unrelated caret",
   async ([type, id, otherId], { setupEditor }) => {
     const { editor } = await setupEditor({ schema, initialContent });
-    const { tableBehavior } = editor.schema.blockSpecs[type].implementation;
-    const insertRow = tableBehavior.insertRow({
-      id,
-      rowIndex: 0,
-      side: "after",
-    });
+    const tableBehavior = editor.getExtension(TableBehaviorExtension);
+    assert(tableBehavior);
     const target = editor.getBlock(id);
     assert(target?.type === type);
     const otherTable = editor.getBlock(otherId);
@@ -54,7 +60,9 @@ it.for([
     editor.isEditable = false;
     const before = editor.prosemirrorState;
 
-    expect(editor.transact(insertRow)).toBe(true);
+    expect(tableBehavior.insertRow({ id, rowIndex: 0, side: "after" })).toBe(
+      true,
+    );
 
     const updated = editor.getBlock(id);
     assert(updated?.type === type);
@@ -86,28 +94,28 @@ it.for([
   },
 );
 
-it("returns false for missing and stale table IDs without changing state", async ({
+it("leaves the transaction unchanged for non-actionable insertions", async ({
   setupEditor,
 }) => {
   const { editor } = await setupEditor({ schema, initialContent });
-  const { tableBehavior } = editor.schema.blockSpecs.table.implementation;
-  const missing = tableBehavior.insertRow({
-    id: "missing",
-    rowIndex: 0,
-    side: "after",
-  });
-  const stale = tableBehavior.insertRow({
-    id: "simple",
-    rowIndex: 0,
-    side: "after",
-  });
+  const tableBehavior = editor.getExtension(TableBehaviorExtension);
+  assert(tableBehavior);
   editor.removeBlocks(["simple"]);
-  const before = editor.prosemirrorState;
 
-  for (const insertRow of [missing, stale]) {
-    expect(editor.transact(insertRow)).toBe(false);
-  }
-  expect(editor.prosemirrorState).toBe(before);
+  editor.transact((tr) => {
+    for (const [id, rowIndex] of [
+      ["missing", 0],
+      ["simple", 0],
+      ["caret", 0],
+      ["blocks", 2],
+    ] as const) {
+      expect(tableBehavior.insertRow({ id, rowIndex, side: "after" })).toBe(
+        false,
+      );
+    }
+    expect(tr.docChanged).toBe(false);
+    expect(tr.selectionSet).toBe(false);
+  });
 });
 
 it("inserts a row in a block table added earlier in the same transaction", async ({
@@ -132,31 +140,12 @@ it("inserts a row in a block table added earlier in the same transaction", async
       "simple",
       "before",
     );
-    expect(
-      extension.insertRow({ id: "new-table", rowIndex: 0, side: "after" }),
-    ).toBe(true);
+    extension.insertRow({ id: "new-table", rowIndex: 0, side: "after" });
   });
 
   const table = editor.getBlock("new-table");
   assert(table?.type === "blockTable");
   expect(table.content.rows).toHaveLength(2);
-});
-
-it("rejects out-of-range rows and targets outside the behavior's table family", async ({
-  setupEditor,
-}) => {
-  const { editor } = await setupEditor({ schema, initialContent });
-  const { tableBehavior } = editor.schema.blockSpecs.table.implementation;
-  const before = editor.prosemirrorState;
-  for (const [id, rowIndex] of [
-    ["simple", 2],
-    ["blocks", 0],
-    ["caret", 0],
-  ] as const) {
-    const insertRow = tableBehavior.insertRow({ id, rowIndex, side: "after" });
-    expect(editor.transact(insertRow)).toBe(false);
-  }
-  expect(editor.prosemirrorState).toBe(before);
 });
 
 it("creates addressable paragraphs when inserting the first row in a block-only schema", async ({
@@ -177,14 +166,14 @@ it("creates addressable paragraphs when inserting the first row in a block-only 
       },
     ],
   });
-  const { tableBehavior } = editor.schema.blockSpecs.blockTable.implementation;
+  const tableBehavior = editor.getExtension(TableBehaviorExtension);
+  assert(tableBehavior);
 
-  const insertRow = tableBehavior.insertRow({
+  tableBehavior.insertRow({
     id: "blocks",
     rowIndex: 0,
     side: "before",
   });
-  expect(editor.transact(insertRow)).toBe(true);
 
   const table = editor.getBlock("blocks");
   assert(table?.type === "blockTable");
@@ -196,4 +185,180 @@ it("creates addressable paragraphs when inserting the first row in a block-only 
       content: [],
     });
   }
+});
+
+it.for([
+  ["table", "simple", "blocks"],
+  ["blockTable", "blocks", "simple"],
+] as const)(
+  "deletes rows from the explicit %s and removes the table when none remain",
+  async ([type, id, otherId], { setupEditor }) => {
+    const { editor } = await setupEditor({ schema, initialContent });
+    const tableBehavior = editor.getExtension(TableBehaviorExtension);
+    assert(tableBehavior);
+    const target = editor.getBlock(id);
+    assert(target?.type === type);
+    const otherTable = editor.getBlock(otherId);
+    editor.setTextCursorPosition("caret", "end");
+    editor.isEditable = false;
+
+    editor.transact((tr) => {
+      const { $head } = tr.selection;
+      expect(tableBehavior.deleteRow({ id, rowIndex: 0 })).toBe(true);
+
+      const updated = editor.getBlock(id);
+      assert(updated?.type === type);
+      expect(updated.content.rows).toEqual([target.content.rows[1]]);
+
+      expect(tableBehavior.deleteRow({ id, rowIndex: 0 })).toBe(true);
+      expect(tr.selection.empty).toBe(true);
+      expect(tr.selection.$head.parentOffset).toBe($head.parentOffset);
+    });
+
+    expect(editor.getBlock(id)).toBeUndefined();
+    expect(editor.getBlock(otherId)).toEqual(otherTable);
+    expect(editor.getTextCursorPosition().block.id).toBe("caret");
+  },
+);
+
+it("leaves the transaction unchanged when the table or logical row cannot be resolved", async ({
+  setupEditor,
+}) => {
+  const { editor } = await setupEditor({ schema, initialContent });
+  const tableBehavior = editor.getExtension(TableBehaviorExtension);
+  assert(tableBehavior);
+
+  editor.transact((tr) => {
+    for (const [id, rowIndex] of [
+      ["missing", 0],
+      ["caret", 0],
+      ["simple", -1],
+      ["simple", 0.5],
+      ["simple", 2],
+    ] as const) {
+      expect(tableBehavior.deleteRow({ id, rowIndex })).toBe(false);
+    }
+    expect(tr.docChanged).toBe(false);
+    expect(tr.selectionSet).toBe(false);
+  });
+});
+
+it.for([
+  [0, "first-cell", "second-cell"],
+  [1, "second-cell", "first-cell"],
+] as const)(
+  "moves a caret in deleted row %i to the start of the surviving adjacent row",
+  async ([rowIndex, deleted, surviving], { setupEditor }) => {
+    const { editor } = await setupEditor({ schema, initialContent });
+    const tableBehavior = editor.getExtension(TableBehaviorExtension);
+    assert(tableBehavior);
+    editor.setTextCursorPosition(deleted, "end");
+
+    tableBehavior.deleteRow({ id: "blocks", rowIndex });
+
+    expect(editor.getBlock(deleted)).toBeUndefined();
+    expect(editor.getTextCursorPosition().block.id).toBe(surviving);
+    editor.transact(({ selection }) => {
+      expect(selection.empty).toBe(true);
+      expect(selection.$head.parentOffset).toBe(0);
+    });
+  },
+);
+
+it("moves a caret in the last row to the following block when the table is removed", async ({
+  setupEditor,
+}) => {
+  const { editor } = await setupEditor({
+    schema,
+    initialContent: [
+      { type: "paragraph", content: "Before" },
+      {
+        id: "single-row",
+        type: "blockTable",
+        content: {
+          type: "blockTableContent",
+          rows: [
+            {
+              cells: [{ type: "blockTableCell", content: [{ id: "cell" }] }],
+            },
+          ],
+        },
+      },
+      { id: "after", type: "paragraph", content: "After" },
+    ],
+  });
+  const tableBehavior = editor.getExtension(TableBehaviorExtension);
+  assert(tableBehavior);
+  editor.setTextCursorPosition("cell");
+
+  tableBehavior.deleteRow({ id: "single-row", rowIndex: 0 });
+
+  expect(editor.getBlock("single-row")).toBeUndefined();
+  expect(editor.getTextCursorPosition().block.id).toBe("after");
+  editor.transact(({ selection }) => {
+    expect(selection.empty).toBe(true);
+    expect(selection.$head.parentOffset).toBe(0);
+  });
+});
+
+it("preserves a spanning cell when its starting row is deleted", async ({
+  setupEditor,
+}) => {
+  const { editor } = await setupEditor({
+    schema,
+    initialContent: [
+      {
+        id: "span-table",
+        type: "blockTable",
+        content: {
+          type: "blockTableContent",
+          rows: [
+            {
+              cells: [
+                {
+                  type: "blockTableCell",
+                  props: { rowspan: 2 },
+                  content: [{ id: "spanning", content: "Spans both rows" }],
+                },
+                { type: "blockTableCell", content: [{ content: "Deleted" }] },
+              ],
+            },
+            {
+              cells: [
+                {
+                  type: "blockTableCell",
+                  content: [{ id: "retained", content: "Retained" }],
+                },
+              ],
+            },
+          ],
+        },
+      },
+    ],
+  });
+  const tableBehavior = editor.getExtension(TableBehaviorExtension);
+  assert(tableBehavior);
+  const table = editor.getBlock("span-table");
+  assert(table?.type === "blockTable");
+  const spanning = table.content.rows[0].cells[0];
+  const retained = table.content.rows[1].cells[0];
+  editor.setTextCursorPosition("spanning", "end");
+
+  tableBehavior.deleteRow({ id: "span-table", rowIndex: 0 });
+
+  const updated = editor.getBlock("span-table");
+  assert(updated?.type === "blockTable");
+  expect(updated.content.rows).toEqual([
+    {
+      cells: [
+        { ...spanning, props: { ...spanning.props, rowspan: 1 } },
+        retained,
+      ],
+    },
+  ]);
+  expect(editor.getTextCursorPosition().block.id).toBe("spanning");
+  editor.transact(({ selection }) => {
+    expect(selection.empty).toBe(true);
+    expect(selection.$head.parentOffset).toBe("Spans both rows".length);
+  });
 });
