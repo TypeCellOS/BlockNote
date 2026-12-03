@@ -7,6 +7,7 @@ import {
   tableEditingKey,
 } from "prosemirror-tables";
 import { assert, expect } from "vite-plus/test";
+import { userEvent } from "vite-plus/test/browser";
 import { blockToNode } from "../../api/nodeConversions/blockToNode.js";
 import { getNodeById } from "../../api/nodeUtil.js";
 import { blockTable, TableBlockSchema } from "../block-table.js";
@@ -63,6 +64,87 @@ const initialContent: (typeof schema.PartialBlock)[] = [
     },
   },
 ];
+
+it.for([
+  { key: "Backspace", block: "right", edge: "start" },
+  { key: "Delete", block: "left", edge: "end" },
+  { key: "Delete", block: "wide", edge: "end" },
+  { key: "Backspace", block: "simple", edge: "start" },
+  { key: "Backspace", block: "inner-cell", edge: "start" },
+] as const)(
+  "keeps $key at the $edge of $block inside its cell",
+  async ({ key, block, edge }, { setupEditor }) => {
+    const { editor } = await setupEditor({
+      mountType: "dom",
+      schema,
+      initialContent: [
+        { id: "parent", content: "Parent", children: initialContent },
+        { id: "after", content: "After" },
+      ],
+    });
+    editor.insertBlocks(
+      [
+        {
+          type: "blockTable",
+          content: {
+            type: "blockTableContent",
+            rows: [
+              {
+                cells: [
+                  {
+                    type: "blockTableCell",
+                    content: [{ id: "inner-cell", content: "Inner" }],
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+      "right",
+      "after",
+    );
+    const before = editor.document;
+    editor.focus();
+    editor.setTextCursorPosition(block, edge);
+    const selection = editor.transact((tr) => tr.selection);
+
+    await userEvent.keyboard(`{${key}}`);
+
+    expect(editor.document).toEqual(before);
+    expect(editor.transact((tr) => tr.selection.eq(selection))).toBe(true);
+  },
+);
+
+it.for([
+  { key: "Backspace", block: "following", edge: "start" },
+  { key: "Delete", block: "left", edge: "end" },
+] as const)(
+  "merges neighboring blocks in a cell with $key",
+  async ({ key, block, edge }, { setupEditor }) => {
+    const { editor } = await setupEditor({
+      mountType: "dom",
+      schema,
+      initialContent,
+    });
+    editor.insertBlocks(
+      [{ id: "following", content: " follows" }],
+      "left",
+      "after",
+    );
+    const otherCell = editor.getBlock("right");
+    editor.focus();
+    editor.setTextCursorPosition(block, edge);
+
+    await userEvent.keyboard(`{${key}}`);
+
+    expect(editor.getBlock("left")?.content).toMatchObject([
+      { type: "text", text: "Left follows" },
+    ]);
+    expect(editor.getBlock("following")).toBeUndefined();
+    expect(editor.getBlock("right")).toEqual(otherCell);
+  },
+);
 
 it("mounts both roots with shared cells and one pair of table plugins", async ({
   setupEditor,
