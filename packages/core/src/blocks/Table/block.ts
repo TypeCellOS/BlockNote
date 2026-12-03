@@ -15,6 +15,7 @@ import { suggestionMarks } from "../../pm-nodes/suggestionMarks.js";
 import { createDefaultBlockDOMOutputSpec } from "../defaultBlockHelpers.js";
 import { defaultProps } from "../defaultProps.js";
 import { createTableBehavior } from "./tableBehavior.js";
+import { TableBehaviorExtension } from "./TableBehaviorExtension.js";
 import { EMPTY_CELL_WIDTH, TableExtension } from "./TableExtension.js";
 
 export const tablePropSchema = {
@@ -467,6 +468,7 @@ const tableExtensions = createExtension(({ editor }) => {
 
   return {
     key: "table-extensions",
+    blockNoteExtensions: [TableBehaviorExtension()],
     tiptapExtensions: [
       TableExtension,
       ...(hasSimpleTable ? [TiptapTableParagraph] : []),

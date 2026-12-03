@@ -1,15 +1,18 @@
-import type { Command } from "prosemirror-state";
+import type { Transaction } from "prosemirror-state";
 import { addRow, TableMap } from "prosemirror-tables";
 import { blockToNode } from "../../api/nodeConversions/blockToNode.js";
 import { getNodeById } from "../../api/nodeUtil.js";
 
 export type TableBehavior = {
-  /** Insert beside a zero-based logical row of the current table with this ID. */
+  /**
+   * Insert beside a zero-based logical row in the transaction's current document.
+   * Returns false without modifying the transaction if the target is invalid.
+   */
   insertRow(input: {
     id: string;
     rowIndex: number;
     side: "before" | "after";
-  }): Command;
+  }): (tr: Transaction) => boolean;
 };
 
 export function createTableBehavior(
@@ -17,8 +20,8 @@ export function createTableBehavior(
 ): TableBehavior {
   return {
     insertRow({ id, rowIndex, side }) {
-      return (state, dispatch) => {
-        const target = getNodeById(id, state.doc);
+      return (tr) => {
+        const target = getNodeById(id, tr.doc);
         const table = target?.node.firstChild;
         if (
           !target ||
@@ -36,14 +39,10 @@ export function createTableBehavior(
         if (map.problems?.some(({ type }) => type !== "colwidth mismatch")) {
           return false;
         }
-        if (!dispatch) {
-          return true;
-        }
-
         const tableStart = target.posBeforeNode + 2;
         const row = rowIndex + (side === "after" ? 1 : 0);
-        const tr = addRow(
-          state.tr,
+        addRow(
+          tr,
           {
             map,
             tableStart,
@@ -57,6 +56,7 @@ export function createTableBehavior(
         );
 
         if (family === "blockTable") {
+          const schema = table.type.schema;
           let rowPos = tableStart;
           for (let index = 0; index < row; index++) {
             rowPos += table.child(index).nodeSize;
@@ -65,9 +65,9 @@ export function createTableBehavior(
           const cells = insertedRow.content.content.map((cell) =>
             cell.type.createChecked(
               cell.attrs,
-              state.schema.nodes.blockTableCellContent.createChecked(
+              schema.nodes.blockTableCellContent.createChecked(
                 undefined,
-                blockToNode({ type: "paragraph" }, state.schema),
+                blockToNode({ type: "paragraph" }, schema),
               ),
             ),
           );
@@ -78,7 +78,6 @@ export function createTableBehavior(
             cells,
           );
         }
-        dispatch(tr);
         return true;
       };
     },
