@@ -258,8 +258,9 @@ function shouldApplyFix(fragment: Fragment, view: EditorView) {
   const nodeHasSingleChild = fragment.childCount === 1;
   const nodeHasInlineContent =
     fragment.firstChild?.type.spec.content === "inline*";
-  const nodeHasTableContent =
-    fragment.firstChild?.type.spec.content === "tableRow+";
+  const nodeHasSimpleTableContent =
+    fragment.firstChild?.type.spec.content === "tableRow+" &&
+    fragment.firstChild.type.name !== "blockTable";
 
   if (nodeHasSingleChild) {
     if (nodeHasInlineContent) {
@@ -269,20 +270,22 @@ function shouldApplyFix(fragment: Fragment, view: EditorView) {
       return false;
     }
 
-    if (nodeHasTableContent) {
+    if (nodeHasSimpleTableContent) {
       // Not ideal that we check selection here, as `transformPasted` is called
       // for both paste and drop events. Drop events can potentially cause
       // issues as they don't always happen at the current selection.
       const blockInfo = getBlockInfoFromSelection(view.state);
       if (blockInfo.hasContent) {
-        const selectedBlockHasTableContent = blockInfo.contentKind === "table";
+        const selectedBlockHasSimpleTableContent =
+          blockInfo.contentKind === "table" &&
+          blockInfo.blockNoteType !== "blockTable";
 
         // Case for when we paste a single node with table content, i.e. a
         // table. Normally, we return true as we want to ensure the table is
         // inserted as a separate block. However, if the selection is in an
         // existing table, we return false, as we want the content of the pasted
         // table to be added to the existing one for better UX.
-        return !selectedBlockHasTableContent;
+        return !selectedBlockHasSimpleTableContent;
       }
     }
   }

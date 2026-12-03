@@ -1090,6 +1090,23 @@ describe("getRelativeToAbsoluteTableCellMapping", () => {
     },
   );
 
+  it.each(["tableCell", "blockTableCell"] as const)(
+    "maps spans on %s objects with no content",
+    (type) => {
+      const getAbsolute = getRelativeToAbsoluteTableCellMapping({
+        content: {
+          rows: [
+            { cells: [{ type, props: { colspan: 2, rowspan: 2 } }, { type }] },
+            { cells: [{ type }] },
+          ],
+        },
+      });
+
+      expect(getAbsolute({ row: 0, col: 1 })).toEqual({ row: 0, col: 2 });
+      expect(getAbsolute({ row: 1, col: 0 })).toEqual({ row: 1, col: 2 });
+    },
+  );
+
   it("throws for missing relative cell indices", () => {
     const getAbsolute = getRelativeToAbsoluteTableCellMapping(simpleTable);
     for (const { row, col } of [

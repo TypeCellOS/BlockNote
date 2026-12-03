@@ -1,9 +1,13 @@
 import { Mark, Node, Slice } from "@tiptap/pm/model";
+import { TableMap } from "prosemirror-tables";
+import deepEqual from "react-fast-compare";
 import type { Block } from "../../blocks/defaultBlocks.js";
 import { isLayoutNode } from "../../schema/blocks/children.js";
 import UniqueID from "../../extensions/tiptap-extensions/UniqueID/UniqueID.js";
 import type {
   BlockSchema,
+  BlockTableCell,
+  BlockTableContent,
   CustomInlineContentConfig,
   CustomInlineContentFromConfig,
   InlineContent,
@@ -12,6 +16,7 @@ import type {
   StyleSchema,
   Styles,
   TableCell,
+  TableCellProps,
   TableContent,
 } from "../../schema/index.js";
 import {
@@ -63,9 +68,63 @@ function plainContentText(node: Node): string {
 export function contentNodeToTableContent<
   I extends InlineContentSchema,
   S extends StyleSchema,
->(contentNode: Node, inlineContentSchema: I, styleSchema: S) {
-  const ret: TableContent<I, S> = {
+>(
+  contentNode: Node,
+  inlineContentSchema: I,
+  styleSchema: S,
+): TableContent<I, S> {
+  return {
     type: "tableContent",
+    ...readTable(contentNode, (cellNode, props): TableCell<I, S> => ({
+      type: "tableCell",
+      props,
+      content: readSimpleCellContent(
+        cellNode,
+        inlineContentSchema,
+        styleSchema,
+      ),
+    })),
+  };
+}
+
+function contentNodeToBlockTableContent<
+  B extends BlockSchema,
+  I extends InlineContentSchema,
+  S extends StyleSchema,
+>(contentNode: Node, doc: Node): BlockTableContent<B, I, S> {
+  return {
+    type: "blockTableContent",
+    ...readTable(contentNode, (cellNode, props): BlockTableCell<B, I, S> => {
+      const wrapper = cellNode.firstChild;
+      if (
+        cellNode.childCount !== 1 ||
+        wrapper?.type.name !== "blockTableCellContent"
+      ) {
+        throw new Error(
+          "Expected a single blockTableCellContent in the block table cell",
+        );
+      }
+      return {
+        type: "blockTableCell",
+        props,
+        content: wrapper.content.content.map((block) =>
+          nodeToBlock<B, I, S>(block, doc),
+        ),
+      };
+    }),
+  };
+}
+
+function readTable<Cell>(
+  contentNode: Node,
+  readCell: (node: Node, props: TableCellProps) => Cell,
+) {
+  const ret: {
+    columnWidths: (number | undefined)[];
+    headerRows?: number;
+    headerCols?: number;
+    rows: { cells: Cell[] }[];
+  } = {
     columnWidths: [],
     headerRows: undefined,
     headerCols: undefined,
@@ -76,13 +135,11 @@ export function contentNodeToTableContent<
    * A matrix of boolean values indicating whether a cell is a header.
    * The first index is the row index, the second index is the cell index.
    */
-  const headerMatrix: boolean[][] = [];
+  let headerMatrix: boolean[][] = [];
+  const headerPositions =
+    contentNode.type.name === "blockTable" ? new Set<number>() : undefined;
 
-  contentNode.content.forEach((rowNode, _offset, rowIndex) => {
-    const row: TableContent<I, S>["rows"][0] = {
-      cells: [],
-    };
-
+  contentNode.content.forEach((rowNode, rowOffset, rowIndex) => {
     if (rowIndex === 0) {
       rowNode.content.forEach((cellNode) => {
         let colWidth = cellNode.attrs.colwidth as null | undefined | number[];
@@ -91,61 +148,40 @@ export function contentNodeToTableContent<
       });
     }
 
-    row.cells = rowNode.content.content.map((cellNode, cellIndex) => {
+    const cells: Cell[] = [];
+    rowNode.forEach((cellNode, cellOffset, cellIndex) => {
       if (!headerMatrix[rowIndex]) {
         headerMatrix[rowIndex] = [];
       }
-      // Mark the cell as a header if it is a tableHeader node.
-      headerMatrix[rowIndex][cellIndex] = cellNode.type.name === "tableHeader";
-      // Convert cell content to inline content and merge adjacent styled text nodes
-      const content = cellNode.content.content
-        .map((child) =>
-          contentNodeToInlineContent(child, inlineContentSchema, styleSchema),
-        )
-        // The reason that we merge this content is that we allow table cells to contain multiple tableParagraph nodes
-        // So that we can leverage prosemirror-tables native merging
-        // If the schema only allowed a single tableParagraph node, then the merging would not work and cause prosemirror to fit the content into a new cell
-        .reduce(
-          (acc, contentPartial) => {
-            const last = acc.at(-1);
-            if (!last) {
-              return contentPartial;
-            }
-            const first = contentPartial[0];
-
-            // Only merge if the last and first content are both styled text nodes and have the same styles
-            if (
-              first &&
-              isStyledTextInlineContent(last) &&
-              isStyledTextInlineContent(first) &&
-              JSON.stringify(last.styles) === JSON.stringify(first.styles)
-            ) {
-              // Join them together if they have the same styles
-              last.text += "\n" + first.text;
-              acc.push(...contentPartial.slice(1));
-              return acc;
-            }
-            acc.push(...contentPartial);
-            return acc;
-          },
-          [] as InlineContent<I, S>[],
-        );
-
-      return {
-        type: "tableCell",
-        content,
-        props: {
+      const isHeader = cellNode.type.name === "tableHeader";
+      headerMatrix[rowIndex][cellIndex] = isHeader;
+      if (isHeader) {
+        headerPositions?.add(rowOffset + 1 + cellOffset);
+      }
+      cells.push(
+        readCell(cellNode, {
           colspan: cellNode.attrs.colspan,
           rowspan: cellNode.attrs.rowspan,
           backgroundColor: cellNode.attrs.backgroundColor,
           textColor: cellNode.attrs.textColor,
           textAlignment: cellNode.attrs.textAlignment,
-        },
-      } satisfies TableCell<I, S>;
+        }),
+      );
     });
 
-    ret.rows.push(row);
+    ret.rows.push({ cells });
   });
+
+  if (headerPositions) {
+    // Block-table JSON uses logical header columns even when cells span
+    // multiple columns. Keep the existing simple-table inference unchanged.
+    const { width, height, map } = TableMap.get(contentNode);
+    headerMatrix = Array.from({ length: height }, (_, row) =>
+      map
+        .slice(row * width, (row + 1) * width)
+        .map((pos) => headerPositions.has(pos)),
+    );
+  }
 
   for (let i = 0; i < headerMatrix.length; i++) {
     if (headerMatrix[i]?.every((isHeader) => isHeader)) {
@@ -160,6 +196,37 @@ export function contentNodeToTableContent<
   }
 
   return ret;
+}
+
+function readSimpleCellContent<
+  I extends InlineContentSchema,
+  S extends StyleSchema,
+>(cellNode: Node, inlineContentSchema: I, styleSchema: S) {
+  // Upstream merge concatenates the paragraphs of both cells. Fold them back
+  // into one inline body, joining matching text styles with a newline.
+  const content: InlineContent<I, S>[] = [];
+  for (const paragraph of cellNode.content.content) {
+    const next = contentNodeToInlineContent(
+      paragraph,
+      inlineContentSchema,
+      styleSchema,
+    );
+    const last = content.at(-1);
+    const first = next[0];
+    if (
+      last &&
+      first &&
+      isStyledTextInlineContent(last) &&
+      isStyledTextInlineContent(first) &&
+      deepEqual(last.styles, first.styles)
+    ) {
+      last.text += "\n" + first.text;
+      content.push(...next.slice(1));
+    } else {
+      content.push(...next);
+    }
+  }
+  return content;
 }
 
 /**
@@ -262,9 +329,7 @@ export function contentNodeToInlineContent<
       if (isStyledTextInlineContent(currentContent)) {
         if (!linkMark) {
           // Node is text (same type as current content).
-          if (
-            JSON.stringify(currentContent.styles) === JSON.stringify(styles)
-          ) {
+          if (deepEqual(currentContent.styles, styles)) {
             // Styles are the same.
             currentContent.text += node.textContent;
           } else {
@@ -302,7 +367,7 @@ export function contentNodeToInlineContent<
               throw new Error("Link content is unexpectedly empty");
             }
             // Styles are the same.
-            if (JSON.stringify(lastContent.styles) === JSON.stringify(styles)) {
+            if (deepEqual(lastContent.styles, styles)) {
               lastContent.text += node.textContent;
             } else {
               // Styles are different.
@@ -492,11 +557,14 @@ export function nodeToBlock<
       );
       break;
     case "table":
-      content = contentNodeToTableContent(
-        blockInfo.content.node,
-        inlineContentSchema,
-        styleSchema,
-      );
+      content =
+        blockInfo.blockNoteType === "blockTable"
+          ? contentNodeToBlockTableContent(blockInfo.content.node, doc)
+          : contentNodeToTableContent(
+              blockInfo.content.node,
+              inlineContentSchema,
+              styleSchema,
+            );
       break;
     case "plain": {
       // Plain content is a single unstyled text item; an empty block is an
