@@ -679,9 +679,6 @@
       },
       "node": null,
       "render": [Function],
-      "tableBehavior": {
-        "insertRow": [Function],
-      },
       "toExternalHTML": [Function],
     },
   },
