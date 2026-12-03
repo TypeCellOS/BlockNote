@@ -1,0 +1,1 @@
+import{$t as e,Ln as t,qn as n}from"./index-ZkPoHEBQ.js";/* empty css              */import{t as r}from"./blocknote-mantine-BHRGDMeX.js";/* empty css              */import{t as i}from"./jsx-runtime-BB9-612F.js";var a=i();function o(){let{audio:i,image:o,...s}=t,c=n.create({blockSpecs:{...s}}),l=e({schema:c});return(0,a.jsx)(r,{editor:l})}export{o as default};

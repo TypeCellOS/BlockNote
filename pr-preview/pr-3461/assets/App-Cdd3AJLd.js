@@ -1,1 +1,0 @@
-/* empty css              */import{t as e}from"./blocknote-mantine-8xO_KyzJ.js";/* empty css              */import{$t as t}from"./index-CecYK8t8.js";import{t as n}from"./jsx-runtime-BB9-612F.js";var r=n();function i(){let n=t();return(0,r.jsx)(e,{editor:n})}export{i as default};

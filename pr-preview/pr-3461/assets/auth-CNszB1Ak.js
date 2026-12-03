@@ -1,0 +1,1 @@
+import{A as e,j as t}from"./mutex-BAjHOffj.js";var n=(n,r,i)=>{t(n)===0&&i(r,e(n))};export{n as t};

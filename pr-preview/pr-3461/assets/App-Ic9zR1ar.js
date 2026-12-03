@@ -1,0 +1,1 @@
+/* empty css              */import{$t as e}from"./index-ZkPoHEBQ.js";import{t}from"./style-BjCQC89c.js";import{t as n}from"./jsx-runtime-BB9-612F.js";var r=n();function i(){let n=e();return(0,r.jsx)(t,{editor:n,shadCNComponents:{}})}export{i as default};
