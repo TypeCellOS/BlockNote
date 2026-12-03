@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vite-plus/test";
 
 import { BlockNoteSchema } from "../../blocks/BlockNoteSchema.js";
 import { defaultBlockSpecs } from "../../blocks/defaultBlocks.js";
@@ -295,21 +302,40 @@ describe("TableHandlesView mouse handling", () => {
   // the table shifts whenever content before it changes - a collaborator or an
   // extension editing while a handle menu sits open, say. Acting on the handles
   // afterwards used to resolve the stale position, landing in the wrong node.
-  it("acts on the hovered table after content is inserted before it", () => {
-    moveMouseOver(tableCell(0, 0));
+  it.for([
+    ["above", "before", ["", "Cell 1", "Cell 4"]],
+    ["below", "after", ["Cell 1", "", "Cell 4"]],
+  ] as const)(
+    "adds a row %s through table behavior after the hovered table moves",
+    ([side, commandSide, firstColumn], { onTestFinished }) => {
+      const { tableBehavior } = schema.blockSpecs.table.implementation;
+      const insertRow = vi.spyOn(tableBehavior, "insertRow");
+      onTestFinished(() => {
+        insertRow.mockRestore();
+      });
+      moveMouseOver(tableCell(0, 0));
 
-    editor.insertBlocks(
-      [{ type: "paragraph", content: "Inserted" }],
-      "table-0",
-      "before",
-    );
+      editor.insertBlocks(
+        [{ type: "paragraph", content: "Inserted" }],
+        "table-0",
+        "before",
+      );
 
-    editor
-      .getExtension(TableHandlesExtension)!
-      .addRowOrColumn(0, { orientation: "row", side: "below" });
+      editor
+        .getExtension(TableHandlesExtension)!
+        .addRowOrColumn(0, { orientation: "row", side });
 
-    expect(
-      mountPoint.querySelectorAll('[data-id="table-0"] tbody tr'),
-    ).toHaveLength(3);
-  });
+      const cells = mountPoint.querySelectorAll(
+        '[data-id="table-0"] tbody tr > td:first-child',
+      );
+      expect(Array.from(cells, ({ textContent }) => textContent)).toEqual(
+        firstColumn,
+      );
+      expect(insertRow).toHaveBeenCalledExactlyOnceWith({
+        id: "table-0",
+        rowIndex: 0,
+        side: commandSide,
+      });
+    },
+  );
 });

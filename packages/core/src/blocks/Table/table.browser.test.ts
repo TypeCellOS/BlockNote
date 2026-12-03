@@ -124,7 +124,7 @@ it("restores column widths after prepending a row through table behavior", async
   const { tableBehavior } = editor.schema.blockSpecs.blockTable.implementation;
 
   expect(
-    editor.exec(
+    editor.transact(
       tableBehavior.insertRow({ id: "blocks", rowIndex: 0, side: "before" }),
     ),
   ).toBe(true);
