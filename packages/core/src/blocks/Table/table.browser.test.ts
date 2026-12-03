@@ -1,4 +1,5 @@
 import { Fragment, Slice } from "prosemirror-model";
+import { NodeSelection, TextSelection } from "prosemirror-state";
 import {
   addRowAfter,
   CellSelection,
@@ -10,6 +11,7 @@ import { assert, expect } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 import { blockToNode } from "../../api/nodeConversions/blockToNode.js";
 import { getNodeById } from "../../api/nodeUtil.js";
+import { createBlockSpec } from "../../schema/index.js";
 import { blockTable, TableBlockSchema } from "../block-table.js";
 import { defaultBlockSpecs } from "../defaultBlocks.js";
 import { TableBehaviorExtension } from "./TableBehaviorExtension.js";
@@ -115,6 +117,298 @@ it.for([
     expect(editor.transact((tr) => tr.selection.eq(selection))).toBe(true);
   },
 );
+
+it.for(["prefer-navigate-ui", "prefer-indent"] as const)(
+  "Tabs through the nearest block table when the toolbar does not take priority (%s)",
+  async (tabBehavior, { setupEditor }) => {
+    const { editor } = await setupEditor({
+      mountType: "dom",
+      schema,
+      initialContent,
+      tabBehavior,
+      disableExtensions:
+        tabBehavior === "prefer-navigate-ui" ? ["formattingToolbar"] : [],
+    });
+    editor.insertBlocks(
+      [
+        {
+          type: "blockTable",
+          content: {
+            type: "blockTableContent",
+            rows: [
+              {
+                cells: [
+                  {
+                    type: "blockTableCell",
+                    props: { rowspan: 2 },
+                    content: [{ id: "inner-first", content: "First" }],
+                  },
+                ],
+              },
+              { cells: [] },
+              {
+                cells: [
+                  {
+                    type: "blockTableCell",
+                    content: [
+                      { id: "inner-divider", type: "divider" },
+                      { content: "After the divider" },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+      "right",
+      "after",
+    );
+    const dom = editor.domElement!;
+    const before = dom.ownerDocument.createElement("button");
+    const after = dom.ownerDocument.createElement("button");
+    dom.before(before);
+    dom.after(after);
+    const documentBefore = editor.document;
+    editor.focus();
+    editor.setTextCursorPosition("inner-first", "end");
+
+    await userEvent.keyboard("{Tab}");
+
+    expect(editor.isFocused()).toBe(true);
+    editor.transact((tr) => {
+      assert(tr.selection instanceof NodeSelection);
+      expect(tr.selection.node.type.name).toBe("divider");
+      expect(tr.selection.$from.parent.attrs.id).toBe("inner-divider");
+    });
+
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+
+    expect(editor.isFocused()).toBe(true);
+    expect(editor.getTextCursorPosition().block.id).toBe("inner-first");
+    expect(editor.transact((tr) => tr.selection.$head.parentOffset)).toBe(0);
+
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+
+    expect(dom.ownerDocument.activeElement).toBe(before);
+    editor.focus();
+    await userEvent.keyboard("{Tab}");
+    expect(editor.isFocused()).toBe(true);
+    await userEvent.keyboard("{Tab}");
+
+    expect(dom.ownerDocument.activeElement).toBe(after);
+    expect(editor.document).toEqual(documentBefore);
+  },
+);
+
+it("navigates the grid without indenting or outdenting cell blocks", async ({
+  setupEditor,
+}) => {
+  const { editor } = await setupEditor({
+    mountType: "dom",
+    schema,
+    initialContent,
+  });
+  editor.insertBlocks([{ id: "sibling", content: "Sibling" }], "left", "after");
+  editor.focus();
+  editor.setTextCursorPosition("sibling", "end");
+
+  await userEvent.keyboard("{Tab}");
+
+  expect(editor.getParentBlock("sibling")).toBeUndefined();
+  expect(editor.getPrevBlock("sibling")?.id).toBe("left");
+  expect(editor.getTextCursorPosition().block.id).toBe("right");
+
+  await userEvent.keyboard("{Tab}");
+  expect(editor.getTextCursorPosition().block.id).toBe("wide");
+
+  await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+  expect(editor.getTextCursorPosition().block.id).toBe("right");
+
+  await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+  expect(editor.getTextCursorPosition().block.id).toBe("left");
+
+  editor.insertBlocks([{ id: "nested", content: "Nested" }], "right", "after");
+  editor.setTextCursorPosition("nested");
+  editor.nestBlock();
+  const before = editor.document;
+  await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+  expect(editor.document).toEqual(before);
+  expect(editor.getParentBlock("nested")?.id).toBe("right");
+  expect(editor.getTextCursorPosition().block.id).toBe("left");
+});
+
+it("uses the head cell for Tab instead of indenting code across the table boundary", async ({
+  setupEditor,
+}) => {
+  const { editor } = await setupEditor({
+    mountType: "dom",
+    schema,
+    tabBehavior: "prefer-indent",
+    initialContent: [
+      ...initialContent,
+      { id: "outside-code", type: "codeBlock", content: "Outside" },
+    ],
+  });
+  editor.updateBlock("left", { type: "codeBlock", content: "Inside" });
+  const before = editor.document;
+  editor.focus();
+  editor.setTextCursorPosition("left", "end");
+
+  await userEvent.keyboard("{Tab}");
+
+  expect(editor.getTextCursorPosition().block.id).toBe("right");
+  expect(editor.document).toEqual(before);
+
+  editor.setTextCursorPosition("left", "end");
+  const head = editor.transact((tr) => tr.selection.head);
+  editor.setTextCursorPosition("outside-code", "end");
+  const anchor = editor.transact((tr) => tr.selection.anchor);
+  editor.transact((tr) =>
+    tr.setSelection(TextSelection.create(tr.doc, anchor, head)),
+  );
+  expect(
+    editor.transact((tr) => [tr.selection.anchor, tr.selection.head]),
+  ).toEqual([anchor, head]);
+
+  await userEvent.keyboard("{Tab}");
+
+  expect(editor.getTextCursorPosition().block.id).toBe("right");
+  expect(editor.document).toEqual(before);
+
+  editor.setTextCursorPosition("outside-code", "end");
+  await userEvent.keyboard("{Tab}");
+
+  expect(editor.getBlock("outside-code")?.content).toEqual([
+    { type: "text", text: "Outside  ", styles: {} },
+  ]);
+});
+
+it.for([
+  { from: "first", to: "last", keys: "{Tab}" },
+  { from: "last", to: "first", keys: "{Shift>}{Tab}{/Shift}" },
+])(
+  "skips a non-selectable cell from $from to $to",
+  async ({ from, to, keys }, { setupEditor }) => {
+    const nonSelectable = createBlockSpec(
+      { type: "nonSelectable", propSchema: {}, content: "none" },
+      {
+        meta: { selectable: false },
+        render: () => ({ dom: document.createElement("hr") }),
+      },
+    )();
+    const { editor } = await setupEditor({
+      mountType: "dom",
+      schema: schema.extend({ blockSpecs: { nonSelectable } }),
+      initialContent: [
+        {
+          type: "blockTable",
+          content: {
+            type: "blockTableContent",
+            rows: [
+              {
+                cells: [
+                  {
+                    type: "blockTableCell",
+                    content: [{ id: "first", content: "First" }],
+                  },
+                  {
+                    type: "blockTableCell",
+                    content: [{ type: "nonSelectable" }],
+                  },
+                  {
+                    type: "blockTableCell",
+                    content: [{ id: "last", content: "Last" }],
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    });
+    editor.focus();
+    editor.setTextCursorPosition(from, "end");
+
+    await userEvent.keyboard(keys);
+
+    expect(editor.isFocused()).toBe(true);
+    expect(editor.getTextCursorPosition().block.id).toBe(to);
+    expect(editor.transact((tr) => tr.selection.$head.parentOffset)).toBe(0);
+  },
+);
+
+it("handles Shift+Enter and Enter as an ordinary hard break and block split inside a cell", async ({
+  setupEditor,
+}) => {
+  const { editor } = await setupEditor({
+    mountType: "dom",
+    schema,
+    initialContent,
+  });
+  const right = editor.getBlock("right");
+  editor.focus();
+  editor.setTextCursorPosition("left", "end");
+
+  await userEvent.keyboard("{Shift>}{Enter}{/Shift}tail");
+
+  expect(editor.getBlock("left")?.content).toMatchObject([
+    { type: "text", text: "Left\ntail" },
+  ]);
+  expect(editor.getNextBlock("left")).toBeUndefined();
+
+  await userEvent.keyboard("{ArrowLeft}{ArrowLeft}{Enter}");
+
+  expect(editor.getBlock("left")?.content).toMatchObject([
+    { type: "text", text: "Left\nta" },
+  ]);
+  const next = editor.getNextBlock("left");
+  expect(next?.content).toMatchObject([{ type: "text", text: "il" }]);
+  expect(editor.getTextCursorPosition().block.id).toBe(next?.id);
+  expect(editor.transact((tr) => tr.selection.$head.parentOffset)).toBe(0);
+  expect(editor.getBlock("right")).toEqual(right);
+});
+
+it("keeps simple-table Tab and Enter navigation in a mixed schema", async ({
+  setupEditor,
+}) => {
+  const { editor } = await setupEditor({
+    mountType: "dom",
+    schema,
+    initialContent: [
+      {
+        ...simpleTable,
+        content: {
+          ...simpleTable.content,
+          rows: [
+            ...simpleTable.content.rows,
+            { cells: ["Below", "Destination"] },
+          ],
+        },
+      },
+      initialContent[1],
+    ],
+  });
+  const before = editor.document;
+  editor.focus();
+  editor.setTextCursorPosition("simple");
+
+  await userEvent.keyboard("{Tab}");
+  expect(editor.transact((tr) => tr.selection.$head.parent.textContent)).toBe(
+    "Text",
+  );
+
+  await userEvent.keyboard("{Enter}");
+  expect(editor.transact((tr) => tr.selection.$head.parent.textContent)).toBe(
+    "Destination",
+  );
+
+  await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+  expect(editor.transact((tr) => tr.selection.$head.parent.textContent)).toBe(
+    "Below",
+  );
+  expect(editor.document).toEqual(before);
+});
 
 it.for([
   { key: "Backspace", block: "following", edge: "start" },
