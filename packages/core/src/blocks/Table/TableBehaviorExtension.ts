@@ -1,5 +1,12 @@
 import { createExtension } from "../../editor/BlockNoteExtension.js";
 import {
+  canSplitTableCell,
+  getMergeDirection,
+  mergeTableCells,
+  splitTableCell,
+  type MergeTarget,
+} from "./cellCommands.js";
+import {
   canMoveRowsOrColumns,
   moveRowsOrColumns,
   type Move,
@@ -8,9 +15,14 @@ import {
   resolveTargetCell,
   resolveGrid,
   type Axis,
+  type CellTarget,
   type RowOrColumnTarget,
 } from "./grid.js";
-import { getHandleColors, setHandleColor } from "./handleColors.js";
+import {
+  type ColorAttribute,
+  getHandleColors,
+  setHandleColor,
+} from "./handleColors.js";
 import { getHeaderAtHandle, setHeaderAtHandle } from "./headers.js";
 import {
   deleteRowsOrColumns,
@@ -25,6 +37,52 @@ type RowTarget = { id: string; rowIndex: number };
 /** Runs table operations against the current editor document. */
 export const TableBehaviorExtension = createExtension(({ editor }) => ({
   key: "table-behavior",
+
+  getCellColors(input: CellTarget) {
+    return editor.transact(({ doc }) => {
+      const cell = resolveTargetCell(doc, input);
+      return cell
+        ? getHandleColors(cell.grid, cell.span, "cell", editor.settings.tables)
+        : undefined;
+    });
+  },
+
+  setCellColor(
+    input: CellTarget & { attribute: ColorAttribute; color: string },
+  ): boolean {
+    return editor.transact((tr) => {
+      const cell = resolveTargetCell(tr.doc, input);
+      return cell
+        ? setHandleColor(
+            tr,
+            cell.grid,
+            cell.span,
+            "cell",
+            editor.settings.tables,
+            input.attribute,
+            input.color,
+          )
+        : false;
+    });
+  },
+
+  canSplitCell(input: CellTarget): boolean {
+    return editor.transact(canSplitTableCell(input));
+  },
+
+  /** Split a physical cell in the given table, or the currently selected cell. */
+  splitCell(input?: CellTarget): boolean {
+    return editor.transact(splitTableCell(input));
+  },
+
+  getMergeDirection() {
+    return editor.transact(getMergeDirection);
+  },
+
+  /** Merge a rectangle specified by physical cells, or the current cell selection. */
+  mergeCells(input?: MergeTarget): boolean {
+    return editor.transact(mergeTableCells(input));
+  },
 
   getHeaderAtHandle(input: RowOrColumnTarget) {
     return editor.transact(({ doc }) => {

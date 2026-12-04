@@ -3,16 +3,13 @@ import { EditorState, Plugin, PluginKey, PluginView } from "prosemirror-state";
 import {
   CellSelection,
   findTable,
-  mergeCells,
   setCellAttr,
-  splitCell,
   TableMap,
 } from "prosemirror-tables";
 import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
 import {
   RelativeCellIndices,
   addRowsOrColumns,
-  areInSameColumn,
   cropEmptyRowsOrColumns,
   getCellsAtColumnHandle,
   getCellsAtRowHandle,
@@ -702,6 +699,10 @@ export class TableHandlesView implements PluginView {
       "drop",
       this.dropHandler as unknown as EventListener,
     );
+    if (this.state) {
+      this.state = undefined;
+      this.emitUpdate();
+    }
   }
 }
 
@@ -1024,25 +1025,20 @@ export const TableHandlesExtension = createExtension(({ editor }) => {
       relativeStartCell: RelativeCellIndices;
       relativeEndCell: RelativeCellIndices;
     }) {
-      return editor.exec((beforeState, dispatch) => {
-        if (
-          cellsToMerge
-            ? this.getHoveredTableBlock()?.type === "blockTable"
-            : isInBlockTable(beforeState)
-        ) {
-          return false;
-        }
-
-        const state = cellsToMerge
-          ? this.setCellSelection(
-              beforeState,
-              cellsToMerge.relativeStartCell,
-              cellsToMerge.relativeEndCell,
-            )
-          : beforeState;
-
-        return mergeCells(state, dispatch);
-      });
+      const behavior = editor.getExtension(TableBehaviorExtension);
+      const id = view?.state?.blockId;
+      if (!behavior || (cellsToMerge && id === undefined)) {
+        return false;
+      }
+      const input =
+        cellsToMerge && id !== undefined
+          ? {
+              id,
+              anchor: cellsToMerge.relativeStartCell,
+              head: cellsToMerge.relativeEndCell,
+            }
+          : undefined;
+      return behavior.mergeCells(input);
     },
 
     /**
@@ -1050,21 +1046,16 @@ export const TableHandlesExtension = createExtension(({ editor }) => {
      * If no cell is provided, the current cell selected will be split.
      */
     splitCell(relativeCellToSplit?: RelativeCellIndices) {
-      return editor.exec((beforeState, dispatch) => {
-        if (
-          relativeCellToSplit
-            ? this.getHoveredTableBlock()?.type === "blockTable"
-            : isInBlockTable(beforeState)
-        ) {
-          return false;
-        }
-
-        const state = relativeCellToSplit
-          ? this.setCellSelection(beforeState, relativeCellToSplit)
-          : beforeState;
-
-        return splitCell(state, dispatch);
-      });
+      const behavior = editor.getExtension(TableBehaviorExtension);
+      const id = view?.state?.blockId;
+      if (!behavior || (relativeCellToSplit && id === undefined)) {
+        return false;
+      }
+      const input =
+        relativeCellToSplit && id !== undefined
+          ? { id, targetCell: relativeCellToSplit }
+          : undefined;
+      return behavior.splitCell(input);
     },
 
     /** Updates alignment without replacing the table or moving the selection. */
@@ -1188,34 +1179,23 @@ export const TableHandlesExtension = createExtension(({ editor }) => {
      */
     getMergeDirection(
       block:
-        | BlockFromConfigNoChildren<DefaultBlockSchema["table"], any, any>
+        | BlockFromConfigNoChildren<
+            TableHandlesSchema[keyof TableHandlesSchema],
+            any,
+            any
+          >
         | undefined,
     ) {
       return editor.transact((tr) => {
-        const isSelectingTableCells = isTableCellSelection(tr.selection)
-          ? tr.selection
-          : undefined;
-
         if (
-          !isSelectingTableCells ||
           !block ||
-          // Only offer the merge button if there is more than one cell selected.
-          isSelectingTableCells.ranges.length <= 1
+          !isTableCellSelection(tr.selection) ||
+          findTable(tr.selection.$anchorCell)?.start !==
+            resolveGrid(tr.doc, block.id)?.tableStart
         ) {
           return undefined;
         }
-
-        const cellSelection = this.getCellSelection();
-
-        if (!cellSelection) {
-          return undefined;
-        }
-
-        if (areInSameColumn(cellSelection.from, cellSelection.to, block)) {
-          return "vertical";
-        }
-
-        return "horizontal";
+        return editor.getExtension(TableBehaviorExtension)?.getMergeDirection();
       });
     },
 

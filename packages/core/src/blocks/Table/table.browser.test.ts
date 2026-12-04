@@ -4,7 +4,7 @@ import {
   addRowAfter,
   CellSelection,
   columnResizingPluginKey,
-  splitCell,
+  TableMap,
   tableEditingKey,
 } from "prosemirror-tables";
 import { assert, expect } from "vite-plus/test";
@@ -518,9 +518,15 @@ it("splits a spanning cell without replacing its original block", async ({
     initialContent,
   });
   const original = editor.getBlock("wide");
-  editor.setTextCursorPosition("wide");
+  editor.setTextCursorPosition("right");
+  const behavior = editor.getExtension(TableBehaviorExtension);
+  assert(behavior);
+  const input = { id: "blocks", targetCell: { row: 1, col: 0 } };
 
-  expect(editor.exec(splitCell)).toBe(true);
+  expect(behavior.canSplitCell(input)).toBe(true);
+  expect(behavior.splitCell(input)).toBe(true);
+  expect(behavior.canSplitCell(input)).toBe(false);
+  expect(editor.getTextCursorPosition().block.id).toBe("right");
 
   const table = editor.getBlock("blocks");
   assert(table?.type === "blockTable");
@@ -532,6 +538,91 @@ it("splits a spanning cell without replacing its original block", async ({
     },
   ]);
   expect(table.content.columnWidths).toEqual([100, 120]);
+});
+
+it("merges rich blocks in grid order and splits into editable cells with IDs", async ({
+  setupEditor,
+}) => {
+  const { editor } = await setupEditor({
+    mountType: "dom",
+    schema,
+    tables: { headers: true, cellTextColor: true, splitCells: true },
+    initialContent,
+  });
+  const behavior = editor.getExtension(TableBehaviorExtension);
+  assert(behavior);
+  editor.insertBlocks(
+    [{ id: "list", type: "bulletListItem", content: "Checklist" }],
+    "left",
+    "after",
+  );
+  editor.insertBlocks([{ id: "empty" }], "right", "after");
+  const originals = ["left", "list", "right", "empty", "wide"].map((id) =>
+    editor.getBlock(id),
+  );
+  const simple = editor.getBlock("simple");
+  expect(
+    behavior.setHeaderAtHandle({
+      id: "blocks",
+      axis: "row",
+      targetCell: { row: 0, col: 0 },
+      enabled: true,
+    }),
+  ).toBe(true);
+  const input = { id: "blocks", targetCell: { row: 0, col: 0 } };
+  behavior.setCellColor({ ...input, attribute: "textColor", color: "red" });
+  editor.transact((tr) => {
+    const block = getNodeById("blocks", tr.doc);
+    assert(block?.node.firstChild);
+    const { map } = TableMap.get(block.node.firstChild);
+    const start = block.posBeforeNode + 2;
+    tr.setSelection(
+      CellSelection.create(tr.doc, start + map.at(-1)!, start + map[0]),
+    );
+  });
+
+  expect(behavior.getMergeDirection()).toBe("vertical");
+  expect(behavior.mergeCells()).toBe(true);
+  expect(behavior.getMergeDirection()).toBeUndefined();
+  const merged = editor.getBlock("blocks");
+  assert(merged?.type === "blockTable");
+  expect(
+    editor.domElement?.querySelector('[data-id="blocks"] th'),
+  ).not.toBeNull();
+  expect(merged.content.columnWidths).toEqual([100, 120]);
+  expect(merged.content.rows.map(({ cells }) => cells.length)).toEqual([1, 0]);
+  expect(merged.content.rows[0].cells[0]).toMatchObject({
+    props: { colspan: 2, rowspan: 2, textColor: "red" },
+    content: originals,
+  });
+
+  expect(behavior.splitCell()).toBe(true);
+  const split = editor.getBlock("blocks");
+  assert(split?.type === "blockTable");
+  const [original, ...fillers] = split.content.rows.flatMap(
+    ({ cells }) => cells,
+  );
+  expect(split.content.columnWidths).toEqual([100, 120]);
+  expect(
+    editor.domElement?.querySelectorAll('[data-id="blocks"] th'),
+  ).toHaveLength(4);
+  expect(original.content).toEqual(originals);
+  expect(fillers).toHaveLength(3);
+  expect(new Set(fillers.map(({ content }) => content[0].id)).size).toBe(3);
+  for (const cell of fillers) {
+    expect(cell).toMatchObject({
+      props: { colspan: 1, rowspan: 1, textColor: "red" },
+      content: [{ id: expect.any(String), type: "paragraph", content: [] }],
+    });
+  }
+  const fillerId = fillers[0].content[0].id;
+  expect(fillerId).toBeTruthy();
+  editor.setTextCursorPosition(fillerId);
+  editor.insertInlineContent("Editable");
+  expect(editor.getBlock(fillerId)?.content).toMatchObject([
+    { text: "Editable" },
+  ]);
+  expect(editor.getBlock("simple")).toEqual(simple);
 });
 
 it("repairs a cell added by the upstream table editing plugin", async ({
@@ -643,10 +734,13 @@ it("pastes a canonical block-cell rectangle through the mounted paste hook", asy
 it.for(["table", "blockTable"] as const)(
   "resizes a %s column in the mounted view and document",
   async (type, { setupEditor, positionalMouse, onTestFinished }) => {
-    const { editor } =
-      type === "table"
-        ? await setupEditor({ mountType: "dom", initialContent: [simpleTable] })
-        : await setupEditor({ mountType: "dom", schema, initialContent });
+    const { editor } = await setupEditor({
+      mountType: "dom",
+      schema,
+      initialContent,
+    });
+    const otherId = type === "table" ? "blocks" : "simple";
+    const other = editor.getBlock(otherId);
     const table = editor.domElement!.querySelector<HTMLTableElement>(
       `[data-content-type="${type}"] table`,
     );
@@ -670,5 +764,6 @@ it.for(["table", "blockTable"] as const)(
     assert(block?.type === "table" || block?.type === "blockTable");
     expect(block.content.columnWidths).toEqual([130, 120]);
     expect(table.querySelector("col")?.style.width).toBe("130px");
+    expect(editor.getBlock(otherId)).toEqual(other);
   },
 );

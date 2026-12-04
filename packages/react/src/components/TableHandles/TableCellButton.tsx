@@ -19,15 +19,19 @@ export const TableCellButton = (
   const Components = useComponentsContext()!;
   const portalElement = usePortalElement();
 
-  const editor = useBlockNoteEditor<any, any, any>();
+  const editor = useBlockNoteEditor();
 
-  const tableHandles = useExtension(TableHandlesExtension);
-  const state = useExtensionState(TableHandlesExtension);
-  const block = tableHandles.getHoveredTableBlock();
+  const tableHandles = useExtension(TableHandlesExtension, { editor });
+  const state = useExtensionState(TableHandlesExtension, { editor });
 
   const Component = props.tableCellMenu || TableCellMenu;
 
-  if (!state || !block) {
+  if (
+    !editor.isEditable ||
+    !state?.show ||
+    state.rowIndex === undefined ||
+    state.colIndex === undefined
+  ) {
     return null;
   }
 
@@ -38,22 +42,6 @@ export const TableCellButton = (
   ) {
     // Hide the button altogether if all table cell settings are disabled
     return null;
-  }
-
-  const disabled = block.type === "blockTable" && Component === TableCellMenu;
-  const button = (
-    <Components.Generic.Menu.Button
-      {...(disabled && { disabled: true })}
-      className={"bn-table-cell-handle"}
-    >
-      {props.children || (
-        <MdArrowDropDown size={12} data-test={"tableCellHandle"} />
-      )}
-    </Components.Generic.Menu.Button>
-  );
-
-  if (disabled) {
-    return button;
   }
 
   return (
@@ -72,7 +60,11 @@ export const TableCellButton = (
       portalElement={portalElement}
     >
       <Components.Generic.Menu.Trigger>
-        {button}
+        <Components.Generic.Menu.Button className={"bn-table-cell-handle"}>
+          {props.children || (
+            <MdArrowDropDown size={12} data-test={"tableCellHandle"} />
+          )}
+        </Components.Generic.Menu.Button>
       </Components.Generic.Menu.Trigger>
       <Component />
     </Components.Generic.Menu.Root>
