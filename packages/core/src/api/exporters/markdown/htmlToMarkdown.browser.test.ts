@@ -76,6 +76,7 @@ describe("htmlToMarkdown", () => {
     ["<p>- 5 items</p>", "\\- 5 items\n"],
     ["<p>+ 5 items</p>", "\\+ 5 items\n"],
     ["<p>---</p>", "\\---\n"],
+    ["<p>-- -</p>", "\\-- -\n"],
     [
       "<blockquote><p>2024. Revenue grew</p></blockquote>",
       "> 2024\\. Revenue grew\n",
@@ -101,7 +102,11 @@ describe("htmlToMarkdown", () => {
       "<p>Up 10% &gt; 5% in 2024. # - + 1)</p>",
       "Up 10% > 5% in 2024. # - + 1)\n",
     ],
-    ["<p>#hashtag -5 +5 2024.5 --- x</p>", "#hashtag -5 +5 2024.5 --- x\n"],
+    ["<p>#hashtag</p>", "#hashtag\n"],
+    ["<p>-5</p>", "-5\n"],
+    ["<p>+5</p>", "+5\n"],
+    ["<p>2024.5</p>", "2024.5\n"],
+    ["<p>--- x</p>", "--- x\n"],
   ])("leaves %s without block marker escapes", (html, markdown) => {
     expect(htmlToMarkdown(html)).toBe(markdown);
     expect(markdownToHtml(markdown)).toBe(html);

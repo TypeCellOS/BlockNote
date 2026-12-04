@@ -878,12 +878,27 @@ function couldStartMarkdownBlock(line: string): boolean {
  * `couldStartMarkdownBlock`).
  */
 function escapeBlockStart(text: string): string {
-  // An ordered list marker escapes its delimiter (`2024\.`), the others their
-  // first character (`\>`, `\#`, `\-`, `\+`). Like `couldStartMarkdownBlock`,
-  // any indentation counts: the importer has no indented code blocks, and the
-  // export trims the indentation of the first block.
-  return text.replace(
-    /^[ \t]*(?:\d+(?=[.)](?:[ \t]|$))|(?=>|#{1,6}(?:[ \t]|$)|[-+](?:[ \t]|$)|(?:-[ \t]*){3,}$))/,
-    "$&\\",
-  );
+  // Check past any indentation: the importer has no indented code blocks,
+  // and the export trims the indentation of the first block.
+  const content = text.replace(/^[ \t]*/, "");
+  const indentLength = text.length - content.length;
+
+  // Escape the delimiter of an ordered list marker (`2024\.`).
+  const orderedMarker = /^\d+[.)](?=[ \t]|$)/.exec(content);
+  if (orderedMarker) {
+    const delimiterIndex = indentLength + orderedMarker[0].length - 1;
+    return text.slice(0, delimiterIndex) + "\\" + text.slice(delimiterIndex);
+  }
+
+  // Quotes, headings, bullets and thematic breaks escape their first character.
+  if (
+    content.startsWith(">") ||
+    /^#{1,6}(?:[ \t]|$)/.test(content) ||
+    /^[-+](?:[ \t]|$)/.test(content) ||
+    /^(?:-[ \t]*){3,}$/.test(content)
+  ) {
+    return text.slice(0, indentLength) + "\\" + content;
+  }
+
+  return text;
 }
