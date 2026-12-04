@@ -69,6 +69,61 @@ function makeTable(type: "table" | "blockTable") {
       } satisfies typeof schema.PartialBlock);
 }
 
+it.for(["table", "blockTable"] as const)(
+  "colors only the targeted %s cell in a grid with spans and respects each color setting",
+  async (family, { setupEditor }) => {
+    const { editor } = await setupEditor({
+      schema,
+      tables: { cellTextColor: false, cellBackgroundColor: true },
+      initialContent: [makeTable(family)],
+    });
+    const behavior = editor.getExtension(TableBehaviorExtension);
+    const before = editor.getBlock("target");
+    assert(before?.type === family && behavior);
+    const target = { id: "target", targetCell: { row: 1, col: 0 } };
+    editor.setTextCursorPosition(family === "table" ? "target" : "list");
+    const selection = editor.transact((tr) => tr.selection);
+
+    expect(behavior.getCellColors(target)).toEqual({
+      backgroundColor: "default",
+    });
+    expect(
+      behavior.setCellColor({
+        ...target,
+        attribute: "textColor",
+        color: "red",
+      }),
+    ).toBe(false);
+    expect(
+      behavior.setCellColor({
+        ...target,
+        attribute: "backgroundColor",
+        color: "yellow",
+      }),
+    ).toBe(true);
+
+    const after = editor.getBlock("target");
+    assert(after?.type === family);
+    expect(behavior.getCellColors(target)).toEqual({
+      backgroundColor: "yellow",
+    });
+    const original = before.content.rows[1].cells[0];
+    assert(!Array.isArray(original));
+    expect(after.content.rows[1].cells[0]).toEqual({
+      ...original,
+      props: {
+        ...original.props,
+        backgroundColor: "yellow",
+      },
+    });
+    expect(after.content.rows[0]).toEqual(before.content.rows[0]);
+    expect(after.content.rows[1].cells[1]).toEqual(
+      before.content.rows[1].cells[1],
+    );
+    expect(editor.transact((tr) => tr.selection.eq(selection))).toBe(true);
+  },
+);
+
 it.for([
   ["table", "row"],
   ["table", "column"],
