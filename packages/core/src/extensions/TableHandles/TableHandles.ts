@@ -2,37 +2,33 @@ import type { Node } from "prosemirror-model";
 import { EditorState, Plugin, PluginKey, PluginView } from "prosemirror-state";
 import {
   CellSelection,
-  addColumnAfter,
-  addColumnBefore,
-  deleteColumn,
-  deleteRow,
+  findTable,
   mergeCells,
   setCellAttr,
   splitCell,
+  TableMap,
 } from "prosemirror-tables";
 import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
 import {
   RelativeCellIndices,
   addRowsOrColumns,
   areInSameColumn,
-  canColumnBeDraggedInto,
-  canRowBeDraggedInto,
   cropEmptyRowsOrColumns,
   getCellsAtColumnHandle,
   getCellsAtRowHandle,
-  getDimensionsOfTable,
-  getTableCellOccupancyGrid,
-  moveColumn,
-  moveRow,
 } from "../../api/blockManipulation/tables/tables.js";
 import { nodeToBlock } from "../../api/nodeConversions/nodeToBlock.js";
 import { getNodeById } from "../../api/nodeUtil.js";
+import type { blockTable } from "../../blocks/block-table.js";
 import {
-  blockHasType,
   isTableCellNode,
   isTableCellSelection,
 } from "../../blocks/defaultBlockTypeGuards.js";
 import { DefaultBlockSchema } from "../../blocks/defaultBlocks.js";
+import {
+  getReorderDropTarget,
+  type MoveSource,
+} from "../../blocks/Table/moveRowsOrColumns.js";
 import { TableBehaviorExtension } from "../../blocks/Table/TableBehaviorExtension.js";
 import type { BlockNoteEditor } from "../../editor/BlockNoteEditor.js";
 import {
@@ -41,12 +37,39 @@ import {
 } from "../../editor/BlockNoteExtension.js";
 import {
   BlockFromConfigNoChildren,
-  BlockSchemaWithBlock,
+  InlineContentSchema,
+  StyleSchema,
   TableCellProps,
 } from "../../schema/index.js";
+import { isDOMElement, isDOMHTMLElement } from "../../util/browser.js";
 import { getBlockFromElement } from "../blockDOM.js";
 
 let dragImageElement: HTMLElement | undefined;
+
+type TableHandlesSchema = {
+  table: DefaultBlockSchema["table"];
+  blockTable: typeof blockTable.config;
+};
+
+function findTableNode(id: string, doc: Node) {
+  const block = getNodeById(id, doc);
+  const type = block?.node.firstChild?.type.name;
+  if (block && (type === "table" || type === "blockTable")) {
+    return { block, type, pos: block.posBeforeNode + 1 };
+  }
+  return undefined;
+}
+
+function readTableBlock(id: string, doc: Node) {
+  const table = findTableNode(id, doc);
+  return (
+    table &&
+    nodeToBlock<TableHandlesSchema, InlineContentSchema, StyleSchema>(
+      table.block.node,
+      doc,
+    )
+  );
+}
 
 // TODO consider switching this to jotai, it is a bit messy and noisy
 export type TableHandlesState = {
@@ -56,7 +79,7 @@ export type TableHandlesState = {
   referencePosCell: DOMRect | undefined;
   referencePosTable: DOMRect;
 
-  block: BlockFromConfigNoChildren<DefaultBlockSchema["table"], any, any>;
+  blockId: string;
   colIndex: number | undefined;
   rowIndex: number | undefined;
 
@@ -64,6 +87,7 @@ export type TableHandlesState = {
     | {
         draggedCellOrientation: "row" | "col";
         originalIndex: number;
+        originalCell: RelativeCellIndices;
         mousePos: number;
       }
     | undefined;
@@ -99,42 +123,12 @@ function unsetHiddenDragImage(rootEl: Document | ShadowRoot) {
   }
 }
 
-function getChildIndex(node: Element) {
-  return Array.prototype.indexOf.call(node.parentElement!.childNodes, node);
-}
-
-// Finds the DOM element corresponding to the table cell that the target element
-// is currently in. If the target element is not in a table cell, returns null.
-function domCellAround(target: Element) {
-  let currentTarget: Element | undefined = target;
-  while (
-    currentTarget &&
-    currentTarget.nodeName !== "TD" &&
-    currentTarget.nodeName !== "TH" &&
-    !currentTarget.classList.contains("tableWrapper")
-  ) {
-    if (currentTarget.classList.contains("ProseMirror")) {
-      return undefined;
-    }
-    const parent: ParentNode | null = currentTarget.parentNode;
-
-    if (!parent || !(parent instanceof Element)) {
-      return undefined;
-    }
-    currentTarget = parent;
-  }
-
-  return currentTarget.nodeName === "TD" || currentTarget.nodeName === "TH"
-    ? {
-        type: "cell",
-        domNode: currentTarget,
-        tbodyNode: currentTarget.closest("tbody"),
-      }
-    : {
-        type: "wrapper",
-        domNode: currentTarget,
-        tbodyNode: currentTarget.querySelector("tbody"),
-      };
+function isInBlockTable(state: EditorState) {
+  const { selection } = state;
+  const $pos = isTableCellSelection(selection)
+    ? selection.$anchorCell
+    : selection.$head;
+  return findTable($pos)?.node.type.name === "blockTable";
 }
 
 // Hides elements in the DOMwith the provided class names.
@@ -150,8 +144,6 @@ export class TableHandlesView implements PluginView {
   public state?: TableHandlesState;
   public emitUpdate: () => void;
 
-  public tableId: string | undefined;
-  public tablePos: number | undefined;
   public tableElement: HTMLElement | undefined;
 
   public menuFrozen = false;
@@ -160,11 +152,21 @@ export class TableHandlesView implements PluginView {
 
   public prevWasEditable: boolean | null = null;
 
+  // Physical source coordinates remain valid if the table shifts in the
+  // document, but a change to the table itself cancels the move.
+  private reorder:
+    | {
+        origin: MoveSource;
+        table: Node;
+        preview: RelativeCellIndices | undefined;
+      }
+    | undefined;
+
   constructor(
     private readonly editor: BlockNoteEditor<
-      BlockSchemaWithBlock<"table", DefaultBlockSchema["table"]>,
-      any,
-      any
+      TableHandlesSchema,
+      InlineContentSchema,
+      StyleSchema
     >,
     private readonly pmView: EditorView,
     emitUpdate: (state: TableHandlesState | undefined) => void,
@@ -207,7 +209,37 @@ export class TableHandlesView implements PluginView {
     this.mouseMoveHandler(event);
   };
 
+  private getTableDOM(id: string) {
+    const table = findTableNode(id, this.pmView.state.doc);
+    if (!table) {
+      return undefined;
+    }
+
+    // Resolve the table node view and its direct DOM: rich cells can contain
+    // custom blocks that render their own tables.
+    const frame = this.pmView.nodeDOM(table.pos);
+    if (!isDOMHTMLElement(frame) || !frame.isConnected) {
+      return undefined;
+    }
+    const wrapper = frame.querySelector(":scope > .tableWrapper");
+    const body = wrapper?.querySelector<HTMLTableSectionElement>(
+      ":scope > .tableWrapper-inner > table > tbody",
+    );
+    const widgetContainer = wrapper?.querySelector<HTMLElement>(
+      ":scope > .table-widgets-container",
+    );
+    if (!body || !widgetContainer) {
+      return undefined;
+    }
+    return { frame, wrapper, body, widgetContainer, ...table };
+  }
+
   mouseMoveHandler = (event: MouseEvent) => {
+    if (!this.editor.isEditable) {
+      this.hideHandles();
+      return;
+    }
+
     if (this.menuFrozen) {
       return;
     }
@@ -217,19 +249,36 @@ export class TableHandlesView implements PluginView {
     }
 
     if (
-      !(event.target instanceof Element) ||
+      !isDOMElement(event.target) ||
       !this.pmView.dom.contains(event.target)
     ) {
       return;
     }
 
-    const target = domCellAround(event.target);
+    if (event.target.closest(".bn-editor") !== this.pmView.dom) {
+      this.hideHandles();
+      return;
+    }
 
+    const target = event.target.closest<HTMLTableCellElement | HTMLDivElement>(
+      "td, th, .tableWrapper",
+    );
+    const cell = target && "cellIndex" in target ? target : undefined;
+    const wrapper = target?.closest(".tableWrapper");
+    const blockEl = wrapper && getBlockFromElement(wrapper, this.pmView);
+    const owned = blockEl && this.getTableDOM(blockEl.id);
     if (
-      target?.type === "cell" &&
-      this.mouseState === "down" &&
-      !this.state?.draggingState
+      !blockEl ||
+      !owned ||
+      wrapper !== owned.wrapper ||
+      (cell && cell.parentElement?.parentElement !== owned.body) ||
+      (!cell && owned.type !== "table")
     ) {
+      this.hideHandles();
+      return;
+    }
+
+    if (cell && this.mouseState === "down" && !this.state?.draggingState) {
       // hide draghandles when selecting text as they could be in the way of the user
       this.mouseState = "selecting";
 
@@ -237,65 +286,31 @@ export class TableHandlesView implements PluginView {
       return;
     }
 
-    if (!target || !this.editor.isEditable) {
-      this.hideHandles();
+    const rowIndex = cell?.closest("tr")?.sectionRowIndex;
+    const colIndex = cell?.cellIndex;
+    const sameTable =
+      this.state?.blockId === blockEl.id && this.tableElement === owned.frame;
+    if (
+      cell &&
+      sameTable &&
+      this.state?.show &&
+      this.state.rowIndex === rowIndex &&
+      this.state.colIndex === colIndex
+    ) {
       return;
     }
 
-    if (!target.tbodyNode) {
-      return;
-    }
+    const { body, widgetContainer } = owned;
+    const tableRect = body.getBoundingClientRect();
+    this.tableElement = owned.frame;
 
-    const tableRect = target.tbodyNode.getBoundingClientRect();
-
-    const blockEl = getBlockFromElement(target.domNode, this.pmView);
-    if (!blockEl) {
-      this.hideHandles();
-      return;
-    }
-
-    const { pmNodeInfo, doc } = this.editor.transact((tr) => ({
-      pmNodeInfo: getNodeById(blockEl.id, tr.doc),
-      doc: tr.doc,
-    }));
-
-    // The DOM target must still correspond to a block in this document.
-    if (!pmNodeInfo) {
-      this.hideHandles();
-      return;
-    }
-
-    const block = nodeToBlock(pmNodeInfo.node, doc);
-
-    // `domCellAround` matches any `TD`/`TH` in the DOM, so the hovered block may
-    // just as well be a custom block that renders a table of its own. Checking
-    // the block itself (rather than only whether the schema has a table block)
-    // keeps the handles off blocks that have no table content to work with.
-    if (!blockHasType(block, this.editor, "table")) {
-      this.hideHandles();
-      return;
-    }
-
-    const tableBlock = block as unknown as BlockFromConfigNoChildren<
-      DefaultBlockSchema["table"],
-      any,
-      any
-    >;
-
-    this.tablePos = pmNodeInfo.posBeforeNode + 1;
-    this.tableElement = blockEl.node;
-    this.tableId = blockEl.id;
-    const widgetContainer = target.domNode
-      .closest(".tableWrapper")
-      ?.querySelector(".table-widgets-container") as HTMLElement;
-
-    if (target?.type === "wrapper") {
+    if (!cell) {
       // Show the extend buttons just beyond the table's inline end or bottom.
       // (this is a bit hacky. It would probably be cleaner to render the extend buttons in the Table NodeView instead)
       const belowTable =
         event.clientY >= tableRect.bottom - 1 && // -1 to account for fractions of pixels in "bottom"
         event.clientY < tableRect.bottom + 20;
-      const rtl = getComputedStyle(target.tbodyNode).direction === "rtl";
+      const rtl = getComputedStyle(body).direction === "rtl";
       const beyondInlineEnd = rtl
         ? event.clientX < tableRect.left
         : event.clientX > tableRect.right;
@@ -307,7 +322,7 @@ export class TableHandlesView implements PluginView {
 
       const hideHandles =
         // always hide handles when the actively hovered table changed
-        this.state?.block?.id !== tableBlock.id ||
+        !sameTable ||
         // make sure we don't hide existing handles (keep col / row index) when
         // we're hovering just above or beyond the inline end of a table
         beyondInlineEnd ||
@@ -319,7 +334,7 @@ export class TableHandlesView implements PluginView {
         showAddOrRemoveRowsButton: belowTable,
         showAddOrRemoveColumnsButton: nearInlineEnd,
         referencePosTable: tableRect,
-        block: tableBlock,
+        blockId: blockEl.id,
         widgetContainer,
         colIndex: hideHandles ? undefined : this.state?.colIndex,
         rowIndex: hideHandles ? undefined : this.state?.rowIndex,
@@ -328,34 +343,19 @@ export class TableHandlesView implements PluginView {
           : this.state?.referencePosCell,
       };
     } else {
-      const colIndex = getChildIndex(target.domNode);
-      const rowIndex = getChildIndex(target.domNode.parentElement!);
-      const cellRect = target.domNode.getBoundingClientRect();
-
-      if (
-        this.state !== undefined &&
-        this.state.show &&
-        this.tableId === blockEl.id &&
-        this.state.rowIndex === rowIndex &&
-        this.state.colIndex === colIndex
-      ) {
-        // no update needed
-        return;
-      }
-
       this.state = {
         show: true,
         showAddOrRemoveColumnsButton:
-          colIndex === tableBlock.content.rows[0].cells.length - 1,
+          owned.type === "table" && colIndex === body.rows[0].cells.length - 1,
         showAddOrRemoveRowsButton:
-          rowIndex === tableBlock.content.rows.length - 1,
+          owned.type === "table" && rowIndex === body.rows.length - 1,
         referencePosTable: tableRect,
 
-        block: tableBlock,
+        blockId: blockEl.id,
         draggingState: undefined,
-        referencePosCell: cellRect,
-        colIndex: colIndex,
-        rowIndex: rowIndex,
+        referencePosCell: cell.getBoundingClientRect(),
+        colIndex,
+        rowIndex,
 
         widgetContainer,
       };
@@ -365,18 +365,14 @@ export class TableHandlesView implements PluginView {
     return false;
   };
 
-  dragOverHandler = (event: DragEvent) => {
-    if (this.state?.draggingState === undefined) {
+  getDragPoint(event: DragEvent) {
+    if (!this.state) {
       return;
     }
-
-    event.preventDefault();
-    event.dataTransfer!.dropEffect = "move";
-
-    hideElements(
-      ".prosemirror-dropcursor-block, .prosemirror-dropcursor-inline",
-      this.pmView.root,
-    );
+    const table = this.getTableDOM(this.state.blockId);
+    if (!table) {
+      return;
+    }
 
     // The mouse cursor coordinates, bounded to the table's bounding box. The
     // bounding box is shrunk by 1px on each side to ensure that the bounded
@@ -394,154 +390,162 @@ export class TableHandlesView implements PluginView {
 
     // Gets the table cell element that the bounded mouse cursor coordinates lie
     // in.
-    const tableCellElements = this.pmView.root
+    const tableCellElement = this.pmView.root
       .elementsFromPoint(boundedMouseCoords.left, boundedMouseCoords.top)
-      .filter(
-        (element) => element.tagName === "TD" || element.tagName === "TH",
+      .find(
+        (element): element is HTMLTableCellElement =>
+          (element.tagName === "TD" || element.tagName === "TH") &&
+          element.parentElement?.parentElement === table.body,
       );
-    if (tableCellElements.length === 0) {
+    const row = tableCellElement?.closest("tr");
+    if (!tableCellElement || !row) {
       return;
     }
-    const tableCellElement = tableCellElements[0];
 
-    let emitStateUpdate = false;
+    return {
+      cell: tableCellElement,
+      row: row.sectionRowIndex,
+      col: tableCellElement.cellIndex,
+      x: boundedMouseCoords.left,
+      y: boundedMouseCoords.top,
+    };
+  }
 
-    // Gets current row and column index.
-    const rowIndex = getChildIndex(tableCellElement.parentElement!);
-    const colIndex = getChildIndex(tableCellElement);
+  dragOverHandler = (event: DragEvent) => {
+    const reorder = this.reorder;
+    if (
+      !this.pmView.editable ||
+      !this.state?.draggingState ||
+      !reorder ||
+      !event.dataTransfer
+    ) {
+      return;
+    }
 
-    // Checks if the drop cursor needs to be updated. This affects decorations
-    // only so it doesn't trigger a state update.
-    const oldIndex =
-      this.state.draggingState.draggedCellOrientation === "row"
-        ? this.state.rowIndex
-        : this.state.colIndex;
-    const newIndex =
-      this.state.draggingState.draggedCellOrientation === "row"
-        ? rowIndex
-        : colIndex;
-    const dispatchDecorationsTransaction = newIndex !== oldIndex;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+
+    hideElements(
+      ".prosemirror-dropcursor-block, .prosemirror-dropcursor-inline",
+      this.pmView.root,
+    );
+
+    const point = this.getDragPoint(event);
+    if (!point) {
+      return;
+    }
+    const previewChanged =
+      reorder.preview?.row !== point.row || reorder.preview.col !== point.col;
+    if (previewChanged) {
+      reorder.preview = { row: point.row, col: point.col };
+    }
 
     // Checks if either the hovered cell has changed and updates the row and
     // column index. Also updates the reference DOMRect.
-    if (this.state.rowIndex !== rowIndex || this.state.colIndex !== colIndex) {
-      this.state.rowIndex = rowIndex;
-      this.state.colIndex = colIndex;
+    const cellChanged =
+      this.state.rowIndex !== point.row || this.state.colIndex !== point.col;
+    if (cellChanged) {
+      this.state.rowIndex = point.row;
+      this.state.colIndex = point.col;
 
-      this.state.referencePosCell = tableCellElement.getBoundingClientRect();
-
-      emitStateUpdate = true;
+      this.state.referencePosCell = point.cell.getBoundingClientRect();
     }
 
     // Checks if the mouse cursor position along the axis that the user is
     // dragging on has changed and updates it.
-    const mousePos =
-      this.state.draggingState.draggedCellOrientation === "row"
-        ? boundedMouseCoords.top
-        : boundedMouseCoords.left;
-    if (this.state.draggingState.mousePos !== mousePos) {
+    const mousePos = reorder.origin.axis === "row" ? point.y : point.x;
+    if (cellChanged || this.state.draggingState.mousePos !== mousePos) {
       this.state.draggingState.mousePos = mousePos;
-
-      emitStateUpdate = true;
-    }
-
-    // Emits a state update if any of the fields have changed.
-    if (emitStateUpdate) {
       this.emitUpdate();
     }
 
     // Dispatches a dummy transaction to force a decorations update if
     // necessary.
-    if (dispatchDecorationsTransaction) {
+    if (previewChanged) {
       this.editor.transact((tr) => tr.setMeta(tableHandlesPluginKey, true));
     }
   };
 
   dropHandler = (event: DragEvent) => {
     this.mouseState = "up";
-    if (this.state === undefined || this.state.draggingState === undefined) {
+    if (!this.state?.draggingState) {
       return false;
     }
 
-    if (
-      this.state.rowIndex === undefined ||
-      this.state.colIndex === undefined
-    ) {
-      throw new Error(
-        "Attempted to drop table row or column, but no table block was hovered prior.",
-      );
-    }
-
     event.preventDefault();
-
-    const { draggingState, colIndex, rowIndex } = this.state;
+    // A native drop can reach a new cell without a preceding dragover there.
+    const point = this.getDragPoint(event);
+    const move = point && this.getMove(this.pmView.state.doc, point);
     // Clear so a re-dispatched drop short-circuits above (issue #2691).
-    this.state.draggingState = undefined;
-
-    const columnWidths = this.state.block.content.columnWidths;
-    const occupancyGrid = getTableCellOccupancyGrid(this.state.block);
-
-    if (draggingState.draggedCellOrientation === "row") {
-      if (
-        !canRowBeDraggedInto(
-          this.state.block,
-          draggingState.originalIndex,
-          rowIndex,
-          getCellsAtRowHandle(this.state.block, rowIndex, occupancyGrid),
-        )
-      ) {
-        // If the target row is invalid, don't move the row
-        return false;
-      }
-      const newTable = moveRow(
-        this.state.block,
-        draggingState.originalIndex,
-        rowIndex,
-        occupancyGrid,
-      );
-      this.editor.updateBlock(this.state.block, {
-        type: "table",
-        content: {
-          ...this.state.block.content,
-          rows: newTable as any,
-        },
-      });
-    } else {
-      if (
-        !canColumnBeDraggedInto(
-          this.state.block,
-          draggingState.originalIndex,
-          colIndex,
-          getCellsAtColumnHandle(this.state.block, colIndex, occupancyGrid),
-        )
-      ) {
-        // If the target column is invalid, don't move the column
-        return false;
-      }
-      const newTable = moveColumn(
-        this.state.block,
-        draggingState.originalIndex,
-        colIndex,
-        occupancyGrid,
-      );
-      const [columnWidth] = columnWidths.splice(draggingState.originalIndex, 1);
-      columnWidths.splice(colIndex, 0, columnWidth);
-      this.editor.updateBlock(this.state.block, {
-        type: "table",
-        content: {
-          ...this.state.block.content,
-          columnWidths,
-          rows: newTable as any,
-        },
-      });
+    this.clearReorder();
+    const moved =
+      move &&
+      this.editor.getExtension(TableBehaviorExtension)?.moveRowsOrColumns(move);
+    if (!moved) {
+      this.editor.transact((tr) => tr.setMeta(tableHandlesPluginKey, null));
     }
-
-    // Have to reset text cursor position to the block as `updateBlock` moves
-    // the existing selection out of the block.
-    this.editor.setTextCursorPosition(this.state.block.id);
-
-    return true;
+    return !!moved;
   };
+
+  startReorder(
+    origin: MoveSource,
+    mousePos: number,
+    dataTransfer: DataTransfer,
+  ): boolean {
+    const table = findTableNode(origin.id, this.pmView.state.doc)?.block.node
+      .firstChild;
+    if (!this.state || !table) {
+      return false;
+    }
+    const { axis, source } = origin;
+    this.reorder = { origin, table, preview: undefined };
+    this.state.draggingState = {
+      draggedCellOrientation: axis === "row" ? "row" : "col",
+      originalIndex: axis === "row" ? source.row : source.col,
+      originalCell: { ...source },
+      mousePos,
+    };
+    setHiddenDragImage(this.pmView.root);
+    dataTransfer.setDragImage(dragImageElement!, 0, 0);
+    dataTransfer.effectAllowed = "move";
+    this.emitUpdate();
+    return true;
+  }
+
+  clearReorder(): boolean {
+    this.reorder = undefined;
+    if (!this.state?.draggingState) {
+      return false;
+    }
+    this.state.draggingState = undefined;
+    this.emitUpdate();
+    return true;
+  }
+
+  private getMove(doc: Node, { row, col }: RelativeCellIndices) {
+    const reorder = this.reorder;
+    if (
+      !this.pmView.editable ||
+      !this.state?.draggingState ||
+      !reorder ||
+      this.state.blockId !== reorder.origin.id ||
+      findTableNode(reorder.origin.id, doc)?.block.node.firstChild !==
+        reorder.table
+    ) {
+      return;
+    }
+    return { ...reorder.origin, destination: { row, col } };
+  }
+
+  getReorderPreview(doc: Node) {
+    const preview = this.reorder?.preview;
+    const move = preview && this.getMove(doc, preview);
+    if (!move) {
+      return;
+    }
+    const target = getReorderDropTarget(doc, move);
+    return target && { ...target, axis: move.axis };
+  }
 
   // Resolves the position just inside the hovered table, within `doc`. The
   // position is looked up by ID on each use rather than read from a cached one,
@@ -549,51 +553,41 @@ export class TableHandlesView implements PluginView {
   // above it, say) shifts it: a stale position resolves into the wrong node, or
   // past the end of the document entirely.
   getTablePos(doc: Node): number | undefined {
-    if (this.tableId === undefined) {
-      return undefined;
-    }
-
-    const pmNodeInfo = getNodeById(this.tableId, doc);
-
-    return pmNodeInfo && pmNodeInfo.posBeforeNode + 1;
+    return this.state && findTableNode(this.state.blockId, doc)?.pos;
   }
 
   // Updates drag handles when the table is modified or removed.
   update() {
+    if (!this.pmView.editable) {
+      this.menuFrozen = false;
+      this.hideHandles();
+      return;
+    }
+
     if (!this.state || !this.state.show) {
       return;
     }
 
-    // Hide handles if the table block has been removed.
-    const refreshedBlock = this.editor.getBlock(this.state.block.id);
-    if (
-      !refreshedBlock ||
-      refreshedBlock.type !== "table" ||
-      // when collaborating, the table element might be replaced and out of date
-      // because yjs replaces the element when for example you change the color via the side menu
-      !this.tableElement?.isConnected
-    ) {
+    // Hide handles if the table or its mounted frame has been replaced.
+    const owned = this.getTableDOM(this.state.blockId);
+    if (!owned || owned.frame !== this.tableElement) {
+      this.menuFrozen = false;
       this.state = undefined;
-      this.tableId = undefined;
-      this.tablePos = undefined;
       this.tableElement = undefined;
       this.emitUpdate();
 
       return;
     }
-    this.state.block = refreshedBlock as typeof this.state.block;
-
-    // The table may have shifted in this update, so re-resolve its position.
-    this.tablePos = this.getTablePos(this.pmView.state.doc);
-
-    const { height: rowCount, width: colCount } = getDimensionsOfTable(
-      this.state.block,
-    );
+    this.state.widgetContainer = owned.widgetContainer;
 
     if (
+      owned.type === "table" &&
       this.state.rowIndex !== undefined &&
       this.state.colIndex !== undefined
     ) {
+      const { height: rowCount, width: colCount } = TableMap.get(
+        owned.block.node.firstChild!,
+      );
       // If rows or columns are deleted in the update, the hovered indices for
       // those may now be out of bounds. If this is the case, they are moved to
       // the new last row or column.
@@ -606,28 +600,25 @@ export class TableHandlesView implements PluginView {
     }
 
     // Update bounding boxes.
-    const tableBody = this.tableElement!.querySelector("tbody");
-
-    if (!tableBody) {
-      throw new Error(
-        "Table block does not contain a 'tbody' HTML element. This should never happen.",
-      );
-    }
-
+    const { body } = owned;
     if (
       this.state.rowIndex !== undefined &&
       this.state.colIndex !== undefined
     ) {
-      const row = tableBody.children[this.state.rowIndex];
-      const cell = row.children[this.state.colIndex];
+      const cell = body.rows[this.state.rowIndex]?.cells[this.state.colIndex];
       if (cell) {
         this.state.referencePosCell = cell.getBoundingClientRect();
       } else {
+        this.menuFrozen = false;
         this.state.rowIndex = undefined;
         this.state.colIndex = undefined;
+        this.state.referencePosCell = undefined;
+        if (owned.type === "blockTable") {
+          this.state.show = false;
+        }
       }
     }
-    this.state.referencePosTable = tableBody.getBoundingClientRect();
+    this.state.referencePosTable = body.getBoundingClientRect();
 
     this.emitUpdate();
   }
@@ -654,16 +645,73 @@ export const TableHandlesExtension = createExtension(({ editor }) => {
 
   const store = createStore<TableHandlesState | undefined>(undefined);
 
+  function getHoveredTarget(axis: "row" | "column") {
+    const state = view?.state;
+    if (!editor.isEditable || !state?.show) {
+      return;
+    }
+    const { blockId: id, rowIndex: row, colIndex: col } = state;
+    if (row === undefined || col === undefined) {
+      return;
+    }
+    return { id, axis, targetCell: { row, col } };
+  }
+
+  function getHandleTarget(index: number, axis: "row" | "column") {
+    const target = getHoveredTarget(axis);
+    return index === target?.targetCell[axis === "row" ? "row" : "col"]
+      ? target
+      : undefined;
+  }
+
+  function startReorder(
+    axis: "row" | "column",
+    mousePos: number,
+    dataTransfer: DataTransfer | null,
+  ) {
+    const target = getHoveredTarget(axis);
+    if (
+      !dataTransfer ||
+      !target ||
+      !view ||
+      !editor.getExtension(TableBehaviorExtension)?.canReorderHandle(target)
+    ) {
+      return false;
+    }
+    return view.startReorder(
+      { id: target.id, axis, source: target.targetCell },
+      mousePos,
+      dataTransfer,
+    );
+  }
+
   return {
     key: "tableHandles",
     store,
+    canReorderHoveredHandle(axis: "row" | "column"): boolean {
+      const target = getHoveredTarget(axis);
+      return (
+        !!target &&
+        (editor
+          .getExtension(TableBehaviorExtension)
+          ?.canReorderHandle(target) ??
+          false)
+      );
+    },
+    /** Read the hovered table block from the current document. */
+    getHoveredTableBlock() {
+      const id = view?.state?.blockId;
+      return id === undefined
+        ? undefined
+        : editor.transact(({ doc }) => readTableBlock(id, doc));
+    },
     prosemirrorPlugins: [
       new Plugin({
         key: tableHandlesPluginKey,
         view: (editorView) => {
-          view = new TableHandlesView(editor as any, editorView, (state) => {
+          view = new TableHandlesView(editor, editorView, (state) => {
             store.setState(
-              state?.block
+              state
                 ? {
                     ...state,
                     draggingState: state.draggingState
@@ -679,161 +727,37 @@ export const TableHandlesExtension = createExtension(({ editor }) => {
         // or column. The decorations are updated in the `dragOverHandler` method.
         props: {
           decorations: (state) => {
-            if (
-              view === undefined ||
-              view.state === undefined ||
-              view.state.draggingState === undefined
-            ) {
+            // ProseMirror computes decorations before the plugin view updates.
+            const target = view?.getReorderPreview(state.doc);
+            if (!target) {
               return;
             }
-
-            // Resolved against the state being rendered rather than read from
-            // `view.tablePos`, as ProseMirror computes decorations for a
-            // transaction before it calls the plugin view's `update` - so the
-            // cached position is still the pre-transaction one here.
-            const tablePos = view.getTablePos(state.doc);
-
-            if (tablePos === undefined) {
-              return;
-            }
-
-            const newIndex =
-              view.state.draggingState.draggedCellOrientation === "row"
-                ? view.state.rowIndex
-                : view.state.colIndex;
-
-            if (newIndex === undefined) {
-              return;
-            }
-
-            const decorations: Decoration[] = [];
-            const { block, draggingState } = view.state;
-            const { originalIndex, draggedCellOrientation } = draggingState;
-
-            // Reuse the drop target's cells for validation and decorations.
-            // Skip the lookup when there is no block or the position is unchanged.
-            const cellsAtDropTarget =
-              block && newIndex !== originalIndex
-                ? draggedCellOrientation === "row"
-                  ? getCellsAtRowHandle(block, newIndex)
-                  : getCellsAtColumnHandle(block, newIndex)
-                : [];
-
-            // Return empty decorations if:
-            // - Dragging to the same position
-            // - No block exists
-            // - The row or column drag would split merged cells
-            if (
-              newIndex === originalIndex ||
-              !block ||
-              (draggedCellOrientation === "row" &&
-                !canRowBeDraggedInto(
-                  block,
-                  originalIndex,
-                  newIndex,
-                  cellsAtDropTarget,
-                )) ||
-              (draggedCellOrientation === "col" &&
-                !canColumnBeDraggedInto(
-                  block,
-                  originalIndex,
-                  newIndex,
-                  cellsAtDropTarget,
-                ))
-            ) {
-              return DecorationSet.create(state.doc, decorations);
-            }
-
-            // Gets the table to show the drop cursor in.
-            const tableResolvedPos = state.doc.resolve(tablePos + 1);
-
-            if (view.state.draggingState.draggedCellOrientation === "row") {
-              cellsAtDropTarget.forEach(({ row, col }) => {
-                // Gets each row in the table.
-                const rowResolvedPos = state.doc.resolve(
-                  tableResolvedPos.posAtIndex(row) + 1,
-                );
-
-                // Gets the cell within the row.
-                const cellResolvedPos = state.doc.resolve(
-                  rowResolvedPos.posAtIndex(col) + 1,
-                );
-                const cellNode = cellResolvedPos.node();
-                // Creates a decoration at the start or end of each cell,
-                // depending on whether the new index is before or after the
-                // original index.
-                const decorationPos =
-                  cellResolvedPos.pos +
-                  (newIndex > originalIndex ? cellNode.nodeSize - 2 : 0);
-                decorations.push(
-                  // The widget is a small bar which spans the width of the cell.
-                  Decoration.widget(decorationPos, () => {
-                    const widget = document.createElement("div");
-                    widget.className = "bn-table-drop-cursor";
+            return DecorationSet.create(
+              state.doc,
+              target.positions.map((pos) =>
+                Decoration.widget(pos, () => {
+                  const widget = document.createElement("div");
+                  widget.className = "bn-table-drop-cursor";
+                  // Center the even-sized indicator over the odd-sized border.
+                  if (target.axis === "row") {
                     widget.style.left = "0";
                     widget.style.right = "0";
-                    // This is only necessary because the drop indicator's height
-                    // is an even number of pixels, whereas the border between
-                    // table cells is an odd number of pixels. So this makes the
-                    // positioning slightly more consistent regardless of where
-                    // the row is being dropped.
-                    if (newIndex > originalIndex) {
-                      widget.style.bottom = "-2px";
-                    } else {
-                      widget.style.top = "-3px";
-                    }
+                    widget.style[target.after ? "bottom" : "top"] = target.after
+                      ? "-2px"
+                      : "-3px";
                     widget.style.height = "4px";
-
-                    return widget;
-                  }),
-                );
-              });
-            } else {
-              cellsAtDropTarget.forEach(({ row, col }) => {
-                // Gets each row in the table.
-                const rowResolvedPos = state.doc.resolve(
-                  tableResolvedPos.posAtIndex(row) + 1,
-                );
-
-                // Gets the cell within the row.
-                const cellResolvedPos = state.doc.resolve(
-                  rowResolvedPos.posAtIndex(col) + 1,
-                );
-                const cellNode = cellResolvedPos.node();
-
-                // Creates a decoration at the start or end of each cell,
-                // depending on whether the new index is before or after the
-                // original index.
-                const decorationPos =
-                  cellResolvedPos.pos +
-                  (newIndex > originalIndex ? cellNode.nodeSize - 2 : 0);
-
-                decorations.push(
-                  // The widget is a small bar which spans the height of the cell.
-                  Decoration.widget(decorationPos, () => {
-                    const widget = document.createElement("div");
-                    widget.className = "bn-table-drop-cursor";
+                  } else {
                     widget.style.top = "0";
                     widget.style.bottom = "0";
-                    // This is only necessary because the drop indicator's width
-                    // is an even number of pixels, whereas the border between
-                    // table cells is an odd number of pixels. So this makes the
-                    // positioning slightly more consistent regardless of where
-                    // the column is being dropped.
-                    if (newIndex > originalIndex) {
-                      widget.style.insetInlineEnd = "-2px";
-                    } else {
-                      widget.style.insetInlineStart = "-3px";
-                    }
+                    widget.style[
+                      target.after ? "insetInlineEnd" : "insetInlineStart"
+                    ] = target.after ? "-2px" : "-3px";
                     widget.style.width = "4px";
-
-                    return widget;
-                  }),
-                );
-              });
-            }
-
-            return DecorationSet.create(state.doc, decorations);
+                  }
+                  return widget;
+                }),
+              ),
+            );
           },
         },
       }),
@@ -846,41 +770,8 @@ export const TableHandlesExtension = createExtension(({ editor }) => {
     colDragStart(event: {
       dataTransfer: DataTransfer | null;
       clientX: number;
-    }) {
-      if (
-        view === undefined ||
-        view.state === undefined ||
-        view.state.colIndex === undefined
-      ) {
-        throw new Error(
-          "Attempted to drag table column, but no table block was hovered prior.",
-        );
-      }
-
-      view.state.draggingState = {
-        draggedCellOrientation: "col",
-        originalIndex: view.state.colIndex,
-        mousePos: event.clientX,
-      };
-      view.emitUpdate();
-
-      editor.transact((tr) =>
-        tr.setMeta(tableHandlesPluginKey, {
-          draggedCellOrientation:
-            view!.state!.draggingState!.draggedCellOrientation,
-          originalIndex: view!.state!.colIndex,
-          newIndex: view!.state!.colIndex,
-          tablePos: view!.tablePos,
-        }),
-      );
-
-      if (editor.headless) {
-        return;
-      }
-
-      setHiddenDragImage(editor.prosemirrorView.root);
-      event.dataTransfer!.setDragImage(dragImageElement!, 0, 0);
-      event.dataTransfer!.effectAllowed = "move";
+    }): boolean {
+      return startReorder("column", event.clientX, event.dataTransfer);
     },
 
     /**
@@ -890,37 +781,8 @@ export const TableHandlesExtension = createExtension(({ editor }) => {
     rowDragStart(event: {
       dataTransfer: DataTransfer | null;
       clientY: number;
-    }) {
-      if (view!.state === undefined || view!.state.rowIndex === undefined) {
-        throw new Error(
-          "Attempted to drag table row, but no table block was hovered prior.",
-        );
-      }
-
-      view!.state.draggingState = {
-        draggedCellOrientation: "row",
-        originalIndex: view!.state.rowIndex,
-        mousePos: event.clientY,
-      };
-      view!.emitUpdate();
-
-      editor.transact((tr) =>
-        tr.setMeta(tableHandlesPluginKey, {
-          draggedCellOrientation:
-            view!.state!.draggingState!.draggedCellOrientation,
-          originalIndex: view!.state!.rowIndex,
-          newIndex: view!.state!.rowIndex,
-          tablePos: view!.tablePos,
-        }),
-      );
-
-      if (editor.headless) {
-        return;
-      }
-
-      setHiddenDragImage(editor.prosemirrorView.root);
-      event.dataTransfer!.setDragImage(dragImageElement!, 0, 0);
-      event.dataTransfer!.effectAllowed = "copyMove";
+    }): boolean {
+      return startReorder("row", event.clientY, event.dataTransfer);
     },
 
     /**
@@ -928,16 +790,9 @@ export const TableHandlesExtension = createExtension(({ editor }) => {
      * used as the row drag handle, and the one used as the column drag handle.
      */
     dragEnd() {
-      if (view!.state === undefined) {
-        throw new Error(
-          "Attempted to drag table row, but no table block was hovered prior.",
-        );
+      if (view?.clearReorder()) {
+        editor.transact((tr) => tr.setMeta(tableHandlesPluginKey, null));
       }
-
-      view!.state.draggingState = undefined;
-      view!.emitUpdate();
-
-      editor.transact((tr) => tr.setMeta(tableHandlesPluginKey, null));
 
       if (editor.headless) {
         return;
@@ -995,6 +850,7 @@ export const TableHandlesExtension = createExtension(({ editor }) => {
      * @returns The new state after the selection has been set.
      */
     setCellSelection(
+      this: void,
       state: EditorState,
       relativeStartCell: RelativeCellIndices,
       relativeEndCell: RelativeCellIndices = relativeStartCell,
@@ -1043,7 +899,7 @@ export const TableHandlesExtension = createExtension(({ editor }) => {
     },
 
     /**
-     * Adds a row or column to the table using prosemirror-table commands
+     * Adds a row or column beside the hovered handle.
      */
     addRowOrColumn(
       index: RelativeCellIndices["row"],
@@ -1051,60 +907,41 @@ export const TableHandlesExtension = createExtension(({ editor }) => {
         | { orientation: "row"; side: "above" | "below" }
         | { orientation: "column"; side: "left" | "right" },
     ) {
-      if (direction.orientation === "row") {
-        const id = view?.tableId;
-        if (id !== undefined) {
-          editor.getExtension(TableBehaviorExtension)?.insertRow({
-            id,
-            rowIndex: index,
-            side: direction.side === "above" ? "before" : "after",
-          });
-        }
+      const target = getHandleTarget(index, direction.orientation);
+      if (!target) {
         return;
       }
 
-      editor.exec((beforeState, dispatch) => {
-        const state = this.setCellSelection(beforeState, {
-          row: 0,
-          col: index,
-        });
-
-        // The public sides are physical; ProseMirror's before/after commands
-        // operate on document order, which runs right-to-left in an RTL table.
-        const table = view?.tableElement?.querySelector("table");
-        const rtl = table && getComputedStyle(table).direction === "rtl";
-        if ((direction.side === "left") !== Boolean(rtl)) {
-          return addColumnBefore(state, dispatch);
-        } else {
-          return addColumnAfter(state, dispatch);
-        }
+      // Public sides are physical; the behavior API uses document order.
+      const table = view?.tableElement?.querySelector(
+        ":scope > .tableWrapper > .tableWrapper-inner > table",
+      );
+      const rtl = !!table && getComputedStyle(table).direction === "rtl";
+      const before =
+        direction.orientation === "row"
+          ? direction.side === "above"
+          : (direction.side === "left") !== rtl;
+      editor.getExtension(TableBehaviorExtension)?.insertAtHandle({
+        ...target,
+        side: before ? "before" : "after",
       });
     },
 
     /**
-     * Removes a row or column from the table using prosemirror-table commands
+     * Removes the span targeted by the hovered handle.
      */
     removeRowOrColumn(
       index: RelativeCellIndices["row"],
       direction: "row" | "column",
     ) {
-      if (direction === "row") {
-        return editor.exec((beforeState, dispatch) => {
-          const state = this.setCellSelection(beforeState, {
-            row: index,
-            col: 0,
-          });
-          return deleteRow(state, dispatch);
-        });
-      } else {
-        return editor.exec((beforeState, dispatch) => {
-          const state = this.setCellSelection(beforeState, {
-            row: 0,
-            col: index,
-          });
-          return deleteColumn(state, dispatch);
-        });
+      const target = getHandleTarget(index, direction);
+      if (!target) {
+        return false;
       }
+      return (
+        editor.getExtension(TableBehaviorExtension)?.deleteAtHandle(target) ??
+        false
+      );
     },
 
     /**
@@ -1115,6 +952,14 @@ export const TableHandlesExtension = createExtension(({ editor }) => {
       relativeEndCell: RelativeCellIndices;
     }) {
       return editor.exec((beforeState, dispatch) => {
+        if (
+          cellsToMerge
+            ? this.getHoveredTableBlock()?.type === "blockTable"
+            : isInBlockTable(beforeState)
+        ) {
+          return false;
+        }
+
         const state = cellsToMerge
           ? this.setCellSelection(
               beforeState,
@@ -1133,6 +978,14 @@ export const TableHandlesExtension = createExtension(({ editor }) => {
      */
     splitCell(relativeCellToSplit?: RelativeCellIndices) {
       return editor.exec((beforeState, dispatch) => {
+        if (
+          relativeCellToSplit
+            ? this.getHoveredTableBlock()?.type === "blockTable"
+            : isInBlockTable(beforeState)
+        ) {
+          return false;
+        }
+
         const state = relativeCellToSplit
           ? this.setCellSelection(beforeState, relativeCellToSplit)
           : beforeState;
@@ -1143,6 +996,10 @@ export const TableHandlesExtension = createExtension(({ editor }) => {
 
     /** Updates alignment without replacing the table or moving the selection. */
     setCellTextAlignment(textAlignment: TableCellProps["textAlignment"]) {
+      if (isInBlockTable(editor.prosemirrorState)) {
+        return false;
+      }
+
       if (isTableCellSelection(editor.prosemirrorState.selection)) {
         // setCellAttr skips the whole selection when its anchor already matches.
         // A mixed selection still needs its other cells updated.

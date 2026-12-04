@@ -24,7 +24,7 @@ it.for(["ltr", "rtl"] as const)(
       const container = editor.domElement!;
       container.dir = dir;
       container
-        .querySelector("td")!
+        .querySelectorAll("td")[1]
         .dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
       const handles = editor.getExtension(TableHandlesExtension)!;
       handles.addRowOrColumn(1, { orientation: "column", side });
@@ -61,10 +61,13 @@ it.for([
     const cells = container.querySelectorAll("td");
     const start = cells[from].getBoundingClientRect();
     cells[from].dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
-    handles.colDragStart({
-      dataTransfer: new DataTransfer(),
-      clientX: start.x,
-    });
+    const dataTransfer = new DataTransfer();
+    expect(
+      handles.colDragStart({
+        dataTransfer,
+        clientX: start.x,
+      }),
+    ).toBe(true);
     const target = cells[to].getBoundingClientRect();
     cells[to].dispatchEvent(
       new DragEvent("dragover", {
@@ -72,7 +75,7 @@ it.for([
         cancelable: true,
         clientX: target.x + target.width / 2,
         clientY: target.y + target.height / 2,
-        dataTransfer: new DataTransfer(),
+        dataTransfer,
       }),
     );
     const indicator = container.querySelector<HTMLElement>(
@@ -87,5 +90,18 @@ it.for([
           (leftEdge ? target.left : target.right),
       ),
     ).toBeLessThan(5);
+    cells[to].dispatchEvent(
+      new DragEvent("drop", {
+        bubbles: true,
+        cancelable: true,
+        dataTransfer,
+        clientX: target.x + target.width / 2,
+        clientY: target.y + target.height / 2,
+      }),
+    );
+    handles.dragEnd();
+    expect(
+      [...container.querySelectorAll("td")].map((cell) => cell.textContent),
+    ).toEqual(from === 0 ? ["B", "C", "A"] : ["C", "A", "B"]);
   },
 );

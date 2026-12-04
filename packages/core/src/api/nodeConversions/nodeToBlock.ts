@@ -1,6 +1,7 @@
 import { Mark, Node, Slice } from "@tiptap/pm/model";
 import { TableMap } from "prosemirror-tables";
 import deepEqual from "react-fast-compare";
+import { getHeaderCounts } from "../../blocks/Table/headers.js";
 import type { Block } from "../../blocks/defaultBlocks.js";
 import { isLayoutNode } from "../../schema/blocks/children.js";
 import UniqueID from "../../extensions/tiptap-extensions/UniqueID/UniqueID.js";
@@ -131,15 +132,7 @@ function readTable<Cell>(
     rows: [],
   };
 
-  /**
-   * A matrix of boolean values indicating whether a cell is a header.
-   * The first index is the row index, the second index is the cell index.
-   */
-  let headerMatrix: boolean[][] = [];
-  const headerPositions =
-    contentNode.type.name === "blockTable" ? new Set<number>() : undefined;
-
-  contentNode.content.forEach((rowNode, rowOffset, rowIndex) => {
+  contentNode.content.forEach((rowNode, _, rowIndex) => {
     if (rowIndex === 0) {
       rowNode.content.forEach((cellNode) => {
         let colWidth = cellNode.attrs.colwidth as null | undefined | number[];
@@ -149,15 +142,7 @@ function readTable<Cell>(
     }
 
     const cells: Cell[] = [];
-    rowNode.forEach((cellNode, cellOffset, cellIndex) => {
-      if (!headerMatrix[rowIndex]) {
-        headerMatrix[rowIndex] = [];
-      }
-      const isHeader = cellNode.type.name === "tableHeader";
-      headerMatrix[rowIndex][cellIndex] = isHeader;
-      if (isHeader) {
-        headerPositions?.add(rowOffset + 1 + cellOffset);
-      }
+    rowNode.forEach((cellNode) => {
       cells.push(
         readCell(cellNode, {
           colspan: cellNode.attrs.colspan,
@@ -172,28 +157,12 @@ function readTable<Cell>(
     ret.rows.push({ cells });
   });
 
-  if (headerPositions) {
-    // Block-table JSON uses logical header columns even when cells span
-    // multiple columns. Keep the existing simple-table inference unchanged.
-    const { width, height, map } = TableMap.get(contentNode);
-    headerMatrix = Array.from({ length: height }, (_, row) =>
-      map
-        .slice(row * width, (row + 1) * width)
-        .map((pos) => headerPositions.has(pos)),
-    );
-  }
-
-  for (let i = 0; i < headerMatrix.length; i++) {
-    if (headerMatrix[i]?.every((isHeader) => isHeader)) {
-      ret.headerRows = (ret.headerRows ?? 0) + 1;
-    }
-  }
-
-  for (let i = 0; i < headerMatrix[0]?.length; i++) {
-    if (headerMatrix?.every((row) => row[i])) {
-      ret.headerCols = (ret.headerCols ?? 0) + 1;
-    }
-  }
+  const { rows, columns } = getHeaderCounts(
+    contentNode,
+    TableMap.get(contentNode),
+  );
+  ret.headerRows = rows || undefined;
+  ret.headerCols = columns || undefined;
 
   return ret;
 }
