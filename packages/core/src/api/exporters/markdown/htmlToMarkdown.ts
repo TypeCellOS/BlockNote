@@ -110,7 +110,7 @@ function serializeNode(node: Node, ctx: SerializeContext): string {
 // ─── Block Serializers ───────────────────────────────────────────────────────
 
 function serializeParagraph(el: HTMLElement, ctx: SerializeContext): string {
-  const content = serializeBlockText(el);
+  const content = escapeBlockStart(serializeBlockText(el));
   if (ctx.inListItem) {
     return content;
   }
@@ -134,14 +134,16 @@ function serializeBlockquote(el: HTMLElement, ctx: SerializeContext): string {
   for (const child of Array.from(el.children)) {
     const tag = child.tagName.toLowerCase();
     if (tag === "p") {
-      parts.push(serializeBlockText(child));
+      parts.push(escapeBlockStart(serializeBlockText(child)));
     } else if (["ul", "ol", "pre", "blockquote", "table", "hr"].includes(tag)) {
       parts.push(serializeNode(child, innerCtx).trim());
     }
   }
 
   // With no block-level children, treat the entire quote as inline content.
-  const content = parts.length ? parts.join("\n\n") : serializeBlockText(el);
+  const content = parts.length
+    ? parts.join("\n\n")
+    : escapeBlockStart(serializeBlockText(el));
   const lines = content.split("\n");
   return lines.map((line) => ctx.indent + "> " + line).join("\n") + "\n\n";
 }
@@ -287,7 +289,9 @@ function serializeListItem(
   // A toggle item uses the summary paragraph as its marker line.
   const summary = details?.querySelector("summary");
   const inlineEl = details ? summary?.querySelector("p") : firstContentEl;
-  const inlineContent = inlineEl ? serializeBlockText(inlineEl, "html") : "";
+  const inlineContent = inlineEl
+    ? escapeBlockStart(serializeBlockText(inlineEl, "html"))
+    : "";
 
   // The marker line ends with a single `\n` so that consecutive list items
   // produce a "tight" list (no blank line between markers). Continuation
@@ -341,7 +345,10 @@ function serializeListItem(
 
 function serializeListContinuation(el: Element, indent: string): string {
   // Separate the paragraph from the marker line and keep every line in the item.
-  const content = serializeBlockText(el).replaceAll("\n", "\n" + indent);
+  const content = escapeBlockStart(serializeBlockText(el)).replaceAll(
+    "\n",
+    "\n" + indent,
+  );
   return "\n" + indent + content + "\n";
 }
 
@@ -861,4 +868,37 @@ function couldStartMarkdownBlock(line: string): boolean {
   return /^[ \t]*(?:(?:[-*+]|\d+[.)])(?:[ \t]|$)|(?:[-*_][ \t]*){3})/.test(
     line,
   );
+}
+
+/**
+ * Escape a marker at the start of a block's text that would open a quote, ATX
+ * heading, list item or thematic break, such as `>10%` or `2024. Revenue`.
+ * Inline escaping already covers the other markers, such as `*`, `_` and
+ * backticks. The lines after a hard break use `<br>` instead (see
+ * `couldStartMarkdownBlock`).
+ */
+function escapeBlockStart(text: string): string {
+  // Check past any indentation: the importer has no indented code blocks,
+  // and the export trims the indentation of the first block.
+  const content = text.replace(/^[ \t]*/, "");
+  const indentLength = text.length - content.length;
+
+  // Escape the delimiter of an ordered list marker (`2024\.`).
+  const orderedMarker = /^\d+[.)](?=[ \t]|$)/.exec(content);
+  if (orderedMarker) {
+    const delimiterIndex = indentLength + orderedMarker[0].length - 1;
+    return text.slice(0, delimiterIndex) + "\\" + text.slice(delimiterIndex);
+  }
+
+  // Quotes, headings, bullets and thematic breaks escape their first character.
+  if (
+    content.startsWith(">") ||
+    /^#{1,6}(?:[ \t]|$)/.test(content) ||
+    /^[-+](?:[ \t]|$)/.test(content) ||
+    /^(?:-[ \t]*){3,}$/.test(content)
+  ) {
+    return text.slice(0, indentLength) + "\\" + content;
+  }
+
+  return text;
 }

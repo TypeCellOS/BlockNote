@@ -119,6 +119,30 @@ describe("Markdown export and reimport", () => {
       ],
     },
     {
+      name: "keeps text that starts like a quote or a list item",
+      input: [
+        { type: "paragraph", content: ">10% of orders failed" },
+        { type: "paragraph", content: "2024. Revenue grew" },
+        { type: "quote", content: "- 5 items" },
+      ],
+      markdown:
+        "\\>10% of orders failed\n\n2024\\. Revenue grew\n\n> \\- 5 items\n",
+    },
+    {
+      name: "keeps an indented first paragraph that starts like a heading",
+      input: [{ type: "paragraph", content: "    # report" }],
+      output: [{ type: "paragraph", content: "# report" }],
+      markdown: "\\# report\n",
+    },
+    {
+      name: "keeps an indented paragraph that starts like a list item",
+      input: [
+        { type: "paragraph", content: "Intro" },
+        { type: "paragraph", content: "\t2024. Revenue grew" },
+      ],
+      markdown: "Intro\n\n\t2024\\. Revenue grew\n",
+    },
+    {
       name: "keeps a URL with underscores and tildes as a bare link",
       input: [
         {

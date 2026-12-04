@@ -67,6 +67,51 @@ describe("htmlToMarkdown", () => {
     );
   });
 
+  // Unescaped, the text would come back as a quote, heading, list or divider.
+  it.each([
+    ["<p>&gt;10% of orders failed</p>", "\\>10% of orders failed\n"],
+    ["<p>2024. Revenue grew</p>", "2024\\. Revenue grew\n"],
+    ["<p>2) Revenue grew</p>", "2\\) Revenue grew\n"],
+    ["<p># of orders: 12</p>", "\\# of orders: 12\n"],
+    ["<p>- 5 items</p>", "\\- 5 items\n"],
+    ["<p>+ 5 items</p>", "\\+ 5 items\n"],
+    ["<p>---</p>", "\\---\n"],
+    ["<p>-- -</p>", "\\-- -\n"],
+    [
+      "<blockquote><p>2024. Revenue grew</p></blockquote>",
+      "> 2024\\. Revenue grew\n",
+    ],
+    [
+      "<ul><li><p>&gt;10% of orders failed</p></li></ul>",
+      "* \\>10% of orders failed\n",
+    ],
+    [
+      "<ul><li><p>Item</p><p># of orders: 12</p></li></ul>",
+      "* Item\n\n  \\# of orders: 12\n",
+    ],
+  ])("escapes the block marker at the start of %s", (html, markdown) => {
+    expect(htmlToMarkdown(html)).toBe(markdown);
+    expect(markdownToHtml(markdown)).toBe(html);
+  });
+
+  it.each([
+    ["<blockquote><p>Quote</p></blockquote>", "> Quote\n"],
+    ["<h2>Heading</h2>", "## Heading\n"],
+    ["<ol><li><p>Item</p></li></ol>", "1. Item\n"],
+    [
+      "<p>Up 10% &gt; 5% in 2024. # - + 1)</p>",
+      "Up 10% > 5% in 2024. # - + 1)\n",
+    ],
+    ["<p>#hashtag</p>", "#hashtag\n"],
+    ["<p>-5</p>", "-5\n"],
+    ["<p>+5</p>", "+5\n"],
+    ["<p>2024.5</p>", "2024.5\n"],
+    ["<p>--- x</p>", "--- x\n"],
+  ])("leaves %s without block marker escapes", (html, markdown) => {
+    expect(htmlToMarkdown(html)).toBe(markdown);
+    expect(markdownToHtml(markdown)).toBe(html);
+  });
+
   // In the active document, an element of the HTML can load a resource and
   // run an event handler: each video of an export starts a second request.
   it("keeps the HTML out of the active document", ({ onTestFinished }) => {
