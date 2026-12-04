@@ -2,15 +2,15 @@ import type { Transaction } from "prosemirror-state";
 import type { Rect, TableMap } from "prosemirror-tables";
 import type { Axis, Grid } from "./grid.js";
 
-type ColorAttribute = "textColor" | "backgroundColor";
+export type ColorAttribute = "textColor" | "backgroundColor";
 type ColorSettings = { cellTextColor: boolean; cellBackgroundColor: boolean };
 
-function getHandleCellOffsets(map: TableMap, rect: Rect, axis: Axis) {
+function getHandleCellOffsets(map: TableMap, rect: Rect, axis: Axis | "cell") {
   const offsets = new Set<number>();
-  const top = axis === "row" ? rect.top : 0;
-  const bottom = axis === "row" ? rect.bottom : map.height;
-  const left = axis === "column" ? rect.left : 0;
-  const right = axis === "column" ? rect.right : map.width;
+  const top = axis === "column" ? 0 : rect.top;
+  const bottom = axis === "column" ? map.height : rect.bottom;
+  const left = axis === "row" ? 0 : rect.left;
+  const right = axis === "row" ? map.width : rect.right;
   for (let row = top; row < bottom; row++) {
     for (let col = left; col < right; col++) {
       offsets.add(map.map[row * map.width + col]);
@@ -23,7 +23,7 @@ function getHandleCellOffsets(map: TableMap, rect: Rect, axis: Axis) {
 export function getHandleColors(
   { table, map }: Grid,
   rect: Rect,
-  axis: Axis,
+  axis: Axis | "cell",
   settings: ColorSettings,
 ): Partial<Record<ColorAttribute, string>> | undefined {
   if (!settings.cellTextColor && !settings.cellBackgroundColor) {
@@ -53,7 +53,7 @@ export function setHandleColor(
   tr: Transaction,
   { table, map, tableStart }: Grid,
   rect: Rect,
-  axis: Axis,
+  axis: Axis | "cell",
   settings: ColorSettings,
   attribute: ColorAttribute,
   color: string,
