@@ -31,7 +31,10 @@ import { docxDefaultSchemaMappings } from "./defaultSchema/index.js";
 import { DOCXExporter } from "./docxExporter.js";
 import { createDOCXParagraph } from "./mapping.js";
 import { ColumnBlock, ColumnListBlock } from "@blocknote/xl-multi-column";
-import { readDocumentImages } from "./imageRelationships.testUtil.js";
+import {
+  readDocumentImages,
+  readExportedImages,
+} from "./imageRelationships.testUtil.js";
 
 const schema = BlockNoteSchema.create();
 const fullDocumentSchema = BlockNoteSchema.create({
@@ -236,6 +239,94 @@ describe("exporter", () => {
         (entry) => !entry.directory && entry.filename.startsWith("word/media/"),
       ),
     ).toHaveLength(2);
+  });
+
+  it("embeds native images with their actual formats and pixel aspect ratios", async ({
+    partialBlocksToBlocksForTesting,
+  }) => {
+    const png = Uint8Array.from(
+      Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAABgAAAAMCAYAAAB4MH11AAAAJUlEQVR4nGN8KKn8n4EEIP/8LiMp6plIUUwOGLVg1IJRC4aDBQAHagQYwFnk8gAAAABJRU5ErkJggg==",
+        "base64",
+      ),
+    );
+    const svg = new TextEncoder().encode(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0, 0,  24, 12"><rect width="12" height="12"/></svg>',
+    );
+    // 24×12 JPEG with EXIF orientation 6 (90° clockwise).
+    const jpeg = Uint8Array.from(
+      Buffer.from(
+        "/9j/4AAQSkZJRgABAQAAAQABAAD/4QAiRXhpZgAATU0AKgAAAAgAAQESAAMAAAABAAYAAAAAAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAAMABgBAREA/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAA/AIYAP//Z",
+        "base64",
+      ),
+    );
+    // 24×12 BMP with a BITMAPCOREHEADER (16-bit dimensions).
+    const bmp = Uint8Array.from(
+      Buffer.from(
+        "Qk1QAAAAAAAAACAAAAAMAAAAGAAMAAEAAQAAAAD///8AAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wA=",
+        "base64",
+      ),
+    );
+    const sources = new Map([
+      ["first", png],
+      ["second", svg],
+      ["third", jpeg],
+      ["fourth", bmp],
+    ]);
+    const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
+      // Neither the file name nor the Blob's MIME type is reliable.
+      resolveFileUrl: async (url) =>
+        new Blob([sources.get(url)!], { type: "image/gif" }),
+    });
+
+    const docx = await exporter.toBlob(
+      partialBlocksToBlocksForTesting(schema, [
+        { type: "image", props: { url: "first", previewWidth: 96 } },
+        { type: "image", props: { url: "second", previewWidth: 96 } },
+        { type: "image", props: { url: "third", previewWidth: 96 } },
+        { type: "image", props: { url: "fourth", previewWidth: 96 } },
+      ]),
+      xmlOnlyOptions,
+    );
+    const { images, relationships, document } = await readExportedImages(docx);
+
+    expect(images).toEqual([png, expect.any(Uint8Array), svg, jpeg, bmp]);
+    expect(relationships.match(/Target="media\/[^"]+\.png"/g)).toHaveLength(2);
+    expect(relationships).toMatch(/Target="media\/[^"]+\.svg"/);
+    expect(relationships).toMatch(/Target="media\/[^"]+\.jpg"/);
+    expect(relationships).toMatch(/Target="media\/[^"]+\.bmp"/);
+    expect(document.match(/<wp:extent cx="914400" cy="457200"/g)).toHaveLength(
+      4,
+    );
+  });
+
+  it("links to WebP when exporting headlessly without a converted image", async ({
+    partialBlocksToBlocksForTesting,
+  }) => {
+    const url = "https://example.test/image.webp";
+    const webp = Uint8Array.from(
+      Buffer.from(
+        "UklGRigAAABXRUJQVlA4TBsAAAAvF8ACEA8wGRM+I/Mf8BASEB74v1a3IKL/kQwA",
+        "base64",
+      ),
+    );
+    const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
+      resolveFileUrl: async () => new Blob([webp], { type: "image/webp" }),
+    });
+
+    const docx = await exporter.toBlob(
+      partialBlocksToBlocksForTesting(schema, [
+        { type: "image", props: { url, name: "Example", caption: "Caption" } },
+      ]),
+      xmlOnlyOptions,
+    );
+    const { images, relationships, document } = await readExportedImages(docx);
+
+    expect(images).toEqual([]);
+    expect(relationships).toContain(`Target="${url}" TargetMode="External"`);
+    expect(document).toContain("<w:hyperlink");
+    expect(document).toContain(">Example</w:t>");
+    expect(document).toContain(">Caption</w:t>");
   });
 
   it(

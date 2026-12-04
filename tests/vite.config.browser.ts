@@ -89,6 +89,7 @@ const LOCAL_BROWSER_FILES = [
   "../packages/react/src/hooks/useSelectedBlocks.browser.test.tsx",
   "../packages/react/src/schema/ReactBlockSpec.browser.test.tsx",
   "../packages/react/src/components/Versioning/VersioningSidebar.browser.test.tsx",
+  "../packages/xl-docx-exporter/src/docx/docxExporter.browser.test.ts",
 ];
 
 function localBrowserTestOptions() {
