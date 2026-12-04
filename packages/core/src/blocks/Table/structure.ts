@@ -1,3 +1,4 @@
+import type { ResolvedPos } from "prosemirror-model";
 import { Selection, TextSelection, type Transaction } from "prosemirror-state";
 import {
   addColSpan,
@@ -10,6 +11,7 @@ import {
 import { fixLayoutBlocksById } from "../../api/blockManipulation/layoutBlocks/fixLayoutBlock.js";
 import { removeBlockAt } from "../../api/blockManipulation/commands/replaceBlocks/replaceBlocks.js";
 import type { Axis, Grid } from "./grid.js";
+import { getHeaderCounts } from "./headers.js";
 
 // Keep upstream's header inference while stepping over the full colspan of a
 // crossing rowspan and selecting the body kind for the owning table.
@@ -17,6 +19,7 @@ export function insertRow(
   tr: Transaction,
   { table, tableStart, map }: Grid,
   row: number,
+  edgeHeaderColumns?: number,
 ) {
   const { schema } = table.type;
   const types = tableNodeTypes(schema);
@@ -39,10 +42,13 @@ export function insertRow(
       tr.setNodeAttribute(tableStart + offset, "rowspan", rowspan + 1);
       col += colspan;
     } else {
-      const type =
-        referenceRow === undefined
-          ? types.cell
-          : table.nodeAt(map.map[referenceRow * map.width + col])!.type;
+      const isHeader =
+        edgeHeaderColumns === undefined
+          ? referenceRow !== undefined &&
+            table.nodeAt(map.map[referenceRow * map.width + col])!.type ===
+              types.header_cell
+          : col < edgeHeaderColumns;
+      const type = isHeader ? types.header_cell : types.cell;
       cells.push(type.createAndFill(undefined, cellBody)!);
       col++;
     }
@@ -54,8 +60,10 @@ export function insertColumn(
   tr: Transaction,
   { map, table, tableStart }: Grid,
   column: number,
+  edgeHeaderRows?: number,
 ) {
   const { schema } = table.type;
+  const types = tableNodeTypes(schema);
   const cellBody =
     table.type.name === "blockTable"
       ? schema.nodes.blockTableCellContent.createAndFill()!
@@ -88,15 +96,101 @@ export function insertColumn(
       continue;
     }
 
-    const cellType =
-      referenceColumn === undefined
-        ? tableNodeTypes(schema).cell
-        : table.nodeAt(map.map[row * map.width + referenceColumn])!.type;
+    const isHeader =
+      edgeHeaderRows === undefined
+        ? referenceColumn !== undefined &&
+          table.nodeAt(map.map[row * map.width + referenceColumn])!.type ===
+            types.header_cell
+        : row < edgeHeaderRows;
+    const cellType = isHeader ? types.header_cell : types.cell;
     tr.insert(
       mapping.map(tableStart + map.positionAt(row, column, table)),
       cellType.createAndFill(undefined, cellBody)!,
     );
   }
+}
+
+function isEmptyCell($cell: ResolvedPos) {
+  const cell = $cell.parent;
+  if ($cell.node(-2).type.name === "table") {
+    // A merged simple cell can contain more than one paragraph.
+    return (
+      cell.childCount > 0 &&
+      cell.children.every(
+        (body) =>
+          body.type.name === "tableParagraph" && body.content.size === 0,
+      )
+    );
+  }
+  const body = cell.firstChild;
+  if (cell.childCount !== 1 || body?.type.name !== "blockTableCellContent") {
+    return false;
+  }
+  const block = body.firstChild;
+  const paragraph = block?.firstChild;
+  if (body.childCount !== 1 || !block || paragraph?.type.name !== "paragraph") {
+    return false;
+  }
+  const defaultBlock = block.type.schema.nodes.blockContainer.create(
+    undefined,
+    paragraph.type.create(),
+  );
+  // An ID-bearing default paragraph is still empty. Preserve any other block
+  // structure, non-default properties, and inline atoms with no text.
+  return (
+    block.hasMarkup(
+      defaultBlock.type,
+      { ...defaultBlock.attrs, id: block.attrs.id },
+      defaultBlock.marks,
+    ) && block.content.eq(defaultBlock.content)
+  );
+}
+
+export function resizeTableEdge(
+  tr: Transaction,
+  grid: Grid,
+  axis: Axis,
+  delta: number,
+): boolean {
+  const { table, tableStart, map } = grid;
+  const extent = axis === "row" ? map.height : map.width;
+  const requestedExtent = extent + delta;
+  if (!Number.isSafeInteger(requestedExtent) || requestedExtent < 1) {
+    return false;
+  }
+
+  if (delta < 0) {
+    const across = axis === "row" ? map.width : map.height;
+    const spanAttr = axis === "row" ? "rowspan" : "colspan";
+    // Validate the entire requested strip before deleting any part of it.
+    for (let line = requestedExtent; line < extent; line++) {
+      for (let index = 0; index < across; index++) {
+        const slot =
+          axis === "row" ? line * map.width + index : index * map.width + line;
+        const $cell = tr.doc.resolve(tableStart + map.map[slot] + 1);
+        if ($cell.parent.attrs[spanAttr] !== 1 || !isEmptyCell($cell)) {
+          return false;
+        }
+      }
+    }
+    deleteRowsOrColumns(tr, grid, axis, requestedExtent, extent);
+    return true;
+  }
+
+  // Retain the original header extents, including headers in the new cells
+  // where the appended line meets a header on the other axis.
+  const { rows, columns } = getHeaderCounts(table, map);
+  let current = grid;
+  for (let line = extent; line < requestedExtent; line++) {
+    if (axis === "row") {
+      insertRow(tr, current, line, columns);
+    } else {
+      insertColumn(tr, current, line, rows);
+    }
+    const updated = tr.doc.nodeAt(tableStart - 1)!;
+    current = { table: updated, map: TableMap.get(updated), tableStart };
+  }
+  return true;
 }
 
 // Adapt upstream removeRow: recompute the map index after skipping a colspan
