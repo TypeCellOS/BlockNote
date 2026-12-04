@@ -1,16 +1,44 @@
-import { TableBlockSchema } from "@blocknote/core/blocks/block-table";
+import { defaultBlockSpecs } from "@blocknote/core/blocks";
+import {
+  blockTable,
+  TableBlockSchema,
+} from "@blocknote/core/blocks/block-table";
 import "@blocknote/core/fonts/inter.css";
 import { BlockNoteView } from "@blocknote/mantine";
 import "@blocknote/mantine/style.css";
 import { useCreateBlockNote } from "@blocknote/react";
 
-const schema = TableBlockSchema.create();
+const schema = TableBlockSchema.create({
+  blockSpecs: { ...defaultBlockSpecs, blockTable },
+});
 
 const initialContent: (typeof schema.PartialBlock)[] = [
   {
     type: "paragraph",
     content:
-      "Edit any cell, use Tab or Shift+Tab to move between cells, or drag the border between columns to resize them.",
+      "Compare inline content in the simple table with editable blocks in the block table. Use Tab or Shift+Tab to move between cells, or drag a column boundary to resize it.",
+  },
+  {
+    type: "heading",
+    props: { level: 2 },
+    content: "Simple table",
+  },
+  {
+    type: "table",
+    content: {
+      type: "tableContent",
+      columnWidths: [240, 240],
+      headerRows: 1,
+      rows: [
+        { cells: ["Plan", "Progress"] },
+        { cells: ["Launch", "Outline ready"] },
+      ],
+    },
+  },
+  {
+    type: "heading",
+    props: { level: 2 },
+    content: "Block table",
   },
   {
     type: "blockTable",
@@ -37,8 +65,7 @@ const initialContent: (typeof schema.PartialBlock)[] = [
               type: "blockTableCell",
               content: [
                 {
-                  type: "heading",
-                  props: { level: 3 },
+                  type: "paragraph",
                   content: "Launch",
                 },
                 {
@@ -66,11 +93,21 @@ const initialContent: (typeof schema.PartialBlock)[] = [
   },
   {
     type: "paragraph",
-    content: "This paragraph is outside the table.",
+    content:
+      "This paragraph is outside both tables. Hover it to see the ordinary block side menu.",
   },
 ];
 
 export default function App() {
-  const editor = useCreateBlockNote({ schema, initialContent });
+  const editor = useCreateBlockNote({
+    schema,
+    initialContent,
+    tables: {
+      splitCells: true,
+      cellBackgroundColor: true,
+      cellTextColor: true,
+      headers: true,
+    },
+  });
   return <BlockNoteView editor={editor} />;
 }
