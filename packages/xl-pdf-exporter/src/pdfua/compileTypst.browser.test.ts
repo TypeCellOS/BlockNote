@@ -6,6 +6,7 @@ import { compileTypstToPdf } from "./compileTypst.js";
 // Bundled wasm so the compiler initializes fully offline.
 // eslint-disable-next-line import/no-unresolved
 import compilerWasmUrl from "@blocknote/xl-typst-compiler/wasm?url";
+import fontUrl from "../../../../shared/assets/fonts/GeistMono-Regular.ttf?url";
 
 // Browser unit tests for the actual production compile path - the wasm
 // compiler the exporters ship to the browser, loaded through the bundler
@@ -72,18 +73,29 @@ describe("compileTypstToPdf", () => {
       // A per-compile font set was impossible under the previous
       // page-singleton engine (fonts were fixed by the first compile);
       // compilers are now per-font-set instances, so this must just work.
-      // Invalid font bytes are ignored (0 faces), not fatal.
       const first = expectPdf(await compileTypstToPdf("one", OPTIONS));
+      const font = await (await fetch(fontUrl)).arrayBuffer();
       const second = expectPdf(
         await compileTypstToPdf("two", {
           ...OPTIONS,
-          fonts: [new Uint8Array([1, 2, 3])],
+          fonts: [font],
         }),
       );
       expect(isPdf(first)).toBe(true);
       expect(isPdf(second)).toBe(true);
     },
   );
+
+  it("rejects invalid font bytes with a typed diagnostic", async () => {
+    const result = await compileTypstToPdf("text", {
+      ...OPTIONS,
+      fonts: [new Uint8Array([1, 2, 3])],
+    });
+    expect(result).toMatchObject({
+      error: "compile-failed",
+      compileErrors: [{ message: "Body font 1: Unrecognized font format." }],
+    });
+  });
 
   it(
     "returns typed diagnostics instead of output for broken markup",
