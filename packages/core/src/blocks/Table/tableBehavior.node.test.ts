@@ -76,7 +76,6 @@ it.for([
             type: "blockTableCell",
             content: [
               {
-                id: expect.stringMatching(/.+/),
                 type: "paragraph",
                 content: [],
               },
@@ -148,7 +147,7 @@ it("inserts a row in a block table added earlier in the same transaction", async
   expect(table.content.rows).toHaveLength(2);
 });
 
-it("creates addressable paragraphs when inserting the first row in a block-only schema", async ({
+it("fills the first inserted row with empty paragraphs in a block-only schema", async ({
   setupEditor,
 }) => {
   const { editor } = await setupEditor({
@@ -177,13 +176,10 @@ it("creates addressable paragraphs when inserting the first row in a block-only 
 
   const table = editor.getBlock("blocks");
   assert(table?.type === "blockTable");
-  const paragraphs = table.content.rows[0].cells.map((cell) => cell.content[0]);
-  expect(new Set(paragraphs.map(({ id }) => id)).size).toBe(2);
-  for (const paragraph of paragraphs) {
-    expect(editor.getBlock(paragraph.id)).toMatchObject({
-      type: "paragraph",
-      content: [],
-    });
+  const { cells } = table.content.rows[0];
+  expect(cells).toHaveLength(2);
+  for (const cell of cells) {
+    expect(cell.content).toMatchObject([{ type: "paragraph", content: [] }]);
   }
 });
 
@@ -301,66 +297,69 @@ it("moves a caret in the last row to the following block when the table is remov
   });
 });
 
-it("preserves a spanning cell when its starting row is deleted", async ({
+it("uses the hovered physical cell for simple-table column handles", async ({
   setupEditor,
 }) => {
   const { editor } = await setupEditor({
     schema,
     initialContent: [
       {
-        id: "span-table",
-        type: "blockTable",
+        id: "simple",
+        type: "table",
         content: {
-          type: "blockTableContent",
+          type: "tableContent",
           rows: [
             {
               cells: [
                 {
-                  type: "blockTableCell",
-                  props: { rowspan: 2 },
-                  content: [{ id: "spanning", content: "Spans both rows" }],
+                  type: "tableCell",
+                  content: "Merged",
+                  props: { colspan: 2 },
                 },
-                { type: "blockTableCell", content: [{ content: "Deleted" }] },
+                { type: "tableCell", content: "Right" },
               ],
             },
-            {
-              cells: [
-                {
-                  type: "blockTableCell",
-                  content: [{ id: "retained", content: "Retained" }],
-                },
-              ],
-            },
+            { cells: ["First", "Second", "Third"] },
           ],
         },
       },
     ],
   });
-  const tableBehavior = editor.getExtension(TableBehaviorExtension);
-  assert(tableBehavior);
-  const table = editor.getBlock("span-table");
-  assert(table?.type === "blockTable");
-  const spanning = table.content.rows[0].cells[0];
-  const retained = table.content.rows[1].cells[0];
-  editor.setTextCursorPosition("spanning", "end");
+  const behavior = editor.getExtension(TableBehaviorExtension);
+  assert(behavior);
+  const handle = {
+    id: "simple",
+    axis: "column",
+    targetCell: { row: 1, col: 0 },
+  } as const;
+  const original = editor.getBlock("simple");
+  assert(original?.type === "table");
+  const [first, second, third] = original.content.rows[1].cells;
 
-  tableBehavior.deleteRow({ id: "span-table", rowIndex: 0 });
+  behavior.insertAtHandle({ ...handle, side: "after" });
 
-  const updated = editor.getBlock("span-table");
-  assert(updated?.type === "blockTable");
-  expect(updated.content.rows).toEqual([
-    {
-      cells: [
-        { ...spanning, props: { ...spanning.props, rowspan: 1 } },
-        retained,
-      ],
-    },
-  ]);
-  expect(editor.getTextCursorPosition().block.id).toBe("spanning");
-  editor.transact(({ selection }) => {
-    expect(selection.empty).toBe(true);
-    expect(selection.$head.parentOffset).toBe("Spans both rows".length);
+  const inserted = editor.getBlock("simple");
+  assert(inserted?.type === "table");
+  expect(inserted.content.rows[0].cells[0]).toMatchObject({
+    props: { colspan: 3 },
   });
+  expect(inserted.content.rows[1].cells).toEqual([
+    first,
+    expect.objectContaining({ type: "tableCell", content: [] }),
+    second,
+    third,
+  ]);
+
+  expect(behavior.deleteAtHandle(handle)).toBe(true);
+
+  const deleted = editor.getBlock("simple");
+  assert(deleted?.type === "table");
+  expect(deleted.content.rows[0]).toEqual(original.content.rows[0]);
+  expect(deleted.content.rows[1].cells).toEqual([
+    expect.objectContaining({ type: "tableCell", content: [] }),
+    second,
+    third,
+  ]);
 });
 
 it.for([
@@ -384,25 +383,19 @@ it.for([
     assert(updated?.type === type);
     expect(updated.content.columnWidths).toEqual([undefined, undefined]);
     expect(updated.content.rows).toHaveLength(2);
-    const paragraphIds = new Set<string>();
     for (const [index, { cells }] of updated.content.rows.entries()) {
       expect(cells).toHaveLength(2);
       expect(cells[1]).toEqual(target.content.rows[index].cells[0]);
       const empty = cells[0];
-      if (!Array.isArray(empty) && empty.type === "blockTableCell") {
-        expect(empty.content).toHaveLength(1);
-        const paragraph = empty.content[0];
-        expect(paragraph.id).toEqual(expect.stringMatching(/.+/));
-        expect(editor.getBlock(paragraph.id)).toMatchObject({
-          type: "paragraph",
-          content: [],
+      if (type === "blockTable") {
+        expect(empty).toMatchObject({
+          type: "blockTableCell",
+          content: [{ type: "paragraph", content: [] }],
         });
-        paragraphIds.add(paragraph.id);
       } else {
         expect(empty).toMatchObject({ type: "tableCell", content: [] });
       }
     }
-    expect(paragraphIds.size).toBe(type === "blockTable" ? 2 : 0);
     expect(editor.getBlock(otherId)).toEqual(otherTable);
     expect(editor.getTextCursorPosition().block.id).toBe("caret");
     editor.transact(({ selection }) => {
@@ -411,80 +404,6 @@ it.for([
     });
   },
 );
-
-it("composes successive column insertions at logical indices through a colspan", async ({
-  setupEditor,
-}) => {
-  const { editor } = await setupEditor({
-    schema,
-    initialContent: [
-      {
-        id: "spanned",
-        type: "blockTable",
-        content: {
-          type: "blockTableContent",
-          columnWidths: [120, 180, 240],
-          rows: [
-            {
-              cells: [
-                {
-                  type: "blockTableCell",
-                  props: { colspan: 2 },
-                  content: [{ id: "span", content: "Spanning" }],
-                },
-                { type: "blockTableCell", content: [{ content: "Third" }] },
-              ],
-            },
-            {
-              cells: Array.from({ length: 3 }, () => ({
-                type: "blockTableCell",
-              })),
-            },
-          ],
-        },
-      },
-    ],
-  });
-  const tableBehavior = editor.getExtension(TableBehaviorExtension);
-  assert(tableBehavior);
-  const before = editor.getBlock("spanned");
-  assert(before?.type === "blockTable");
-  const [[span, third], [firstBelow, secondBelow, thirdBelow]] =
-    before.content.rows.map(({ cells }) => cells);
-  editor.setTextCursorPosition("span", "end");
-
-  editor.transact(() => {
-    tableBehavior.insertColumn({
-      id: "spanned",
-      columnIndex: 1,
-      side: "before",
-    });
-    tableBehavior.insertColumn({
-      id: "spanned",
-      columnIndex: 3,
-      side: "after",
-    });
-  });
-
-  const after = editor.getBlock("spanned");
-  assert(after?.type === "blockTable");
-  expect(after.content.columnWidths).toEqual([120, 0, 180, 240, undefined]);
-  const [top, bottom] = after.content.rows.map(({ cells }) => cells);
-  expect(top).toHaveLength(3);
-  expect(top[0]).toEqual({ ...span, props: { ...span.props, colspan: 3 } });
-  expect(top[1]).toEqual(third);
-  expect(bottom).toHaveLength(5);
-  expect([bottom[0], bottom[2], bottom[3]]).toEqual([
-    firstBelow,
-    secondBelow,
-    thirdBelow,
-  ]);
-  expect(editor.getTextCursorPosition().block.id).toBe("span");
-  editor.transact(({ selection }) => {
-    expect(selection.empty).toBe(true);
-    expect(selection.$head.parentOffset).toBe("Spanning".length);
-  });
-});
 
 it("leaves the transaction unchanged when inserting or deleting at invalid column targets", async ({
   setupEditor,

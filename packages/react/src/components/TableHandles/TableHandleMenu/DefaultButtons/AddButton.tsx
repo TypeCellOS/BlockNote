@@ -28,12 +28,7 @@ export const AddButton = (
   return (
     <Components.Generic.Menu.Item
       onClick={() => {
-        tableHandles.addRowOrColumn(
-          index,
-          props.orientation === "row"
-            ? { orientation: "row", side: props.side }
-            : { orientation: "column", side: props.side },
-        );
+        tableHandles.addRowOrColumn(index, props);
       }}
     >
       {dict.table_handle[`add_${props.side}_menuitem`]}
