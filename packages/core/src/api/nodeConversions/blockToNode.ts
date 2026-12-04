@@ -255,12 +255,7 @@ function tableRowsToNodes<I extends InlineContentSchema, S extends StyleSchema>(
         (_, i) => columnWidths[absoluteColumnIndex + i] ?? 0,
       );
       const colwidth = spanWidths.some(Boolean) ? spanWidths : null;
-      const isHeaderCol =
-        headerCols[
-          tableContent.type === "blockTableContent"
-            ? absoluteColumnIndex
-            : cellIndex
-        ];
+      const isHeaderCol = headerCols[absoluteColumnIndex];
       const body = isBlockCell
         ? schema.nodes.blockTableCellContent.createChecked(
             undefined,

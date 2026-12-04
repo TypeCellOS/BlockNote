@@ -48,9 +48,9 @@ export const ExtendButton = (
   const direction = useEditorDirection();
 
   const tableHandles = useExtension(TableHandlesExtension);
-  const block = useExtensionState(TableHandlesExtension, {
-    selector: (state) => state?.block,
-  });
+  const state = useExtensionState(TableHandlesExtension);
+  const hoveredBlock = tableHandles.getHoveredTableBlock();
+  const block = hoveredBlock?.type === "table" ? hoveredBlock : undefined;
 
   // needs to be a ref because it's used immediately in the onClick handler
   // (state would be async and only have effect after the next render
@@ -223,7 +223,7 @@ export const ExtendButton = (
     };
   }, [editingState, props, tableHandles]);
 
-  if (!editor.isEditable) {
+  if (!state || !block || !editor.isEditable) {
     return null;
   }
 
