@@ -1,4 +1,5 @@
 import { cn } from "@/lib/fumadocs/cn";
+import { websiteLink } from "@/lib/preview";
 import LogoDark from "@/public/img/logos/banner.dark.svg";
 import LogoLight from "@/public/img/logos/banner.svg";
 import Link from "next/link";
@@ -7,17 +8,18 @@ import type { ReactElement, ReactNode } from "react";
 import ThemedImage from "@/components/ThemedImage";
 
 function FooterLink({ href, children }: { href: string; children: ReactNode }) {
+  const url = websiteLink(href);
   const classes =
     "text-sm text-stone-500 no-underline transition-colors hover:text-purple-600 block py-1";
-  if (href.startsWith("http")) {
+  if (url.startsWith("http")) {
     return (
-      <a className={classes} href={href}>
+      <a className={classes} href={url}>
         {children}
       </a>
     );
   }
   return (
-    <Link className={classes} href={href}>
+    <Link className={classes} href={url}>
       {children}
     </Link>
   );

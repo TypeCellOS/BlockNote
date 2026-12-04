@@ -24,6 +24,17 @@ const modules = import.meta.glob("../../examples/**/*/App.tsx");
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const editors = examples as any;
 
+const previewRoot = document.querySelector<HTMLMetaElement>(
+  'meta[name="blocknote-playground-root"]',
+);
+const previewUrl = previewRoot
+  ? new URL(previewRoot.content, window.location.href)
+  : undefined;
+const reportUrl =
+  previewUrl && previewRoot?.hasAttribute("data-e2e-report")
+    ? new URL("e2e/", previewUrl).href
+    : undefined;
+
 function Root() {
   // const linkStyles = (theme) => ({
   //   root: {
@@ -101,6 +112,11 @@ function Root() {
               // rightSection={<IconChevronRight size={12} stroke={1.5} />}
             /> */}
             </AppShell.Section>
+            {reportUrl && (
+              <AppShell.Section pt="xs">
+                <a href={reportUrl}>Browser test report</a>
+              </AppShell.Section>
+            )}
           </AppShell.Navbar>
         )}
         <AppShell.Main>
@@ -131,18 +147,23 @@ const App = (props: { project: (typeof examples.basic)["projects"][0] }) => {
   return <ExampleComponent.default />;
 };
 
-const router = createBrowserRouter([
+const router = createBrowserRouter(
+  [
+    {
+      path: "/",
+      element: <Root />,
+      children: Object.values(editors)
+        .flatMap((g: any) => g.projects)
+        .map((editor) => ({
+          path: editor.fullSlug,
+          element: <App project={editor} />,
+        })),
+    },
+  ],
   {
-    path: "/",
-    element: <Root />,
-    children: Object.values(editors)
-      .flatMap((g: any) => g.projects)
-      .map((editor) => ({
-        path: editor.fullSlug,
-        element: <App project={editor} />,
-      })),
+    basename: previewUrl?.pathname ?? "/",
   },
-]);
+);
 
 const root = createRoot(document.getElementById("root")!);
 root.render(<RouterProvider router={router} />);

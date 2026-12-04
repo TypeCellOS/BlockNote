@@ -1,30 +1,63 @@
 name: pr-preview-cleanup
 
-# Removes the GitHub Pages e2e-report preview that `build.yml`'s `deploy-report`
-# job published for a PR, once that PR is closed/merged. Kept separate from
-# `build.yml` so closing a PR doesn't re-run the whole build + e2e suite.
+# Removes GitHub Pages previews published by build.yml and docs-preview.yml.
 on:
   pull_request:
     types: [closed]
 
-permissions:
-  contents: write
-  pull-requests: write
+permissions: {}
 
 jobs:
   remove-preview:
-    name: "Remove E2E Report Preview"
+    name: Remove PR Preview
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     # Fork PRs never got a preview (read-only token), so nothing to remove.
-    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      contents: write
+      pull-requests: write
+    # If a deploy is running, wait for it before removing its output.
+    concurrency:
+      group: pr-preview-${{ github.event.pull_request.number }}
+      queue: max
     steps:
+      - name: Check that the PR is still closed
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          state=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.state')
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.pr.outputs.state == 'closed'
         with:
           persist-credentials: false
 
       - name: Remove PR preview
+        if: steps.pr.outputs.state == 'closed'
         uses: rossjrw/pr-preview-action@873417d2df72380da1f3978378fb58560bcde976 # v1
         with:
           preview-branch: gh-pages
           umbrella-dir: pr-preview
           action: remove
+
+      - name: Remove docs preview
+        id: docs-preview
+        if: ${{ !cancelled() && steps.pr.outputs.state == 'closed' }}
+        uses: rossjrw/pr-preview-action@873417d2df72380da1f3978378fb58560bcde976 # v1
+        with:
+          preview-branch: gh-pages
+          umbrella-dir: docs-preview
+          action: remove
+          comment: false
+          remove-commit-message: Remove docs preview for PR ${{ github.event.pull_request.number }}
+
+      - name: Remove docs preview link
+        if: ${{ !cancelled() && steps.docs-preview.outcome == 'success' }}
+        uses: marocchino/sticky-pull-request-comment@67d0dec7b07ed060a405f9b2a64b8ab319fdd7db # v2.9.2
+        with:
+          header: docs-preview
+          delete: true

@@ -1,7 +1,7 @@
 import { CardTable } from "@/components/CardTable";
 import { getFullMetadata } from "@/lib/getFullMetadata";
 import { getPageImage, source } from "@/lib/source/docs";
-import { getMDXComponents } from "@/mdx-components";
+import { getMDXComponents, MDXLink } from "@/mdx-components";
 import { DocsBody, DocsPage } from "fumadocs-ui/layouts/docs/page";
 import { createRelativeLink } from "fumadocs-ui/mdx";
 import type { Metadata } from "next";
@@ -38,7 +38,7 @@ export default async function Page(props: PageProps<"/docs/[[...slug]]">) {
         <MDX
           components={getMDXComponents({
             // this allows you to link to other pages with relative file paths
-            a: createRelativeLink(source, page),
+            a: createRelativeLink(source, page, MDXLink),
             CardTable: (props: any) => <CardTable {...props} source={source} />,
           })}
         />

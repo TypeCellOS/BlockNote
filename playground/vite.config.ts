@@ -1,5 +1,5 @@
 import react from "@vitejs/plugin-react";
-import { mkdirSync, renameSync } from "node:fs";
+import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { webpackStats } from "rollup-plugin-webpack-stats";
 import Inspect from "vite-plugin-inspect";
@@ -9,11 +9,17 @@ import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, type Plugin } from "vite-plus";
 import { buildCacheInputs } from "../scripts/build-cache-inputs.js";
 import { typescriptBuild } from "../scripts/vite-typescript-build.js";
+import { examples } from "./src/examples.gen.js";
 
 const relativeCIStatsFile = "relative-ci/webpack-stats.json";
-// Task-cache replay overlays files, so Vercel must not share the local
-// output directory, which can contain sourcemaps not emitted on Vercel.
-const outDir = process.env.VERCEL ? "dist-vercel" : "dist";
+const pagesPreview = process.env.BLOCKNOTE_PLAYGROUND_PR_PREVIEW === "1";
+// Cache replay overlays files, so deployments without sourcemaps need
+// separate output directories from the local build.
+const outDir = pagesPreview
+  ? "dist-pr-preview"
+  : process.env.VERCEL
+    ? "dist-vercel"
+    : "dist";
 
 function moveRelativeCIStats(): Plugin {
   return {
@@ -27,6 +33,37 @@ function moveRelativeCIStats(): Plugin {
       const file = resolve(__dirname, relativeCIStatsFile);
       mkdirSync(dirname(file), { recursive: true });
       renameSync(resolve(dir, "webpack-stats.json"), file);
+    },
+  };
+}
+
+function staticExamplePages(): Plugin {
+  return {
+    name: "blocknote-static-example-pages",
+    apply: "build",
+    writeBundle({ dir }, bundle) {
+      const index = bundle["index.html"];
+      if (!dir || index?.type !== "asset" || typeof index.source !== "string") {
+        throw new Error("Static playground previews require an HTML entry");
+      }
+
+      // Pages has no SPA rewrite. Give each example a real entry page,
+      // preserving its pathname, query string, and fragment.
+      const routes = Object.values(examples).flatMap(({ projects }) =>
+        projects.map(({ fullSlug }) => fullSlug),
+      );
+      for (const route of ["", ...routes]) {
+        const pathToRoot = route ? "../".repeat(route.split("/").length) : "./";
+        const html = index.source
+          .replace(/(src|href)="\.\//g, `$1="${pathToRoot}`)
+          .replace(
+            "</head>",
+            `<meta name="blocknote-playground-root" content="${pathToRoot}" />\n  </head>`,
+          );
+        const directory = resolve(dir, route);
+        mkdirSync(directory, { recursive: true });
+        writeFileSync(resolve(directory, "index.html"), html);
+      }
     },
   };
 }
@@ -91,15 +128,21 @@ const devAliases: Record<string, string> = {
 
 // https://vitejs.dev/config/
 export default defineConfig(((conf: { command: string }) => ({
+  base: pagesPreview ? "./" : "/",
   run: {
     tasks: {
       build: {
         command: "vp build",
         cache: {
           // These flags change which files the build emits.
-          env: ["VERCEL", "BLOCKNOTE_RELATIVE_CI_STATS"],
+          env: [
+            "VERCEL",
+            "BLOCKNOTE_RELATIVE_CI_STATS",
+            "BLOCKNOTE_PLAYGROUND_PR_PREVIEW",
+          ],
           input: [
             ...buildCacheInputs("playground"),
+            "!dist-pr-preview/**",
             "!dist-vercel/**",
             "!relative-ci/**",
           ],
@@ -116,6 +159,7 @@ export default defineConfig(((conf: { command: string }) => ({
   plugins: [
     typescriptBuild("typecheck"),
     react(),
+    ...(pagesPreview ? [staticExamplePages()] : []),
     // Only the RelativeCI upload in GitHub Actions consumes this report.
     ...(process.env.BLOCKNOTE_RELATIVE_CI_STATS === "1"
       ? [webpackStats(), moveRelativeCIStats()]
@@ -128,8 +172,8 @@ export default defineConfig(((conf: { command: string }) => ({
   },
   build: {
     outDir,
-    // Emitting maps for hundreds of chunks strains Vercel's build resources.
-    sourcemap: !process.env.VERCEL,
+    // Keep deployed builds small; retain sourcemaps for local builds.
+    sourcemap: !pagesPreview && !process.env.VERCEL,
   },
   preview: {
     port: 3000,
