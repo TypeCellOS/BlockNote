@@ -191,7 +191,10 @@ export function getDefaultExtensions(
     ...(options.trailingBlock !== false ? [TrailingNodeExtension()] : []),
   ] as ExtensionFactoryInstance[];
 
-  if ("table" in editor.schema.blockSpecs) {
+  if (
+    "table" in editor.schema.blockSpecs ||
+    "blockTable" in editor.schema.blockSpecs
+  ) {
     extensions.push(TableHandlesExtension(options));
   }
 
