@@ -305,6 +305,31 @@ describe("TypstExporter", () => {
     ).rejects.toThrow("offline");
   });
 
+  it("uses automatic tracks for invalid and sparse column widths", async ({
+    partialBlocksToBlocksForTesting,
+  }) => {
+    const [table] = partialBlocksToBlocksForTesting(schema, [
+      {
+        type: "table",
+        content: {
+          type: "tableContent",
+          rows: [{ cells: ["A", "B", "C", "D", "E", "F", "G", "H"] }],
+        },
+      },
+    ]);
+    if (table.type !== "table") {
+      throw new Error("expected a table");
+    }
+    const widths = [80, NaN, Infinity, -Infinity, -48, 0];
+    widths[7] = 104.5; // Leave a hole at index 6.
+    Object.freeze(widths);
+    table.content.columnWidths = widths;
+    const exporter = new TypstExporter(schema, typstDefaultSchemaMappings);
+    expect(await exporter.toTypst([table])).toContain(
+      "columns: (60.0pt, auto, auto, auto, auto, auto, auto, 78.4pt)",
+    );
+  });
+
   it("keeps header-column styling on the true column across row spans", async ({
     partialBlocksToBlocksForTesting,
   }) => {
