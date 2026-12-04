@@ -1,6 +1,11 @@
+import { BlockNoteSchema } from "@blocknote/core";
 import { NodeSelection } from "@tiptap/pm/state";
 import { assert, describe, expect } from "vite-plus/test";
-import { TableBlockSchema } from "../../../../core/src/blocks/block-table.js";
+import {
+  blockTable,
+  TableBlockSchema,
+} from "../../../../core/src/blocks/block-table.js";
+import { defaultBlockSpecs } from "../../../../core/src/blocks/defaultBlocks.js";
 import { FormattingToolbar } from "./FormattingToolbar.js";
 
 describe("FormattingToolbar", () => {
@@ -68,6 +73,89 @@ describe("FormattingToolbar", () => {
   });
 
   describe("integration", () => {
+    it.for(["simple", "rich"] as const)(
+      "merges a rectangle in the %s table from the default toolbar",
+      async (id, { setupEditor, page, positionalMouse }) => {
+        const { editor, rootNode } = await setupEditor({
+          schema: BlockNoteSchema.create({
+            blockSpecs: { ...defaultBlockSpecs, blockTable },
+          }),
+          tables: { splitCells: true },
+          props: { sideMenu: false, tableHandles: false },
+          initialContent: [
+            {
+              id: "simple",
+              type: "table",
+              content: {
+                type: "tableContent",
+                rows: [{ cells: ["First", "Second"] }],
+              },
+            },
+            {
+              id: "rich",
+              type: "blockTable",
+              content: {
+                type: "blockTableContent",
+                rows: [
+                  {
+                    cells: [
+                      {
+                        type: "blockTableCell",
+                        content: [{ id: "first", content: "First" }],
+                      },
+                      {
+                        type: "blockTableCell",
+                        content: [
+                          { id: "second", content: "Second" },
+                          {
+                            id: "list",
+                            type: "bulletListItem",
+                            content: "List",
+                          },
+                        ],
+                      },
+                    ],
+                  },
+                ],
+              },
+            },
+          ],
+        });
+        const otherId = id === "simple" ? "rich" : "simple";
+        const otherTable = editor.getBlock(otherId);
+        const [left, right] = Array.from(
+          rootNode.querySelectorAll(`[data-id="${id}"] td`),
+          (cell) => cell.getBoundingClientRect(),
+        );
+        const merge = page.getByRole("button", {
+          name: editor.dictionary.formatting_toolbar.table_cell_merge.tooltip,
+          exact: true,
+        });
+        await expect.element(merge).not.toBeInTheDocument();
+
+        await positionalMouse(
+          { type: "move", x: left.left + 20, y: left.top + 10 },
+          { type: "down" },
+          { type: "move", x: right.left + 20, y: right.top + 10, steps: 8 },
+          { type: "up" },
+        );
+        await merge.click();
+
+        const cells = rootNode.querySelectorAll(`[data-id="${id}"] td`);
+        expect(cells).toHaveLength(1);
+        expect(cells[0].getAttribute("colspan")).toBe("2");
+        await expect.element(merge).not.toBeInTheDocument();
+        expect(editor.getBlock(otherId)).toEqual(otherTable);
+        if (id === "rich") {
+          const table = editor.getBlock(id);
+          assert(table?.type === "blockTable");
+          expect(
+            table.content.rows[0].cells[0].content.map((block) => block.id),
+          ).toEqual(["first", "second", "list"]);
+        }
+      },
+    );
+
     it("toggles inline code on and off from the default toolbar", async ({
       setupEditor,
       selectText,
@@ -158,7 +246,7 @@ describe("FormattingToolbar", () => {
       ) => {
         const { editor, rootNode } = await setupEditor({
           schema: TableBlockSchema.create(),
-          props: { sideMenu: false },
+          props: { sideMenu: false, tableHandles: false },
           outside: ({ children }) => (
             <>
               <button type="button">Before editor</button>

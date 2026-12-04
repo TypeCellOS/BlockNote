@@ -1,63 +1,27 @@
-import {
-  DefaultBlockSchema,
-  InlineContentSchema,
-  StyleSchema,
-} from "@blocknote/core";
-import { TableHandlesExtension } from "@blocknote/core/extensions";
-import { useCallback } from "react";
+import { TableBehaviorExtension } from "@blocknote/core/extensions";
 import { RiMergeCellsHorizontal, RiMergeCellsVertical } from "react-icons/ri";
 
 import { useComponentsContext } from "../../../editor/ComponentsContext.js";
 import { useBlockNoteEditor } from "../../../hooks/useBlockNoteEditor.js";
+import { useEditorEditability } from "../../../hooks/useEditorEditability.js";
 import { useEditorState } from "../../../hooks/useEditorState.js";
-import { useExtension } from "../../../hooks/useExtension.js";
 import { useDictionary } from "../../../i18n/dictionary.js";
 
-const TableCellMergeButtonInner = () => {
+export function TableCellMergeButton() {
   const dict = useDictionary();
   const Components = useComponentsContext()!;
-
-  const editor = useBlockNoteEditor<
-    {
-      table: DefaultBlockSchema["table"];
-    },
-    InlineContentSchema,
-    StyleSchema
-  >();
-
-  const tableHandles = useExtension(TableHandlesExtension);
-  const state = useEditorState({
+  const editor = useBlockNoteEditor();
+  const isEditable = useEditorEditability(editor);
+  const behavior = editor.getExtension(TableBehaviorExtension);
+  const mergeDirection = useEditorState({
     editor,
-    selector: ({ editor }) => {
-      if (!editor.isEditable || !editor.settings.tables.splitCells) {
-        return undefined;
-      }
-
-      const selectedBlocks = editor.getSelection()?.blocks || [
-        editor.getTextCursorPosition().block,
-      ];
-
-      if (selectedBlocks.length !== 1) {
-        return undefined;
-      }
-
-      const block = selectedBlocks[0];
-
-      if (block.type !== "table") {
-        return undefined;
-      }
-
-      return {
-        mergeDirection: tableHandles.getMergeDirection(block),
-      };
-    },
+    selector: ({ editor }) =>
+      isEditable && editor?.settings.tables.splitCells
+        ? behavior?.getMergeDirection()
+        : undefined,
   });
 
-  const onClick = useCallback(() => {
-    tableHandles?.mergeCells();
-  }, [tableHandles]);
-
-  if (state === undefined) {
+  if (mergeDirection === undefined) {
     return null;
   }
 
@@ -67,21 +31,17 @@ const TableCellMergeButtonInner = () => {
       label={dict.formatting_toolbar.table_cell_merge.tooltip}
       mainTooltip={dict.formatting_toolbar.table_cell_merge.tooltip}
       icon={
-        state.mergeDirection === "horizontal" ? (
+        mergeDirection === "horizontal" ? (
           <RiMergeCellsHorizontal />
         ) : (
           <RiMergeCellsVertical />
         )
       }
-      onClick={onClick}
+      onClick={() => {
+        if (editor.isEditable && editor.settings.tables.splitCells) {
+          behavior?.mergeCells();
+        }
+      }}
     />
   );
-};
-
-export const TableCellMergeButton = () => {
-  const editor = useBlockNoteEditor();
-  if (!editor.getExtension(TableHandlesExtension)) {
-    return null;
-  }
-  return <TableCellMergeButtonInner />;
-};
+}
