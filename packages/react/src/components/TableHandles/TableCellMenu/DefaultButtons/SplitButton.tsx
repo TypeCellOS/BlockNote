@@ -15,18 +15,15 @@ export const SplitButton = () => {
   const editor = useBlockNoteEditor<any, any, any>();
 
   const tableHandles = useExtension(TableHandlesExtension);
-  const { block, colIndex, rowIndex } = useExtensionState(
-    TableHandlesExtension,
-    {
-      selector: (state) => ({
-        block: state?.block,
-        colIndex: state?.colIndex,
-        rowIndex: state?.rowIndex,
-      }),
-    },
-  );
+  const state = useExtensionState(TableHandlesExtension);
+  const block = tableHandles.getHoveredTableBlock();
+  const { colIndex, rowIndex } = state ?? {};
 
-  if (block === undefined || colIndex === undefined || rowIndex === undefined) {
+  if (
+    block?.type !== "table" ||
+    colIndex === undefined ||
+    rowIndex === undefined
+  ) {
     return null;
   }
 

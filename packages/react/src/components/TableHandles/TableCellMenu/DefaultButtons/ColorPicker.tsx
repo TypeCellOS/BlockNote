@@ -6,7 +6,10 @@ import { useComponentsContext } from "../../../../editor/ComponentsContext.js";
 import { usePortalElement } from "../../../../editor/PortalElementOverride.js";
 import { useBlockNoteEditor } from "../../../../hooks/useBlockNoteEditor.js";
 import { useEditorDirection } from "../../../../hooks/useEditorDirection.js";
-import { useExtensionState } from "../../../../hooks/useExtension.js";
+import {
+  useExtension,
+  useExtensionState,
+} from "../../../../hooks/useExtension.js";
 import { useDictionary } from "../../../../i18n/dictionary.js";
 import { ColorPicker } from "../../../ColorPicker/ColorPicker.js";
 
@@ -17,20 +20,14 @@ export const ColorPickerButton = (props: { children?: ReactNode }) => {
   const dict = useDictionary();
   const editor = useBlockNoteEditor<any, any, any>();
 
-  const { block, colIndex, rowIndex } = useExtensionState(
-    TableHandlesExtension,
-    {
-      selector: (state) => ({
-        block: state?.block,
-        colIndex: state?.colIndex,
-        rowIndex: state?.rowIndex,
-      }),
-    },
-  );
+  const tableHandles = useExtension(TableHandlesExtension);
+  const state = useExtensionState(TableHandlesExtension);
+  const block = tableHandles.getHoveredTableBlock();
+  const { colIndex, rowIndex } = state ?? {};
 
   const updateColor = (color: string, type: "text" | "background") => {
     if (
-      block === undefined ||
+      block?.type !== "table" ||
       colIndex === undefined ||
       rowIndex === undefined
     ) {
@@ -63,7 +60,11 @@ export const ColorPickerButton = (props: { children?: ReactNode }) => {
     editor.setTextCursorPosition(block);
   };
 
-  if (block === undefined || colIndex === undefined || rowIndex === undefined) {
+  if (
+    block?.type !== "table" ||
+    colIndex === undefined ||
+    rowIndex === undefined
+  ) {
     return null;
   }
 
