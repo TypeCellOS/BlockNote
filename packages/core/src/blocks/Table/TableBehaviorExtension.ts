@@ -7,6 +7,7 @@ import {
 import {
   resolveTargetCell,
   resolveGrid,
+  type Axis,
   type RowOrColumnTarget,
 } from "./grid.js";
 import { getHandleColors, setHandleColor } from "./handleColors.js";
@@ -16,6 +17,7 @@ import {
   insertColumn,
   insertRow,
   removeBlock,
+  resizeTableEdge,
 } from "./structure.js";
 
 type RowTarget = { id: string; rowIndex: number };
@@ -98,6 +100,17 @@ export const TableBehaviorExtension = createExtension(({ editor }) => ({
 
   moveRowsOrColumns(input: Move): boolean {
     return editor.transact((tr) => moveRowsOrColumns(tr, input));
+  },
+
+  /** Grow or shrink the logical trailing edge of the current table. */
+  resizeTableEdge(blockId: string, axis: Axis, delta: number): boolean {
+    if (!editor.isEditable || !Number.isSafeInteger(delta) || delta === 0) {
+      return false;
+    }
+    return editor.transact((tr) => {
+      const grid = resolveGrid(tr.doc, blockId);
+      return grid ? resizeTableEdge(tr, grid, axis, delta) : false;
+    });
   },
 
   /** Insert outside the hovered cell's full span. */

@@ -26,6 +26,11 @@ import {
 } from "../../blocks/defaultBlockTypeGuards.js";
 import { DefaultBlockSchema } from "../../blocks/defaultBlocks.js";
 import {
+  type Axis,
+  getCellSpan,
+  resolveGrid,
+} from "../../blocks/Table/grid.js";
+import {
   getReorderDropTarget,
   type MoveSource,
 } from "../../blocks/Table/moveRowsOrColumns.js";
@@ -148,6 +153,41 @@ export class TableHandlesView implements PluginView {
 
   public menuFrozen = false;
 
+  private hoverPin?: {
+    body: HTMLTableSectionElement;
+    controller: AbortController;
+  };
+
+  get handlesFrozen() {
+    return this.menuFrozen || this.hoverPin !== undefined;
+  }
+
+  startEdgeResize(axis: Axis) {
+    const target = this.getEdgeTarget(axis);
+    const behavior = this.editor.getExtension(TableBehaviorExtension);
+    if (this.handlesFrozen || !target || !behavior) {
+      return;
+    }
+    const controller = new AbortController();
+    this.hoverPin = { body: target.body, controller };
+    controller.signal.addEventListener(
+      "abort",
+      () => {
+        this.hoverPin = undefined;
+      },
+      { once: true },
+    );
+    return {
+      ...target,
+      controller,
+      // Use ordinary edits so ProseMirror and Yjs can apply their own undo
+      // grouping rules to the live updates.
+      resize: (delta: number) =>
+        !controller.signal.aborted &&
+        behavior.resizeTableEdge(target.id, axis, delta),
+    };
+  }
+
   public mouseState: "up" | "down" | "selecting" = "up";
 
   public prevWasEditable: boolean | null = null;
@@ -196,6 +236,7 @@ export class TableHandlesView implements PluginView {
   // Hides the handles if they're currently shown. Used whenever the mouse moves
   // somewhere that shouldn't have table handles attached to it.
   hideHandles = () => {
+    this.hoverPin?.controller.abort();
     if (this.state?.show) {
       this.state.show = false;
       this.state.showAddOrRemoveRowsButton = false;
@@ -208,6 +249,21 @@ export class TableHandlesView implements PluginView {
     this.mouseState = "up";
     this.mouseMoveHandler(event);
   };
+
+  getEdgeTarget(axis: Axis) {
+    const state = this.state;
+    if (
+      !this.editor.isEditable ||
+      !state?.show ||
+      !(axis === "row"
+        ? state.showAddOrRemoveRowsButton
+        : state.showAddOrRemoveColumnsButton)
+    ) {
+      return;
+    }
+    const table = this.getTableDOM(state.blockId);
+    return table && { id: state.blockId, body: table.body };
+  }
 
   private getTableDOM(id: string) {
     const table = findTableNode(id, this.pmView.state.doc);
@@ -240,7 +296,7 @@ export class TableHandlesView implements PluginView {
       return;
     }
 
-    if (this.menuFrozen) {
+    if (this.handlesFrozen) {
       return;
     }
 
@@ -271,8 +327,7 @@ export class TableHandlesView implements PluginView {
       !blockEl ||
       !owned ||
       wrapper !== owned.wrapper ||
-      (cell && cell.parentElement?.parentElement !== owned.body) ||
-      (!cell && owned.type !== "table")
+      (cell && cell.parentElement?.parentElement !== owned.body)
     ) {
       this.hideHandles();
       return;
@@ -343,12 +398,19 @@ export class TableHandlesView implements PluginView {
           : this.state?.referencePosCell,
       };
     } else {
+      const doc = this.pmView.state.doc;
+      const grid = resolveGrid(doc, blockEl.id);
+      const span =
+        grid &&
+        rowIndex !== undefined &&
+        colIndex !== undefined &&
+        getCellSpan(doc, grid, { row: rowIndex, col: colIndex });
       this.state = {
         show: true,
         showAddOrRemoveColumnsButton:
-          owned.type === "table" && colIndex === body.rows[0].cells.length - 1,
+          !!grid && !!span && span.right === grid.map.width,
         showAddOrRemoveRowsButton:
-          owned.type === "table" && rowIndex === body.rows.length - 1,
+          !!grid && !!span && span.bottom === grid.map.height,
         referencePosTable: tableRect,
 
         blockId: blockEl.id,
@@ -572,6 +634,7 @@ export class TableHandlesView implements PluginView {
     const owned = this.getTableDOM(this.state.blockId);
     if (!owned || owned.frame !== this.tableElement) {
       this.menuFrozen = false;
+      this.hoverPin?.controller.abort();
       this.state = undefined;
       this.tableElement = undefined;
       this.emitUpdate();
@@ -601,6 +664,9 @@ export class TableHandlesView implements PluginView {
 
     // Update bounding boxes.
     const { body } = owned;
+    if (this.hoverPin && this.hoverPin.body !== body) {
+      this.hoverPin.controller.abort();
+    }
     if (
       this.state.rowIndex !== undefined &&
       this.state.colIndex !== undefined
@@ -613,7 +679,7 @@ export class TableHandlesView implements PluginView {
         this.state.rowIndex = undefined;
         this.state.colIndex = undefined;
         this.state.referencePosCell = undefined;
-        if (owned.type === "blockTable") {
+        if (owned.type === "blockTable" && !this.hoverPin) {
           this.state.show = false;
         }
       }
@@ -624,6 +690,7 @@ export class TableHandlesView implements PluginView {
   }
 
   destroy() {
+    this.hoverPin?.controller.abort();
     this.pmView.dom.removeEventListener("mousemove", this.mouseMoveHandler);
     window.removeEventListener("mouseup", this.mouseUpHandler);
     this.pmView.dom.removeEventListener("mousedown", this.viewMousedownHandler);
@@ -697,6 +764,12 @@ export const TableHandlesExtension = createExtension(({ editor }) => {
           ?.canReorderHandle(target) ??
           false)
       );
+    },
+    getEdgeTarget(axis: Axis) {
+      return view?.getEdgeTarget(axis);
+    },
+    startEdgeResize(axis: Axis) {
+      return view?.startEdgeResize(axis);
     },
     /** Read the hovered table block from the current document. */
     getHoveredTableBlock() {
@@ -823,7 +896,7 @@ export const TableHandlesExtension = createExtension(({ editor }) => {
      * interfering with open submenus.
      */
     hideHandlesIfNotFrozen() {
-      if (!view!.menuFrozen) {
+      if (!view!.handlesFrozen) {
         view!.hideHandles();
       }
     },
