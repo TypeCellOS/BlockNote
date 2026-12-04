@@ -1,4 +1,8 @@
 import { describe, expect } from "vite-plus/test";
+import { TextSelection } from "@tiptap/pm/state";
+
+import { BlockNoteSchema } from "../../blocks/BlockNoteSchema.js";
+import { createInlineContentSpec } from "../../schema/inlineContent/createSpec.js";
 
 import type { BlockNoteEditor } from "../../editor/BlockNoteEditor.js";
 import { FormattingToolbarExtension } from "./FormattingToolbar.js";
@@ -73,5 +77,79 @@ describe("Formatting toolbar focus", () => {
     expect(editor.isFocused()).toBe(true);
     expect(editor.getSelectedText()).toBe("Selected");
     expect(toolbar.store.state).toBe(true);
+  });
+});
+
+describe("Formatting toolbar and plain inline content", () => {
+  it("shows the toolbar when the selection includes plain inline content", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const plainInline = createInlineContentSpec(
+      { type: "plainInline", propSchema: {}, content: "plain" },
+      {
+        render() {
+          const dom = document.createElement("span");
+          const contentDOM = document.createElement("span");
+          dom.append(contentDOM);
+          return { dom, contentDOM };
+        },
+      }
+    );
+    const schema = BlockNoteSchema.create().extend({
+      inlineContentSpecs: { plainInline },
+    });
+    const { editor } = await setupEditor({
+      schema,
+      initialContent: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "before ", styles: {} },
+            {
+              type: "plainInline",
+              props: {},
+              content: "x^2",
+            },
+            { type: "text", text: " after", styles: {} },
+          ],
+        },
+      ],
+    });
+    const mountPoint = document.createElement("div");
+    document.body.append(mountPoint);
+    onTestFinished(() => mountPoint.remove());
+    editor.mount(mountPoint);
+
+    const toolbar = editor.getExtension(FormattingToolbarExtension)!;
+    editor.transact((tr) => {
+      tr.setSelection(
+        TextSelection.create(tr.doc, 1, tr.doc.firstChild!.content.size + 1)
+      );
+    });
+
+    expect(toolbar.store.state).toBe(true);
+  });
+
+  it("keeps the toolbar hidden when the selection is inside a plain block", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const { editor } = await setupEditor({
+      initialContent: [{ type: "codeBlock", content: "const x = 1;" }],
+    });
+    const mountPoint = document.createElement("div");
+    document.body.append(mountPoint);
+    onTestFinished(() => mountPoint.remove());
+    editor.mount(mountPoint);
+
+    const toolbar = editor.getExtension(FormattingToolbarExtension)!;
+    editor.transact((tr) => {
+      tr.setSelection(
+        TextSelection.create(tr.doc, 1, tr.doc.firstChild!.content.size + 1)
+      );
+    });
+
+    expect(toolbar.store.state).toBe(false);
   });
 });
