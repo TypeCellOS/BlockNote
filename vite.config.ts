@@ -111,6 +111,7 @@ export default defineConfig({
   // `vitest.workspace.ts` — Vitest 4 dropped `defineWorkspace` in favour of
   // declaring projects here. Each entry points at the package's
   // `vite.config.ts`, which carries that package's own `test` block.
+  // The DOCX importer runs via `vp run test` so its WASM build runs first.
   test: {
     // Preserve Vitest 4 mock history during the toolchain upgrade.
     clearMocks: false,

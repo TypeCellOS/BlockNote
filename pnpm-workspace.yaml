@@ -17,6 +17,8 @@ overrides:
   "react@^19": "19.2.5"
   "react-dom@^19": "19.2.5"
   "@headlessui/react": "^2.2.4"
+  # Standalone copies use npm's latest tag; the workspace uses the local importer.
+  "@blocknote/example-interoperability-importing-docx-with-docspec>@blocknote/docx-importer": "workspace:^"
   # fumadocs-core still declares @shikijs/rehype ^3 while the rest of the
   # workspace (code-block, docs, fumadocs-twoslash) is on shiki 4.4.3 - two
   # shiki identities in one graph make the docs' rehype transformer types
