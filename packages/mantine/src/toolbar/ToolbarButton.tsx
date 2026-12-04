@@ -56,6 +56,7 @@ export const ToolbarButton = forwardRef<HTMLButtonElement, ToolbarButtonProps>(
     const button = children ? (
       <MantineButton
         aria-label={label}
+        tabIndex={0}
         className={mergeCSSClasses("bn-toolbar-button", className)}
         // How-to-test: without it (here and below), tapping Bold on the mobile toolbar focuses the button and closes the keyboard (covered by skinFocus, android, mantine: "tapping a toggle button never moves focus onto it").
         onMouseDown={preventFocusOnTap}
@@ -85,6 +86,7 @@ export const ToolbarButton = forwardRef<HTMLButtonElement, ToolbarButtonProps>(
       <MantineActionIcon
         className={mergeCSSClasses("bn-toolbar-button", className)}
         aria-label={label}
+        tabIndex={0}
         onMouseDown={preventFocusOnTap}
         onClick={(event) => {
           // We manually hide the tooltip onclick, because the click event
