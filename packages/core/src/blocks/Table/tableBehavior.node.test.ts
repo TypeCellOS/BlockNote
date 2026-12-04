@@ -7,6 +7,208 @@ import { TableBehaviorExtension } from "./TableBehaviorExtension.js";
 const schema = TableBlockSchema.create({
   blockSpecs: { ...defaultBlockSpecs, blockTable },
 });
+
+it("resizes both table families without replacing surviving cells", async ({
+  setupEditor,
+}) => {
+  const { editor } = await setupEditor({
+    schema,
+    tables: { headers: true },
+    initialContent: [
+      {
+        id: "simple",
+        type: "table",
+        content: {
+          type: "tableContent",
+          headerRows: 1,
+          columnWidths: [125],
+          rows: [{ cells: ["Heading"] }, { cells: ["Body"] }],
+        },
+      },
+      {
+        id: "rich",
+        type: "blockTable",
+        content: {
+          type: "blockTableContent",
+          rows: [
+            {
+              cells: [
+                {
+                  type: "blockTableCell",
+                  content: [
+                    { id: "paragraph", content: "Paragraph" },
+                    { id: "list", type: "bulletListItem", content: "List" },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      },
+    ],
+  });
+  const behavior = editor.getExtension(TableBehaviorExtension);
+  assert(behavior);
+  editor.setTextCursorPosition("list", "end");
+  const before = editor.document;
+
+  expect(behavior.resizeTableEdge("rich", "row", 2)).toBe(true);
+  expect(behavior.resizeTableEdge("rich", "column", 1)).toBe(true);
+  const grown = editor.getBlock("rich");
+  assert(grown?.type === "blockTable");
+  expect(grown.content.rows.map(({ cells }) => cells.length)).toEqual([
+    2, 2, 2,
+  ]);
+  expect(grown.content.rows[2].cells[1].content).toMatchObject([
+    { type: "paragraph", content: [], children: [] },
+  ]);
+  expect(behavior.resizeTableEdge("rich", "column", -1)).toBe(true);
+  expect(behavior.resizeTableEdge("rich", "row", -2)).toBe(true);
+  expect(editor.getTextCursorPosition().block.id).toBe("list");
+  expect(editor.document).toEqual(before);
+
+  expect(behavior.resizeTableEdge("simple", "column", 1)).toBe(true);
+  const simple = editor.getBlock("simple");
+  assert(simple?.type === "table");
+  expect(simple.content.headerRows).toBe(1);
+  expect(simple.content.columnWidths).toEqual([125, undefined]);
+  expect(behavior.resizeTableEdge("simple", "column", -1)).toBe(true);
+  expect(behavior.resizeTableEdge("simple", "row", -1)).toBe(false);
+  expect(editor.document).toEqual(before);
+});
+
+it("shrinks atomically against live content and only removes default empty paragraphs", async ({
+  setupEditor,
+}) => {
+  const { editor } = await setupEditor({
+    schema,
+    initialContent: [
+      {
+        id: "rich",
+        type: "blockTable",
+        content: {
+          type: "blockTableContent",
+          rows: [
+            { cells: [{ type: "blockTableCell" }] },
+            {
+              cells: [
+                { type: "blockTableCell", content: [{ id: "editable-edge" }] },
+              ],
+            },
+          ],
+        },
+      },
+    ],
+  });
+  const behavior = editor.getExtension(TableBehaviorExtension);
+  assert(behavior);
+  expect(behavior.resizeTableEdge("rich", "row", 1)).toBe(true);
+  editor.updateBlock("editable-edge", { content: "An intervening edit" });
+  const edited = editor.document;
+
+  expect(behavior.resizeTableEdge("rich", "row", -2)).toBe(false);
+  expect(editor.document).toEqual(edited);
+  expect(behavior.resizeTableEdge("rich", "row", -1)).toBe(true);
+  expect(editor.getBlock("editable-edge")).toMatchObject({
+    content: [{ text: "An intervening edit" }],
+  });
+  editor.updateBlock("editable-edge", { type: "bulletListItem", content: [] });
+  expect(behavior.resizeTableEdge("rich", "row", -1)).toBe(false);
+  editor.updateBlock("editable-edge", { type: "paragraph" });
+  expect(behavior.resizeTableEdge("rich", "row", -1)).toBe(true);
+  expect(behavior.resizeTableEdge("rich", "row", -1)).toBe(false);
+  editor.isEditable = false;
+  expect(behavior.resizeTableEdge("rich", "row", 1)).toBe(false);
+});
+
+it("appends past a span but cannot shrink through it", async ({
+  setupEditor,
+}) => {
+  const { editor } = await setupEditor({
+    initialContent: [
+      {
+        id: "simple",
+        type: "table",
+        content: {
+          type: "tableContent",
+          rows: [
+            {
+              cells: [{ type: "tableCell", props: { colspan: 2, rowspan: 2 } }],
+            },
+            { cells: [] },
+          ],
+        },
+      },
+    ],
+  });
+  const behavior = editor.getExtension(TableBehaviorExtension);
+  assert(behavior);
+  const before = editor.document;
+
+  for (const axis of ["column", "row"] as const) {
+    expect(behavior.resizeTableEdge("simple", axis, 1)).toBe(true);
+    expect(behavior.resizeTableEdge("simple", axis, -2)).toBe(false);
+    expect(behavior.resizeTableEdge("simple", axis, -1)).toBe(true);
+    expect(editor.document).toEqual(before);
+  }
+});
+
+it.for([
+  { content: "text", shrinks: false },
+  { content: "a hard break", shrinks: false },
+  { content: "nothing", shrinks: true },
+])(
+  "checks a later simple-cell paragraph containing $content before shrinking",
+  async ({ content, shrinks }, { setupEditor }) => {
+    const { editor } = await setupEditor({
+      initialContent: [
+        {
+          id: "simple",
+          type: "table",
+          content: {
+            type: "tableContent",
+            rows: [{ cells: ["Keep"] }, { cells: [""] }],
+          },
+        },
+      ],
+    });
+    const behavior = editor.getExtension(TableBehaviorExtension);
+    assert(behavior);
+
+    editor.transact((tr) => {
+      // The block API flattens simple cells to one paragraph. Seed the
+      // multi-paragraph shape that ProseMirror table commands can leave behind.
+      const schema = tr.doc.type.schema;
+      const inlineContent =
+        content === "text"
+          ? schema.text("Later paragraph")
+          : content === "a hard break"
+            ? schema.nodes.hardBreak.create()
+            : undefined;
+      tr.doc.descendants((node, pos) => {
+        if (node.type === schema.nodes.tableCell && !node.textContent) {
+          const paragraph = schema.nodes.tableParagraph.createChecked(
+            undefined,
+            inlineContent,
+          );
+          tr.insert(pos + node.nodeSize - 1, paragraph);
+          return false;
+        }
+        return true;
+      });
+    });
+    const before = editor.document;
+
+    expect(behavior.resizeTableEdge("simple", "row", -1)).toBe(shrinks);
+    const table = editor.getBlock("simple");
+    assert(table?.type === "table");
+    expect(table.content.rows).toHaveLength(shrinks ? 1 : 2);
+    if (!shrinks) {
+      expect(editor.document).toEqual(before);
+    }
+  },
+);
+
 const initialContent: (typeof schema.PartialBlock)[] = [
   {
     id: "simple",
