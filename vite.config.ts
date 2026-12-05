@@ -211,7 +211,11 @@ export default defineConfig({
           bundledDependencies: false,
         },
       ],
-      "import-eslint/extensions": ["error", "always", { ignorePackages: true }],
+      "import-eslint/extensions": [
+        "error",
+        "always",
+        { ignorePackages: true, checkTypeImports: true },
+      ],
       // Native oxlint dependency cycle rule to replace previous ESLint rule.
       // Disabled for now: there is a large set of known, pre-existing
       // dependency cycles in core (hubbed around BlockNoteEditor/schema/api).
