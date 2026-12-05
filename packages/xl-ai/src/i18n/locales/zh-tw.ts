@@ -1,4 +1,4 @@
-import type { AIDictionary } from "../dictionary";
+import type { AIDictionary } from "../dictionary.js";
 
 export const zhTw: AIDictionary = {
   formatting_toolbar: {
