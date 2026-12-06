@@ -1,3 +1,9 @@
+## 0.57.1 (2026-12-06)
+
+### Security
+
+- **core:** Prevent CSS injection through remote collaboration cursor and selection colors.
+
 ## 0.57.0 (2026-10-30)
 
 This release brings two major features:
