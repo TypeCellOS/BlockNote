@@ -298,3 +298,52 @@ for (const skin of SKINS) {
     });
   });
 }
+
+describe("Clicking a link in the editor", () => {
+  it.for(["Control", "Meta"] as const)(
+    "opens the link in a new tab on %s+click without opening the link toolbar",
+    async (modifier, { setupEditor }) => {
+      const { editor } = await setupEditor({
+        skin: "mantine",
+        initialContent: [
+          {
+            type: "paragraph",
+            content: [
+              { type: "text", text: "before ", styles: {} },
+              { type: "link", href: ORIGINAL_URL, content: "Example" },
+              { type: "text", text: " after", styles: {} },
+            ],
+          },
+        ],
+      });
+      const open = vi.spyOn(window, "open").mockReturnValue(null);
+      try {
+        const link = await waitForSelector(LINK_SELECTOR);
+        editor.focus();
+        editor.setTextCursorPosition(editor.document[0], "start");
+        const anchorBefore = editor.prosemirrorView.state.selection.anchor;
+
+        await userEvent.keyboard(`{${modifier}>}`);
+        try {
+          await userEvent.click(link);
+        } finally {
+          await userEvent.keyboard(`{/${modifier}}`);
+        }
+        expect(open).toHaveBeenCalledTimes(1);
+        expect(open).toHaveBeenCalledWith(`${ORIGINAL_URL}/`, "_blank");
+        // The modifier click must not move the cursor into the link or
+        // open its toolbar.
+        expect(editor.prosemirrorView.state.selection.anchor).toBe(
+          anchorBefore,
+        );
+
+        // A plain click keeps the existing behavior and opens the link.
+        await userEvent.click(link);
+        expect(open).toHaveBeenCalledTimes(2);
+        expect(open).toHaveBeenLastCalledWith(`${ORIGINAL_URL}/`, "_blank");
+      } finally {
+        open.mockRestore();
+      }
+    },
+  );
+});
