@@ -1,8 +1,4 @@
-import {
-  createImageBlockConfig,
-  filenameFromURL,
-  imageParse,
-} from "@blocknote/core";
+import { createImageBlockConfig, imageParse } from "@blocknote/core";
 import { RiImage2Fill } from "react-icons/ri";
 
 import {
@@ -21,9 +17,6 @@ export const ImagePreview = (
 ) => {
   const resolved = useResolveUrl(props.block.props.url!);
 
-  // Match the core renderer without persisting a generated alternative text.
-  const alt = props.block.props.name || filenameFromURL(props.block.props.url);
-
   return (
     <img
       className={"bn-visual-media"}
@@ -32,7 +25,7 @@ export const ImagePreview = (
           ? props.block.props.url
           : resolved.downloadUrl
       }
-      alt={alt}
+      alt={props.block.props.name || undefined}
       width={props.block.props.previewWidth}
       contentEditable={false}
       draggable={false}
@@ -51,11 +44,10 @@ export const ImageToExternalHTML = (
     return null;
   }
 
-  const alt = props.block.props.name || "";
   const image = (
     <img
       src={props.block.props.url}
-      alt={alt}
+      alt={props.block.props.name || undefined}
       width={props.block.props.previewWidth}
     />
   );

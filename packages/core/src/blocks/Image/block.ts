@@ -1,4 +1,3 @@
-import { filenameFromURL } from "../../util/string.js";
 import { BlockNoteEditor } from "../../editor/BlockNoteEditor.js";
 import {
   BlockFromConfig,
@@ -94,9 +93,9 @@ export const imageRender =
       image.src = block.props.url;
     }
 
-    // Identify unnamed images even when they fail to load. This fallback is
-    // only for the editor; keep the stored name and external HTML unchanged.
-    image.alt = block.props.name || filenameFromURL(block.props.url);
+    if (block.props.name) {
+      image.alt = block.props.name;
+    }
     image.contentEditable = "false";
     image.draggable = false;
     if (block.props.previewWidth) {
@@ -130,7 +129,9 @@ export const imageToExternalHTML =
 
     const image = document.createElement("img");
     image.src = block.props.url;
-    image.alt = block.props.name || "";
+    if (block.props.name) {
+      image.alt = block.props.name;
+    }
     if (block.props.previewWidth) {
       image.width = block.props.previewWidth;
     }
