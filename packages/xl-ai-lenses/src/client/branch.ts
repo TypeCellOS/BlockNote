@@ -48,8 +48,9 @@ export type BranchDefinition = {
   /**
    * Continues a review that the branch kept from an earlier session of the
    * editor (for example before a reload of the page): the extension then
-   * shows it (`show`). Gives false if the branch kept no review. Called one
-   * time, when the editor has its document.
+   * shows it (`show`). Gives false if the branch kept no review, or if it
+   * does not have the document of the editor yet. Called when the editor is
+   * made, and at each mount, until it gives true.
    *
    * Throws if the editor cannot show the branch, or if the document of the
    * editor is not the document that the kept review expects.

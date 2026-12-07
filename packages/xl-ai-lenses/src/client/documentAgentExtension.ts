@@ -131,19 +131,33 @@ export function createDocumentAgentExtension<
 
     const target = reviewTarget(editor, branch, session, afterAgentChange);
 
-    // The kept review continues when the editor has its document: before
-    // the first render, and one time for each editor (a new mount of the
-    // editor makes no new `create`).
-    editor.on("create", () => {
+    /** True after the kept review continued: it continues one time. */
+    let resumed = false;
+    /**
+     * Continues the review that the branch kept from an earlier session of
+     * the editor, if the branch has the document of the editor now.
+     */
+    function resumeKeptReview() {
+      if (resumed || session.current() !== undefined) {
+        return;
+      }
       if (branch.resumeReview()) {
+        resumed = true;
         session.open();
         afterAgentChange();
       }
-    });
+    }
+    // The kept review continues when the editor has its document: before the
+    // first render for a document in the editor (the proposal), or at a mount
+    // for a document that a binding gives the view of the editor (Yjs).
+    // REVIEW: a decision to check. Iteration 81 asked only at `create`; a
+    // collaboration editor has no document then.
+    editor.on("create", resumeKeptReview);
 
     return {
       key: "documentAgent",
       blockNoteExtensions: branch.extensions,
+      mount: resumeKeptReview,
       store,
       target,
       /**

@@ -50,16 +50,32 @@
   background-color: var(--bn-suggestion-menu-item-hover-background);
 }
 
-/* The changes that the agent suggests (the marks of
-   `client/proposal/suggestionMarks.ts`). A copy of the rules of
-   `@blocknote/xl-ai` (`src/style.css`): put a change of one copy into the
-   other copy too. Core styles `ins` and `del` with the colors of an author,
-   for the attribution marks of Yjs. The marks of the agent have no author, so
-   they have their own rules. Only these marks have `data-id`, and `.bn-root
-   .bn-editor` makes the rules win over the core rules (also over the rules
-   for dark mode and hover). */
-.bn-root .bn-editor ins[data-id],
-.bn-root .bn-editor [data-type="modification"][data-id] {
+/* The changes that the agent suggests. Each rule is for the two modes, so
+   that they have the same look:
+   - The proposal mode: the marks of `client/proposal/suggestionMarks.ts`.
+     Only these marks have `data-id`. These selectors are a copy of the rules
+     of `@blocknote/xl-ai` (`src/style.css`): put a change of one copy into
+     the other copy too.
+   - The Yjs 14 mode: the attribution marks of core, with the classes of
+     `agentSuggestionClassName` (`client/y/look.ts`). Each `data-id`
+     selector has the classes of the same change: `bn-ai-suggestion-<type>`
+     on text, and `bn-ai-suggestion-<type>-block` around a block (as
+     `[data-inline="false"]`).
+   Core styles its marks with the colors of an author. The marks of the
+   agent have their own rules, and `.bn-root .bn-editor` makes them win over
+   the core rules (also over the rules for dark mode and hover). */
+.bn-root
+  .bn-editor
+  :is(ins[data-id], .bn-ai-suggestion-insert, .bn-ai-suggestion-insert-block),
+.bn-root
+  .bn-editor
+  :is(
+    [data-type="modification"][data-id],
+    .bn-ai-suggestion-format,
+    .bn-ai-suggestion-format-block,
+    .bn-ai-suggestion-attrs,
+    .bn-ai-suggestion-attrs-block
+  ) {
   /* The tokens of a code block get the color of the mark (see `.shiki` in
      core). */
   --bn-suggestion-token-color: currentColor;
@@ -70,7 +86,9 @@
   text-decoration: none;
 }
 
-.bn-root .bn-editor del[data-id] {
+.bn-root
+  .bn-editor
+  :is(del[data-id], .bn-ai-suggestion-delete, .bn-ai-suggestion-delete-block) {
   --bn-suggestion-token-color: currentColor;
   color: rgba(100, 90, 75, 0.3);
   text-decoration: line-through;
@@ -80,8 +98,15 @@
 /* A mark around a block has `display: contents`: it draws no line of its
    own, so the text in the block draws it. Table cells have a `p` without
    `.bn-inline-content`. */
-.bn-root .bn-editor del[data-id][data-inline="false"] .bn-inline-content,
-.bn-root .bn-editor del[data-id][data-inline="false"] :is(td, th) p {
+.bn-root
+  .bn-editor
+  :is(del[data-id][data-inline="false"], .bn-ai-suggestion-delete-block)
+  .bn-inline-content,
+.bn-root
+  .bn-editor
+  :is(del[data-id][data-inline="false"], .bn-ai-suggestion-delete-block)
+  :is(td, th)
+  p {
   text-decoration: line-through;
   text-decoration-thickness: 1px;
 }
@@ -92,7 +117,11 @@
    does not move. */
 .bn-root
   .bn-editor
-  :is(ins, del)[data-id][data-inline="false"]
+  :is(
+    :is(ins, del)[data-id][data-inline="false"],
+    .bn-ai-suggestion-insert-block,
+    .bn-ai-suggestion-delete-block
+  )
   .bn-block-content:not(
     :has(.bn-inline-content:not(.bn-source-block-popup *))
   ) {
@@ -105,21 +134,34 @@
 
 .bn-root
   .bn-editor
-  ins[data-id][data-inline="false"]
+  :is(ins[data-id][data-inline="false"], .bn-ai-suggestion-insert-block)
   .bn-block-content:not(
     :has(.bn-inline-content:not(.bn-source-block-popup *))
   ),
-/* A mark around a table row or a table cell. */
-.bn-root .bn-editor ins[data-id][data-inline="false"] > :is(tr, td, th) {
+/* A mark around a table row or a table cell. In the Yjs 14 mode, the cells
+   of a marked row have a mark too, but only the row gets the tint. */
+.bn-root
+  .bn-editor
+  :is(
+    ins[data-id][data-inline="false"],
+    .bn-ai-suggestion-insert-block:not(.bn-ai-suggestion-insert-block > tr *)
+  )
+  > :is(tr, td, th) {
   background: rgba(24, 122, 220, 0.1);
   box-shadow: 0 0 0 1px rgba(24, 122, 220, 0.25);
 }
 
 .bn-root
   .bn-editor
-  del[data-id][data-inline="false"]
+  :is(del[data-id][data-inline="false"], .bn-ai-suggestion-delete-block)
   .bn-block-content:not(:has(.bn-inline-content:not(.bn-source-block-popup *))),
-.bn-root .bn-editor del[data-id][data-inline="false"] > :is(tr, td, th) {
+.bn-root
+  .bn-editor
+  :is(
+    del[data-id][data-inline="false"],
+    .bn-ai-suggestion-delete-block:not(.bn-ai-suggestion-delete-block > tr *)
+  )
+  > :is(tr, td, th) {
   background: rgba(100, 90, 75, 0.08);
   box-shadow: 0 0 0 1px rgba(100, 90, 75, 0.3);
 }
@@ -128,7 +170,7 @@
    deleted table is already faded and struck through. */
 .bn-root
   .bn-editor
-  del[data-id][data-inline="false"]
+  :is(del[data-id][data-inline="false"], .bn-ai-suggestion-delete-block)
   .bn-block-content:not([data-content-type="table"]):not(
     :has(.bn-inline-content:not(.bn-source-block-popup *))
   ) {
@@ -138,28 +180,52 @@
 /* Lighter colors on a dark surface: in dark mode, and in the `pre` of a code
    block, which is dark in both themes (the source popup of a block with a
    preview is not dark). */
-.bn-root[data-color-scheme="dark"] .bn-editor ins[data-id],
 .bn-root[data-color-scheme="dark"]
   .bn-editor
-  [data-type="modification"][data-id],
-.bn-root .bn-editor [data-content-type="codeBlock"] > pre ins[data-id],
+  :is(ins[data-id], .bn-ai-suggestion-insert, .bn-ai-suggestion-insert-block),
+.bn-root[data-color-scheme="dark"]
+  .bn-editor
+  :is(
+    [data-type="modification"][data-id],
+    .bn-ai-suggestion-format,
+    .bn-ai-suggestion-format-block,
+    .bn-ai-suggestion-attrs,
+    .bn-ai-suggestion-attrs-block
+  ),
 .bn-root
   .bn-editor
   [data-content-type="codeBlock"]
   > pre
-  [data-type="modification"][data-id] {
+  :is(ins[data-id], .bn-ai-suggestion-insert, .bn-ai-suggestion-insert-block),
+.bn-root
+  .bn-editor
+  [data-content-type="codeBlock"]
+  > pre
+  :is(
+    [data-type="modification"][data-id],
+    .bn-ai-suggestion-format,
+    .bn-ai-suggestion-format-block,
+    .bn-ai-suggestion-attrs,
+    .bn-ai-suggestion-attrs-block
+  ) {
   background: rgba(24, 122, 220, 0.25);
   border-bottom-color: rgba(24, 122, 220, 0.4);
   color: rgb(125, 180, 240);
 }
 
-.bn-root[data-color-scheme="dark"] .bn-editor del[data-id],
-.bn-root .bn-editor [data-content-type="codeBlock"] > pre del[data-id],
+.bn-root[data-color-scheme="dark"]
+  .bn-editor
+  :is(del[data-id], .bn-ai-suggestion-delete, .bn-ai-suggestion-delete-block),
+.bn-root
+  .bn-editor
+  [data-content-type="codeBlock"]
+  > pre
+  :is(del[data-id], .bn-ai-suggestion-delete, .bn-ai-suggestion-delete-block),
 /* Core gives the text of a code block its own color, so the color of a mark
    around the full block does not reach it. */
 .bn-root
   .bn-editor
-  del[data-id][data-inline="false"]
+  :is(del[data-id][data-inline="false"], .bn-ai-suggestion-delete-block)
   [data-content-type="codeBlock"]
   > pre
   .bn-inline-content {
@@ -168,11 +234,14 @@
 
 .bn-root[data-color-scheme="dark"]
   .bn-editor
-  ins[data-id][data-inline="false"]
+  :is(ins[data-id][data-inline="false"], .bn-ai-suggestion-insert-block)
   .bn-block-content:not(:has(.bn-inline-content:not(.bn-source-block-popup *))),
 .bn-root[data-color-scheme="dark"]
   .bn-editor
-  ins[data-id][data-inline="false"]
+  :is(
+    ins[data-id][data-inline="false"],
+    .bn-ai-suggestion-insert-block:not(.bn-ai-suggestion-insert-block > tr *)
+  )
   > :is(tr, td, th) {
   background: rgba(24, 122, 220, 0.25);
   box-shadow: 0 0 0 1px rgba(24, 122, 220, 0.4);
@@ -180,11 +249,14 @@
 
 .bn-root[data-color-scheme="dark"]
   .bn-editor
-  del[data-id][data-inline="false"]
+  :is(del[data-id][data-inline="false"], .bn-ai-suggestion-delete-block)
   .bn-block-content:not(:has(.bn-inline-content:not(.bn-source-block-popup *))),
 .bn-root[data-color-scheme="dark"]
   .bn-editor
-  del[data-id][data-inline="false"]
+  :is(
+    del[data-id][data-inline="false"],
+    .bn-ai-suggestion-delete-block:not(.bn-ai-suggestion-delete-block > tr *)
+  )
   > :is(tr, td, th) {
   background: rgba(200, 190, 175, 0.12);
   box-shadow: 0 0 0 1px rgba(200, 190, 175, 0.45);

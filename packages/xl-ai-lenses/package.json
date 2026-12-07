@@ -44,6 +44,11 @@
       "import": "./dist/server.js",
       "default": "./dist/server.js"
     },
+    "./y": {
+      "types": "./types/src/y.d.ts",
+      "import": "./dist/y.js",
+      "default": "./dist/y.js"
+    },
     "./style.css": {
       "import": "./dist/style.css",
       "style": "./dist/style.css",
@@ -73,8 +78,14 @@
     "zod": "^4.3.5"
   },
   "peerDependencies": {
+    "@y/y": "^14.0.0-rc.26",
     "react": "^18.0 || ^19.0 || >= 19.0.0-rc",
     "react-dom": "^18.0 || ^19.0 || >= 19.0.0-rc"
+  },
+  "peerDependenciesMeta": {
+    "@y/y": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@types/node": "22.13.13",
