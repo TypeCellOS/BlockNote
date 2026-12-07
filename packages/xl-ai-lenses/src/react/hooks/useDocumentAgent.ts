@@ -1,20 +1,17 @@
 import type { BlockNoteEditor } from "@blocknote/core";
 import { useStore } from "@blocknote/react";
 
-import {
-  DocumentAgentExtension,
-  MarkedViewDocumentAgentExtension,
-} from "../../client/index.js";
+import type { DocumentAgent } from "../../client/index.js";
 
-// The package has two document agent extensions for the proposal, one for
-// each display of the changes. The UI works with either one. One of the two
-// displays goes away in a later version: then `DocumentAgentExtension` is
-// sufficient, and this file goes.
+// Each mode has its own document agent extension: the proposal (with two
+// displays) and the Yjs 14 mode. The UI works with each one. It finds the
+// extension by its key, which each mode has: thus the UI does not load the
+// entry point of a mode that the app does not use.
 
 /**
  * The document agent of an editor and its state, for a component: the
- * extension with either display. Throws if the editor has none: the app
- * did not add a document agent extension to the editor.
+ * extension of each mode. Throws if the editor has none: the app did not
+ * add a document agent extension to the editor.
  */
 export function useDocumentAgent(editor: BlockNoteEditor<any, any, any>) {
   const agent = documentAgentOf(editor);
@@ -23,17 +20,17 @@ export function useDocumentAgent(editor: BlockNoteEditor<any, any, any>) {
 }
 
 /**
- * The document agent extension of an editor, with either display. Throws
- * if the editor has none: the app did not add a document agent extension
- * to the editor.
+ * The document agent extension of an editor, of each mode. Throws if the
+ * editor has none: the app did not add a document agent extension to the
+ * editor.
  */
-export function documentAgentOf(editor: BlockNoteEditor<any, any, any>) {
-  const agent =
-    editor.getExtension(DocumentAgentExtension) ??
-    editor.getExtension(MarkedViewDocumentAgentExtension);
+export function documentAgentOf(
+  editor: BlockNoteEditor<any, any, any>,
+): DocumentAgent {
+  const agent = editor.getExtension<DocumentAgent>("documentAgent");
   if (agent === undefined) {
     throw new Error(
-      "The editor has no document agent extension: add DocumentAgentExtension or MarkedViewDocumentAgentExtension to its extensions",
+      "The editor has no document agent extension: add the extension of a mode (for example DocumentAgentExtension) to its extensions",
     );
   }
   return agent;

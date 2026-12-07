@@ -1,16 +1,16 @@
 import { describe, expect } from "vite-plus/test";
 
-import type { SetupEditor } from "../../../../../tests/src/commands/browser/setupEditor.js";
-import { markdownToolkitImplementation } from "../../markdown/index.js";
-import { testDocument } from "../../testUtil.js";
-import { textAnswer } from "../../testUtilChat.js";
-import { DocumentAgentExtension } from "../../testUtilDisplay.js";
-import { edit, reviewerOf } from "../../testUtilReview.js";
-import { textsOfAreas } from "./areaText.js";
+import type { SetupEditor } from "../../../../tests/src/commands/browser/setupEditor.js";
+import { markdownToolkitImplementation } from "../markdown/index.js";
+import { testDocument } from "../testUtil.js";
+import { textAnswer } from "../testUtilChat.js";
+import { DocumentAgentExtension } from "../testUtilDisplay.js";
+import { edit, reviewerOf } from "../testUtilReview.js";
+import { DocumentAgentAreaMark } from "./areaMark.js";
 
 // The text of the changes of each area of the display, in a mounted
-// editor. The tests run on each of the two displays (see
-// `testUtilDisplay.ts`).
+// editor. The tests use the proposal mode, on each of its two displays (see
+// `testUtilDisplay.ts`). The Yjs 14 mode: see `y/suggestions.browser.test.ts`.
 
 /** The texts of the areas of the display of the changes of the model `answers`. */
 async function textsAfter(
@@ -27,7 +27,11 @@ async function textsAfter(
   });
   const { agent, chat } = reviewerOf(editor, answers);
   await agent.send(chat, { text: "Change the document." });
-  return textsOfAreas(editor.prosemirrorState.doc);
+  const areaMark = editor.getExtension(DocumentAgentAreaMark);
+  if (areaMark === undefined) {
+    throw new Error("The document agent extension did not add the area mark");
+  }
+  return areaMark.textsOf();
 }
 
 describe("textsOfAreas", () => {

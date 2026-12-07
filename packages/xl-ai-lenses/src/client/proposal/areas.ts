@@ -2,6 +2,8 @@ import { getNearestBlockPos } from "@blocknote/core";
 import type { Mark, Node } from "prosemirror-model";
 import type { Transaction } from "prosemirror-state";
 
+import type { AreaChange } from "../areaText.js";
+
 // The areas of the display of a proposal. The user decides on an area.
 //
 // An area is a continuous run of suggestions in the document of the
@@ -102,6 +104,31 @@ export function areaOf(mark: Mark): number {
  */
 export function isSuggestion(mark: Mark): boolean {
   return SUGGESTION_MARKS.includes(mark.type.name);
+}
+
+/**
+ * The change of a node of the display of a proposal (see `ChangeOfNode`):
+ * the area and the kind of its suggestion mark.
+ *
+ * @internal
+ */
+export function changeOfProposalNode(node: Node): AreaChange | undefined {
+  const mark = node.marks.find(isSuggestion);
+  if (mark === undefined) {
+    return undefined;
+  }
+  return { area: areaOf(mark), kind: kindOf(mark) };
+}
+
+/** The kind of a mark of an insertion or a removal; a change of a format or a type has none. */
+function kindOf(mark: Mark): AreaChange["kind"] {
+  if (mark.type.name === "insertion") {
+    return "inserted";
+  }
+  if (mark.type.name === "deletion") {
+    return "removed";
+  }
+  return undefined;
 }
 
 /** A node with a suggestion mark, and its position in the document. */

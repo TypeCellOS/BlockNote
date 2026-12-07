@@ -14,7 +14,6 @@
  * file. The other files export more only for the files of this folder and
  * for their unit tests.
  */
-export { DocumentAgentAreaMark } from "./areaMark.js";
 export {
   DocumentAgentExtension,
   MarkedViewDocumentAgentExtension,

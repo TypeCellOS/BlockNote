@@ -22,7 +22,12 @@
     "skipLibCheck": true
   },
   "include": ["src", "src/**/*.json"],
-  "exclude": ["src/**/*.test.*", "src/**/*.eval.ts", "src/testUtil*.tsx"],
+  "exclude": [
+    "src/**/*.test.*",
+    "src/**/*.eval.ts",
+    "src/testUtil*.tsx",
+    "src/testUtilYjs.ts"
+  ],
   "references": [
     {
       "path": "../core"

@@ -1,145 +1,19 @@
-import { BlockNoteEditor } from "@blocknote/core";
-import {
-  blocksToYDoc,
-  withCollaboration,
-  yfragmentToBlocks,
-} from "@blocknote/core/y";
-import * as Y from "@y/y";
-import { MockLanguageModelV4 } from "ai/test";
-import { describe, expect, type TestContext } from "vite-plus/test";
+import { describe, expect } from "vite-plus/test";
 
-import type { SetupEditor } from "../../../../../tests/src/commands/browser/setupEditor.js";
-import { operationsForTexts, testDocument, textsOf } from "../../testUtil.js";
+import { selectText, textsOf } from "../../testUtil.js";
 import {
-  appChat,
+  lastRequestTexts,
   textAnswer,
   toolCallsAnswer,
-  transportOf,
 } from "../../testUtilChat.js";
 import { edit } from "../../testUtilReview.js";
-import { markdownToolkitImplementation, markdownToolImplementations } from "../../markdown/index.js";
-import { recordAgentChanges } from "./attributions.js";
-import { YjsDocumentAgentExtension } from "./branch.js";
-import { agentSuggestionClassName } from "./look.js";
-import { createSuggestionTarget } from "./target.js";
+import { reviewAfterRun, yjsReviewer as setup } from "../../testUtilYjs.js";
 
 // The document agent on a document of Yjs 14: the extension with the branch
 // of the suggestion document in a mounted editor, a chat with a mock model,
 // and the decisions of Yjs. The part of the app (the documents, the
-// attributions and the renderer of the two documents) is in `documents` and
-// `reviewerOn`.
-
-const FRAGMENT = "doc";
-
-type Fixtures = {
-  setupEditor: SetupEditor;
-  onTestFinished: TestContext["onTestFinished"];
-};
-
-/** The documents of an app: the main document, its suggestion document, and the attributions of the suggestion document. */
-type Documents = {
-  main: Y.Doc;
-  suggestionDoc: Y.Doc;
-  attributions: Y.ContentMap;
-};
-
-/**
- * The main document with the test document, its suggestion document and
- * the attributions, as an app makes them. `suggested` are the texts that
- * the agent wrote into the blocks of the suggestion document in an earlier
- * session of the editor, with the reason "An earlier run.". The
- * attributions keep them, as the attributions that an app saves.
- */
-async function documents(suggested: string[] | undefined): Promise<Documents> {
-  const seed = BlockNoteEditor.create();
-  const main = blocksToYDoc(seed, testDocument, FRAGMENT);
-  const suggestionDoc = new Y.Doc({ isSuggestionDoc: true });
-  Y.applyUpdate(suggestionDoc, Y.encodeStateAsUpdate(main));
-  const attributions = Y.createContentMap();
-  recordAgentChanges(suggestionDoc, attributions, "agent");
-  if (suggested !== undefined) {
-    await createSuggestionTarget(seed, suggestionDoc.get(FRAGMENT)).step(
-      (working) => ({
-        change: {
-          operations: operationsForTexts(working, suggested),
-          reason: "An earlier run.",
-        },
-        output: () => undefined,
-      }),
-      "earlier-call",
-    );
-  }
-  return { main, suggestionDoc, attributions };
-}
-
-/**
- * An editor on the documents with the extension of the Yjs 14 mode, and a
- * chat whose model gives `answers`.
- */
-async function reviewerOn(
-  { setupEditor, onTestFinished }: Fixtures,
-  opened: Documents,
-  answers: ReturnType<typeof textAnswer>[],
-) {
-  const { main, suggestionDoc, attributions } = opened;
-  const fragment = main.get(FRAGMENT);
-  // The renderer reads the difference of the two documents when it starts.
-  const renderer = Y.createDiffRenderer(main, suggestionDoc, { attributions });
-  onTestFinished(() => {
-    renderer.destroy();
-    suggestionDoc.destroy();
-    main.destroy();
-  });
-  const { editor } = await setupEditor({
-    mountType: "dom",
-    ...withCollaboration({
-      extensions: [
-        YjsDocumentAgentExtension({
-          fragment,
-          suggestionDoc,
-          attributions,
-          toolkit: markdownToolkitImplementation,
-        }),
-      ],
-      collaboration: {
-        fragment,
-        suggestionDoc,
-        renderer,
-        provider: undefined,
-        user: { name: "User", color: "#000000" },
-        getAttributionMarkClassName: agentSuggestionClassName,
-      },
-    }),
-  });
-  const agent = editor.getExtension(YjsDocumentAgentExtension);
-  if (agent === undefined) {
-    throw new Error("The editor has no document agent extension");
-  }
-  const model = new MockLanguageModelV4({ doStream: answers });
-  const chat = appChat(agent.target, transportOf(model), {
-    tools: markdownToolImplementations,
-  });
-  return {
-    editor,
-    agent,
-    chat,
-    mainTexts: () => textsOf(yfragmentToBlocks(editor, fragment)),
-    suggestionTexts: () =>
-      textsOf(yfragmentToBlocks(editor, suggestionDoc.get(FRAGMENT))),
-  };
-}
-
-/**
- * An editor on new documents with the extension of the Yjs 14 mode, and a
- * chat whose model gives `answers`. `suggested`: see `documents`.
- */
-async function setup(
-  fixtures: Fixtures,
-  answers: ReturnType<typeof textAnswer>[],
-  suggested?: string[],
-) {
-  return reviewerOn(fixtures, await documents(suggested), answers);
-}
+// attributions and the renderer of the two documents) is in
+// `testUtilYjs.ts`.
 
 /** A model that changes the title and the second paragraph, each with a reason: two areas. */
 function twoChanges() {
@@ -157,19 +31,6 @@ const twoAreas = [
 
 const first = ["Title", "First paragraph.", "Second paragraph."];
 const changed = ["New title", "First paragraph.", "Second text."];
-
-/** Sends a request, and gives the state of the review after the run. */
-async function reviewAfterRun({
-  agent,
-  chat,
-}: Pick<Awaited<ReturnType<typeof setup>>, "agent" | "chat">) {
-  await agent.send(chat, { text: "Change the text." });
-  const state = agent.store.state;
-  if (state.status !== "reviewing") {
-    throw new Error(`No review is open after the run: ${state.status}`);
-  }
-  return state;
-}
 
 describe("YjsDocumentAgentExtension", () => {
   it("writes the tool calls into the suggestion document: the main document does not change, and the review has an area for each change", async ({
@@ -396,6 +257,35 @@ describe("YjsDocumentAgentExtension", () => {
         reasons: ["A shorter text.", "Say that it is short."],
         lastBlockId: "p2",
       },
+    ]);
+  });
+});
+
+describe("YjsDocumentAgentExtension: the selection", () => {
+  it("tells the agent the selection in the suggestion document during a review: not the text that the agent removed", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const { editor, agent, chat, model } = await setup(
+      { setupEditor, onTestFinished },
+      [
+        edit("Title", "Up", "A shorter title."),
+        textAnswer("Done."),
+        textAnswer("Done."),
+      ],
+    );
+    await agent.send(chat, { text: "Change the title." });
+    // The editor shows the removed "Title" and the inserted "Up".
+    const title =
+      editor.prosemirrorState.doc.firstChild?.firstChild?.textContent;
+    expect(title?.length).toBe("TitleUp".length);
+    selectText(editor, title ?? "");
+
+    await agent.send(chat, { text: "Translate this.", useSelection: true });
+
+    expect(lastRequestTexts(model)[0].split("\n").slice(1)).toEqual([
+      'The selected text: "Up"',
+      'The markdown of its blocks: "# Up"',
     ]);
   });
 });

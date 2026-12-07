@@ -2,17 +2,18 @@ import type { BlockNoteEditor } from "@blocknote/core";
 import { Selection } from "prosemirror-state";
 import { describe, expect } from "vite-plus/test";
 
-import type { SetupEditor } from "../../../../../tests/src/commands/browser/setupEditor.js";
-import { markdownToolkitImplementation } from "../../markdown/index.js";
-import { testDocument } from "../../testUtil.js";
-import { textAnswer } from "../../testUtilChat.js";
-import { DocumentAgentExtension } from "../../testUtilDisplay.js";
-import { areasOf, edit, reviewerOf } from "../../testUtilReview.js";
+import type { SetupEditor } from "../../../../tests/src/commands/browser/setupEditor.js";
+import { markdownToolkitImplementation } from "../markdown/index.js";
+import { testDocument } from "../testUtil.js";
+import { textAnswer } from "../testUtilChat.js";
+import { DocumentAgentExtension } from "../testUtilDisplay.js";
+import { areasOf, edit, reviewerOf } from "../testUtilReview.js";
 import { DocumentAgentAreaMark } from "./areaMark.js";
 
 // The mark of one area in a mounted editor: a decoration on the changes of
-// the area, for example while the pointer is on its card. The tests run on
-// each of the two displays (see `testUtilDisplay.ts`).
+// the area, for example while the pointer is on its card. The tests use the
+// proposal mode, on each of its two displays (see `testUtilDisplay.ts`). The
+// Yjs 14 mode: see `y/suggestions.browser.test.ts`.
 
 /** An editor with a review of the changes of the model `answers`. */
 async function review(

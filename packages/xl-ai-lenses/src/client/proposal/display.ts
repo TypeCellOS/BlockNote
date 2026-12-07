@@ -1,11 +1,4 @@
-import {
-  type Block,
-  type BlockNoteEditor,
-  docToBlocks,
-  getBlockInfoFromNode,
-  getBlockInfoNearPos,
-  nodeToBlock,
-} from "@blocknote/core";
+import { type Block, type BlockNoteEditor, docToBlocks } from "@blocknote/core";
 import { UniqueID } from "@blocknote/core/extensions";
 import type { LensBlock } from "@blocknote/xl-ai/text-lens";
 import {
@@ -17,7 +10,7 @@ import {
 import type { Mark, Node } from "prosemirror-model";
 import { EditorState, type Transaction } from "prosemirror-state";
 
-import type { AgentSelection } from "../selection.js";
+import { type AgentSelection, selectionAfterChange } from "../selection.js";
 import { areaOf, SUGGESTION_MARKS } from "./areas.js";
 
 // The display of a proposal in an editor: the changes show as suggestion
@@ -165,35 +158,8 @@ export function proposalWithRejectedArea(
 export function selectionOfDisplay(
   editor: BlockNoteEditor<any, any, any>,
 ): AgentSelection {
-  const state = editor.prosemirrorState;
   // Without a display, the change is empty.
-  const applied = appliedOf(state.doc);
-  const { doc } = applied;
-  const { from, to, empty } = state.selection.map(doc, applied.mapping);
-  if (empty) {
-    const $cursor = doc.resolve(from);
-    const { block } = getBlockInfoNearPos(applied, from);
-    const textBefore = $cursor.parent.textBetween(0, $cursor.parentOffset);
-    return {
-      type: "cursor",
-      block: withoutChildBlocks(block.node, doc),
-      textBefore,
-    };
-  }
-  // The blocks with selected content of their own. Not a block that only
-  // has a child block in the selection, and not a block next to the
-  // selection of which no character is selected.
-  const blocks: Block<any, any, any>[] = [];
-  doc.nodesBetween(from, to, (node, pos) => {
-    if (node.type.isInGroup("bnBlock")) {
-      const info = getBlockInfoFromNode(node, pos);
-      if (info.hasContent && info.contentStart < to && info.contentEnd > from) {
-        blocks.push(withoutChildBlocks(node, doc));
-      }
-    }
-    return true;
-  });
-  return { type: "text", text: doc.textBetween(from, to, "\n"), blocks };
+  return selectionAfterChange(editor, appliedOf(editor.prosemirrorState.doc));
 }
 
 /**
@@ -489,9 +455,4 @@ function renewId(
     tr.setNodeAttribute(pos, "id", id);
     copies.set(id, node.attrs.id);
   }
-}
-
-/** The block of a node, without its child blocks. */
-function withoutChildBlocks(node: Node, doc: Node): Block<any, any, any> {
-  return { ...nodeToBlock(node, doc), children: [] };
 }

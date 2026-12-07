@@ -1,20 +1,51 @@
-import { describe, expect } from "vite-plus/test";
+import { describe, expect, type TestContext } from "vite-plus/test";
+
+import type { SetupEditor } from "../../../../../../tests/src/commands/browser/setupEditor.js";
 
 import { textsOf } from "../../../testUtil.js";
 import { textAnswer } from "../../../testUtilChat.js";
 import { edit } from "../../../testUtilReview.js";
 import {
+  aiEditorOptions,
   aiTexts,
   markedTexts,
   setupReviewPanel,
   twoChanges,
+  viewProps,
 } from "../../../testUtilUI.js";
+import {
+  yjsAgentChat,
+  yjsDocuments,
+  yjsEditorOptions,
+} from "../../../testUtilYjs.js";
+import { ReviewPanel } from "./ReviewPanel.js";
 
 // The review panel in the view of an editor with the document agent. The
-// tests run on each of the two displays (see `testUtilDisplay.ts`).
+// tests run on each of the two displays of the proposal mode (see
+// `testUtilDisplay.ts`). One integration test uses the Yjs 14 mode.
 
 const texts = aiTexts.review;
 const accept = aiTexts.ai_menu.actions.accept.title;
+
+/** An editor of the Yjs 14 mode with the review panel, and the chat of its agent. */
+async function setupYjsReviewPanel(
+  {
+    setupEditor,
+    onTestFinished,
+  }: {
+    setupEditor: SetupEditor;
+    onTestFinished: TestContext["onTestFinished"];
+  },
+  answers: ReturnType<typeof textAnswer>[],
+) {
+  const { editor } = await setupEditor({
+    ...yjsEditorOptions(onTestFinished, await yjsDocuments()),
+    dictionary: aiEditorOptions().dictionary,
+    props: viewProps,
+    children: <ReviewPanel />,
+  });
+  return yjsAgentChat(editor, answers);
+}
 
 describe("ReviewPanel", () => {
   describe("unit", () => {
@@ -186,6 +217,26 @@ describe("ReviewPanel", () => {
 
       await expect.poll(() => markedTexts(editor)).toBe("");
       await expect.element(card).not.toHaveClass(/selected/);
+    });
+
+    it("works with the extension of the Yjs 14 mode: a card for each area, with the changed words in its header and the reasons of the agent", async ({
+      setupEditor,
+      onTestFinished,
+      page,
+    }) => {
+      const { agent, chat } = await setupYjsReviewPanel(
+        { setupEditor, onTestFinished },
+        twoChanges(),
+      );
+
+      await agent.send(chat, { text: "Change the document." });
+
+      const first = page.getByRole("group", { name: texts.change_label(1) });
+      const second = page.getByRole("group", { name: texts.change_label(2) });
+      await expect.element(first).toMatchTextContent(/^Changed: New title/);
+      await expect.element(first).toMatchTextContent(/A clearer title\.$/);
+      await expect.element(second).toMatchTextContent(/^Changed: text\./);
+      await expect.element(second).toMatchTextContent(/A shorter text\.$/);
     });
   });
 

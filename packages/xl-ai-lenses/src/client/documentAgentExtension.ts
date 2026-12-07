@@ -84,6 +84,14 @@ export type DocumentAgentOptions = {
 export type DecisionResult = { error?: undefined } | { error: "outdated" };
 
 /**
+ * The document agent extension of an editor, in each mode: the extensions
+ * of the modes have the same key ("documentAgent") and the same functions.
+ */
+export type DocumentAgent = ReturnType<
+  ReturnType<ReturnType<typeof createDocumentAgentExtension>>
+>;
+
+/**
  * Makes the document agent extension for one kind of branch. `createBranch`
  * gets the editor of the extension, and the options that the app gave to
  * the extension: the options of the branch, and `DocumentAgentOptions`.

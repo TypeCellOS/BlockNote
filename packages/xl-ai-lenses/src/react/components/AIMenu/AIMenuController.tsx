@@ -17,8 +17,8 @@ import { AIMenu, AIMenuProps } from "./AIMenu.js";
 
 /**
  * The AI menu at a block of the editor. Put it in the `BlockNoteView` of an
- * editor with a document agent extension (`DocumentAgentExtension` or
- * `MarkedViewDocumentAgentExtension`) and `AIMenuExtension`. It stays open
+ * editor with the document agent extension of a mode (for example
+ * `DocumentAgentExtension`) and `AIMenuExtension`. It stays open
  * during the run and the review, and its items follow the state of the
  * agent. It closes when the review ends (see `AIMenuExtension`).
  */

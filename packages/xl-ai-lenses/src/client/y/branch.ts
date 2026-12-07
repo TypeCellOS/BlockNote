@@ -2,15 +2,21 @@ import { type BlockNoteEditor, getNearestBlockPos } from "@blocknote/core";
 import { findTypeInOtherYdoc, yfragmentToBlocks } from "@blocknote/core/y";
 import type * as Y from "@y/y";
 
+import { DocumentAgentAreaMark } from "../areaMark.js";
 import type { BranchDefinition } from "../branch.js";
 import {
   createDocumentAgentExtension,
   type DocumentAgentOptions,
 } from "../documentAgentExtension.js";
-import type { AgentSelection } from "../selection.js";
+import { selectionAfterChange } from "../selection.js";
 import { reasonsInRange } from "./attributions.js";
 import { createDecisions } from "./decisions.js";
-import { areasOf, suggestionsOf } from "./suggestions.js";
+import {
+  areasOf,
+  changesOfDocument,
+  suggestionsOf,
+  withoutDeletedContent,
+} from "./suggestions.js";
 import { createSuggestionTarget } from "./target.js";
 
 /** The options of the document agent extension on a document of Yjs 14. */
@@ -72,7 +78,7 @@ function yjsBranch(
     readOnly: true,
     // The display is the suggestions of core: the collaboration of the
     // editor has them.
-    extensions: [],
+    extensions: [DocumentAgentAreaMark({ changesIn: changesOfDocument })],
     target,
     // AGENT-REVIEW (high): The lock of a review is for each editor: only a tab
     // that runs, or that resumed the review when it loaded, is read-only. A
@@ -100,12 +106,16 @@ function yjsBranch(
       suggestions().enableSuggestions();
       return true;
     },
-    selection: () => selectionOfEditor(editor),
+    selection: () =>
+      selectionAfterChange(
+        editor,
+        withoutDeletedContent(editor.prosemirrorState.doc),
+      ),
     hasChanges,
     // The renderer shows each change of the suggestion document at once.
     show() {},
     areas: () =>
-      areasOf(editor).map((range, index) => ({
+      areasOf(editor.prosemirrorState.doc).map((range, index) => ({
         id: index + 1,
         reasons: reasonsInRange(editor, options.attributions, range),
         // An area is in the text of one block.
@@ -130,32 +140,6 @@ function blockIdAt(editor: BlockNoteEditor<any, any, any>, pos: number) {
     throw new Error("A block of the document has no ID");
   }
   return id;
-}
-
-/**
- * The selection of the user in the editor.
- *
- * FUTURE: during a review the editor shows the text that the agent deleted,
- * and this selection has it too.
- */
-function selectionOfEditor(
-  editor: BlockNoteEditor<any, any, any>,
-): AgentSelection {
-  const selected = editor.getSelection();
-  if (selected === undefined) {
-    const { block } = editor.getTextCursorPosition();
-    const { $from } = editor.prosemirrorState.selection;
-    return {
-      type: "cursor",
-      block: { ...block, children: [] },
-      textBefore: $from.parent.textBetween(0, $from.parentOffset),
-    };
-  }
-  return {
-    type: "text",
-    text: editor.getSelectedText(),
-    blocks: selected.blocks.map((block) => ({ ...block, children: [] })),
-  };
 }
 
 /**

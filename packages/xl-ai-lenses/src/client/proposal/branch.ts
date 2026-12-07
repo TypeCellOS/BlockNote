@@ -13,12 +13,13 @@ import {
   operationsTo,
   withEntry,
 } from "../../proposal/index.js";
+import { DocumentAgentAreaMark } from "../areaMark.js";
 import type { BranchDefinition } from "../branch.js";
 import {
   createDocumentAgentExtension,
   type DocumentAgentOptions,
 } from "../documentAgentExtension.js";
-import { DocumentAgentAreaMark } from "./areaMark.js";
+import { changeOfProposalNode } from "./areas.js";
 import {
   checkCanShowProposal,
   clearDisplay,
@@ -134,7 +135,10 @@ function proposalBranch(
 
   return {
     readOnly: true,
-    extensions: [DocumentAgentSuggestionMarks(), DocumentAgentAreaMark()],
+    extensions: [
+      DocumentAgentSuggestionMarks(),
+      DocumentAgentAreaMark({ changesIn: () => changeOfProposalNode }),
+    ],
     target: {
       step: (run, toolCallId) => current().target.step(run, toolCallId),
     },

@@ -12,7 +12,7 @@ export function createDecisions(editor: BlockNoteEditor<any, any, any>) {
   return {
     /** Accepts or rejects one area (its `id`). */
     onArea(type: "accept" | "reject", area: number): void {
-      const range = areasOf(editor)[area - 1];
+      const range = areasOf(editor.prosemirrorState.doc)[area - 1];
       if (range === undefined) {
         throw new Error(`The editor shows no area ${area}`);
       }
