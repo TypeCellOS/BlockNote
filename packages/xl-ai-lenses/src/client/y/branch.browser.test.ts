@@ -8,8 +8,12 @@ import {
 } from "../../testUtilChat.js";
 import { edit } from "../../testUtilReview.js";
 import {
+  earlierToolCall,
   reviewAfterRun,
+  tabToolCall,
+  yjsDocuments,
   yjsReviewer as setup,
+  yjsReviewerOn,
   yjsTwoTabs,
 } from "../../testUtilYjs.js";
 
@@ -353,12 +357,16 @@ describe("YjsDocumentAgentExtension: two tabs of a shared document", () => {
 });
 
 describe("YjsDocumentAgentExtension: a new block and a removed block", () => {
+  // For Yjs, a new block and a removed block are one suggestion each: the
+  // block, not its text. Such a block is one change of the review, and
+  // blocks of this kind with nothing between them are one area.
+
   /** A model that writes the document again as `markdown`. */
-  function rewrite(markdown: string) {
+  function rewrite(markdown: string, reason = "") {
     return [
       toolCallsAnswer({
         toolName: "writeDocument",
-        input: { markdown, reason: "" },
+        input: { markdown, reason },
       }),
       textAnswer("Done."),
     ];
@@ -367,6 +375,101 @@ describe("YjsDocumentAgentExtension: a new block and a removed block", () => {
   const withNewBlock =
     "# Title\n\nFirst paragraph.\n\nA new paragraph.\n\nSecond paragraph.";
   const withoutFirstParagraph = "# Title\n\nSecond paragraph.";
+  const added = [
+    "Title",
+    "First paragraph.",
+    "A new paragraph.",
+    "Second paragraph.",
+  ];
+
+  it("gives a new block one area, with the reason of its tool call and the block as its last block", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const { editor, agent, chat } = await setup(
+      { setupEditor, onTestFinished },
+      rewrite(withNewBlock, "One more paragraph."),
+    );
+
+    const review = await reviewAfterRun({ agent, chat });
+
+    // The editor shows the new block after the first paragraph.
+    expect(review.areas).toEqual([
+      {
+        id: 1,
+        reasons: ["One more paragraph."],
+        lastBlockId: editor.document[2].id,
+      },
+    ]);
+  });
+
+  it("accepts the area of a new block: the main document gets the block, and the review ends", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const { agent, chat, mainTexts } = await setup(
+      { setupEditor, onTestFinished },
+      rewrite(withNewBlock),
+    );
+    const review = await reviewAfterRun({ agent, chat });
+
+    expect(agent.accept(review.areas[0])).toEqual({});
+
+    expect(mainTexts()).toEqual(added);
+    expect(agent.store.state).toEqual({ status: "idle" });
+  });
+
+  it("rejects the area of a new block: the block goes from the suggestion document, and the main document does not change", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const { agent, chat, mainTexts, suggestionTexts } = await setup(
+      { setupEditor, onTestFinished },
+      rewrite(withNewBlock),
+    );
+    const review = await reviewAfterRun({ agent, chat });
+
+    expect(agent.reject(review.areas[0])).toEqual({});
+
+    expect(suggestionTexts()).toEqual(first);
+    expect(mainTexts()).toEqual(first);
+    expect(agent.store.state).toEqual({ status: "idle" });
+  });
+
+  it("accepts the area of a removed block: the block goes from the main document", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const { agent, chat, mainTexts } = await setup(
+      { setupEditor, onTestFinished },
+      rewrite(withoutFirstParagraph),
+    );
+    const review = await reviewAfterRun({ agent, chat });
+    expect(review.areas).toEqual([{ id: 1, reasons: [], lastBlockId: "p1" }]);
+
+    expect(agent.accept(review.areas[0])).toEqual({});
+
+    expect(mainTexts()).toEqual(["Title", "Second paragraph."]);
+    expect(agent.store.state).toEqual({ status: "idle" });
+  });
+
+  it("rejects the area of a removed block: the two documents have the block, with its ID, and the review ends", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const { editor, agent, chat, mainTexts, suggestionTexts } = await setup(
+      { setupEditor, onTestFinished },
+      rewrite(withoutFirstParagraph),
+    );
+    const review = await reviewAfterRun({ agent, chat });
+
+    expect(agent.reject(review.areas[0])).toEqual({});
+
+    expect(suggestionTexts()).toEqual(first);
+    expect(mainTexts()).toEqual(first);
+    expect(agent.store.state).toEqual({ status: "idle" });
+    expect(editor.document.map(({ id }) => id)).toEqual(["title", "p1", "p2"]);
+  });
 
   it("rejects all with a removed block: the block is in the two documents again", async ({
     setupEditor,
@@ -385,45 +488,246 @@ describe("YjsDocumentAgentExtension: a new block and a removed block", () => {
     expect(suggestionTexts()).toEqual(first);
   });
 
-  // The two tests below fail: a known defect. An area is a run of text
-  // with a suggestion mark, and a decision on it is a decision of Yjs at
-  // the first place of that text. For a new block and for a removed block,
-  // the suggestion of Yjs is the block, not its text. Yjs then finds no
-  // suggestion that it can decide at the place in the text, and the
-  // decision changes nothing: the area stays. "Accept all" and "Reject all"
-  // decide these changes.
-  it.fails("KNOWN: accepts the area of a new block: the main document gets the block", async ({
+  it("gives new blocks and removed blocks with nothing between them one area: a reject gives the blocks of the main document again", async ({
     setupEditor,
     onTestFinished,
   }) => {
-    const { agent, chat, mainTexts } = await setup(
+    const { agent, chat, mainTexts, suggestionTexts } = await setup(
       { setupEditor, onTestFinished },
-      rewrite(withNewBlock),
+      rewrite("# Title\n\nAlpha\n\nBeta"),
     );
     const review = await reviewAfterRun({ agent, chat });
+    expect(suggestionTexts()).toEqual(["Title", "Alpha", "Beta"]);
+    expect(review.areas).toHaveLength(1);
 
-    agent.accept(review.areas[0]);
+    expect(agent.reject(review.areas[0])).toEqual({});
 
-    expect(mainTexts()).toEqual([
-      "Title",
-      "First paragraph.",
-      "A new paragraph.",
-      "Second paragraph.",
+    expect(suggestionTexts()).toEqual(first);
+    expect(mainTexts()).toEqual(first);
+    expect(agent.store.state).toEqual({ status: "idle" });
+  });
+
+  it("gives a new block without text an area: an accept gives the main document the block", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const fixtures = { setupEditor, onTestFinished };
+    const documents = await yjsDocuments();
+    await earlierToolCall(documents, ([title, ...rest]) => [
+      title,
+      { type: "paragraph" },
+      ...rest,
+    ]);
+    // The review of the earlier run continues when the editor mounts.
+    const { editor, agent, mainTexts } = await yjsReviewerOn(
+      fixtures,
+      documents,
+      [],
+    );
+    const review = agent.store.state;
+    if (review.status !== "reviewing") {
+      throw new Error("The new block is no review");
+    }
+    expect(review.areas).toEqual([
+      {
+        id: 1,
+        reasons: ["An earlier run."],
+        lastBlockId: editor.document[1].id,
+      },
+    ]);
+
+    expect(agent.accept(review.areas[0])).toEqual({});
+
+    expect(mainTexts()).toEqual(["Title", "", ...first.slice(1)]);
+    expect(agent.store.state).toEqual({ status: "idle" });
+  });
+
+  it("rejects the removal of a block in a block: the copy is in the same block", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const fixtures = { setupEditor, onTestFinished };
+    const documents = await yjsDocuments();
+    // The main document gets the second paragraph in the first paragraph.
+    await earlierToolCall(documents, ([title, p1, p2]) => [
+      title,
+      { ...p1, children: [p2] },
+    ]);
+    const { editor, agent } = await yjsReviewerOn(fixtures, documents, []);
+    agent.acceptAll();
+    // The agent of this tab removes the block in the first paragraph.
+    await tabToolCall(agent, ([title, p1]) => [title, { ...p1, children: [] }]);
+    const review = agent.store.state;
+    if (review.status !== "reviewing") {
+      throw new Error("The removal is no review");
+    }
+
+    expect(agent.reject(review.areas[0])).toEqual({});
+
+    expect(agent.store.state).toEqual({ status: "idle" });
+    expect(textsOf(editor.document)).toEqual(["Title", "First paragraph."]);
+    expect(textsOf(editor.document[1].children)).toEqual(["Second paragraph."]);
+  });
+});
+
+describe("YjsDocumentAgentExtension: a change of a block that Yjs shows as a removed block and a new block", () => {
+  /** A model that writes the document again as `markdown`. */
+  function rewrite(markdown: string) {
+    return [
+      toolCallsAnswer({
+        toolName: "writeDocument",
+        input: { markdown, reason: "" },
+      }),
+      textAnswer("Done."),
+    ];
+  }
+
+  // The title is a paragraph: the suggestion document has a new block with
+  // the ID of the title in the place of the heading.
+  const withoutHeading = "Title\n\nFirst paragraph.\n\nSecond paragraph.";
+  // The second paragraph is before the first paragraph: the suggestion
+  // document has a new block with its ID at the new place.
+  const withMove = "# Title\n\nSecond paragraph.\n\nFirst paragraph.";
+
+  it("gives a change of a block type one area: an accept gives the main document the new type", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const { editor, agent, chat } = await setup(
+      { setupEditor, onTestFinished },
+      rewrite(withoutHeading),
+    );
+    const review = await reviewAfterRun({ agent, chat });
+    expect(review.areas).toEqual([
+      { id: 1, reasons: [], lastBlockId: "title" },
+    ]);
+
+    expect(agent.accept(review.areas[0])).toEqual({});
+
+    expect(agent.store.state).toEqual({ status: "idle" });
+    expect(editor.document.map(({ id, type }) => [id, type])).toEqual([
+      ["title", "paragraph"],
+      ["p1", "paragraph"],
+      ["p2", "paragraph"],
     ]);
   });
 
-  it.fails("KNOWN: rejects the area of a removed block: the suggestion document has the block again", async ({
+  it("rejects a change of a block type: the block keeps its type and its ID", async ({
     setupEditor,
     onTestFinished,
   }) => {
-    const { agent, chat, suggestionTexts } = await setup(
+    const { editor, agent, chat, mainTexts } = await setup(
       { setupEditor, onTestFinished },
-      rewrite(withoutFirstParagraph),
+      rewrite(withoutHeading),
     );
     const review = await reviewAfterRun({ agent, chat });
 
-    agent.reject(review.areas[0]);
+    expect(agent.reject(review.areas[0])).toEqual({});
 
-    expect(suggestionTexts()).toEqual(first);
+    expect(agent.store.state).toEqual({ status: "idle" });
+    expect(mainTexts()).toEqual(first);
+    expect(editor.document.map(({ id, type }) => [id, type])).toEqual([
+      ["title", "heading"],
+      ["p1", "paragraph"],
+      ["p2", "paragraph"],
+    ]);
+  });
+
+  it("gives a moved block two areas: a reject of the removal keeps the block at its old place as a copy with a new ID", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const { editor, agent, chat, mainTexts, suggestionTexts } = await setup(
+      { setupEditor, onTestFinished },
+      rewrite(withMove),
+    );
+    const review = await reviewAfterRun({ agent, chat });
+    expect(review.areas).toHaveLength(2);
+
+    // The second area is the old place of the block.
+    expect(agent.reject(review.areas[1])).toEqual({});
+
+    expect(mainTexts()).toEqual(first);
+    expect(suggestionTexts()).toEqual([
+      "Title",
+      "Second paragraph.",
+      "First paragraph.",
+      "Second paragraph.",
+    ]);
+    const open = agent.store.state;
+    if (open.status !== "reviewing") {
+      throw new Error("The new place of the block is no area");
+    }
+    expect(open.areas).toHaveLength(1);
+    expect(agent.accept(open.areas[0])).toEqual({});
+    expect(agent.store.state).toEqual({ status: "idle" });
+    expect(textsOf(editor.document)).toEqual([
+      "Title",
+      "Second paragraph.",
+      "First paragraph.",
+      "Second paragraph.",
+    ]);
+    expect(new Set(editor.document.map(({ id }) => id)).size).toBe(4);
+  });
+
+  it("accepts the new place of a moved block while its old place is open: the main document has no two blocks with one ID", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const { editor, agent, chat, mainTexts } = await setup(
+      { setupEditor, onTestFinished },
+      rewrite(withMove),
+    );
+    const review = await reviewAfterRun({ agent, chat });
+
+    // The first area is the new place of the block.
+    expect(agent.accept(review.areas[0])).toEqual({});
+
+    expect(mainTexts()).toEqual([
+      "Title",
+      "Second paragraph.",
+      "First paragraph.",
+      "Second paragraph.",
+    ]);
+    const open = agent.store.state;
+    if (open.status !== "reviewing") {
+      throw new Error("The old place of the block is no area");
+    }
+    expect(open.areas).toHaveLength(1);
+    // The user keeps the block at the two places.
+    expect(agent.reject(open.areas[0])).toEqual({});
+    expect(agent.store.state).toEqual({ status: "idle" });
+    expect(textsOf(editor.document)).toEqual([
+      "Title",
+      "Second paragraph.",
+      "First paragraph.",
+      "Second paragraph.",
+    ]);
+    expect(new Set(editor.document.map(({ id }) => id)).size).toBe(4);
+  });
+
+  it("accepts the two places of a moved block: the block is only at its new place", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const { editor, agent, chat } = await setup(
+      { setupEditor, onTestFinished },
+      rewrite(withMove),
+    );
+    const review = await reviewAfterRun({ agent, chat });
+    agent.accept(review.areas[0]);
+    const open = agent.store.state;
+    if (open.status !== "reviewing") {
+      throw new Error("The old place of the block is no area");
+    }
+
+    expect(agent.accept(open.areas[0])).toEqual({});
+
+    expect(agent.store.state).toEqual({ status: "idle" });
+    expect(textsOf(editor.document)).toEqual([
+      "Title",
+      "Second paragraph.",
+      "First paragraph.",
+    ]);
   });
 });

@@ -31,45 +31,65 @@ export function suggestionsOf(editor: BlockNoteEditor<any, any, any>) {
 }
 
 /**
- * The ranges of the areas of a document that the editor shows: text with a
- * suggestion mark, with no unchanged text between, in the sequence of the
- * document.
+ * One area of a document that the editor shows: its range, and the IDs of
+ * the blocks that it removes and of the blocks that it adds. A change of
+ * text in a block that stays has no such blocks.
  *
  * @internal
  */
-export function areasOf(doc: Node): { from: number; to: number }[] {
-  const areas: { from: number; to: number }[] = [];
-  doc.descendants((node, pos) => {
-    if (!isSuggestionText(node)) {
-      return;
+export type Area = {
+  from: number;
+  to: number;
+  removedBlocks: string[];
+  newBlocks: string[];
+};
+
+/**
+ * The areas of a document that the editor shows, in the sequence of the
+ * document: the changes with nothing between them (see `changesOf`). Yjs
+ * decides such a run of suggestions as one unit.
+ *
+ * @internal
+ */
+export function areasOf(doc: Node): Area[] {
+  const areas: Area[] = [];
+  for (const { from, to, kind, blockId } of changesOf(doc)) {
+    let area = areas.at(-1);
+    if (area === undefined || area.to !== from) {
+      area = { from, to, removedBlocks: [], newBlocks: [] };
+      areas.push(area);
     }
-    const last = areas.at(-1);
-    if (last !== undefined && last.to === pos) {
-      last.to = pos + node.nodeSize;
-    } else {
-      areas.push({ from: pos, to: pos + node.nodeSize });
+    area.to = to;
+    if (blockId !== undefined) {
+      const blocks = kind === "removed" ? area.removedBlocks : area.newBlocks;
+      blocks.push(blockId);
     }
-  });
+  }
   return areas;
 }
 
 /**
  * The change of each node of a document that the editor shows (see
- * `ChangeOfNode`): a text with a suggestion mark is a change of its area.
+ * `ChangeOfNode`): a new block, a removed block, and a text with a
+ * suggestion mark are a change of their area.
  *
  * @internal
  */
 export function changesOfDocument(doc: Node): ChangeOfNode {
   const areas = areasOf(doc);
-  return (node, pos) => {
-    if (!isSuggestionText(node)) {
+  const changes = new Map(
+    changesOf(doc).map((change) => [change.from, change]),
+  );
+  return (_node, pos) => {
+    const change = changes.get(pos);
+    if (change === undefined) {
       return undefined;
     }
     const index = areas.findIndex(({ from, to }) => from <= pos && pos < to);
     if (index === -1) {
       throw new Error("A suggestion of the editor is in no area");
     }
-    return { area: index + 1, kind: kindOf(node.marks) };
+    return { area: index + 1, kind: change.kind };
   };
 }
 
@@ -97,6 +117,44 @@ export function withoutDeletedContent(doc: Node): Transaction {
   return tr;
 }
 
+/** A change that the editor shows: a new block or a removed block with its ID, or a text with a suggestion mark. */
+type Change = { from: number; to: number } & (
+  | { kind: "inserted" | "removed"; blockId: string }
+  | { kind: AreaChange["kind"]; blockId?: undefined }
+);
+
+/**
+ * The changes of a document that the editor shows, in the sequence of the
+ * document. A change is a new block or a removed block (a block with an
+ * insert mark or a delete mark), or a text with a suggestion mark. The
+ * content of a new block or of a removed block is no change of its own:
+ * for Yjs, the block is the suggestion.
+ *
+ * FUTURE: a change of only an attribute of a block (the mark
+ * "y-attributed-attrs") is no change here. Yjs has no decision for it at a
+ * place: the user decides it only with "Accept all" and "Reject all".
+ */
+function changesOf(doc: Node): Change[] {
+  const changes: Change[] = [];
+  doc.descendants((node, pos) => {
+    const range = { from: pos, to: pos + node.nodeSize };
+    const kind = kindOf(node.marks);
+    if (node.type.isInGroup("bnBlock") && kind !== undefined) {
+      const blockId: unknown = node.attrs.id;
+      if (typeof blockId !== "string") {
+        throw new Error("A block of the document has no ID");
+      }
+      changes.push({ ...range, kind, blockId });
+      return false;
+    }
+    if (isSuggestionText(node)) {
+      changes.push({ ...range, kind });
+    }
+    return true;
+  });
+  return changes;
+}
+
 /** True for a text with a suggestion mark. */
 function isSuggestionText(node: Node): boolean {
   return (
@@ -105,7 +163,7 @@ function isSuggestionText(node: Node): boolean {
   );
 }
 
-/** The kind of the change of a text with these marks: a change of a format has none. */
+/** The kind of the change of a node with these marks: a change of a format has none. */
 function kindOf(marks: readonly Mark[]): AreaChange["kind"] {
   if (marks.some((mark) => mark.type.name === "y-attributed-insert")) {
     return "inserted";

@@ -1,14 +1,20 @@
-import { BlockNoteEditor } from "@blocknote/core";
+import {
+  type Block,
+  BlockNoteEditor,
+  type PartialBlock,
+} from "@blocknote/core";
 import {
   blocksToYDoc,
   withCollaboration,
   yfragmentToBlocks,
 } from "@blocknote/core/y";
+import { computeOperations } from "@blocknote/xl-ai/text-lens";
 import * as Y from "@y/y";
 import { MockLanguageModelV4 } from "ai/test";
 import type { TestContext } from "vite-plus/test";
 
 import type { SetupEditor } from "../../../tests/src/commands/browser/setupEditor.js";
+import type { DocumentAgent } from "./client/index.js";
 import { createSuggestionTarget } from "./client/y/target.js";
 import {
   type AgentChanges,
@@ -16,7 +22,7 @@ import {
   localAgentChanges,
   YjsDocumentAgentExtension,
 } from "./client/y/index.js";
-import { operationsForTexts, testDocument, textsOf } from "./testUtil.js";
+import { testDocument, textsOf, valid } from "./testUtil.js";
 import { appChat, type textAnswer, transportOf } from "./testUtilChat.js";
 import { markdownToolkitImplementation, markdownToolImplementations } from "./markdown/index.js";
 
@@ -60,23 +66,65 @@ export async function yjsDocuments(
   Y.applyUpdate(suggestionDoc, Y.encodeStateAsUpdate(main));
   const attributions = Y.createContentMap();
   const agentChanges = localAgentChanges(suggestionDoc, attributions, "agent");
+  const documents = { main, suggestionDoc, attributions, agentChanges };
   if (suggested !== undefined) {
-    await createSuggestionTarget(
-      seed,
-      suggestionDoc.get(FRAGMENT),
-      agentChanges,
-    ).step(
-      (working) => ({
-        change: {
-          operations: operationsForTexts(working, suggested),
-          reason: "An earlier run.",
-        },
-        output: () => undefined,
-      }),
-      "earlier-call",
+    await earlierToolCall(documents, (blocks) =>
+      blocks.map((block, index) => ({ ...block, content: suggested[index] })),
     );
   }
-  return { main, suggestionDoc, attributions, agentChanges };
+  return documents;
+}
+
+/**
+ * A tool call of the agent on the documents without a chat, as in an
+ * earlier session of the editor: the document that the agent reads gets
+ * the blocks that `change` gives for its blocks. The tool call has the
+ * reason "An earlier run.".
+ */
+export async function earlierToolCall(
+  { suggestionDoc, agentChanges }: YjsDocuments,
+  change: (blocks: Block<any, any, any>[]) => PartialBlock<any, any, any>[],
+): Promise<void> {
+  await createSuggestionTarget(
+    BlockNoteEditor.create(),
+    suggestionDoc.get(FRAGMENT),
+    agentChanges,
+  ).step(
+    (working) => ({
+      change: {
+        operations: valid(
+          computeOperations(working, { document: change(working.document) }),
+        ).operations,
+        reason: "An earlier run.",
+      },
+      output: () => undefined,
+    }),
+    "earlier-call",
+  );
+}
+
+/**
+ * A tool call of the agent of a tab, on the target of its extension: the
+ * agent changes the blocks of the document that it reads with `change`.
+ */
+export async function tabToolCall(
+  agent: Pick<DocumentAgent, "target">,
+  change: (blocks: Block<any, any, any>[]) => PartialBlock<any, any, any>[],
+): Promise<void> {
+  await agent.target.step(
+    (document) => ({
+      change: {
+        operations: valid(
+          computeOperations(document, {
+            document: change(document.document),
+          }),
+        ).operations,
+        reason: "A run of this tab.",
+      },
+      output: () => undefined,
+    }),
+    "tab-call",
+  );
 }
 
 /**

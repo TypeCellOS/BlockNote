@@ -1,6 +1,6 @@
 import { describe, expect } from "vite-plus/test";
 
-import { textAnswer } from "../../testUtilChat.js";
+import { textAnswer, toolCallsAnswer } from "../../testUtilChat.js";
 import { edit } from "../../testUtilReview.js";
 import { markedTexts } from "../../testUtilUI.js";
 import { reviewAfterRun, yjsReviewer } from "../../testUtilYjs.js";
@@ -61,6 +61,45 @@ describe("changesOfDocument", () => {
       1: { inserted: "New title", removed: "Title" },
       2: { inserted: "", removed: "paragraph." },
       3: { inserted: "text.", removed: "paragraph." },
+    });
+  });
+
+  it("gives a new block and a removed block as one change each: the mark is on the block, and the texts have the text of the block", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    /** A call of `writeDocument` with this markdown. */
+    function rewrite(markdown: string) {
+      return toolCallsAnswer({
+        toolName: "writeDocument",
+        input: { markdown, reason: "" },
+      });
+    }
+    const { editor, ...run } = await yjsReviewer(
+      { setupEditor, onTestFinished },
+      [
+        // A new paragraph after the title (area 1), then no second
+        // paragraph (area 2).
+        rewrite(
+          "# Title\n\nA new paragraph.\n\nFirst paragraph.\n\nSecond paragraph.",
+        ),
+        rewrite("# Title\n\nA new paragraph.\n\nFirst paragraph."),
+        textAnswer("Done."),
+      ],
+    );
+    await reviewAfterRun(run);
+    const areaMark = editor.getExtension(DocumentAgentAreaMark);
+    if (areaMark === undefined) {
+      throw new Error("The Yjs 14 mode did not add the area mark");
+    }
+
+    areaMark.mark(1);
+    expect(markedTexts(editor)).toBe("A new paragraph.");
+    areaMark.mark(2);
+    expect(markedTexts(editor)).toBe("Second paragraph.");
+    expect(Object.fromEntries(areaMark.textsOf())).toEqual({
+      1: { inserted: "A new paragraph.", removed: "" },
+      2: { inserted: "", removed: "Second paragraph." },
     });
   });
 });

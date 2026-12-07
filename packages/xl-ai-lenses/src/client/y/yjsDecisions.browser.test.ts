@@ -1,4 +1,8 @@
-import { BlockNoteEditor } from "@blocknote/core";
+import {
+  type Block,
+  BlockNoteEditor,
+  type PartialBlock,
+} from "@blocknote/core";
 import {
   blocksToYDoc,
   SuggestionsExtension,
@@ -76,6 +80,14 @@ async function setup({ setupEditor, onTestFinished }: Fixtures) {
       );
       valid(updateYDoc(editor, fragment, { document: blocks }));
     },
+    /** The agent writes the blocks that `change` gives for the blocks of the suggestion document. */
+    agentWritesBlocks: (
+      change: (blocks: Block<any, any, any>[]) => PartialBlock<any, any, any>[],
+    ) => {
+      const fragment = suggestion.get(FRAGMENT);
+      const document = change(yfragmentToBlocks(editor, fragment));
+      valid(updateYDoc(editor, fragment, { document }));
+    },
     mainTexts: () => textsOf(yfragmentToBlocks(editor, main.get(FRAGMENT))),
     suggestionTexts: () =>
       textsOf(yfragmentToBlocks(editor, suggestion.get(FRAGMENT))),
@@ -141,6 +153,26 @@ function areasOf(editor: BlockNoteEditor<any, any, any>) {
     }
   });
   return areas;
+}
+
+/**
+ * The positions of the blocks that the editor shows as new or as removed:
+ * the blocks with an insert mark or a delete mark.
+ */
+function changedBlocksOf(editor: BlockNoteEditor<any, any, any>) {
+  const positions: number[] = [];
+  editor.prosemirrorState.doc.descendants((node, pos) => {
+    const changed =
+      node.type.isInGroup("bnBlock") &&
+      node.marks.some((mark) =>
+        ["y-attributed-insert", "y-attributed-delete"].includes(mark.type.name),
+      );
+    if (changed) {
+      positions.push(pos);
+    }
+    return !changed;
+  });
+  return positions;
 }
 
 describe("the decisions of Yjs 14 on one area", () => {
@@ -280,5 +312,110 @@ describe("the decisions of Yjs 14 on one area", () => {
       "Initial paragraph.",
       "Second paragraph.",
     ]);
+  });
+});
+
+// For Yjs, a new block and a removed block are one suggestion each: the
+// block, not its text. A decision at a place in the text of such a block
+// changes nothing. Thus the Yjs 14 mode decides such a block at the
+// position of the block.
+describe("the decisions of Yjs 14 at the position of a new block or a removed block", () => {
+  const all = ["Title", "First paragraph.", "Second paragraph."];
+
+  /** The blocks with a new paragraph after the first paragraph. */
+  function withNewBlock([title, p1, p2]: Block<any, any, any>[]) {
+    return [title, p1, { type: "paragraph", content: "A new paragraph." }, p2];
+  }
+
+  /** The blocks without the first paragraph. */
+  function withoutFirstParagraph([title, , p2]: Block<any, any, any>[]) {
+    return [title, p2];
+  }
+
+  it("accepts a new block: the main document gets it", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const { editor, suggestions, agentWritesBlocks, mainTexts } = await setup({
+      setupEditor,
+      onTestFinished,
+    });
+    agentWritesBlocks(withNewBlock);
+    await expect.poll(() => changedBlocksOf(editor)).toHaveLength(1);
+
+    suggestions.applySuggestion(changedBlocksOf(editor)[0]);
+
+    await expect.poll(() => changedBlocksOf(editor)).toHaveLength(0);
+    expect(mainTexts()).toEqual([
+      "Title",
+      "First paragraph.",
+      "A new paragraph.",
+      "Second paragraph.",
+    ]);
+  });
+
+  it("rejects a new block: it goes from the suggestion document", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const {
+      editor,
+      suggestions,
+      agentWritesBlocks,
+      mainTexts,
+      suggestionTexts,
+    } = await setup({ setupEditor, onTestFinished });
+    agentWritesBlocks(withNewBlock);
+    await expect.poll(() => changedBlocksOf(editor)).toHaveLength(1);
+
+    suggestions.revertSuggestion(changedBlocksOf(editor)[0]);
+
+    await expect.poll(() => changedBlocksOf(editor)).toHaveLength(0);
+    expect(suggestionTexts()).toEqual(all);
+    expect(mainTexts()).toEqual(all);
+  });
+
+  it("accepts a removed block: it goes from the main document", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const { editor, suggestions, agentWritesBlocks, mainTexts } = await setup({
+      setupEditor,
+      onTestFinished,
+    });
+    agentWritesBlocks(withoutFirstParagraph);
+    await expect.poll(() => changedBlocksOf(editor)).toHaveLength(1);
+
+    suggestions.applySuggestion(changedBlocksOf(editor)[0]);
+
+    await expect.poll(() => changedBlocksOf(editor)).toHaveLength(0);
+    expect(mainTexts()).toEqual(["Title", "Second paragraph."]);
+  });
+
+  // A defect of Yjs (`@y/y` 14.0.0-rc.26): after this reject, the main
+  // document and the suggestion document are "Title", "Second paragraph.".
+  // The reject removes the block from the main document too. Thus the Yjs
+  // 14 mode does not use this reject for a removed block (see
+  // `areaBlocks.ts`). When this test passes, Yjs can revert the removal of
+  // a block, and that code can go.
+  it.fails("KNOWN: rejects a removed block: the two documents have the block", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const {
+      editor,
+      suggestions,
+      agentWritesBlocks,
+      mainTexts,
+      suggestionTexts,
+    } = await setup({ setupEditor, onTestFinished });
+    agentWritesBlocks(withoutFirstParagraph);
+    await expect.poll(() => changedBlocksOf(editor)).toHaveLength(1);
+
+    suggestions.revertSuggestion(changedBlocksOf(editor)[0]);
+
+    await expect.poll(() => changedBlocksOf(editor)).toHaveLength(0);
+    expect(mainTexts()).toEqual(all);
+    expect(suggestionTexts()).toEqual(all);
   });
 });

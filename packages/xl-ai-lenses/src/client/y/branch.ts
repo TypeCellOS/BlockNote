@@ -63,7 +63,10 @@ function yjsBranch(
     suggestionFragment,
     options.agentChanges,
   );
-  const decisions = createDecisions(editor);
+  const decisions = createDecisions(editor, {
+    main: options.fragment,
+    suggestion: suggestionFragment,
+  });
 
   function suggestions() {
     return suggestionsOf(editor);
@@ -124,8 +127,9 @@ function yjsBranch(
       areasOf(editor.prosemirrorState.doc).map((range, index) => ({
         id: index + 1,
         reasons: reasonsInRange(editor, options.agentChanges, range),
-        // An area is in the text of one block.
-        lastBlockId: blockIdAt(editor, range.from),
+        // The last position in the area: in the text of a block, or in
+        // the last new or removed block of the area.
+        lastBlockId: blockIdAt(editor, range.to - 1),
       })),
     accept: (area) => decisions.onArea("accept", area),
     reject: (area) => decisions.onArea("reject", area),
