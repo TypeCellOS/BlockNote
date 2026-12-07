@@ -1,13 +1,14 @@
 import type { Node } from "prosemirror-model";
 import { TableMap } from "prosemirror-tables";
-import type { RelativeCellIndices } from "../../api/blockManipulation/tables/tables.js";
 import { getNodeById } from "../../api/nodeUtil.js";
 
 export type Axis = "row" | "column";
+/** Physical row and child-cell indices, before accounting for spans. */
+export type RelativeCellIndices = { row: number; col: number };
+
 /** Identifies the rows or columns covered by a cell in a specific table block. */
 export type CellTarget = {
   id: string;
-  /** Physical row and child-cell indices, before accounting for spans. */
   targetCell: RelativeCellIndices;
 };
 export type RowOrColumnTarget = CellTarget & { axis: Axis };
