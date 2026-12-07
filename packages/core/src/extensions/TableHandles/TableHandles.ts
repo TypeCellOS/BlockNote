@@ -7,13 +7,6 @@ import {
   TableMap,
 } from "prosemirror-tables";
 import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
-import {
-  RelativeCellIndices,
-  addRowsOrColumns,
-  cropEmptyRowsOrColumns,
-  getCellsAtColumnHandle,
-  getCellsAtRowHandle,
-} from "../../api/blockManipulation/tables/tables.js";
 import { nodeToBlock } from "../../api/nodeConversions/nodeToBlock.js";
 import { getNodeById } from "../../api/nodeUtil.js";
 import type { blockTable } from "../../blocks/block-table.js";
@@ -25,6 +18,7 @@ import { DefaultBlockSchema } from "../../blocks/defaultBlocks.js";
 import {
   type Axis,
   getCellSpan,
+  type RelativeCellIndices,
   resolveGrid,
 } from "../../blocks/Table/grid.js";
 import {
@@ -902,23 +896,6 @@ export const TableHandlesExtension = createExtension(({ editor }) => {
       }
     },
 
-    getCellsAtRowHandle(
-      block: BlockFromConfigNoChildren<DefaultBlockSchema["table"], any, any>,
-      relativeRowIndex: RelativeCellIndices["row"],
-    ) {
-      return getCellsAtRowHandle(block, relativeRowIndex);
-    },
-
-    /**
-     * Get all the cells in a column of the table block.
-     */
-    getCellsAtColumnHandle(
-      block: BlockFromConfigNoChildren<DefaultBlockSchema["table"], any, any>,
-      relativeColumnIndex: RelativeCellIndices["col"],
-    ) {
-      return getCellsAtColumnHandle(block, relativeColumnIndex);
-    },
-
     /**
      * Sets the selection to the given cell or a range of cells.
      * @returns The new state after the selection has been set.
@@ -1197,21 +1174,6 @@ export const TableHandlesExtension = createExtension(({ editor }) => {
         }
         return editor.getExtension(TableBehaviorExtension)?.getMergeDirection();
       });
-    },
-
-    cropEmptyRowsOrColumns(
-      block: BlockFromConfigNoChildren<DefaultBlockSchema["table"], any, any>,
-      removeEmpty: "columns" | "rows",
-    ) {
-      return cropEmptyRowsOrColumns(block, removeEmpty);
-    },
-
-    addRowsOrColumns(
-      block: BlockFromConfigNoChildren<DefaultBlockSchema["table"], any, any>,
-      addType: "columns" | "rows",
-      numToAdd: number,
-    ) {
-      return addRowsOrColumns(block, addType, numToAdd);
     },
   } as const;
 });
