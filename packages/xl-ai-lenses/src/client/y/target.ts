@@ -1,30 +1,21 @@
 import { BlockNoteEditor } from "@blocknote/core";
-import { yfragmentToBlocks } from "@blocknote/core/y";
-import { applyOperations } from "@blocknote/xl-ai/text-lens";
+import { findTypeInOtherYdoc, yfragmentToBlocks } from "@blocknote/core/y";
+import {
+  applyOperations,
+  type BlockOperation,
+} from "@blocknote/xl-ai/text-lens";
 import { applyYDocOperations } from "@blocknote/xl-ai/text-lens/y";
-import type * as Y from "@y/y";
+import * as Y from "@y/y";
 
-import type { ToolTarget } from "../../tools/index.js";
-
-/**
- * The origin of the transaction of one tool call of the agent in the
- * suggestion document, with the reason of the tool call. See
- * `recordAgentChanges`.
- *
- * @internal
- */
-export class AgentChange {
-  readonly reason: string;
-
-  constructor(reason: string) {
-    this.reason = reason;
-  }
-}
+import type { ToolResult, ToolTarget } from "../../tools/index.js";
+import type { AgentChanges } from "./agentChanges.js";
 
 /**
  * The suggestion document as the target of the tool calls of a run: the
- * change of each tool call goes into the suggestion document, as one
- * transaction with the origin `AgentChange`.
+ * change of each tool call goes into the suggestion document through
+ * `agentChanges`, with the reason of the tool call. The target does not
+ * write into the suggestion document itself: `agentChanges` decides how the
+ * change gets its author.
  *
  * The tools work on a document of their own, with the content of the
  * suggestion document: the editor also shows the text that the agent
@@ -35,28 +26,81 @@ export class AgentChange {
 export function createSuggestionTarget(
   editor: BlockNoteEditor<any, any, any>,
   fragment: Y.Node,
+  agentChanges: AgentChanges,
 ): ToolTarget {
+  async function runStep<Output>(
+    run: (editor: BlockNoteEditor<any, any, any>) => ToolResult<Output>,
+  ): Promise<Output> {
+    const working = BlockNoteEditor.create({
+      schema: editor.schema,
+      initialContent: yfragmentToBlocks(editor, fragment),
+    });
+    const result = run(working);
+    if (result.change === undefined) {
+      return result.output;
+    }
+    const { operations, reason } = result.change;
+    const update = updateOf(editor, fragment, operations);
+    if (update !== undefined) {
+      await agentChanges.write({ update, reason });
+    }
+    working.transact((tr) => applyOperations(tr, operations));
+    return result.output(working);
+  }
+
+  // A write can wait (for example for a server), and each step reads the
+  // document that the step before it wrote. Thus, a step starts when the
+  // step before it ends. The error of a failed step goes to the caller of
+  // that step, and the next step runs.
+  let previous = Promise.resolve();
+  return {
+    async step(run) {
+      const before = previous;
+      const { promise, resolve } = Promise.withResolvers<void>();
+      previous = promise;
+      try {
+        await before;
+        return await runStep(run);
+      } finally {
+        resolve();
+      }
+    },
+  };
+}
+
+// AGENT-REVIEW (low): The design note says "the lens writes without a copy",
+// but this function copies the full suggestion Y.Doc for each tool call to get
+// the update. Not a finding of speed (no measurement): correct the claim.
+/**
+ * The change of `operations` as a Yjs update on the state of the document
+ * of `fragment`, or `undefined` if the operations change nothing. A copy of
+ * the document makes the change: the document itself does not change.
+ */
+function updateOf(
+  editor: BlockNoteEditor<any, any, any>,
+  fragment: Y.Node,
+  operations: BlockOperation[],
+): Uint8Array | undefined {
   const doc = fragment.doc;
   if (doc === null) {
     throw new Error("The fragment of the suggestion document has no Y.Doc");
   }
-  return {
-    // A step has no pause. Thus, the steps run one at a time.
-    async step(run) {
-      const working = BlockNoteEditor.create({
-        schema: editor.schema,
-        initialContent: yfragmentToBlocks(editor, fragment),
-      });
-      const result = run(working);
-      if (result.change === undefined) {
-        return result.output;
-      }
-      const { operations, reason } = result.change;
-      doc.transact(() => {
-        applyYDocOperations(editor, fragment, operations);
-      }, new AgentChange(reason));
-      working.transact((tr) => applyOperations(tr, operations));
-      return result.output(working);
-    },
-  };
+  const copy = new Y.Doc({ isSuggestionDoc: doc.isSuggestionDoc, gc: doc.gc });
+  try {
+    Y.applyUpdate(copy, Y.encodeStateAsUpdate(doc));
+    let update: Uint8Array | undefined;
+    copy.on("update", (change: Uint8Array) => {
+      update = change;
+    });
+    copy.transact(() => {
+      applyYDocOperations(
+        editor,
+        findTypeInOtherYdoc(fragment, copy),
+        operations,
+      );
+    });
+    return update;
+  } finally {
+    copy.destroy();
+  }
 }

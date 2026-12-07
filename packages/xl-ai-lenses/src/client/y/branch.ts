@@ -9,7 +9,7 @@ import {
   type DocumentAgentOptions,
 } from "../documentAgentExtension.js";
 import { selectionAfterChange } from "../selection.js";
-import { reasonsInRange } from "./attributions.js";
+import type { AgentChanges } from "./agentChanges.js";
 import { createDecisions } from "./decisions.js";
 import {
   areasOf,
@@ -17,6 +17,7 @@ import {
   suggestionsOf,
   withoutDeletedContent,
 } from "./suggestions.js";
+import { reasonsInRange } from "./reasons.js";
 import { createSuggestionTarget } from "./target.js";
 
 /** The options of the document agent extension on a document of Yjs 14. */
@@ -30,11 +31,12 @@ export type YjsOptions = {
    */
   suggestionDoc: Y.Doc;
   /**
-   * The attributions of the suggestion document: the app gives the same
-   * attributions to the renderer, and records the changes of the agent in
-   * them (`recordAgentChanges`). The reasons of the agent come from them.
+   * How the change of a tool call gets into the suggestion document with
+   * the agent as its author and with its reason, and how the review reads
+   * the reasons again. It depends on where the app keeps the attributions
+   * of the suggestion document (see `localAgentChanges`).
    */
-  attributions: Y.ContentMap;
+  agentChanges: AgentChanges;
 };
 
 /**
@@ -56,7 +58,11 @@ function yjsBranch(
     options.fragment,
     options.suggestionDoc,
   );
-  const target = createSuggestionTarget(editor, suggestionFragment);
+  const target = createSuggestionTarget(
+    editor,
+    suggestionFragment,
+    options.agentChanges,
+  );
   const decisions = createDecisions(editor);
 
   function suggestions() {
@@ -117,7 +123,7 @@ function yjsBranch(
     areas: () =>
       areasOf(editor.prosemirrorState.doc).map((range, index) => ({
         id: index + 1,
-        reasons: reasonsInRange(editor, options.attributions, range),
+        reasons: reasonsInRange(editor, options.agentChanges, range),
         // An area is in the text of one block.
         lastBlockId: blockIdAt(editor, range.from),
       })),

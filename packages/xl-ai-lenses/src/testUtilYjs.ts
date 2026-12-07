@@ -11,8 +11,9 @@ import type { TestContext } from "vite-plus/test";
 import type { SetupEditor } from "../../../tests/src/commands/browser/setupEditor.js";
 import { createSuggestionTarget } from "./client/y/target.js";
 import {
+  type AgentChanges,
   agentSuggestionClassName,
-  recordAgentChanges,
+  localAgentChanges,
   YjsDocumentAgentExtension,
 } from "./client/y/index.js";
 import { operationsForTexts, testDocument, textsOf } from "./testUtil.js";
@@ -30,19 +31,25 @@ type Fixtures = {
   onTestFinished: TestContext["onTestFinished"];
 };
 
-/** The documents of an app: the main document, its suggestion document, and the attributions of the suggestion document. */
+/**
+ * The documents of an app that keeps the attributions itself: the main
+ * document, its suggestion document, the attributions of the suggestion
+ * document, and the changes of the agent in these attributions.
+ */
 export type YjsDocuments = {
   main: Y.Doc;
   suggestionDoc: Y.Doc;
   attributions: Y.ContentMap;
+  agentChanges: AgentChanges;
 };
 
 /**
- * The main document with the test document, its suggestion document and
- * the attributions, as an app makes them. `suggested` are the texts that
- * the agent wrote into the blocks of the suggestion document in an earlier
- * session of the editor, with the reason "An earlier run.". The
- * attributions keep them, as the attributions that an app saves.
+ * The main document with the test document, its suggestion document, the
+ * attributions and the changes of the agent, as an app makes them.
+ * `suggested` are the texts that the agent wrote into the blocks of the
+ * suggestion document in an earlier session of the editor, with the reason
+ * "An earlier run.". The attributions keep them, as the attributions that an
+ * app saves.
  */
 export async function yjsDocuments(
   suggested?: string[],
@@ -52,9 +59,13 @@ export async function yjsDocuments(
   const suggestionDoc = new Y.Doc({ isSuggestionDoc: true });
   Y.applyUpdate(suggestionDoc, Y.encodeStateAsUpdate(main));
   const attributions = Y.createContentMap();
-  recordAgentChanges(suggestionDoc, attributions, "agent");
+  const agentChanges = localAgentChanges(suggestionDoc, attributions, "agent");
   if (suggested !== undefined) {
-    await createSuggestionTarget(seed, suggestionDoc.get(FRAGMENT)).step(
+    await createSuggestionTarget(
+      seed,
+      suggestionDoc.get(FRAGMENT),
+      agentChanges,
+    ).step(
       (working) => ({
         change: {
           operations: operationsForTexts(working, suggested),
@@ -65,7 +76,7 @@ export async function yjsDocuments(
       "earlier-call",
     );
   }
-  return { main, suggestionDoc, attributions };
+  return { main, suggestionDoc, attributions, agentChanges };
 }
 
 /**
@@ -74,7 +85,7 @@ export async function yjsDocuments(
  */
 export function yjsEditorOptions(
   onTestFinished: Fixtures["onTestFinished"],
-  { main, suggestionDoc, attributions }: YjsDocuments,
+  { main, suggestionDoc, attributions, agentChanges }: YjsDocuments,
 ) {
   const fragment = main.get(FRAGMENT);
   // The renderer reads the difference of the two documents when it starts.
@@ -89,7 +100,7 @@ export function yjsEditorOptions(
       YjsDocumentAgentExtension({
         fragment,
         suggestionDoc,
-        attributions,
+        agentChanges,
         toolkit: markdownToolkitImplementation,
       }),
     ],
