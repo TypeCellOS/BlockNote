@@ -1,22 +1,66 @@
-import { describe, expect } from "vite-plus/test";
+import type { BlockNoteEditor } from "@blocknote/core";
+import { describe, expect, type TestContext } from "vite-plus/test";
 
+import type { SetupEditor } from "../../../../../../tests/src/commands/browser/setupEditor.js";
 import { textsOf } from "../../../testUtil.js";
-import { lastRequestTexts } from "../../../testUtilChat.js";
+import { lastRequestTexts, type textAnswer } from "../../../testUtilChat.js";
 import {
+  aiEditorOptions,
+  aiMenuOf,
   aiTexts,
   oneChange,
   setupMenu,
   shownSelection,
+  viewProps,
 } from "../../../testUtilUI.js";
+import {
+  yjsAgentChat,
+  yjsDocuments,
+  yjsEditorOptions,
+} from "../../../testUtilYjs.js";
+import { AIMenuExtension } from "../../AIMenuExtension.js";
+import { AIMenuController } from "./AIMenuController.js";
 
 // The AI menu at a block of an editor with the document agent. The tests
-// run on each of the two displays (see `testUtilDisplay.ts`).
+// run on each of the two displays of the proposal mode (see
+// `testUtilDisplay.ts`). One integration test uses the Yjs 14 mode.
 
 /** The known axe violation of the menu: its list box has no name. */
 const UNNAMED_LISTBOX = {
   id: "aria-input-field-name",
   nodes: [{ target: ["#ai-suggestion-menu"] }],
 };
+
+/** An editor of the Yjs 14 mode with the AI menu, and the chat of its agent. */
+async function setupYjsMenu(
+  {
+    setupEditor,
+    onTestFinished,
+  }: {
+    setupEditor: SetupEditor;
+    onTestFinished: TestContext["onTestFinished"];
+  },
+  answers: ReturnType<typeof textAnswer>[],
+) {
+  const options = yjsEditorOptions(onTestFinished, await yjsDocuments());
+  // One chat for the editor, as an app has it. The view makes it at its
+  // first render: the chat needs the agent of the editor.
+  let agentChat: ReturnType<typeof yjsAgentChat> | undefined;
+  const { editor } = await setupEditor({
+    ...options,
+    extensions: [...(options.extensions ?? []), AIMenuExtension()],
+    dictionary: aiEditorOptions().dictionary,
+    props: viewProps,
+    children: ({ editor }: { editor: BlockNoteEditor<any, any, any> }) => {
+      agentChat ??= yjsAgentChat(editor, answers);
+      return <AIMenuController chat={agentChat.chat} />;
+    },
+  });
+  if (agentChat === undefined) {
+    throw new Error("The view of the editor did not render");
+  }
+  return { editor, menu: aiMenuOf(editor), ...agentChat };
+}
 
 describe("AIMenuController", () => {
   describe("integration", () => {
@@ -95,6 +139,51 @@ describe("AIMenuController", () => {
       expect(editor.isEditable).toBe(false);
 
       menu.closeAIMenu();
+      expect(editor.isEditable).toBe(true);
+    });
+
+    it("works with the extension of the Yjs 14 mode: sends a request about the selection, moves below the last change during the review, and closes after an accept of all changes", async ({
+      setupEditor,
+      onTestFinished,
+      selectText,
+      page,
+    }) => {
+      // The model changes the second paragraph.
+      const { editor, menu, model } = await setupYjsMenu(
+        { setupEditor, onTestFinished },
+        oneChange(),
+      );
+      editor.focus();
+      selectText(editor, "Title");
+      menu.openAIMenuAtSelection();
+      expect(menu.store.state.aiMenuState).toEqual({ blockId: "title" });
+
+      await page
+        .getByRole("option", {
+          name: aiTexts.ai_default_commands.fix_spelling.title,
+        })
+        .click();
+
+      const accept = page.getByRole("option", {
+        name: aiTexts.ai_menu.actions.accept.title,
+      });
+      await expect.element(accept).toBeVisible();
+      const [selection, request] = lastRequestTexts(model);
+      expect(selection).toContain('The selected text: "Title"');
+      expect(request).toBe(
+        "Fix the spelling and the grammar of the selected text. Change nothing else.",
+      );
+      expect(menu.store.state.aiMenuState).toEqual({ blockId: "p2" });
+
+      await accept.click();
+
+      await expect.element(accept).not.toBeInTheDocument();
+      expect(menu.store.state.aiMenuState).toBe("closed");
+      expect(textsOf(editor.document)).toEqual([
+        "Title",
+        "First paragraph.",
+        "Second text.",
+      ]);
       expect(editor.isEditable).toBe(true);
     });
   });
