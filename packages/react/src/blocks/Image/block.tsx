@@ -46,8 +46,9 @@ export const ImageToExternalHTML = (
     "contentRef"
   >,
 ) => {
-  if (!props.block.props.url) {
-    return <p>Add image</p>;
+  // The upload placeholder (no URL) is not in the export.
+  if (!props.block.props.url?.trim()) {
+    return null;
   }
 
   const alt = props.block.props.name || "";

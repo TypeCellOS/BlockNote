@@ -28,8 +28,7 @@
     "!**/testUtil/**",
     "!**/testUtils/**",
     "!**/test-utils/**",
-    "!**/*.tsbuildinfo",
-    "!dist/webpack-stats.json"
+    "!**/*.tsbuildinfo"
   ],
   "keywords": [
     "pdf",
@@ -75,15 +74,12 @@
     "@blocknote/xl-typst-compiler": "workspace:^"
   },
   "devDependencies": {
-    "@blocknote/shared": "workspace:^",
-    "@testing-library/react": "^16.3.0",
     "@types/react": "^19.2.3",
     "@types/react-dom": "^19.2.3",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
     "react-element-to-jsx-string": "^17.0.1",
     "rimraf": "^5.0.10",
-    "rollup-plugin-webpack-stats": "^0.2.6",
     "typescript": "^7.0.2",
     "vite-plus": "catalog:",
     "@types/node": "22.13.13",

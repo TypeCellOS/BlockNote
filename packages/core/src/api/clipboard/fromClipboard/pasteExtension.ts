@@ -4,7 +4,7 @@ import { Plugin } from "prosemirror-state";
 import type {
   BlockNoteEditor,
   BlockNoteEditorOptions,
-} from "../../../editor/BlockNoteEditor";
+} from "../../../editor/BlockNoteEditor.js";
 import { isMarkdown } from "../../parsers/markdown/detectMarkdown.js";
 import {
   BlockSchema,

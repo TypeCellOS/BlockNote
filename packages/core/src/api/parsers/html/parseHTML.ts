@@ -7,9 +7,11 @@ import {
 } from "../../../schema/index.js";
 
 import { Block } from "../../../blocks/defaultBlocks.js";
+import { detachedDoc } from "../../../util/detachedDoc.js";
 import { EMPTY_BLOCK_PLACEHOLDER } from "../../exporters/html/util/serializeBlocksExternalHTML.js";
 import { nodeToBlock } from "../../nodeConversions/nodeToBlock.js";
-import { nestedListsToBlockNoteStructure } from "./util/nestedLists.js";
+import { moveImagesOutOfText } from "./util/imagesInText.js";
+import { normalizeNestedLists } from "./util/nestedLists.js";
 import { preprocessHTMLWhitespace } from "./util/normalizeWhitespace.js";
 
 /**
@@ -73,8 +75,19 @@ export function HTMLToBlocks<
   BSchema extends BlockSchema,
   I extends InlineContentSchema,
   S extends StyleSchema,
->(html: string, pmSchema: Schema): Block<BSchema, I, S>[] {
-  const htmlNode = nestedListsToBlockNoteStructure(html);
+>(
+  html: string,
+  pmSchema: Schema,
+  { fillEmpty = false }: { fillEmpty?: boolean } = {},
+): Block<BSchema, I, S>[] {
+  const htmlNode = detachedDoc().createElement("div");
+  htmlNode.innerHTML = html;
+  // Lift images before list normalization so a nested list after an image
+  // stays in its item. Without an image block, keep the surrounding text together.
+  if (pmSchema.nodes["image"]) {
+    moveImagesOutOfText(htmlNode);
+  }
+  normalizeNestedLists(htmlNode);
   preprocessHTMLWhitespace(htmlNode);
   const parser = DOMParser.fromSchema(pmSchema);
 
@@ -82,8 +95,15 @@ export function HTMLToBlocks<
   // const doc = pmSchema.nodes["doc"].createAndFill()!;
   // and context: doc.resolve(3),
 
+  const blockGroup = pmSchema.nodes["blockGroup"];
   const parsedNode = parser.parse(htmlNode, {
-    topNode: pmSchema.nodes["blockGroup"].create(),
+    topNode: blockGroup.create(),
+    // After the first `blockGroupChild`, the group allows zero or more
+    // children instead of one or more. Use that match for an HTML fragment.
+    topMatch: fillEmpty
+      ? undefined
+      : (blockGroup.contentMatch.matchType(pmSchema.nodes["blockContainer"]) ??
+        undefined),
   });
   const parentNode = normalizeImportedTables(parsedNode);
 

@@ -39,8 +39,9 @@ export const VideoToExternalHTML = (
     "contentRef"
   >,
 ) => {
-  if (!props.block.props.url) {
-    return <p>Add video</p>;
+  // The upload placeholder (no URL) is not in the export.
+  if (!props.block.props.url?.trim()) {
+    return null;
   }
 
   const video = (

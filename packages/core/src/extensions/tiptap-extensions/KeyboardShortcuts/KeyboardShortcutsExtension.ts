@@ -1,8 +1,9 @@
 import { type ChainedCommands, Extension } from "@tiptap/core";
 import { GapCursor } from "@tiptap/pm/gapcursor";
-import { Fragment, type Node } from "prosemirror-model";
+import { Fragment, type Node, type ResolvedPos } from "prosemirror-model";
 import {
   NodeSelection,
+  Plugin,
   Selection,
   TextSelection,
   Transaction,
@@ -32,6 +33,7 @@ import {
   getBlockInfoAt,
   getBlockInfoFromNode,
   getBlockInfoFromSelection,
+  getBlockInfoNearPos,
   getLastDescendantBlockInfo,
   getNextBlockInfo,
   getParentBlockInfo,
@@ -42,7 +44,21 @@ import { BlockNoteEditor } from "../../../editor/BlockNoteEditor.js";
 import { hasInputRule } from "../../../editor/inputRules.js";
 import { FilePanelExtension } from "../../FilePanel/FilePanel.js";
 import { FormattingToolbarExtension } from "../../FormattingToolbar/FormattingToolbar.js";
+import { LiveAnnouncerExtension } from "../../LiveAnnouncer/LiveAnnouncer.js";
 import { MultipleNodeSelection } from "../../SideMenu/MultipleNodeSelection.js";
+
+// How deeply the block at `$pos` is nested, counting top-level blocks as level
+// 1. Layout blocks (e.g. columns) aren't block containers, so a block inside
+// them stays at the level it visually sits at.
+function nestingLevel($pos: ResolvedPos) {
+  let level = 0;
+  for (let depth = $pos.depth; depth > 0; depth--) {
+    if ($pos.node(depth).type.name === "blockContainer") {
+      level++;
+    }
+  }
+  return level;
+}
 
 // Move a block across a layout block boundary, repair its former ancestors, and
 // map the caret through any repairs that change the insertion position.
@@ -90,6 +106,48 @@ export const KeyboardShortcutsExtension = Extension.create<{
   selectAllBehavior: "block-first" | "document";
 }>({
   priority: 50,
+
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        props: {
+          handleDOMEvents: {
+            beforeinput(view, event) {
+              const window = view.dom.ownerDocument.defaultView;
+              if (
+                !view.editable ||
+                !event.cancelable ||
+                event.isComposing ||
+                event.inputType !== "insertText" ||
+                event.data !== "\n" ||
+                !window ||
+                !/Android.*Chrome\//i.test(window.navigator.userAgent)
+              ) {
+                return false;
+              }
+
+              // Android IMEs can commit Enter as text without a keydown.
+              // ProseMirror's DOM fallback skips it after a previously
+              // dispatched key, so route this commit through the Enter keymap.
+              const enter = new window.KeyboardEvent("keydown", {
+                key: "Enter",
+                keyCode: 13,
+              });
+              if (
+                !view.someProp("handleKeyDown", (handler) =>
+                  handler(view, enter),
+                )
+              ) {
+                return false;
+              }
+              event.preventDefault();
+              return true;
+            },
+          },
+        },
+      }),
+    ];
+  },
 
   // TODO: The shortcuts need a refactor. Do we want to use a command priority
   //  design as there is now, or clump the logic into a single function?
@@ -1062,7 +1120,26 @@ export const KeyboardShortcutsExtension = Extension.create<{
         // Let the browser navigate into and out of an open toolbar.
         return false;
       }
-      return shift ? unnestBlock(editor) : nestBlock(editor);
+      const previousDoc = editor.prosemirrorState.doc;
+      const moved = shift ? unnestBlock(editor) : nestBlock(editor);
+      const state = editor.prosemirrorState;
+      // Commands can return true even when onBeforeChange rejects the change.
+      if (moved && state.doc !== previousDoc) {
+        // The indent is only visible, so tell screen readers about it too
+        // (#2812).
+        const { block_nesting } = editor.dictionary;
+        // Whole-block selections start outside the block's own container.
+        const { block } = getBlockInfoNearPos(state, state.selection.from);
+        const level = nestingLevel(state.doc.resolve(block.beforePos + 1));
+        editor
+          .getExtension(LiveAnnouncerExtension)
+          ?.announce(
+            shift
+              ? block_nesting.outdented(level)
+              : block_nesting.indented(level),
+          );
+      }
+      return moved;
     }
 
     return {

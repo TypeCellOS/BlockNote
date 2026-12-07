@@ -228,11 +228,11 @@ export const typstBlockMappingForDefaultSchema: BlockMapping<
       );
     const colSpec = data.columnWidths?.length
       ? "(" +
-        data.columnWidths
-          .map((w: number | undefined) =>
-            w ? `${(w * PT).toFixed(1)}pt` : "auto",
-          )
-          .join(", ") +
+        Array.from(data.columnWidths, (width) =>
+          width !== undefined && width > 0 && Number.isFinite(width)
+            ? `${(width * PT).toFixed(1)}pt`
+            : "auto",
+        ).join(", ") +
         ")"
       : String(ncol);
     const headerRows: number = data.headerRows ?? 0;

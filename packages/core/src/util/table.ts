@@ -3,7 +3,7 @@ import type {
   StyleSchema,
   PartialInlineContent,
   InlineContent,
-} from "../schema";
+} from "../schema/index.js";
 import { PartialTableCell, TableCell } from "../schema/blocks/types.js";
 
 /**

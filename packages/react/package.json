@@ -30,8 +30,7 @@
     "!**/testUtil/**",
     "!**/testUtils/**",
     "!**/test-utils/**",
-    "!**/*.tsbuildinfo",
-    "!dist/webpack-stats.json"
+    "!**/*.tsbuildinfo"
   ],
   "keywords": [
     "react",
@@ -80,16 +79,14 @@
   "dependencies": {
     "@blocknote/core": "workspace:^",
     "@floating-ui/react": "^0.27.18",
-    "@tiptap/core": "^3.31.3",
-    "@tiptap/pm": "^3.31.3",
-    "@tiptap/react": "^3.31.3",
+    "@tiptap/core": "^3.31.4",
+    "@tiptap/pm": "^3.31.4",
+    "@tiptap/react": "^3.31.4",
     "frimousse": "^0.4.0",
     "react-fast-compare": "^3.2.3",
     "use-sync-external-store": "1.6.0"
   },
   "devDependencies": {
-    "@types/lodash.foreach": "^4.5.9",
-    "@types/lodash.groupby": "^4.6.9",
     "react-icons": "^5.5.0",
     "@types/react": "^19.2.3",
     "@types/react-dom": "^19.2.3",
@@ -98,9 +95,7 @@
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
     "rimraf": "^5.0.10",
-    "rollup-plugin-webpack-stats": "^0.2.6",
     "typescript": "^7.0.2",
-    "vite-plugin-externalize-deps": "^0.10.0",
     "vite-plus": "catalog:"
   },
   "optionalDependencies": {

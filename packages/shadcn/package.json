@@ -30,8 +30,7 @@
     "!**/testUtil/**",
     "!**/testUtils/**",
     "!**/test-utils/**",
-    "!**/*.tsbuildinfo",
-    "!dist/webpack-stats.json"
+    "!**/*.tsbuildinfo"
   ],
   "keywords": [
     "react",
@@ -76,7 +75,7 @@
     "@blocknote/react": "workspace:^",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "tailwind-merge": "^2.6.0"
+    "tailwind-merge": "^3.5.0"
   },
   "devDependencies": {
     "@types/node": "^20.19.22",
@@ -87,9 +86,7 @@
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
     "rimraf": "^5.0.10",
-    "rollup-plugin-webpack-stats": "^0.2.6",
     "typescript": "^7.0.2",
-    "vite-plugin-externalize-deps": "^0.10.0",
     "vite-plus": "catalog:"
   },
   "peerDependencies": {

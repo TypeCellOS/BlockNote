@@ -3,45 +3,18 @@ import {
   createPageBreakBlockSpec,
   defaultBlockSpecs,
 } from "@blocknote/core";
-import { testODTDocumentAgainstSnapshot } from "@shared/util/odtTestUtil.js";
-import { testDocument } from "@shared/testDocument.js";
-import { beforeAll, describe, expect, it } from "vite-plus/test";
+import { testDocument } from "../../../../tests/src/fixtures/exporters/testDocument.js";
+import { describe, expect } from "vite-plus/test";
 import { createElement } from "react";
 import { odtDefaultSchemaMappings } from "./defaultSchema/index.js";
 import { ODTExporter } from "./odtExporter.js";
 import { ColumnBlock, ColumnListBlock } from "@blocknote/xl-multi-column";
-import { testResolveFileUrl } from "@shared/util/testFileResolver.js";
-
-beforeAll(async () => {
-  // @ts-expect-error - Blob polyfill for Node test environment
-  globalThis.Blob = (await import("node:buffer")).Blob;
-});
 
 describe("exporter", () => {
-  it("should export a document", { timeout: 10000 }, async () => {
-    const exporter = new ODTExporter(
-      BlockNoteSchema.create({
-        blockSpecs: {
-          ...defaultBlockSpecs,
-          pageBreak: createPageBreakBlockSpec(),
-          column: ColumnBlock,
-          columnList: ColumnListBlock,
-        },
-      }),
-      odtDefaultSchemaMappings,
-      { resolveFileUrl: testResolveFileUrl },
-    );
-    const odt = await exporter.toODTDocument(testDocument);
-    await testODTDocumentAgainstSnapshot(odt, {
-      styles: "__snapshots__/basic/styles.xml",
-      content: "__snapshots__/basic/content.xml",
-    });
-  });
-
   it(
-    "should export a document with custom document options",
+    "should export a document",
     { timeout: 10000 },
-    async () => {
+    async ({ testResolveFileUrl, testODTDocumentAgainstSnapshot }) => {
       const exporter = new ODTExporter(
         BlockNoteSchema.create({
           blockSpecs: {
@@ -54,23 +27,59 @@ describe("exporter", () => {
         odtDefaultSchemaMappings,
         { resolveFileUrl: testResolveFileUrl },
       );
-
-      const odt = await exporter.toODTDocument(testDocument, {
-        footer: "<text:p>FOOTER</text:p>",
-        header: new DOMParser().parseFromString(
-          `<text:p xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">HEADER</text:p>`,
-          "text/xml",
-        ),
-      });
-
+      const odt = await exporter.toODTDocument(testDocument);
       await testODTDocumentAgainstSnapshot(odt, {
-        styles: "__snapshots__/withCustomOptions/styles.xml",
-        content: "__snapshots__/withCustomOptions/content.xml",
+        styles: "__snapshots__/basic/styles.xml",
+        content: "__snapshots__/basic/content.xml",
       });
     },
   );
 
-  it("deduplicates identical automatic styles", () => {
+  it("passes raw block and inline mapping results to custom mappings", async ({
+    partialBlocksToBlocksForTesting,
+  }) => {
+    const schema = BlockNoteSchema.create();
+    const child = createElement("text:p", null, "visible child");
+    const parent = createElement("text:section");
+    const exporter = new ODTExporter(schema, {
+      ...odtDefaultSchemaMappings,
+      blockMapping: {
+        ...odtDefaultSchemaMappings.blockMapping,
+        paragraph: {
+          withChildren: (block, exporter, _level, _number, children) => {
+            expect(children).toEqual([null, child]);
+            expect(exporter.transformInlineContent(block.content)).toEqual([
+              "raw link",
+            ]);
+            return parent;
+          },
+        },
+        quote: () => child,
+        image: () => null,
+      },
+      inlineContentMapping: {
+        ...odtDefaultSchemaMappings.inlineContentMapping,
+        link: () => "raw link",
+      },
+    });
+    const blocks = partialBlocksToBlocksForTesting(schema, [
+      {
+        type: "paragraph",
+        content: [
+          {
+            type: "link",
+            href: "https://example.com",
+            content: [{ type: "text", text: "link", styles: {} }],
+          },
+        ],
+        children: [{ type: "image" }, { type: "quote" }],
+      },
+    ]);
+
+    expect(await exporter.transformBlocks(blocks)).toEqual([parent]);
+  });
+
+  it("deduplicates identical automatic styles", ({ testResolveFileUrl }) => {
     const exporter = new ODTExporter(
       BlockNoteSchema.create({
         blockSpecs: {

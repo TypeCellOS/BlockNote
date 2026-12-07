@@ -1,7 +1,19 @@
-import { describe, expect } from "vite-plus/test";
-import { TextAlignButton } from "./TextAlignButton.js";
-import { FormattingToolbar } from "../FormattingToolbar.js";
 import { CellSelection } from "@tiptap/pm/tables";
+import { describe, expect } from "vite-plus/test";
+import { FormattingToolbar } from "../FormattingToolbar.js";
+import { TextAlignButton } from "./TextAlignButton.js";
+import { viewProps } from "./defaultButton.test.fixture.js";
+import { TableHandlesExtension } from "@blocknote/core/extensions";
+
+function AlignmentControls() {
+  return (
+    <FormattingToolbar>
+      {(["left", "center", "right"] as const).map((textAlignment) => (
+        <TextAlignButton key={textAlignment} textAlignment={textAlignment} />
+      ))}
+    </FormattingToolbar>
+  );
+}
 
 describe("TextAlignButton", () => {
   describe("unit", () => {
@@ -14,7 +26,7 @@ describe("TextAlignButton", () => {
           { id: "text", type: "paragraph", content: "Text" },
           { id: "divider", type: "divider" },
         ],
-        props: { editable: false, formattingToolbar: false },
+        props: { ...viewProps, editable: false },
         children: <TextAlignButton textAlignment="center" />,
       });
       const button = page.getByRole("button", {
@@ -35,6 +47,111 @@ describe("TextAlignButton", () => {
   });
 
   describe("integration", () => {
+    it.for(["ltr", "rtl"] as const)(
+      "%s left/right align to logical start/end with matching labels",
+      async (dir, { setupEditor, page }) => {
+        const { editor, rootNode } = await setupEditor({
+          initialContent: [
+            { id: "text", type: "paragraph", content: "שלום — مرحباً (123)" },
+          ],
+          props: { ...viewProps, dir },
+          children: <AlignmentControls />,
+        });
+        editor.setTextCursorPosition("text");
+        const start = page.getByRole("button", {
+          name: editor.dictionary.formatting_toolbar[
+            dir === "rtl" ? "align_right" : "align_left"
+          ].tooltip,
+          exact: true,
+        });
+        const end = page.getByRole("button", {
+          name: editor.dictionary.formatting_toolbar[
+            dir === "rtl" ? "align_left" : "align_right"
+          ].tooltip,
+          exact: true,
+        });
+        await expect.element(start).toHaveAttribute("aria-pressed", "true");
+        function textX() {
+          const range = document.createRange();
+          range.selectNodeContents(
+            rootNode.querySelector(".bn-inline-content")!,
+          );
+          return range.getBoundingClientRect().left;
+        }
+        const naturalX = textX();
+        await end.click();
+        expect(editor.getBlock("text")?.props).toMatchObject({
+          textAlignment: "right",
+        });
+        await expect
+          .poll(() => (textX() - naturalX) * (dir === "rtl" ? -1 : 1))
+          .toBeGreaterThan(100);
+        await start.click();
+        await expect.poll(() => Math.abs(textX() - naturalX)).toBeLessThan(1);
+      },
+    );
+
+    it("follows the selected table cell and preserves the caret and mixed cell selection", async ({
+      setupEditor,
+      page,
+      userEvent,
+    }) => {
+      const { editor, rootNode } = await setupEditor({
+        initialContent: [
+          {
+            id: "table",
+            type: "table",
+            content: {
+              type: "tableContent",
+              rows: [
+                {
+                  cells: [
+                    { type: "tableCell", content: "First" },
+                    {
+                      type: "tableCell",
+                      content: "שלום",
+                      props: { textAlignment: "right" },
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+        ],
+        props: { ...viewProps, dir: "rtl" },
+        children: <AlignmentControls />,
+      });
+      const start = page.getByRole("button", {
+        name: editor.dictionary.formatting_toolbar.align_right.tooltip,
+        exact: true,
+      });
+      const end = page.getByRole("button", {
+        name: editor.dictionary.formatting_toolbar.align_left.tooltip,
+        exact: true,
+      });
+      await page.getByRole("cell", { name: "שלום", exact: true }).click();
+      await expect.element(end).toHaveAttribute("aria-pressed", "true");
+      await start.click();
+      await expect.element(start).toHaveAttribute("aria-pressed", "true");
+      await userEvent.keyboard("X");
+      expect(rootNode.querySelectorAll("td p")[0].textContent).toBe("First");
+      expect(rootNode.querySelectorAll("td p")[1].textContent).toContain("X");
+      const tables = editor.getExtension(TableHandlesExtension)!;
+      await end.click();
+      editor.exec((state, dispatch) => {
+        dispatch?.(
+          tables.setCellSelection(state, { row: 0, col: 0 }, { row: 0, col: 1 })
+            .tr,
+        );
+        return true;
+      });
+      await expect.element(start).toHaveAttribute("aria-pressed", "false");
+      await expect.element(end).toHaveAttribute("aria-pressed", "false");
+      await start.click();
+      await expect.element(start).toHaveAttribute("aria-pressed", "true");
+      expect(tables.getCellSelection()?.cells).toHaveLength(2);
+    });
+
     it("aligns the selected block left without changing its text or neighboring blocks", async ({
       setupEditor,
       selectText,
@@ -52,7 +169,7 @@ describe("TextAlignButton", () => {
           },
           { id: "after", type: "paragraph", content: "After" },
         ],
-        props: { formattingToolbar: false },
+        props: viewProps,
         children: <TextAlignButton textAlignment="left" />,
       });
       selectText(editor, "Selected text");
@@ -92,7 +209,7 @@ describe("TextAlignButton", () => {
           },
           { id: "after", type: "paragraph", content: "After" },
         ],
-        props: { formattingToolbar: false },
+        props: viewProps,
         children: <TextAlignButton textAlignment="center" />,
       });
       selectText(editor, "Selected text");
@@ -132,7 +249,7 @@ describe("TextAlignButton", () => {
           },
           { id: "after", type: "paragraph", content: "After" },
         ],
-        props: { formattingToolbar: false },
+        props: viewProps,
         children: <TextAlignButton textAlignment="right" />,
       });
       selectText(editor, "Selected text");
@@ -172,7 +289,7 @@ describe("TextAlignButton", () => {
           },
           { id: "after", type: "paragraph", content: "After" },
         ],
-        props: { formattingToolbar: false },
+        props: viewProps,
         children: <TextAlignButton textAlignment="justify" />,
       });
       selectText(editor, "Selected text");
@@ -206,7 +323,7 @@ describe("TextAlignButton", () => {
           { id: "second", type: "paragraph", content: "Second" },
           { id: "after", type: "paragraph", content: "After" },
         ],
-        props: { formattingToolbar: false },
+        props: viewProps,
         children: <TextAlignButton textAlignment="center" />,
       });
       editor.setSelection("first", "second");
@@ -249,18 +366,25 @@ describe("TextAlignButton", () => {
             },
           },
         ],
-        props: { formattingToolbar: false },
+        props: viewProps,
         children: <TextAlignButton textAlignment="center" />,
       });
+      const first = page.getByRole("cell", { name: "First", exact: true });
+      const second = page.getByRole("cell", { name: "Second", exact: true });
+      await expect.element(first).toBeVisible();
+      await expect.element(second).toBeVisible();
+      editor.focus();
       editor.transact((tr) => {
         const cells: number[] = [];
         tr.doc.descendants((node, pos) => {
-          if (node.type.name === "tableCell") {
+          if (node.type.spec.tableRole === "cell") {
             cells.push(pos);
           }
         });
         tr.setSelection(CellSelection.create(tr.doc, cells[0], cells[1]));
       });
+      await expect.element(first).toHaveClass("selectedCell");
+      await expect.element(second).toHaveClass("selectedCell");
       // The alignment action shares and mutates table-cell props; detach the baseline.
       const before = structuredClone(editor.document);
 
@@ -314,7 +438,7 @@ describe("TextAlignButton", () => {
             props: { textAlignment: "center" },
           },
         ],
-        props: { formattingToolbar: false },
+        props: viewProps,
         children: <TextAlignButton textAlignment="center" />,
       });
       const button = page.getByRole("button", {
@@ -331,27 +455,22 @@ describe("TextAlignButton", () => {
   });
 
   describe("axe", () => {
-    it("checks all alignment controls, including the selected one", async ({
-      setupEditor,
-      runAxe,
-      page,
-    }) => {
-      await setupEditor({
-        props: { formattingToolbar: false },
-        children: (
-          <FormattingToolbar>
-            {(["left", "center", "right", "justify"] as const).map(
-              (alignment) => (
-                <TextAlignButton key={alignment} textAlignment={alignment} />
-              ),
-            )}
-          </FormattingToolbar>
-        ),
-      });
-
-      const { violations } = await runAxe(page.getByRole("toolbar"));
-      expect(violations).toEqual([]);
-    });
+    it.for(["left", "center", "right", "justify"] as const)(
+      "checks the %s alignment button",
+      async (alignment, { setupEditor, runAxe, page }) => {
+        const { editor } = await setupEditor({
+          props: viewProps,
+          children: <TextAlignButton textAlignment={alignment} />,
+        });
+        const button = page.getByRole("button", {
+          name: editor.dictionary.formatting_toolbar[`align_${alignment}`]
+            .tooltip,
+          exact: true,
+        });
+        await expect.element(button).toBeVisible();
+        expect((await runAxe(button)).violations).toEqual([]);
+      },
+    );
   });
 
   describe("keyboard", () => {
@@ -363,10 +482,10 @@ describe("TextAlignButton", () => {
       ) => {
         const { editor } = await setupEditor({
           initialContent: [{ type: "paragraph", content: "Selected text" }],
-          props: { formattingToolbar: false },
+          props: viewProps,
           children: <TextAlignButton textAlignment={alignment} />,
         });
-        await page.getByRole("textbox").click();
+        editor.focus();
         selectText(editor, "Selected text");
         const button = page.getByRole("button", {
           name: editor.dictionary.formatting_toolbar[`align_${alignment}`]
@@ -389,10 +508,10 @@ describe("TextAlignButton", () => {
           initialContent: [
             { id: "text", type: "paragraph", content: "Selected text" },
           ],
-          props: { formattingToolbar: false },
+          props: viewProps,
           children: <TextAlignButton textAlignment="center" />,
         });
-        await page.getByRole("textbox").click();
+        editor.focus();
         selectText(editor, "Selected text");
         const button = page.getByRole("button", {
           name: editor.dictionary.formatting_toolbar.align_center.tooltip,

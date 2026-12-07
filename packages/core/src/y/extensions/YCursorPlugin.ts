@@ -33,6 +33,8 @@ function isDarkColor(bgColor: string): boolean {
 }
 
 function defaultCursorRender(user: CollaborationUser) {
+  const color = typeof user.color === "string" ? user.color : "#ffa500";
+  const textColor = isDarkColor(color) ? "white" : "black";
   const cursorElement = document.createElement("span");
 
   cursorElement.classList.add("bn-collaboration-cursor__base");
@@ -40,22 +42,14 @@ function defaultCursorRender(user: CollaborationUser) {
   const caretElement = document.createElement("span");
   caretElement.setAttribute("contentedEditable", "false");
   caretElement.classList.add("bn-collaboration-cursor__caret");
-  caretElement.setAttribute(
-    "style",
-    `background-color: ${user.color}; color: ${
-      isDarkColor(user.color) ? "white" : "black"
-    }`,
-  );
+  caretElement.style.backgroundColor = color;
+  caretElement.style.color = textColor;
 
   const labelElement = document.createElement("span");
 
   labelElement.classList.add("bn-collaboration-cursor__label");
-  labelElement.setAttribute(
-    "style",
-    `background-color: ${user.color}; color: ${
-      isDarkColor(user.color) ? "white" : "black"
-    }`,
-  );
+  labelElement.style.backgroundColor = color;
+  labelElement.style.color = textColor;
   labelElement.insertBefore(document.createTextNode(user.name), null);
 
   caretElement.insertBefore(labelElement, null);
@@ -125,7 +119,17 @@ export const YCursorExtension = createExtension(
       prosemirrorPlugins: [
         awareness
           ? yCursorPlugin(awareness, {
-              selectionBuilder: defaultSelectionBuilder,
+              selectionBuilder(user) {
+                // Parse a single CSS color before the builder interpolates it.
+                const style = document.createElement("span").style;
+                if (typeof user.color === "string") {
+                  style.backgroundColor = user.color;
+                }
+                return defaultSelectionBuilder({
+                  ...user,
+                  color: style.backgroundColor || "#ffa500",
+                });
+              },
               cursorBuilder(user, clientID) {
                 let cursorData = recentlyUpdatedCursors.get(clientID);
 

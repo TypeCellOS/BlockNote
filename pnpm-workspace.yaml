@@ -4,7 +4,6 @@ packages:
   - "playground"
   - "fumadocs"
   - "docs"
-  - "shared"
   - "tests"
 preferWorkspacePackages: true
 linkWorkspacePackages: true
@@ -14,6 +13,9 @@ publicHoistPattern:
   # We have been preferring to use `prosemirror-*` packages instead of `@tiptap/pm` packages
   - "prosemirror-*"
 overrides:
+  # Keep the workspace's React 19 and React DOM 19 resolutions paired.
+  "react@^19": "19.2.5"
+  "react-dom@^19": "19.2.5"
   "@headlessui/react": "^2.2.4"
   # fumadocs-core still declares @shikijs/rehype ^3 while the rest of the
   # workspace (code-block, docs, fumadocs-twoslash) is on shiki 4.4.3 - two
@@ -22,14 +24,14 @@ overrides:
   "shiki": "^4.4.3"
   "@shikijs/rehype": "^4.4.3"
   "@shikijs/types": "^4.4.3"
-  "@tiptap/core": "^3.31.3"
-  "@tiptap/pm": "^3.31.3"
+  "@tiptap/core": "^3.31.4"
+  "@tiptap/pm": "^3.31.4"
   # ProseMirror nodes must share one model instance across the editor and Y bindings.
-  "prosemirror-model": "1.25.12"
+  "prosemirror-model": "1.25.13"
   # Mapping has private fields, so separate prosemirror-transform versions are
   # incompatible types. Keep direct imports and prosemirror-state/@tiptap/pm
   # on one resolution (1.12.0 vs 1.12.1 breaks the core build).
-  "prosemirror-transform": "^1.12.1"
+  "prosemirror-transform": "^1.12.7"
   # vite-plus declares @types/node and jsdom as peers, so every distinct version
   # of them in the workspace produces a separate vite-plus (and therefore vitest)
   # instance. `vp run test` starts the runner from the workspace root while each

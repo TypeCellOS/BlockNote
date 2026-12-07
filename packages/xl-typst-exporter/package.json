@@ -28,8 +28,7 @@
     "!**/testUtil/**",
     "!**/testUtils/**",
     "!**/test-utils/**",
-    "!**/*.tsbuildinfo",
-    "!dist/webpack-stats.json"
+    "!**/*.tsbuildinfo"
   ],
   "keywords": [
     "typst",
@@ -65,14 +64,10 @@
     "@blocknote/xl-multi-column": "workspace:^"
   },
   "devDependencies": {
-    "@blocknote/shared": "workspace:^",
-    "@types/jsdom": "^21.1.7",
     "@types/node": "22.13.13",
     "rimraf": "^5.0.10",
-    "rollup-plugin-webpack-stats": "^0.2.6",
     "typescript": "^7.0.2",
-    "vite-plus": "catalog:",
-    "@blocknote/xl-typst-compiler": "workspace:^"
+    "vite-plus": "catalog:"
   },
   "gitHead": "37614ab348dcc7faa830a9a88437b37197a2162d"
 }

@@ -1,8 +1,8 @@
 import {
   COLORS_DEFAULT,
   defaultBlockSpecs,
+  isDOMHTMLElement,
   type PartialBlock,
-  type BlockNoteEditor,
   type DefaultBlockSchema,
   type PartialInlineContentElement,
   type Styles,
@@ -15,12 +15,8 @@ import {
 import { describe, expect } from "vite-plus/test";
 import { page, server } from "vite-plus/test/browser";
 import "@blocknote/core/fonts/inter.css";
-import { BlockNoteView } from "@blocknote/mantine";
-import "@blocknote/mantine/style.css";
-import { useCreateBlockNote } from "@blocknote/react";
-import { render } from "vitest-browser-react";
-import { useEffect } from "react";
-import { NodeSelection, TextSelection } from "@tiptap/pm/state";
+import { resizeViewportForTest } from "../../../../tests/src/commands/browser/screenshotFull.js";
+import type { SetupEditor } from "../../../../tests/src/commands/browser/setupEditor.js";
 
 // These keyboard-navigation tests inspect the focus end of the DOM selection.
 export function readDOMSelection() {
@@ -37,63 +33,43 @@ export function readDOMSelection() {
   };
 }
 
-function TestEditor({
-  initialContent,
-  editable,
-  theme,
-  onReady,
-}: {
-  initialContent: PartialBlock[];
-  editable: boolean;
-  theme: "light" | "dark";
-  onReady: (editor: BlockNoteEditor) => void;
-}) {
-  const editor = useCreateBlockNote({ initialContent });
-  useEffect(() => onReady(editor), [editor, onReady]);
-  return (
-    <main style={{ maxWidth: 900, margin: "80px auto", padding: 24 }}>
-      <h1>BlockNote accessibility fixture</h1>
-      <button type="button">Before editor</button>
-      <BlockNoteView editor={editor} theme={theme} editable={editable} />
-      <button type="button">After editor</button>
-    </main>
-  );
-}
-
 export async function renderTestEditor(
+  setupEditor: SetupEditor,
   initialContent: PartialBlock[],
   {
     editable = true,
+    sideMenu,
     theme = "light",
   }: {
     editable?: boolean;
+    sideMenu?: boolean;
     theme?: "light" | "dark";
   } = {},
 ) {
-  let editor: BlockNoteEditor | undefined;
-  await page.viewport(1280, 900);
-  await render(
-    <TestEditor
-      initialContent={initialContent}
-      editable={editable}
-      onReady={(instance) => {
-        editor = instance;
-      }}
-      theme={theme}
-    />,
-  );
-  await expect.element(page.getByRole("textbox")).toBeVisible();
+  await resizeViewportForTest(1280, 900);
+  // Keep one owner for the view and editor: the mounted fixture unmounts the
+  // React tree before destroying its editor, even if an assertion fails.
+  const { editor } = await setupEditor({
+    initialContent,
+    props: { editable, sideMenu, theme },
+    outside: ({ children }) => (
+      <main style={{ maxWidth: 900, margin: "80px auto", padding: 24 }}>
+        <h1>BlockNote accessibility fixture</h1>
+        <button type="button">Before editor</button>
+        {children}
+        <button type="button">After editor</button>
+      </main>
+    ),
+  });
+  const content = page.getByRole(editable ? "textbox" : "document");
+  await expect.element(content).toBeVisible();
   await expect
-    .element(page.getByRole("textbox"))
+    .element(content)
     .toHaveAttribute("contenteditable", String(editable));
-  await document.fonts.ready;
   page
     .getByRole("button", { name: "Before editor", exact: true })
     .element()
     .focus();
-  if (!editor) {
-    throw new Error("Test editor did not mount");
-  }
   return editor;
 }
 
@@ -440,9 +416,34 @@ const schemaDocument: PartialBlock[] = [
 // Register these suites only in the regular browser run.
 if (!screenReader) {
   describe("aria", () => {
+    it("exposes read-only content and restores textbox semantics when editing resumes", async ({
+      setupEditor,
+    }) => {
+      const { rerender } = await setupEditor({
+        initialContent: readOnlyLinkDocument,
+      });
+      await expect.element(page.getByRole("textbox")).toBeVisible();
+
+      rerender({ editable: false });
+
+      await expect.element(page.getByRole("document"))
+        .toMatchAriaInlineSnapshot(`
+        - document:
+          - paragraph:
+            - link "Documentation":
+              - /url: https://www.blocknotejs.org/
+      `);
+
+      rerender({ editable: true });
+
+      await expect.element(page.getByRole("textbox")).toBeVisible();
+    });
+
     // Numbered list item indices are separate text elements, among other issues.
-    it.skip("default schema: accessibility tree snapshot", async () => {
-      await renderTestEditor(schemaDocument);
+    it.skip("default schema: accessibility tree snapshot", async ({
+      setupEditor,
+    }) => {
+      await renderTestEditor(setupEditor, schemaDocument);
       await expect.element(page.getByRole("textbox")).toMatchAriaSnapshot();
     });
   });
@@ -455,9 +456,8 @@ if (!screenReader) {
         placeholder.className = "bn-root";
         placeholder.dataset.colorScheme = theme;
         placeholder.setAttribute("role", "main");
-        placeholder.style.backgroundColor =
-          "var(--bn-colors-editor-background)";
-        placeholder.style.color = "var(--bn-colors-side-menu)";
+        placeholder.style.backgroundColor = "var(--bn-editor-background)";
+        placeholder.style.color = "var(--bn-editor-placeholder-color)";
         placeholder.textContent = "Enter text or type '/' for commands";
         document.body.append(placeholder);
         try {
@@ -477,8 +477,11 @@ if (!screenReader) {
 
       // Known issues include the unnamed editor, unlabeled checklist checkboxes,
       // insufficient contrast, and undersized targets.
-      it.skip(`default schema: axe (${theme})`, async ({ runAxe }) => {
-        await renderTestEditor(schemaDocument, { theme });
+      it.skip(`default schema: axe (${theme})`, async ({
+        runAxe,
+        setupEditor,
+      }) => {
+        await renderTestEditor(setupEditor, schemaDocument, { theme });
         const results = await runAxe();
         expect(results.violations).toEqual([]);
       });
@@ -497,6 +500,7 @@ if (!screenReader) {
     it.skip("default schema: arrow keys visit every expanded block in order", async ({
       onTestFinished,
       pressKey,
+      setupEditor,
     }) => {
       // Expansion is view state, not a document prop. Make the route deterministic
       // without changing the visual fixtures' default collapsed state.
@@ -512,7 +516,7 @@ if (!screenReader) {
           }
         });
       }
-      const editor = await renderTestEditor(defaultSchemaDocument);
+      const editor = await renderTestEditor(setupEditor, defaultSchemaDocument);
       await pressKey("Tab");
       await expect.element(page.getByRole("textbox")).toHaveFocus();
 
@@ -544,11 +548,13 @@ if (!screenReader) {
             [expected[index], expected[index + 1]],
             `${key}: expected ${expected[index]} → ${expected[index + 1]}, got ${actual}`,
           ).toContain(actual);
-          const selection = editor.prosemirrorState.selection;
           if (
             actual === expected[index + 1] &&
-            (selection instanceof TextSelection ||
-              selection instanceof NodeSelection)
+            (readDOMSelection().blockId === actual ||
+              editor.domElement
+                ?.querySelector(".ProseMirror-selectednode")
+                ?.closest("[data-id]")
+                ?.getAttribute("data-id") === actual)
           ) {
             index++;
           }
@@ -559,8 +565,9 @@ if (!screenReader) {
 
     it("table: ArrowRight and ArrowLeft visit every cell in row order", async ({
       pressKey,
+      setupEditor,
     }) => {
-      await renderTestEditor(tableNavigationDocument);
+      await renderTestEditor(setupEditor, tableNavigationDocument);
       await pressKey("Tab");
       await expect.element(page.getByRole("textbox")).toHaveFocus();
       const route = [
@@ -569,7 +576,7 @@ if (!screenReader) {
         { row: 1, column: 0 },
         { row: 1, column: 1 },
       ];
-      expect(readDOMSelection().tableCell).toEqual(route[0]);
+      await expect.poll(() => readDOMSelection().tableCell).toEqual(route[0]);
       for (const key of ["ArrowRight", "ArrowLeft"] as const) {
         const expected = key === "ArrowRight" ? route : route.toReversed();
         let index = 0;
@@ -600,15 +607,17 @@ if (!screenReader) {
     // to column 0. Firefox preserves the column throughout this sequence.
     it.skipIf(server.browser !== "firefox")(
       "table: ArrowDown and ArrowUp visit each row without changing column",
-      async ({ pressKey }) => {
-        await renderTestEditor(tableNavigationDocument);
+      async ({ pressKey, setupEditor }) => {
+        await renderTestEditor(setupEditor, tableNavigationDocument);
         await pressKey("Tab");
         await expect.element(page.getByRole("textbox")).toHaveFocus();
         for (const column of [0, 1]) {
-          expect(readDOMSelection().tableCell).toEqual({
-            row: 0,
-            column,
-          });
+          await expect
+            .poll(() => readDOMSelection().tableCell)
+            .toEqual({
+              row: 0,
+              column,
+            });
           for (const key of ["ArrowDown", "ArrowUp"] as const) {
             const targetRow = key === "ArrowDown" ? 1 : 0;
             let selection = readDOMSelection();
@@ -661,8 +670,8 @@ if (!screenReader) {
     // focuses "Before editor" instead of "After editor".
     it.skipIf(server.browser === "webkit")(
       "Escape allows Tab to leave the editor",
-      async ({ pressKey }) => {
-        await renderTestEditor(editorEscapeDocument);
+      async ({ pressKey, setupEditor }) => {
+        await renderTestEditor(setupEditor, editorEscapeDocument);
         await pressKey("Tab");
         await expect.element(page.getByRole("textbox")).toHaveFocus();
         await pressKey("Escape");
@@ -683,8 +692,11 @@ if (!screenReader) {
       pressKey,
       captureFocusOutline,
       focusUntil,
+      setupEditor,
     }) => {
-      await renderTestEditor(readOnlyLinkDocument, { editable: false });
+      await renderTestEditor(setupEditor, readOnlyLinkDocument, {
+        editable: false,
+      });
       const link = page.getByRole("link", {
         name: "Documentation",
         exact: true,
@@ -726,10 +738,9 @@ if (!screenReader) {
     // size, not just the base editor font size.
     function resizeText(scale: number) {
       function rulesFor(element: Element, selector: string): string {
-        const rule =
-          element instanceof HTMLElement
-            ? `${selector} { font-size: ${Number.parseFloat(getComputedStyle(element).fontSize) * scale}px !important; }`
-            : "";
+        const rule = isDOMHTMLElement(element)
+          ? `${selector} { font-size: ${Number.parseFloat(getComputedStyle(element).fontSize) * scale}px !important; }`
+          : "";
         return [
           rule,
           ...Array.from(element.children, (child, index) =>
@@ -757,8 +768,13 @@ if (!screenReader) {
     describe("text spacing and resizing", () => {
       it("default schema remains readable with text spacing overrides", async ({
         screenshotFull,
+        setupEditor,
       }) => {
-        await renderTestEditor(defaultSchemaDocument);
+        // The shared page's pointer may already be over a block. Capture
+        // text layout, not the editor controls that follow the pointer.
+        await renderTestEditor(setupEditor, defaultSchemaDocument, {
+          sideMenu: false,
+        });
         await waitForMedia();
         // WCAG 1.4.12: override spacing without changing any other style property.
         // https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html
@@ -781,8 +797,11 @@ if (!screenReader) {
 
       it("default schema remains readable at 200% text size", async ({
         screenshotFull,
+        setupEditor,
       }) => {
-        await renderTestEditor(defaultSchemaDocument);
+        await renderTestEditor(setupEditor, defaultSchemaDocument, {
+          sideMenu: false,
+        });
         await waitForMedia();
         resizeText(2);
         await screenshotFull(

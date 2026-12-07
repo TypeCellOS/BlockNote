@@ -1,0 +1,786 @@
+{
+  "alert": {
+    "config": {
+      "content": "inline",
+      "propSchema": {},
+      "type": "alert",
+    },
+    "extensions": undefined,
+    "implementation": {
+      "keyboard": [Function],
+      "meta": {
+        "code": false,
+        "defining": true,
+        "draggable": true,
+        "isolating": true,
+        "selectable": true,
+      },
+      "node": null,
+      "render": [Function],
+      "renderFrame": [Function],
+    },
+  },
+  "audio": {
+    "config": {
+      "content": "none",
+      "propSchema": {
+        "backgroundColor": {
+          "default": "default",
+        },
+        "caption": {
+          "default": "",
+        },
+        "name": {
+          "default": "",
+        },
+        "url": {
+          "default": "",
+        },
+      },
+      "type": "audio",
+    },
+    "extensions": undefined,
+    "implementation": {
+      "keyboard": [Function],
+      "meta": {
+        "code": false,
+        "defining": true,
+        "draggable": true,
+        "fileBlockAccept": [
+          "audio/*",
+        ],
+        "isolating": true,
+        "selectable": true,
+      },
+      "node": null,
+      "parse": [Function],
+      "render": [Function],
+      "runsBefore": [
+        "file",
+      ],
+      "toExternalHTML": [Function],
+    },
+  },
+  "bulletListItem": {
+    "config": {
+      "content": "inline",
+      "propSchema": {
+        "backgroundColor": {
+          "default": "default",
+        },
+        "textAlignment": {
+          "default": "left",
+          "values": [
+            "left",
+            "center",
+            "right",
+            "justify",
+          ],
+        },
+        "textColor": {
+          "default": "default",
+        },
+      },
+      "type": "bulletListItem",
+    },
+    "extensions": [
+      [Function],
+    ],
+    "implementation": {
+      "keyboard": [Function],
+      "meta": {
+        "code": false,
+        "defining": true,
+        "draggable": true,
+        "isolating": false,
+        "listItem": true,
+        "selectable": true,
+      },
+      "node": null,
+      "parse": [Function],
+      "parseContent": [Function],
+      "render": [Function],
+      "toExternalHTML": [Function],
+    },
+  },
+  "callout": {
+    "config": {
+      "children": {
+        "allow": "blocks",
+      },
+      "content": "none",
+      "layoutOnly": true,
+      "propSchema": {
+        "flavor": {
+          "default": "tip",
+          "values": [
+            "tip",
+            "info",
+            "warning",
+          ],
+        },
+      },
+      "type": "callout",
+    },
+    "extensions": undefined,
+    "implementation": {
+      "keyboard": [Function],
+      "meta": {
+        "code": false,
+        "defining": true,
+        "draggable": true,
+        "isolating": false,
+        "selectable": true,
+      },
+      "node": null,
+      "renderFrame": [Function],
+    },
+  },
+  "checkListItem": {
+    "config": {
+      "content": "inline",
+      "propSchema": {
+        "backgroundColor": {
+          "default": "default",
+        },
+        "checked": {
+          "default": false,
+          "type": "boolean",
+        },
+        "textAlignment": {
+          "default": "left",
+          "values": [
+            "left",
+            "center",
+            "right",
+            "justify",
+          ],
+        },
+        "textColor": {
+          "default": "default",
+        },
+      },
+      "type": "checkListItem",
+    },
+    "extensions": [
+      [Function],
+    ],
+    "implementation": {
+      "keyboard": [Function],
+      "meta": {
+        "code": false,
+        "defining": true,
+        "draggable": true,
+        "isolating": false,
+        "listItem": true,
+        "selectable": true,
+      },
+      "node": null,
+      "parse": [Function],
+      "parseContent": [Function],
+      "render": [Function],
+      "runsBefore": [
+        "bulletListItem",
+      ],
+      "toExternalHTML": [Function],
+    },
+  },
+  "codeBlock": {
+    "config": {
+      "content": "plain",
+      "propSchema": {
+        "language": {
+          "default": "javascript",
+        },
+      },
+      "type": "codeBlock",
+    },
+    "extensions": [
+      [Function],
+    ],
+    "implementation": {
+      "keyboard": [Function],
+      "meta": {
+        "code": true,
+        "defining": true,
+        "draggable": true,
+        "highlight": [Function],
+        "isolating": false,
+        "selectable": true,
+      },
+      "node": null,
+      "parse": [Function],
+      "parseContent": [Function],
+      "render": [Function],
+      "toExternalHTML": [Function],
+    },
+  },
+  "customParagraph": {
+    "config": {
+      "content": "inline",
+      "propSchema": {
+        "backgroundColor": {
+          "default": "default",
+        },
+        "textAlignment": {
+          "default": "left",
+          "values": [
+            "left",
+            "center",
+            "right",
+            "justify",
+          ],
+        },
+        "textColor": {
+          "default": "default",
+        },
+      },
+      "type": "customParagraph",
+    },
+    "extensions": undefined,
+    "implementation": {
+      "keyboard": [Function],
+      "meta": {
+        "code": false,
+        "defining": true,
+        "draggable": true,
+        "isolating": true,
+        "selectable": true,
+      },
+      "node": null,
+      "parse": [Function],
+      "render": [Function],
+      "toExternalHTML": [Function],
+    },
+  },
+  "divider": {
+    "config": {
+      "content": "none",
+      "propSchema": {},
+      "type": "divider",
+    },
+    "extensions": [
+      [Function],
+    ],
+    "implementation": {
+      "keyboard": [Function],
+      "meta": {
+        "code": false,
+        "defining": true,
+        "draggable": true,
+        "isolating": false,
+        "selectable": true,
+      },
+      "node": null,
+      "parse": [Function],
+      "render": [Function],
+    },
+  },
+  "file": {
+    "config": {
+      "content": "none",
+      "propSchema": {
+        "backgroundColor": {
+          "default": "default",
+        },
+        "caption": {
+          "default": "",
+        },
+        "name": {
+          "default": "",
+        },
+        "url": {
+          "default": "",
+        },
+      },
+      "type": "file",
+    },
+    "extensions": undefined,
+    "implementation": {
+      "keyboard": [Function],
+      "meta": {
+        "code": false,
+        "defining": true,
+        "draggable": true,
+        "fileBlockAccept": [
+          "*/*",
+        ],
+        "isolating": true,
+        "selectable": true,
+      },
+      "node": null,
+      "parse": [Function],
+      "render": [Function],
+      "toExternalHTML": [Function],
+    },
+  },
+  "heading": {
+    "config": {
+      "content": "inline",
+      "propSchema": {
+        "backgroundColor": {
+          "default": "default",
+        },
+        "isToggleable": {
+          "default": false,
+          "optional": true,
+        },
+        "level": {
+          "default": 1,
+          "values": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+          ],
+        },
+        "textAlignment": {
+          "default": "left",
+          "values": [
+            "left",
+            "center",
+            "right",
+            "justify",
+          ],
+        },
+        "textColor": {
+          "default": "default",
+        },
+      },
+      "type": "heading",
+    },
+    "extensions": [
+      [Function],
+    ],
+    "implementation": {
+      "keyboard": [Function],
+      "meta": {
+        "code": false,
+        "defining": true,
+        "draggable": true,
+        "dropsIntoChildren": [Function],
+        "isolating": false,
+        "selectable": true,
+      },
+      "node": null,
+      "parse": [Function],
+      "parseContent": [Function],
+      "render": [Function],
+      "renderFrame": [Function],
+      "runsBefore": [
+        "toggleListItem",
+      ],
+      "toExternalHTML": [Function],
+    },
+  },
+  "image": {
+    "config": {
+      "content": "none",
+      "propSchema": {
+        "backgroundColor": {
+          "default": "default",
+        },
+        "caption": {
+          "default": "",
+        },
+        "name": {
+          "default": "",
+        },
+        "previewWidth": {
+          "default": undefined,
+          "type": "number",
+        },
+        "textAlignment": {
+          "default": "left",
+          "values": [
+            "left",
+            "center",
+            "right",
+            "justify",
+          ],
+        },
+        "url": {
+          "default": "",
+        },
+      },
+      "type": "image",
+    },
+    "extensions": undefined,
+    "implementation": {
+      "keyboard": [Function],
+      "meta": {
+        "code": false,
+        "defining": true,
+        "draggable": true,
+        "fileBlockAccept": [
+          "image/*",
+        ],
+        "isolating": true,
+        "selectable": true,
+      },
+      "node": null,
+      "parse": [Function],
+      "render": [Function],
+      "runsBefore": [
+        "file",
+      ],
+      "toExternalHTML": [Function],
+    },
+  },
+  "numberedListItem": {
+    "config": {
+      "content": "inline",
+      "propSchema": {
+        "backgroundColor": {
+          "default": "default",
+        },
+        "start": {
+          "default": undefined,
+          "type": "number",
+        },
+        "textAlignment": {
+          "default": "left",
+          "values": [
+            "left",
+            "center",
+            "right",
+            "justify",
+          ],
+        },
+        "textColor": {
+          "default": "default",
+        },
+      },
+      "type": "numberedListItem",
+    },
+    "extensions": [
+      [Function],
+    ],
+    "implementation": {
+      "keyboard": [Function],
+      "meta": {
+        "code": false,
+        "defining": true,
+        "draggable": true,
+        "isolating": false,
+        "listItem": true,
+        "selectable": true,
+      },
+      "node": null,
+      "parse": [Function],
+      "parseContent": [Function],
+      "render": [Function],
+      "toExternalHTML": [Function],
+    },
+  },
+  "pageBreak": {
+    "config": {
+      "content": "none",
+      "propSchema": {},
+      "type": "pageBreak",
+    },
+    "extensions": undefined,
+    "implementation": {
+      "keyboard": [Function],
+      "meta": {
+        "code": false,
+        "defining": true,
+        "draggable": true,
+        "isolating": true,
+        "selectable": true,
+      },
+      "node": null,
+      "parse": [Function],
+      "render": [Function],
+      "toExternalHTML": [Function],
+    },
+  },
+  "paragraph": {
+    "config": {
+      "content": "inline",
+      "propSchema": {
+        "backgroundColor": {
+          "default": "default",
+        },
+        "textAlignment": {
+          "default": "left",
+          "values": [
+            "left",
+            "center",
+            "right",
+            "justify",
+          ],
+        },
+        "textColor": {
+          "default": "default",
+        },
+      },
+      "type": "paragraph",
+    },
+    "extensions": [
+      [Function],
+    ],
+    "implementation": {
+      "keyboard": [Function],
+      "meta": {
+        "code": false,
+        "defining": true,
+        "draggable": true,
+        "isolating": false,
+        "selectable": true,
+      },
+      "node": null,
+      "parse": [Function],
+      "render": [Function],
+      "runsBefore": [
+        "default",
+        "heading",
+      ],
+      "toExternalHTML": [Function],
+    },
+  },
+  "quote": {
+    "config": {
+      "content": "inline",
+      "propSchema": {
+        "backgroundColor": {
+          "default": "default",
+        },
+        "textColor": {
+          "default": "default",
+        },
+      },
+      "type": "quote",
+    },
+    "extensions": [
+      [Function],
+    ],
+    "implementation": {
+      "keyboard": [Function],
+      "meta": {
+        "code": false,
+        "defining": true,
+        "draggable": true,
+        "isolating": false,
+        "selectable": true,
+      },
+      "node": null,
+      "parse": [Function],
+      "render": [Function],
+      "toExternalHTML": [Function],
+    },
+  },
+  "simpleCustomParagraph": {
+    "config": {
+      "content": "inline",
+      "propSchema": {
+        "backgroundColor": {
+          "default": "default",
+        },
+        "textAlignment": {
+          "default": "left",
+          "values": [
+            "left",
+            "center",
+            "right",
+            "justify",
+          ],
+        },
+        "textColor": {
+          "default": "default",
+        },
+      },
+      "type": "simpleCustomParagraph",
+    },
+    "extensions": undefined,
+    "implementation": {
+      "keyboard": [Function],
+      "meta": {
+        "code": false,
+        "defining": true,
+        "draggable": true,
+        "isolating": true,
+        "selectable": true,
+      },
+      "node": null,
+      "render": [Function],
+    },
+  },
+  "simpleImage": {
+    "config": {
+      "content": "none",
+      "propSchema": {
+        "backgroundColor": {
+          "default": "default",
+        },
+        "caption": {
+          "default": "",
+        },
+        "name": {
+          "default": "",
+        },
+        "previewWidth": {
+          "default": undefined,
+          "type": "number",
+        },
+        "textAlignment": {
+          "default": "left",
+          "values": [
+            "left",
+            "center",
+            "right",
+            "justify",
+          ],
+        },
+        "url": {
+          "default": "",
+        },
+      },
+      "type": "simpleImage",
+    },
+    "extensions": undefined,
+    "implementation": {
+      "keyboard": [Function],
+      "meta": {
+        "code": false,
+        "defining": true,
+        "draggable": true,
+        "isolating": true,
+        "selectable": true,
+      },
+      "node": null,
+      "render": [Function],
+    },
+  },
+  "table": {
+    "config": {
+      "content": "table",
+      "propSchema": {
+        "textColor": {
+          "default": "default",
+        },
+      },
+      "type": "table",
+    },
+    "extensions": [
+      [Function],
+      [Function],
+    ],
+    "implementation": {
+      "keyboard": [Function],
+      "meta": {
+        "code": false,
+        "defining": true,
+        "draggable": true,
+        "isolating": true,
+        "selectable": true,
+      },
+      "node": null,
+      "render": [Function],
+      "toExternalHTML": [Function],
+    },
+  },
+  "toggleListItem": {
+    "config": {
+      "content": "inline",
+      "propSchema": {
+        "backgroundColor": {
+          "default": "default",
+        },
+        "textAlignment": {
+          "default": "left",
+          "values": [
+            "left",
+            "center",
+            "right",
+            "justify",
+          ],
+        },
+        "textColor": {
+          "default": "default",
+        },
+      },
+      "type": "toggleListItem",
+    },
+    "extensions": [
+      [Function],
+    ],
+    "implementation": {
+      "keyboard": [Function],
+      "meta": {
+        "code": false,
+        "defining": true,
+        "draggable": true,
+        "dropsIntoChildren": [Function],
+        "isolating": false,
+        "listItem": true,
+        "selectable": true,
+      },
+      "node": null,
+      "parse": [Function],
+      "parseContent": [Function],
+      "render": [Function],
+      "renderFrame": [Function],
+      "runsBefore": [
+        "bulletListItem",
+      ],
+      "toExternalHTML": [Function],
+    },
+  },
+  "video": {
+    "config": {
+      "content": "none",
+      "propSchema": {
+        "backgroundColor": {
+          "default": "default",
+        },
+        "caption": {
+          "default": "",
+        },
+        "name": {
+          "default": "",
+        },
+        "previewWidth": {
+          "default": undefined,
+          "type": "number",
+        },
+        "textAlignment": {
+          "default": "left",
+          "values": [
+            "left",
+            "center",
+            "right",
+            "justify",
+          ],
+        },
+        "url": {
+          "default": "",
+        },
+      },
+      "type": "video",
+    },
+    "extensions": undefined,
+    "implementation": {
+      "keyboard": [Function],
+      "meta": {
+        "code": false,
+        "defining": true,
+        "draggable": true,
+        "fileBlockAccept": [
+          "video/*",
+        ],
+        "isolating": true,
+        "selectable": true,
+      },
+      "node": null,
+      "parse": [Function],
+      "render": [Function],
+      "runsBefore": [
+        "file",
+      ],
+      "toExternalHTML": [Function],
+    },
+  },
+}

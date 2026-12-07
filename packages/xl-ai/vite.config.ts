@@ -1,9 +1,9 @@
 import react from "@vitejs/plugin-react";
 import * as path from "path";
-import { webpackStats } from "rollup-plugin-webpack-stats";
-import { defineConfig, loadEnv, type UserConfig } from "vite-plus";
+import { configDefaults, defineConfig, type UserConfig } from "vite-plus";
 import pkg from "./package.json";
-import { buildCacheInputs } from "../../scripts/build-cache-inputs.js";
+import { libraryBuildTask } from "../../scripts/build-cache-inputs.js";
+import { typescriptBuild } from "../../scripts/vite-typescript-build.js";
 // import eslintPlugin from "vite-plugin-eslint";
 
 // https://vitejs.dev/config/
@@ -12,22 +12,9 @@ export default defineConfig(
     ({
       run: {
         tasks: {
-          build: {
-            command:
-              "tsc --project tsconfig.json --composite false --incremental false --rootDir . && vp build",
-            cache: {
-              input: [
-                ...buildCacheInputs("packages/xl-ai"),
-                { pattern: "!**/*.tsbuildinfo", base: "workspace" },
-              ],
-              // `types/**` must be declared too: a cache replay that restores only
-              // dist/ leaves consumers without declarations (tsc is skipped).
-              output: ["dist/**", "types/**", "!dist/*.tsbuildinfo"],
-            },
-          },
+          build: libraryBuildTask("packages/xl-ai"),
           test: {
-            command:
-              'NODE_EXTRA_CA_CERTS="$(mkcert -CAROOT)/rootCA.pem" vp test --run',
+            command: "vp test --run",
             cache: {
               input: [
                 { auto: true },
@@ -42,27 +29,20 @@ export default defineConfig(
       test: {
         // Preserve Vitest 4 mock history during the toolchain upgrade.
         clearMocks: false,
-        environment: "jsdom",
+        exclude: [...configDefaults.exclude, "**/*.browser.test.*"],
+        // Reuse the editor module graph within each Node worker.
+        isolate: false,
         setupFiles: [
           "./vitestSetup.ts",
           "../../tests/vitestSetup.node-fixtures.ts",
         ],
-        // https://vitest.dev/guide/features.html#environment-variables
-        // Only tests need the full environment. Loading it during a build
-        // fingerprints unrelated per-run CI variables and prevents reuse.
-        env:
-          conf.command === "build"
-            ? undefined
-            : loadEnv(conf.mode, __dirname, ""),
       },
-      plugins: [react(), webpackStats()],
+      plugins: [typescriptBuild(), react()],
       // used so that vitest resolves the core package from the sources instead of the built version
       resolve: {
         alias:
           conf.command === "build"
-            ? ({
-                "@shared": path.resolve(__dirname, "../../shared/"),
-              } as Record<string, string>)
+            ? ({} as Record<string, string>)
             : ({
                 // load live from sources with live reload working
                 "@blocknote/core": path.resolve(__dirname, "../core/src/"),
@@ -75,7 +55,6 @@ export default defineConfig(
                   __dirname,
                   "../xl-multi-column/src/",
                 ),
-                "@shared": path.resolve(__dirname, "../../shared/"),
               } as Record<string, string>),
       },
       build: {

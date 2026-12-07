@@ -43,34 +43,26 @@ BASIC STYLES
   position: absolute;
   inset: 0;
   border-radius: 4px;
-  background-color: rgb(100 160 255 / 0.08);
-  background-color: color-mix(
-    in srgb,
-    var(--bn-colors-highlights-blue-text, rgb(100, 160, 255)) 8%,
-    transparent
+  background-color: var(
+    --bn-block-selection-background,
+    rgb(100 160 255 / 0.08)
   );
-  box-shadow: inset 0 0 0 4px rgb(100 160 255 / 0.3);
   box-shadow: inset 0 0 0 4px
-    color-mix(
-      in srgb,
-      var(--bn-colors-highlights-blue-text, rgb(100, 160, 255)) 30%,
-      transparent
-    );
+    var(--bn-block-selection-border-color, rgb(100 160 255 / 0.3));
   pointer-events: none;
 }
 
 .bn-inline-content .ProseMirror-selectednode::after {
-  background-color: color-mix(
-    in srgb,
-    var(--bn-colors-highlights-blue-text, rgb(100, 160, 255)) 30%,
-    transparent
+  background-color: var(
+    --bn-inline-selection-background,
+    rgb(100 160 255 / 0.3)
   );
   box-shadow: none;
 }
 
 .bn-block-content::before {
   content: "";
-  margin-right: 0;
+  margin-inline-end: 0;
   transition: all 0.2s;
   /* Workaround for selection issue on Chrome, see #1588 and also here:
   https://discuss.prosemirror.net/t/mouse-down-selection-behaviour-different-on-chrome/8426
@@ -101,7 +93,20 @@ NESTED BLOCKS
 */
 
 .bn-block-group .bn-block-group {
-  margin-left: 24px;
+  margin-inline-start: 24px;
+}
+
+/* Only explicit block direction overrides choose the children's indentation
+   edge; otherwise preserve inherited CSS direction (:dir follows HTML dir).
+   Toggles wrap their content and children in a shared frame/slot. */
+.bn-block:has(> .bn-block-content[dir]:dir(rtl)) > .bn-block-group,
+.bn-toggle-frame:has(> .bn-toggle-slot > .bn-block-content[dir]:dir(rtl)) {
+  direction: rtl;
+}
+
+.bn-block:has(> .bn-block-content[dir]:dir(ltr)) > .bn-block-group,
+.bn-toggle-frame:has(> .bn-toggle-slot > .bn-block-content[dir]:dir(ltr)) {
+  direction: ltr;
 }
 
 /* Attribution wrappers use display: contents; descendant selectors also reach
@@ -116,7 +121,7 @@ NESTED BLOCKS
   content: " ";
   display: inline;
   position: absolute;
-  left: -20px;
+  inset-inline-start: -20px;
   height: 100%;
   transition: all 0.2s 0.1s;
 }
@@ -180,12 +185,12 @@ NESTED BLOCKS
 }
 
 .bn-block-outer[data-prev-depth-change] {
-  margin-left: calc(10px * var(--x));
+  margin-inline-start: calc(10px * var(--x));
 }
 
 .bn-block-outer[data-prev-depth-change]
   .bn-block-outer[data-prev-depth-change] {
-  margin-left: 0;
+  margin-inline-start: 0;
 }
 
 /* HEADINGS*/
@@ -282,20 +287,21 @@ NESTED BLOCKS
 
 /* QUOTES */
 [data-content-type="quote"] blockquote {
-  border-left: 2px solid var(--bn-colors-side-menu, rgb(125, 121, 122));
-  color: var(--bn-colors-highlights-gray-text, #646362);
+  border-inline-start: 2px solid
+    var(--bn-quote-border-color, rgb(125, 121, 122));
+  color: var(--bn-quote-color, #646362);
   margin: 0;
-  padding-left: 1em;
+  padding-inline-start: 1em;
 }
 
 [data-content-type="quote"] blockquote:where(.dark, .dark *) {
-  color: var(--bn-colors-highlights-gray-text, #bebdb8);
+  color: var(--bn-quote-color, #bebdb8);
 }
 
 /* DIVIDERS */
 [data-content-type="divider"] hr {
   border: none;
-  border-top: 1px solid var(--bn-colors-side-menu, rgb(125, 121, 122));
+  border-top: 1px solid var(--bn-divider-border-color, rgb(125, 121, 122));
   margin: 0.5em 0;
   flex: 1;
 }
@@ -303,7 +309,7 @@ NESTED BLOCKS
 /* LISTS */
 
 .bn-block-content::before {
-  margin-right: 0;
+  margin-inline-end: 0;
   content: "";
 }
 
@@ -312,7 +318,7 @@ NESTED BLOCKS
   display: flex;
   justify-content: center;
   min-width: 24px;
-  padding-right: 4px;
+  padding-inline-end: 4px;
 }
 
 [data-content-type="numberedListItem"] {
@@ -361,19 +367,21 @@ NESTED BLOCKS
   display: flex;
   justify-content: center;
   min-width: 24px;
-  padding-right: 4px;
+  padding-inline-end: 4px;
 }
 
 /* Checked */
 .bn-block-content[data-content-type="checkListItem"] > div:has(> input) {
+  /* Keep vertical caret navigation out of the non-editable checkbox wrapper. */
+  user-select: none;
   height: 24px;
 }
 
 .bn-block-content[data-content-type="checkListItem"] > div > input {
   cursor: pointer;
   height: 24px;
-  margin-left: 4px;
-  margin-right: 8px;
+  margin-inline-start: 4px;
+  margin-inline-end: 8px;
   margin-block: 0;
   width: 12px;
 }
@@ -393,7 +401,7 @@ NESTED BLOCKS
 
 /* Toggle */
 .bn-toggle-button {
-  color: var(--bn-colors-editor-text, #3f3f3f);
+  color: var(--bn-toggle-button-color, #3f3f3f);
   padding: 3px;
 }
 
@@ -404,6 +412,18 @@ NESTED BLOCKS
 
 .bn-toggle-button[aria-expanded="true"] {
   transform: rotate(90deg);
+}
+
+/* A closed toggle points into the text; an open one still points down. */
+.bn-toggle-button:dir(rtl):not([aria-expanded="true"]),
+.bn-toggle-frame:has(> .bn-toggle-slot > .bn-block-content[dir]:dir(rtl))
+  > .bn-toggle-button:not([aria-expanded="true"]) {
+  transform: rotate(180deg);
+}
+
+.bn-toggle-frame:has(> .bn-toggle-slot > .bn-block-content[dir]:dir(ltr))
+  > .bn-toggle-button:not([aria-expanded="true"]) {
+  transform: none;
 }
 
 /* The frame of the built-in toggle blocks (see `createToggleFrame`): the
@@ -453,22 +473,22 @@ NESTED BLOCKS
 
 .bn-toggle-add-block-button {
   font-size: 16px;
-  color: var(--bn-colors-highlights-gray-text, #646362);
+  color: var(--bn-toggle-add-button-color, #646362);
   font-weight: normal;
-  margin-left: 22px;
+  margin-inline-start: 22px;
   padding-inline: 2px;
   width: fit-content;
 }
 
 .bn-toggle-add-block-button:where(.dark, .dark *) {
-  color: var(--bn-colors-highlights-gray-text, #bebdb8);
+  color: var(--bn-toggle-add-button-color, #bebdb8);
 }
 
 .bn-toggle-button,
 .bn-toggle-add-block-button {
   background: none;
   border: none;
-  border-radius: var(--bn-border-radius-small);
+  border-radius: var(--bn-toggle-control-radius);
   cursor: pointer;
   display: flex;
   user-select: none;
@@ -476,7 +496,7 @@ NESTED BLOCKS
 
 .bn-toggle-button:hover,
 .bn-toggle-add-block-button:hover {
-  background-color: var(--bn-colors-hovered-background, #efefef);
+  background-color: var(--bn-toggle-control-hover-background, #efefef);
 }
 
 /* Keep the marker on the group so it inherits through attribution wrappers
@@ -541,6 +561,9 @@ NESTED BLOCKS
   border-radius: 8px;
 }
 .bn-block-content[data-content-type="codeBlock"] > pre {
+  /* Source code keeps its writing direction inside an RTL document. */
+  direction: ltr;
+  text-align: left;
   --bn-suggestion-surface: rgb(22 22 22);
   white-space: pre;
   overflow-x: auto;
@@ -657,11 +680,11 @@ NESTED BLOCKS
 }
 
 .bn-preview-with-source-popup[data-open="true"] .bn-source-block-popup {
-  background-color: var(--bn-colors-menu-background, #ffffff);
-  border: var(--bn-border);
-  border-radius: var(--bn-border-radius-medium);
-  box-shadow: var(--bn-shadow-medium);
-  color: var(--bn-colors-menu-text, #3f3f3f);
+  background-color: var(--bn-source-popup-background, #ffffff);
+  border: var(--bn-source-popup-border);
+  border-radius: var(--bn-source-popup-radius);
+  box-shadow: var(--bn-source-popup-shadow);
+  color: var(--bn-source-popup-color, #3f3f3f);
   height: unset;
   z-index: 1;
 }
@@ -721,8 +744,8 @@ NESTED BLOCKS
 }
 
 .bn-code-block-source-error {
-  border-top: var(--bn-border);
-  color: var(--bn-colors-highlights-red-text, #e03e3e);
+  border-top: var(--bn-source-error-border);
+  color: var(--bn-source-error-color, #e03e3e);
   font-size: 0.8em;
   padding: 8px 16px;
   white-space: pre-wrap !important;
@@ -738,10 +761,13 @@ NESTED BLOCKS
 .bn-code-block-source-popup-ok-button {
   align-items: center;
   appearance: none;
-  background-color: var(--bn-colors-selected-background, rgb(37, 99, 235));
+  background-color: var(
+    --bn-source-confirm-button-background,
+    rgb(37, 99, 235)
+  );
   border: none;
-  border-radius: var(--bn-border-radius-small);
-  color: var(--bn-colors-selected-text, white);
+  border-radius: var(--bn-source-confirm-button-radius);
+  color: var(--bn-source-confirm-button-color, white);
   cursor: pointer;
   display: flex;
   font-size: 0.8em;
@@ -756,8 +782,11 @@ NESTED BLOCKS
 }
 
 .bn-code-block-source-popup-ok-button:hover {
-  background-color: var(--bn-colors-hovered-background, rgb(29, 78, 216));
-  color: var(--bn-colors-hovered-text, white);
+  background-color: var(
+    --bn-source-confirm-button-hover-background,
+    rgb(29, 78, 216)
+  );
+  color: var(--bn-source-confirm-button-hover-color, white);
 }
 
 .bn-preview-with-source-popup:has(.bn-preview-placeholder) {
@@ -767,11 +796,11 @@ NESTED BLOCKS
 .bn-preview-placeholder {
   align-items: center;
   background-color: var(
-    --bn-colors-highlights-gray-background,
+    --bn-preview-placeholder-background,
     rgb(242, 241, 238)
   );
   border-radius: 4px;
-  color: var(--bn-colors-highlights-gray-text, rgb(95, 91, 92));
+  color: var(--bn-preview-placeholder-color, rgb(95, 91, 92));
   display: flex;
 }
 
@@ -786,16 +815,16 @@ NESTED BLOCKS
 }
 
 .bn-preview-placeholder:where(.dark, .dark *) {
-  background-color: var(
-    --bn-colors-highlights-gray-background,
-    rgb(70, 70, 70)
-  );
-  color: var(--bn-colors-editor-text, #cfcfcf);
+  background-color: var(--bn-preview-placeholder-background, rgb(70, 70, 70));
+  color: var(--bn-preview-placeholder-color, #cfcfcf);
 }
 
 .bn-editor[contenteditable="true"]
   .bn-preview-placeholder:not(.bn-preview-placeholder-error):hover {
-  background-color: var(--bn-colors-hovered-background, rgb(225, 225, 225));
+  background-color: var(
+    --bn-preview-placeholder-hover-background,
+    rgb(225, 225, 225)
+  );
 }
 
 .bn-editor[contenteditable="true"]
@@ -803,12 +832,15 @@ NESTED BLOCKS
     .dark,
     .dark *
   ) {
-  background-color: var(--bn-colors-hovered-background, rgb(90, 90, 90));
+  background-color: var(
+    --bn-preview-placeholder-hover-background,
+    rgb(90, 90, 90)
+  );
 }
 
 .bn-preview-placeholder-error {
-  background-color: var(--bn-colors-highlights-red-background, #fbe4e4);
-  color: var(--bn-colors-highlights-red-text, #e03e3e);
+  background-color: var(--bn-source-error-background, #fbe4e4);
+  color: var(--bn-source-error-color, #e03e3e);
 }
 
 .bn-preview-placeholder-icon {
@@ -856,7 +888,7 @@ NESTED BLOCKS
 .bn-block-content[data-content-type="pageBreak"] > div {
   width: 100%;
   height: 0;
-  border-top: dotted var(--bn-colors-side-menu, rgb(125, 121, 122)) 2px;
+  border-top: dotted var(--bn-page-break-border-color, rgb(125, 121, 122)) 2px;
   margin-block: 11px;
 }
 
@@ -887,29 +919,31 @@ NESTED BLOCKS
 
 [data-file-block] .bn-add-file-button {
   align-items: center;
-  background-color: var(
-    --bn-colors-highlights-gray-background,
-    rgb(242, 241, 238)
-  );
+  background-color: var(--bn-file-placeholder-background, rgb(242, 241, 238));
+  border: 0;
   border-radius: 4px;
-  color: var(--bn-colors-highlights-gray-text, #646362);
+  box-sizing: border-box;
+  color: var(--bn-file-placeholder-color, #646362);
   display: flex;
+  font: inherit;
   gap: 10px;
   padding: 12px;
+  text-align: inherit;
+  width: 100%;
 }
 
 [data-file-block] .bn-add-file-button:where(.dark, .dark *) {
-  background-color: var(
-    --bn-colors-highlights-gray-background,
-    rgb(70, 70, 70)
-  );
-  color: var(--bn-colors-editor-text, #cfcfcf);
+  background-color: var(--bn-file-placeholder-background, rgb(70, 70, 70));
+  color: var(--bn-file-placeholder-color, #cfcfcf);
 }
 
 .bn-editor[contenteditable="true"] [data-file-block] .bn-add-file-button:hover,
 [data-file-block] .bn-file-name-with-icon:hover,
 .ProseMirror-selectednode .bn-file-name-with-icon {
-  background-color: var(--bn-colors-hovered-background, rgb(225, 225, 225));
+  background-color: var(
+    --bn-file-placeholder-hover-background,
+    rgb(225, 225, 225)
+  );
 }
 
 .bn-editor[contenteditable="true"]
@@ -917,7 +951,10 @@ NESTED BLOCKS
   .bn-add-file-button:hover:where(.dark, .dark *),
 [data-file-block] .bn-file-name-with-icon:hover:where(.dark, .dark *),
 .ProseMirror-selectednode .bn-file-name-with-icon:where(.dark, .dark *) {
-  background-color: var(--bn-colors-hovered-background, rgb(90, 90, 90));
+  background-color: var(
+    --bn-file-placeholder-hover-background,
+    rgb(90, 90, 90)
+  );
 }
 
 [data-file-block] .bn-add-file-button-icon,
@@ -994,99 +1031,100 @@ NESTED BLOCKS
    down to it. */
 [data-style-type="textColor"][data-value="gray"],
 [data-text-color="gray"] {
-  color: var(--bn-colors-highlights-gray-text, #9b9a97);
+  color: var(--bn-highlight-gray-text, #9b9a97);
 }
 
 [data-style-type="textColor"][data-value="brown"],
 [data-text-color="brown"] {
-  color: var(--bn-colors-highlights-brown-text, #64473a);
+  color: var(--bn-highlight-brown-text, #64473a);
 }
 
 [data-style-type="textColor"][data-value="red"],
 [data-text-color="red"] {
-  color: var(--bn-colors-highlights-red-text, #e03e3e);
+  color: var(--bn-highlight-red-text, #e03e3e);
 }
 
 [data-style-type="textColor"][data-value="orange"],
 [data-text-color="orange"] {
-  color: var(--bn-colors-highlights-orange-text, #d9730d);
+  color: var(--bn-highlight-orange-text, #d9730d);
 }
 
 [data-style-type="textColor"][data-value="yellow"],
 [data-text-color="yellow"] {
-  color: var(--bn-colors-highlights-yellow-text, #dfab01);
+  color: var(--bn-highlight-yellow-text, #dfab01);
 }
 
 [data-style-type="textColor"][data-value="green"],
 [data-text-color="green"] {
-  color: var(--bn-colors-highlights-green-text, #4d6461);
+  color: var(--bn-highlight-green-text, #4d6461);
 }
 
 [data-style-type="textColor"][data-value="blue"],
 [data-text-color="blue"] {
-  color: var(--bn-colors-highlights-blue-text, #0b6e99);
+  color: var(--bn-highlight-blue-text, #0b6e99);
 }
 
 [data-style-type="textColor"][data-value="purple"],
 [data-text-color="purple"] {
-  color: var(--bn-colors-highlights-purple-text, #6940a5);
+  color: var(--bn-highlight-purple-text, #6940a5);
 }
 
 [data-style-type="textColor"][data-value="pink"],
 [data-text-color="pink"] {
-  color: var(--bn-colors-highlights-pink-text, #ad1a72);
+  color: var(--bn-highlight-pink-text, #ad1a72);
 }
 
 /* BACKGROUND COLORS */
 [data-style-type="backgroundColor"][data-value="gray"],
 [data-background-color="gray"] {
-  background-color: var(--bn-colors-highlights-gray-background, #ebeced);
+  background-color: var(--bn-highlight-gray-background, #ebeced);
 }
 
 [data-style-type="backgroundColor"][data-value="brown"],
 [data-background-color="brown"] {
-  background-color: var(--bn-colors-highlights-brown-background, #e9e5e3);
+  background-color: var(--bn-highlight-brown-background, #e9e5e3);
 }
 
 [data-style-type="backgroundColor"][data-value="red"],
 [data-background-color="red"] {
-  background-color: var(--bn-colors-highlights-red-background, #fbe4e4);
+  background-color: var(--bn-highlight-red-background, #fbe4e4);
 }
 
 [data-style-type="backgroundColor"][data-value="orange"],
 [data-background-color="orange"] {
-  background-color: var(--bn-colors-highlights-orange-background, #f6e9d9);
+  background-color: var(--bn-highlight-orange-background, #f6e9d9);
 }
 
 [data-style-type="backgroundColor"][data-value="yellow"],
 [data-background-color="yellow"] {
-  background-color: var(--bn-colors-highlights-yellow-background, #fbf3db);
+  background-color: var(--bn-highlight-yellow-background, #fbf3db);
 }
 
 [data-style-type="backgroundColor"][data-value="green"],
 [data-background-color="green"] {
-  background-color: var(--bn-colors-highlights-green-background, #ddedea);
+  background-color: var(--bn-highlight-green-background, #ddedea);
 }
 
 [data-style-type="backgroundColor"][data-value="blue"],
 [data-background-color="blue"] {
-  background-color: var(--bn-colors-highlights-blue-background, #ddebf1);
+  background-color: var(--bn-highlight-blue-background, #ddebf1);
 }
 
 [data-style-type="backgroundColor"][data-value="purple"],
 [data-background-color="purple"] {
-  background-color: var(--bn-colors-highlights-purple-background, #eae4f2);
+  background-color: var(--bn-highlight-purple-background, #eae4f2);
 }
 
 [data-style-type="backgroundColor"][data-value="pink"],
 [data-background-color="pink"] {
-  background-color: var(--bn-colors-highlights-pink-background, #f4dfeb);
+  background-color: var(--bn-highlight-pink-background, #f4dfeb);
 }
 
 /* TEXT ALIGNMENT */
 [data-text-alignment="left"] {
+  /* Keep the existing values, but align to the reading direction. */
   justify-content: flex-start !important;
-  text-align: left !important;
+  text-align: start !important;
 }
 
 [data-text-alignment="center"] {
@@ -1096,7 +1134,7 @@ NESTED BLOCKS
 
 [data-text-alignment="right"] {
   justify-content: flex-end !important;
-  text-align: right !important;
+  text-align: end !important;
 }
 
 [data-text-alignment="justify"] {
@@ -1107,11 +1145,17 @@ NESTED BLOCKS
 .bn-block-column-list {
   display: flex;
   flex-direction: row;
+  --bn-column-border-offset: 4px;
+}
+
+.bn-block-column-list:dir(rtl) {
+  --bn-column-border-offset: -4px;
 }
 
 .bn-block-column {
   flex: 1;
-  padding: 12px 15px 12px 25px;
+  padding-block: 12px;
+  padding-inline: 25px 15px;
   /* scroll if we overflow, for example when tables or images are in the column */
   overflow-x: auto;
   /* Lets the trailing block widget grow to fill the column's leftover height
@@ -1128,14 +1172,16 @@ passes through the column list. */
 .bn-editor[contenteditable="true"]
   .bn-column-list-hovered
   > .bn-block-column:not(:last-child) {
-  box-shadow: 4px 0 0 var(--bn-colors-border, #eee);
+  box-shadow: var(--bn-column-border-offset) 0 0
+    var(--bn-column-border-color, #eee);
   transition: box-shadow 0.2s ease 0.2s;
 }
 
 .bn-editor[contenteditable="true"]
   .bn-column-list-hovered
   > .bn-block-column:not(:last-child):where(.dark, .dark *) {
-  box-shadow: 4px 0 0 var(--bn-colors-border, rgb(70, 70, 70));
+  box-shadow: var(--bn-column-border-offset) 0 0
+    var(--bn-column-border-color, rgb(70, 70, 70));
 }
 
 /* The border between two columns when the cursor is near their boundary or
@@ -1144,7 +1190,8 @@ managed by the multi-column package's column resize plugin. */
 .bn-editor[contenteditable="true"]
   .bn-column-list-hovered
   > .bn-block-column.bn-column-resize-border {
-  box-shadow: 4px 0 0 var(--bn-colors-side-menu, #ccc);
+  box-shadow: var(--bn-column-border-offset) 0 0
+    var(--bn-column-resize-color, #ccc);
   cursor: col-resize;
   transition: box-shadow 0.2s ease;
 }
@@ -1152,7 +1199,8 @@ managed by the multi-column package's column resize plugin. */
 .bn-editor[contenteditable="true"]
   .bn-column-list-hovered
   > .bn-block-column.bn-column-resize-border:where(.dark, .dark *) {
-  box-shadow: 4px 0 0 var(--bn-colors-side-menu, rgb(110, 110, 110));
+  box-shadow: var(--bn-column-border-offset) 0 0
+    var(--bn-column-resize-color, rgb(110, 110, 110));
 }
 
 .bn-editor[contenteditable="true"]
@@ -1167,27 +1215,19 @@ managed by the multi-column package's column resize plugin. */
 }
 
 .bn-block-column:first-child {
-  padding-left: 0;
+  padding-inline-start: 0;
 }
 
 .bn-block-column:last-child {
-  padding-right: 0;
+  padding-inline-end: 0;
 }
 
 .bn-thread-mark:not([data-orphan="true"]) {
-  background: color-mix(
-    in srgb,
-    var(--bn-colors-highlights-yellow-text, rgb(255, 200, 0)) 15%,
-    transparent
-  );
+  background: var(--bn-thread-mark-background, rgb(255 200 0 / 0.15));
 }
 
 .bn-thread-mark .bn-thread-mark-selected {
-  background: color-mix(
-    in srgb,
-    var(--bn-colors-highlights-yellow-text, rgb(255, 200, 0)) 25%,
-    transparent
-  );
+  background: var(--bn-thread-mark-selected-background, rgb(255 200 0 / 0.25));
 }
 
 div[data-type="modification"] {
@@ -1199,7 +1239,7 @@ div[data-type="modification"] {
   background-color: color-mix(
     in srgb,
     var(--user-color-light) 50%,
-    var(--bn-colors-editor-background, white)
+    var(--bn-suggestion-background, white)
   );
   color: var(--user-color-dark);
   position: relative;
@@ -1214,7 +1254,7 @@ div[data-type="modification"] {
   background-color: color-mix(
     in srgb,
     var(--user-color-light) 25%,
-    var(--bn-colors-editor-background, #1f1f1f)
+    var(--bn-suggestion-background, #1f1f1f)
   );
   color: var(--user-color-light);
 }
@@ -1232,7 +1272,7 @@ serialized/static output, where the wrapper is a real, painted box.
   background-color: color-mix(
     in srgb,
     var(--user-color-light) 50%,
-    var(--bn-colors-editor-background, white)
+    var(--bn-suggestion-background, white)
   );
   color: var(--user-color-dark);
   border-radius: 4px;
@@ -1243,7 +1283,7 @@ serialized/static output, where the wrapper is a real, painted box.
   background-color: color-mix(
     in srgb,
     var(--user-color-light) 25%,
-    var(--bn-suggestion-surface, var(--bn-colors-editor-background, #1f1f1f))
+    var(--bn-suggestion-surface, var(--bn-suggestion-background, #1f1f1f))
   );
   color: white;
 }
@@ -1263,7 +1303,7 @@ row/cell). Block deletions that *do* wrap blocks are restyled per-block below.
   background-color: color-mix(
     in srgb,
     var(--user-color-light) 50%,
-    var(--bn-colors-editor-background, white)
+    var(--bn-suggestion-background, white)
   );
   border-radius: 4px;
 }
@@ -1272,7 +1312,7 @@ row/cell). Block deletions that *do* wrap blocks are restyled per-block below.
   background-color: color-mix(
     in srgb,
     var(--user-color-light) 25%,
-    var(--bn-colors-editor-background, #1f1f1f)
+    var(--bn-suggestion-background, #1f1f1f)
   );
 }
 
@@ -1299,7 +1339,7 @@ that wrap blocks get a per-block badge below instead.
   vertical-align: middle;
   /* Use the editor's text color (themed for light/dark) rather than inheriting,
      which would pick up the deleted content's user color. */
-  color: var(--bn-colors-editor-text, #3f3f3f);
+  color: var(--bn-suggestion-color, #3f3f3f);
 }
 
 /*
@@ -1388,7 +1428,7 @@ counts as one too: its source sits in a hidden popup, so its text marks don't sh
   background-color: color-mix(
     in srgb,
     var(--user-color-light) 50%,
-    var(--bn-colors-editor-background, white)
+    var(--bn-suggestion-background, white)
   );
   border-radius: 6px;
   /* A hairline in the author's color, so a pale tint still reads as a card. */
@@ -1411,7 +1451,7 @@ counts as one too: its source sits in a hidden popup, so its text marks don't sh
   background-color: color-mix(
     in srgb,
     var(--user-color-light) 25%,
-    var(--bn-colors-editor-background, #1f1f1f)
+    var(--bn-suggestion-background, #1f1f1f)
   );
 }
 
@@ -1422,29 +1462,17 @@ counts as one too: its source sits in a hidden popup, so its text marks don't sh
 .bn-block-content:not(.bn-suggestion-node *)
   .bn-preview-with-source-popup:has(.bn-source-block-popup .bn-suggestion-mark)
   .bn-preview-container {
-  background-color: color-mix(
-    in srgb,
-    var(--bn-colors-highlights-green-background, #c9efe9) 50%,
-    var(--bn-colors-editor-background, white)
-  );
+  background-color: var(--bn-suggestion-preview-background, rgb(228 247 244));
   border-radius: 6px;
   box-shadow: 0 0 0 1px
-    color-mix(
-      in srgb,
-      var(--bn-colors-highlights-green-text, #0f6e62) 25%,
-      transparent
-    );
+    var(--bn-suggestion-preview-border-color, rgb(15 110 98 / 0.25));
 }
 
 .dark.bn-root
   .bn-block-content:not(.bn-suggestion-node *)
   .bn-preview-with-source-popup:has(.bn-source-block-popup .bn-suggestion-mark)
   .bn-preview-container {
-  background-color: color-mix(
-    in srgb,
-    var(--bn-colors-highlights-green-background, #c9efe9) 25%,
-    var(--bn-colors-editor-background, #1f1f1f)
-  );
+  background-color: var(--bn-suggestion-preview-background, rgb(73.5 83 81.5));
 }
 
 /*
@@ -1494,7 +1522,7 @@ card's own 3px, the label's 16px line box, and 2px of breathing room under it.
   text-transform: uppercase;
   /* Use the editor's text color (themed for light/dark) rather than inheriting,
      which would pick up the suggestion's user color. */
-  color: var(--bn-colors-editor-text, #3f3f3f);
+  color: var(--bn-suggestion-color, #3f3f3f);
 }
 
 /*
@@ -1526,7 +1554,7 @@ left untouched so only the dotted underline carries the color. Both the inline
   background-color: color-mix(
     in srgb,
     var(--user-color-light) 50%,
-    var(--bn-colors-editor-background, white)
+    var(--bn-suggestion-background, white)
   );
   border-radius: 4px;
 }
@@ -1536,7 +1564,7 @@ left untouched so only the dotted underline carries the color. Both the inline
   background-color: color-mix(
     in srgb,
     var(--user-color-light) 25%,
-    var(--bn-colors-editor-background, #1f1f1f)
+    var(--bn-suggestion-background, #1f1f1f)
   );
 }
 

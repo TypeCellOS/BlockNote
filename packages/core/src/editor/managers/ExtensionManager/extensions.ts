@@ -9,6 +9,7 @@ import { Gapcursor } from "@tiptap/extensions/gap-cursor";
 import { createDropFileExtension } from "../../../api/clipboard/fromClipboard/fileDropExtension.js";
 import { createPasteFromClipboardExtension } from "../../../api/clipboard/fromClipboard/pasteExtension.js";
 import { createCopyToClipboardExtension } from "../../../api/clipboard/toClipboard/copyExtension.js";
+import { ListAccessibilityExtension } from "../../../extensions/ListAccessibility/ListAccessibility.js";
 import {
   BlockChangeExtension,
   DropCursorExtension,
@@ -17,6 +18,7 @@ import {
   HistoryExtension,
   InlineContentBoundaryEditExtension,
   LinkToolbarExtension,
+  LiveAnnouncerExtension,
   LoadingExtension,
   NodeSelectionKeyboardExtension,
   PlaceholderExtension,
@@ -174,6 +176,7 @@ export function getDefaultExtensions(
         : {}),
     }),
     LinkToolbarExtension(options),
+    LiveAnnouncerExtension(),
     LoadingExtension(),
     NodeSelectionKeyboardExtension(),
     PlaceholderExtension(options),
@@ -195,6 +198,12 @@ export function getDefaultExtensions(
   if (options.animations !== false) {
     extensions.push(PreviousBlockTypeExtension());
   }
+
+  extensions.push(
+    ListAccessibilityExtension({
+      preserveOuterId: options.setIdAttribute === true,
+    }),
+  );
 
   return extensions;
 }
