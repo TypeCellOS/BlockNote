@@ -5646,6 +5646,9 @@ importers:
       '@types/react-dom':
         specifier: ^19.2.3
         version: 19.2.3(@types/react@19.2.14)
+      '@y/y':
+        specifier: 14.0.0-rc.26
+        version: 14.0.0-rc.26
       rimraf:
         specifier: ^5.0.10
         version: 5.0.10
