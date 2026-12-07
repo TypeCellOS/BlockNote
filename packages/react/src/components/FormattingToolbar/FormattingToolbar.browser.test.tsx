@@ -73,14 +73,36 @@ describe("FormattingToolbar", () => {
   });
 
   describe("integration", () => {
-    it.for(["simple", "rich"] as const)(
-      "merges a rectangle in the %s table from the default toolbar",
-      async (id, { setupEditor, page, positionalMouse }) => {
+    it("hides the toolbar when the editor becomes read-only with text selected", async ({
+      setupEditor,
+      selectText,
+      page,
+    }) => {
+      const { editor, rerender } = await setupEditor({
+        initialContent: [{ type: "paragraph", content: "Selected text" }],
+      });
+      editor.focus();
+      selectText(editor, "Selected text");
+      const toolbar = page.getByRole("toolbar");
+      await expect.element(toolbar).toBeVisible();
+
+      rerender({ editable: false });
+
+      await expect.element(toolbar).not.toBeInTheDocument();
+    });
+
+    it.for([
+      { id: "simple", splitCells: true },
+      { id: "rich", splitCells: true },
+      { id: "rich", splitCells: false },
+    ] as const)(
+      "offers Merge for a $id rectangle according to splitCells=$splitCells",
+      async ({ id, splitCells }, { setupEditor, page, positionalMouse }) => {
         const { editor, rootNode } = await setupEditor({
           schema: BlockNoteSchema.create({
             blockSpecs: { ...defaultBlockSpecs, blockTable },
           }),
-          tables: { splitCells: true },
+          tables: { splitCells },
           props: { sideMenu: false, tableHandles: false },
           initialContent: [
             {
@@ -108,9 +130,9 @@ describe("FormattingToolbar", () => {
                         content: [
                           { id: "second", content: "Second" },
                           {
-                            id: "list",
-                            type: "bulletListItem",
-                            content: "List",
+                            id: "code",
+                            type: "codeBlock",
+                            content: "Code",
                           },
                         ],
                       },
@@ -139,6 +161,11 @@ describe("FormattingToolbar", () => {
           { type: "move", x: right.left + 20, y: right.top + 10, steps: 8 },
           { type: "up" },
         );
+        await expect.element(page.getByRole("toolbar")).toBeVisible();
+        if (!splitCells) {
+          await expect.element(merge).not.toBeInTheDocument();
+          return;
+        }
         await merge.click();
 
         const cells = rootNode.querySelectorAll(`[data-id="${id}"] td`);
@@ -151,10 +178,29 @@ describe("FormattingToolbar", () => {
           assert(table?.type === "blockTable");
           expect(
             table.content.rows[0].cells[0].content.map((block) => block.id),
-          ).toEqual(["first", "second", "list"]);
+          ).toEqual(["first", "second", "code"]);
         }
       },
     );
+
+    it("hides the toolbar for an ordinary text selection inside a code block", async ({
+      setupEditor,
+      selectText,
+      page,
+    }) => {
+      const { editor } = await setupEditor({
+        initialContent: [
+          { type: "paragraph", content: "Ordinary text" },
+          { type: "codeBlock", content: "Code text" },
+        ],
+      });
+      editor.focus();
+      const toolbar = page.getByRole("toolbar");
+      selectText(editor, "Ordinary text");
+      await expect.element(toolbar).toBeVisible();
+      selectText(editor, "Code text");
+      await expect.element(toolbar).not.toBeInTheDocument();
+    });
 
     it("toggles inline code on and off from the default toolbar", async ({
       setupEditor,
