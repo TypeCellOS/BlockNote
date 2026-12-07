@@ -190,6 +190,10 @@ function proposalBranch(
       display.reset();
     },
     mainDocument: () => mainDocumentOf(editor),
+    // Each editor has its own copy of the proposal, and only the extension
+    // changes it: a change of a different page does not come into this
+    // editor.
+    onDocumentChange: () => () => {},
   };
 }
 

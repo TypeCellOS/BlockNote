@@ -7,7 +7,11 @@ import {
   toolCallsAnswer,
 } from "../../testUtilChat.js";
 import { edit } from "../../testUtilReview.js";
-import { reviewAfterRun, yjsReviewer as setup } from "../../testUtilYjs.js";
+import {
+  reviewAfterRun,
+  yjsReviewer as setup,
+  yjsTwoTabs,
+} from "../../testUtilYjs.js";
 
 // The document agent on a document of Yjs 14: the extension with the branch
 // of the suggestion document in a mounted editor, a chat with a mock model,
@@ -287,6 +291,64 @@ describe("YjsDocumentAgentExtension: the selection", () => {
       'The selected text: "Up"',
       'The markdown of its blocks: "# Up"',
     ]);
+  });
+});
+
+describe("YjsDocumentAgentExtension: two tabs of a shared document", () => {
+  it("shows the decision of the other tab: a decision on an old card is outdated, and the next card decides its own change", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const { first: firstTab, openSecond } = await yjsTwoTabs(
+      { setupEditor, onTestFinished },
+      twoChanges(),
+    );
+    const firstReview = await reviewAfterRun(firstTab);
+    // The second tab continues the open review when it mounts.
+    const secondTab = await openSecond();
+    const oldState = secondTab.agent.store.state;
+    if (oldState.status !== "reviewing") {
+      throw new Error("The second tab has no review");
+    }
+
+    expect(firstTab.agent.accept(firstReview.areas[0])).toEqual({});
+
+    // The extension sees the change of the other tab after the task.
+    await expect
+      .poll(() => secondTab.agent.store.state)
+      .toEqual({
+        status: "reviewing",
+        areas: [{ id: 1, reasons: ["A shorter text."], lastBlockId: "p2" }],
+      });
+    expect(secondTab.agent.accept(oldState.areas[0])).toEqual({
+      error: "outdated",
+    });
+    expect(firstTab.mainTexts()).toEqual([
+      "New title",
+      "First paragraph.",
+      "Second paragraph.",
+    ]);
+  });
+
+  it("ends the review of the other tab when the last change is decided", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const { first: firstTab, openSecond } = await yjsTwoTabs(
+      { setupEditor, onTestFinished },
+      twoChanges(),
+    );
+    await reviewAfterRun(firstTab);
+    const secondTab = await openSecond();
+    expect(secondTab.agent.store.state.status).toBe("reviewing");
+
+    expect(firstTab.agent.acceptAll()).toEqual({});
+
+    await expect
+      .poll(() => secondTab.agent.store.state)
+      .toEqual({ status: "idle" });
+    expect(secondTab.editor.isEditable).toBe(true);
+    expect(firstTab.mainTexts()).toEqual(changed);
   });
 });
 

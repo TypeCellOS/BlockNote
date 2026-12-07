@@ -80,6 +80,21 @@ export async function yjsDocuments(
 }
 
 /**
+ * The documents as a page gets them when it loads again: new documents
+ * with the same content (as from a provider), and the attributions that
+ * the app saved.
+ */
+function loadedAgain(before: YjsDocuments): YjsDocuments {
+  const main = new Y.Doc();
+  Y.applyUpdate(main, Y.encodeStateAsUpdate(before.main));
+  const suggestionDoc = new Y.Doc({ isSuggestionDoc: true });
+  Y.applyUpdate(suggestionDoc, Y.encodeStateAsUpdate(before.suggestionDoc));
+  const { attributions } = before;
+  const agentChanges = localAgentChanges(suggestionDoc, attributions, "agent");
+  return { main, suggestionDoc, attributions, agentChanges };
+}
+
+/**
  * The options of an editor on the documents, with the extension of the Yjs
  * 14 mode and the renderer of the two documents.
  */
@@ -151,6 +166,7 @@ export async function yjsReviewerOn(
   return {
     editor,
     ...yjsAgentChat(editor, answers),
+    documents,
     mainTexts: () => textsOf(yfragmentToBlocks(editor, main.get(FRAGMENT))),
     suggestionTexts: () =>
       textsOf(yfragmentToBlocks(editor, suggestionDoc.get(FRAGMENT))),
@@ -168,6 +184,46 @@ export async function yjsReviewer(
   suggested?: string[],
 ) {
   return yjsReviewerOn(fixtures, await yjsDocuments(suggested), answers);
+}
+
+/**
+ * Sends each update of one document to the other document, and back, as
+ * the provider of a shared document does.
+ */
+function relay(one: Y.Doc, other: Y.Doc) {
+  const origin = { relay: true };
+  for (const [from, to] of [
+    [one, other],
+    [other, one],
+  ] as const) {
+    from.on("update", (update: Uint8Array, updateOrigin: unknown) => {
+      if (updateOrigin !== origin) {
+        Y.applyUpdate(to, update, origin);
+      }
+    });
+  }
+}
+
+/**
+ * Two tabs of a shared document: the first tab has an editor with the
+ * extension of the Yjs 14 mode and a chat whose model gives `answers`. The
+ * second tab has its own documents, and each update of a document goes to
+ * the same document of the other tab, as through a provider. The tabs share
+ * the attributions, as an app that syncs them. `openSecond` makes the editor
+ * of the second tab, for example after a run in the first tab.
+ */
+export async function yjsTwoTabs(
+  fixtures: Fixtures,
+  answers: ReturnType<typeof textAnswer>[],
+) {
+  const first = await yjsReviewer(fixtures, answers);
+  const second = loadedAgain(first.documents);
+  relay(first.documents.main, second.main);
+  relay(first.documents.suggestionDoc, second.suggestionDoc);
+  return {
+    first,
+    openSecond: () => yjsReviewerOn(fixtures, second, []),
+  };
 }
 
 /** Sends a request, and gives the state of the review after the run. */

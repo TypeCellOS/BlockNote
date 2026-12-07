@@ -207,6 +207,7 @@ function testBranch(record: BranchRecord, readOnly: boolean) {
           BranchDefinition["mainDocument"]
         >;
       },
+      onDocumentChange: () => () => {},
     };
   };
 }

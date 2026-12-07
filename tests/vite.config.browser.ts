@@ -96,6 +96,8 @@ const LOCAL_BROWSER_FILES = [
   // The document agent: tool calls on a document, with the same limits as
   // the text lens.
   "../packages/xl-ai-lenses/src/**/*.browser.test.{ts,tsx}",
+  // The document agent on YHub: the changes of the agent, with a fake YHub.
+  "../examples/09-ai/11-document-agent-yhub/src/**/*.browser.test.ts",
 ];
 
 function localBrowserTestOptions() {

@@ -523,13 +523,15 @@ export default defineConfig({
       // - examples/ has 91 separate tsconfigs that each spin up a tsgolint
       //   instance, adding ~20s to the type-aware pass; it's demo code.
       "docs/**",
-      // Each example but the one of the document agent: its code is the
+      // Each example but the ones of the document agent whose code is the
       // reference for an app of `@blocknote/xl-ai-lenses`.
       "examples/*/*/**",
       "!examples/09-ai/10-document-agent-ai-elements/src/",
       "!examples/09-ai/10-document-agent-ai-elements/src/**",
       // The shadcn components that the example copied (see its README).
       "examples/09-ai/10-document-agent-ai-elements/src/components/ui/**",
+      "!examples/09-ai/11-document-agent-yhub/src/",
+      "!examples/09-ai/11-document-agent-yhub/src/**",
       "playground/**",
       "tests/nextjs-test-app/**",
       "fumadocs/**",

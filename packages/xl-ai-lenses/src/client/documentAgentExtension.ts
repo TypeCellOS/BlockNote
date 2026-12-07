@@ -165,7 +165,13 @@ export function createDocumentAgentExtension<
     return {
       key: "documentAgent",
       blockNoteExtensions: branch.extensions,
-      mount: resumeKeptReview,
+      mount: ({ signal }: { signal: AbortSignal }) => {
+        resumeKeptReview();
+        signal.addEventListener(
+          "abort",
+          followDocumentChanges(branch, session, store),
+        );
+      },
       store,
       target,
       /**
@@ -367,4 +373,38 @@ function reviewDecisions(
     /** Rejects each change of the agent, and ends the review. */
     rejectAll: () => decideAll("rejectAll"),
   };
+}
+
+/**
+ * After a change from outside the extension (see `onDocumentChange` of the
+ * branch), the state gets the areas again. Thus a decision on an old area is
+ * outdated, and the review ends if no change is left. The same areas keep
+ * their state: a card keeps its area. Gives the function that ends it.
+ */
+function followDocumentChanges(
+  branch: BranchDefinition,
+  session: ReviewSession,
+  store: { state: DocumentAgentState },
+): () => void {
+  return branch.onDocumentChange(() => {
+    if (
+      session.current() === undefined ||
+      sameAreas(store.state, branch.areas())
+    ) {
+      return;
+    }
+    session.afterChange();
+  });
+}
+
+/** True if the state has these areas: each one with the same number, reasons and last block. */
+function sameAreas(
+  state: DocumentAgentState,
+  areas: readonly ReviewArea[],
+): boolean {
+  // An area is JSON.
+  return (
+    state.status === "reviewing" &&
+    JSON.stringify(state.areas) === JSON.stringify(areas)
+  );
 }

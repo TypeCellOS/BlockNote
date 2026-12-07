@@ -135,6 +135,39 @@ function yjsBranch(
       suggestions().disableSuggestions();
     },
     mainDocument,
+    onDocumentChange: (listener) => afterChangesOfTask(editor, listener),
+  };
+}
+
+/**
+ * Calls `listener` after the changes of the document of the editor in one
+ * task, also of a different editor: the documents are shared, thus a
+ * decision or an edit in a different editor comes into this editor as a
+ * change of its document, and so do attributions that come late (see
+ * `AgentChanges`). The call comes after the task: a decision of this
+ * editor is then complete. Gives the function that ends the calls.
+ */
+function afterChangesOfTask(
+  editor: BlockNoteEditor<any, any, any>,
+  listener: () => void,
+): () => void {
+  let scheduled = false;
+  let ended = false;
+  const stop = editor.onChange(() => {
+    if (scheduled) {
+      return;
+    }
+    scheduled = true;
+    setTimeout(() => {
+      scheduled = false;
+      if (!ended) {
+        listener();
+      }
+    }, 0);
+  });
+  return () => {
+    ended = true;
+    stop();
   };
 }
 

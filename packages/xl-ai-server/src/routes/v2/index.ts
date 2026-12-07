@@ -18,6 +18,9 @@ export { loadModels } from "./models.js";
  * - `GET /documents/:id` and `PUT /documents/:id`: a document with its open
  *   changes (`documentPersistence.ts`).
  * - `GET /models`: the models that a request can name (`models.ts`).
+ *
+ * The server mounts the route of the YHub example at
+ * `/ai/v2/document-agent/yhub` with its YHub address (`yhub.ts`).
  */
 export const documentAgentRoute = new Hono();
 

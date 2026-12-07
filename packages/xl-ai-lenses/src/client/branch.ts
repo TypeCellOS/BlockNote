@@ -96,6 +96,15 @@ export type BranchDefinition = {
    */
   mainDocument(): Block<any, any, any>[];
   /**
+   * Calls `listener` after changes of the document of the editor that can
+   * come from outside the extension, for example a decision or an edit in a
+   * different editor of a shared document: the areas of a review can then
+   * be different. The changes of one task come as one call, after the
+   * task. Gives the function that ends the calls. Called when the editor
+   * mounts.
+   */
+  onDocumentChange(listener: () => void): () => void;
+  /**
    * True if the editor must be read-only from the start of a review to its
    * end. A branch sets it if it shows its changes in the document of the
    * editor: there, an edit of a user would not be an edit of the document.
