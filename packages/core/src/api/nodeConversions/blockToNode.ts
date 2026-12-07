@@ -25,7 +25,6 @@ import {
 } from "../../schema/blocks/children.js";
 import { isPartialTableCell } from "../../util/table.js";
 import { UnreachableCaseError } from "../../util/typescript.js";
-import { getRelativeToAbsoluteTableCellMapping } from "../blockManipulation/tables/tables.js";
 import { getStyleSchema, isPlainContentNodeType } from "../pmUtil.js";
 
 /** Convert BlockNote styles to their schema's ProseMirror marks. */
@@ -222,34 +221,51 @@ export function tableContentToNodes<
   const headerCols = new Array(tableContent.headerCols ?? 0).fill(true);
 
   const columnWidths: (number | undefined)[] = tableContent.columnWidths ?? [];
-  // Widths are indexed by logical column; build the occupancy grid once.
-  const getAbsolute = getRelativeToAbsoluteTableCellMapping({
-    content: tableContent,
-  });
+  // Before there is a ProseMirror table, only active rowspans are needed
+  // to place cells at their logical columns.
+  const occupiedUntilRow: (number | undefined)[] = [];
 
   for (let rowIndex = 0; rowIndex < tableContent.rows.length; rowIndex++) {
     const row = tableContent.rows[rowIndex];
     const columnNodes: Node[] = [];
     const isHeaderRow = headerRows[rowIndex];
-    for (let cellIndex = 0; cellIndex < row.cells.length; cellIndex++) {
-      const cell = row.cells[cellIndex];
-      const { col: absoluteColumnIndex } = getAbsolute({
-        row: rowIndex,
-        col: cellIndex,
-      });
-
+    let column = 0;
+    for (const cell of row.cells) {
       const isBlockCell = isBlockTableCell(cell);
       const cellProps =
         isBlockCell || isPartialTableCell(cell) ? cell.props : undefined;
       const colspan = cellProps?.colspan ?? 1;
+      const rowspan = cellProps?.rowspan ?? 1;
+      const endRow = rowIndex + rowspan;
+      if (
+        !Number.isInteger(colspan) ||
+        !Number.isInteger(rowspan) ||
+        colspan < 1 ||
+        rowspan < 1 ||
+        endRow > tableContent.rows.length
+      ) {
+        throw new Error("Table cell span is out of bounds");
+      }
+
+      while ((occupiedUntilRow[column] ?? 0) > rowIndex) {
+        column++;
+      }
+      const startColumn = column;
+      for (; column < startColumn + colspan; column++) {
+        if ((occupiedUntilRow[column] ?? 0) > rowIndex) {
+          throw new Error(`Table cell spans overlap at ${rowIndex},${column}`);
+        }
+        occupiedUntilRow[column] = endRow;
+      }
+
       // Widths are stored on cells using 0 for unset columns inside a span,
       // and null when the entire cell has no set widths.
       const spanWidths = Array.from(
-        { length: colspan > 1 ? colspan : 1 },
-        (_, i) => columnWidths[absoluteColumnIndex + i] ?? 0,
+        { length: colspan },
+        (_, i) => columnWidths[startColumn + i] ?? 0,
       );
       const colwidth = spanWidths.some(Boolean) ? spanWidths : null;
-      const isHeaderCol = headerCols[absoluteColumnIndex];
+      const isHeaderCol = headerCols[startColumn];
       const body = isBlockCell
         ? schema.nodes.blockTableCellContent.createChecked(
             undefined,

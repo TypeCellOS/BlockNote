@@ -2,8 +2,13 @@ import { Slice, type Node } from "prosemirror-model";
 import type { Transaction } from "prosemirror-state";
 import { tableNodeTypes, TableMap } from "prosemirror-tables";
 import { Mapping, ReplaceStep } from "prosemirror-transform";
-import type { RelativeCellIndices } from "../../api/blockManipulation/tables/tables.js";
-import { getCellSpan, resolveGrid, type Axis, type Grid } from "./grid.js";
+import {
+  getCellSpan,
+  resolveGrid,
+  type Axis,
+  type Grid,
+  type RelativeCellIndices,
+} from "./grid.js";
 import { getHeaderCounts } from "./headers.js";
 
 export type MoveSource = {

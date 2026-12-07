@@ -126,6 +126,41 @@ describe("blockToNode: tables", () => {
     expect(table.child(1).child(1).attrs.colwidth).toEqual([300]);
   });
 
+  it("uses logical columns for headers as rowspans end", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor();
+    const node = blockToNode(
+      {
+        type: "table",
+        content: {
+          type: "tableContent",
+          headerCols: 2,
+          columnWidths: [100, 200, 300],
+          rows: [
+            {
+              cells: [
+                { type: "tableCell", props: { rowspan: 3, colspan: 2 } },
+                { type: "tableCell", props: { rowspan: 2 } },
+              ],
+            },
+            { cells: [] },
+            { cells: ["Third column"] },
+            { cells: ["First column", "Second column", "Third column"] },
+          ],
+        },
+      },
+      editor.pmSchema,
+    );
+
+    const table = node.firstChild!;
+    expect(table.child(1).childCount).toBe(0);
+    expect(table.child(2).child(0).type.name).toBe("tableCell");
+    expect(table.child(2).child(0).attrs.colwidth).toEqual([300]);
+    expect(table.child(3).child(0).type.name).toBe("tableHeader");
+    expect(table.child(3).child(0).attrs.colwidth).toEqual([100]);
+  });
+
   // The widths of a merged cell must not have an empty entry for a column
   // without a width. The HTML export writes such an entry as `colwidth=","`
   // or `colwidth="200,"`, and the HTML parser reads that as `NaN`.
