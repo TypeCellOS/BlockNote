@@ -3,7 +3,9 @@ import { DOMParser, Fragment, Node as PMNode, Schema } from "prosemirror-model";
 import { CellSelection, findTable, TableView } from "prosemirror-tables";
 import { NodeView } from "prosemirror-view";
 
+import { blockToNode } from "../../api/nodeConversions/blockToNode.js";
 import { createExtension } from "../../editor/BlockNoteExtension.js";
+import { detachedDoc } from "../../util/detachedDoc.js";
 import {
   applyDataAttributes,
   BlockConfig,
@@ -106,8 +108,8 @@ const TiptapTableHeader = Node.create<{
     return [
       {
         tag: "th",
-        // As `th` elements can contain multiple paragraphs, we need to merge their contents
-        // into a single one so that ProseMirror can parse everything correctly.
+        // A cell can contain multiple paragraphs. Flatten their inline content
+        // when importing into a simple table.
         getContent: (node, schema) =>
           parseTableContent(node as HTMLElement, schema),
       },
@@ -175,8 +177,8 @@ const TiptapTableCell = Node.create<{
     return [
       {
         tag: "td",
-        // As `td` elements can contain multiple paragraphs, we need to merge their contents
-        // into a single one so that ProseMirror can parse everything correctly.
+        // A cell can contain multiple paragraphs. Flatten their inline content
+        // when importing into a simple table.
         getContent: (node, schema) =>
           parseTableContent(node as HTMLElement, schema),
       },
@@ -192,7 +194,7 @@ const TiptapTableCell = Node.create<{
   },
 });
 
-/** @internal Shared mounted view and structure for both table roots. */
+/** @internal Shared view, structure, and HTML for both table roots. */
 export const TableNode = Node.create({
   name: "table",
   content: "tableRow+",
@@ -284,11 +286,17 @@ export const TableNode = Node.create({
       }) as NodeView; // needs cast, tiptap types (wrongly) doesn't support return tableview here
     };
   },
-});
-
-const TiptapTableNode = TableNode.extend({
   parseHTML() {
-    return [{ tag: "table" }];
+    return [
+      {
+        tag: "table",
+        priority: 60,
+        getAttrs: (element) =>
+          getOriginalTableType(element) === this.name ? null : false,
+      },
+      // If the marker has no matching rule, prefer the installed simple table.
+      { tag: "table", priority: this.name === "table" ? 51 : 50 },
+    ];
   },
 
   renderHTML({ node, HTMLAttributes }) {
@@ -301,6 +309,7 @@ const TiptapTableNode = TableNode.extend({
       },
       this.options.domAttributes?.inlineContent || {},
     );
+    domOutputSpec.contentDOM.setAttribute("data-content-type", this.name);
 
     // Need to manually add colgroup element
     const colGroup = document.createElement("colgroup");
@@ -325,11 +334,24 @@ const TiptapTableNode = TableNode.extend({
       }
     }
 
-    domOutputSpec.dom.firstChild?.appendChild(colGroup);
+    domOutputSpec.contentDOM.appendChild(colGroup);
 
     return domOutputSpec;
   },
 });
+
+function getOriginalTableType(table: HTMLElement | null) {
+  const wrapper = table?.parentElement?.closest(
+    ":not(table)[data-content-type]",
+  );
+  const type =
+    table?.getAttribute("data-content-type") ??
+    // A wrapper outside an enclosing table cannot mark a nested table.
+    (wrapper?.closest("table") === table?.parentElement?.closest("table")
+      ? wrapper?.getAttribute("data-content-type")
+      : undefined);
+  return type === "table" || type === "blockTable" ? type : undefined;
+}
 
 const TiptapTableParagraph = Node.create({
   name: "tableParagraph",
@@ -345,8 +367,8 @@ const TiptapTableParagraph = Node.create({
             return false;
           }
 
-          // Only parse in internal HTML.
-          if (!element.closest("[data-content-type]")) {
+          // A paragraph in a rich cell is an ordinary block.
+          if (getOriginalTableType(element.closest("table")) !== "table") {
             return false;
           }
 
@@ -409,32 +431,53 @@ const TiptapTableRow = Node.create<{
   },
 });
 
-/*
- * This will flatten a node's content to fit into a table cell's paragraph.
- */
 function parseTableContent(node: HTMLElement, schema: Schema) {
   const parser = DOMParser.fromSchema(schema);
+  const originalType = getOriginalTableType(node.closest("table"));
+  const targetType =
+    originalType && schema.nodes[originalType]
+      ? originalType
+      : schema.nodes.table
+        ? "table"
+        : "blockTable";
 
-  // This will parse the content of the table paragraph as though it were a blockGroup.
-  // Resulting in a structure like:
-  // <blockGroup>
-  //   <blockContainer>
-  //     <p>Hello</p>
-  //   </blockContainer>
-  //   <blockContainer>
-  //     <p>Hello</p>
-  //   </blockContainer>
-  // </blockGroup>
-  const parsedContent = parser.parse(node, {
+  const preserveBlocks =
+    targetType === "blockTable" && originalType !== "table";
+  let content = node;
+  const style = node.getAttribute("style");
+  if (targetType === "blockTable" && style) {
+    // Let the ordinary parser apply cell styles to descendants without
+    // triggering the td/th parse rule again.
+    const doc = detachedDoc();
+    content = doc.createElement("div");
+    const styled = content.appendChild(doc.createElement("div"));
+    styled.setAttribute("style", style);
+    styled.append(
+      ...Array.from(node.childNodes, (child) => doc.importNode(child, true)),
+    );
+  }
+  const parsedContent = parser.parse(content, {
     topNode: schema.nodes.blockGroup.create(),
+    // Let empty cells reach the table-specific handling below.
+    topMatch:
+      schema.nodes.blockGroup.contentMatch.matchType(
+        schema.nodes.blockContainer,
+      ) ?? undefined,
   });
-  const extractedContent: PMNode[] = [];
+  if (preserveBlocks) {
+    const blocks = parsedContent.childCount
+      ? parsedContent.content
+      : blockToNode({ type: "paragraph" }, schema);
+    return Fragment.from(
+      schema.nodes.blockTableCellContent.createChecked(null, blocks),
+    );
+  }
 
-  // Try to extract any content within the blockContainer.
+  // A simple cell can only hold inline content. Reuse that projection when
+  // importing a marked simple cell as one ordinary paragraph in a rich cell.
+  const extractedContent: PMNode[] = [];
   parsedContent.content.descendants((child) => {
-    // As long as the child is an inline node, we can append it to the fragment.
     if (child.isInline) {
-      // And append it to the fragment
       extractedContent.push(child);
       return false;
     }
@@ -442,7 +485,19 @@ function parseTableContent(node: HTMLElement, schema: Schema) {
     return undefined;
   });
 
-  return Fragment.fromArray(extractedContent);
+  const inline = Fragment.fromArray(extractedContent);
+  if (targetType === "blockTable") {
+    const block = schema.nodes.blockContainer.create(
+      null,
+      schema.nodes.paragraph.create(null, inline),
+    );
+    return Fragment.from(
+      schema.nodes.blockTableCellContent.createChecked(null, block),
+    );
+  }
+  // Let the cell parser wrap the inline nodes so it can also apply marks
+  // from the cell itself, such as a spreadsheet cell's font weight.
+  return inline;
 }
 
 export type TableBlockConfig = BlockConfig<
@@ -483,7 +538,7 @@ export default tableExtensions;
 export const createTableBlockSpec = () =>
   createBlockSpecFromTiptapNode(
     {
-      node: TiptapTableNode,
+      node: TableNode,
       type: "table",
       content: "table",
     },
