@@ -22,6 +22,16 @@ import {
 import { render as renderEmail } from "@react-email/render";
 import React, { CSSProperties } from "react";
 
+function getListStart(block: { type: string; props: object }): number {
+  if (block.type === "numberedListItem" && "start" in block.props) {
+    const start = block.props.start;
+    if (typeof start === "number" && start) {
+      return start;
+    }
+  }
+  return 1;
+}
+
 export class ReactEmailExporter<
   B extends BlockSchema,
   S extends StyleSchema,
@@ -82,7 +92,9 @@ export class ReactEmailExporter<
     startIndex: number,
     nestingLevel: number,
   ): Promise<{ element: React.ReactElement; nextIndex: number }> {
-    const listType = blocks[startIndex].type;
+    const firstItem = blocks[startIndex];
+    const listType = firstItem.type;
+    const listStart = getListStart(firstItem);
     const listItems: React.ReactElement<any>[] = [];
     let j = startIndex;
 
@@ -111,7 +123,7 @@ export class ReactEmailExporter<
     let element: React.ReactElement;
     if (listType === "bulletListItem" || listType === "toggleListItem") {
       element = (
-        <ul className="mb-2 list-disc pl-6" key={blocks[startIndex].id + "-ul"}>
+        <ul className="mb-2 list-disc pl-6" key={firstItem.id + "-ul"}>
           {listItems}
         </ul>
       );
@@ -119,8 +131,8 @@ export class ReactEmailExporter<
       element = (
         <ol
           className="mb-2 list-decimal pl-6"
-          start={1}
-          key={blocks[startIndex].id + "-ol"}
+          start={listStart}
+          key={firstItem.id + "-ol"}
         >
           {listItems}
         </ol>
@@ -144,6 +156,7 @@ export class ReactEmailExporter<
       ) {
         // Group consecutive list items of the same type
         const listType = child.type;
+        const listStart = getListStart(child);
         const listItems: React.ReactElement<any>[] = [];
         let j = i;
 
@@ -203,7 +216,7 @@ export class ReactEmailExporter<
           nestedList.push(
             <ol
               className="mb-2 list-decimal pl-6"
-              start={1}
+              start={listStart}
               key={parentId + "-ol-nested-" + i}
             >
               {listItems}
