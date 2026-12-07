@@ -20,6 +20,7 @@ import {
   markFrameSlot,
   renderFrameDOM,
 } from "../../../../schema/blocks/frame.js";
+import { serializeBlockTableRows } from "./serializeBlockTableRows.js";
 function serializeInlineContentInternalHTML<
   BSchema extends BlockSchema,
   I extends InlineContentSchema,
@@ -43,8 +44,12 @@ function serializeInlineContentInternalHTML<
   } else if (blockContent.type === "tableContent") {
     nodes = tableContentToNodes(blockContent, editor.pmSchema);
   } else if (blockContent.type === "blockTableContent") {
-    throw new Error(
-      "Internal HTML serialization for block tables is not yet implemented",
+    return serializeBlockTableRows(
+      blockContent,
+      editor.pmSchema,
+      serializer,
+      options?.document ?? document,
+      (blocks) => serializeBlocks(editor, blocks, serializer, options),
     );
   } else {
     throw new UnreachableCaseError(blockContent);
