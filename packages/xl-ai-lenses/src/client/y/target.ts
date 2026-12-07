@@ -7,16 +7,24 @@ import type * as Y from "@y/y";
 import type { ToolTarget } from "../../tools/index.js";
 
 /**
- * The origin of the transactions of the agent in the suggestion document.
- * The attributions of the app give the changes of this origin the user of
- * the agent: the editor then shows them as its suggestions.
+ * The origin of the transaction of one tool call of the agent in the
+ * suggestion document, with the reason of the tool call. See
+ * `recordAgentChanges`.
+ *
+ * @internal
  */
-export const agentTransactionOrigin = Symbol("the document agent");
+export class AgentChange {
+  readonly reason: string;
+
+  constructor(reason: string) {
+    this.reason = reason;
+  }
+}
 
 /**
  * The suggestion document as the target of the tool calls of a run: the
  * change of each tool call goes into the suggestion document, as one
- * transaction with `agentTransactionOrigin`.
+ * transaction with the origin `AgentChange`.
  *
  * The tools work on a document of their own, with the content of the
  * suggestion document: the editor also shows the text that the agent
@@ -43,10 +51,10 @@ export function createSuggestionTarget(
       if (result.change === undefined) {
         return result.output;
       }
-      const { operations } = result.change;
+      const { operations, reason } = result.change;
       doc.transact(() => {
         applyYDocOperations(editor, fragment, operations);
-      }, agentTransactionOrigin);
+      }, new AgentChange(reason));
       working.transact((tr) => applyOperations(tr, operations));
       return result.output(working);
     },

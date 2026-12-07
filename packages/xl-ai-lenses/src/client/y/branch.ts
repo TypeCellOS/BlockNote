@@ -1,9 +1,5 @@
 import { type BlockNoteEditor, getNearestBlockPos } from "@blocknote/core";
-import {
-  findTypeInOtherYdoc,
-  SuggestionsExtension,
-  yfragmentToBlocks,
-} from "@blocknote/core/y";
+import { findTypeInOtherYdoc, yfragmentToBlocks } from "@blocknote/core/y";
 import type * as Y from "@y/y";
 
 import type { BranchDefinition } from "../branch.js";
@@ -12,6 +8,9 @@ import {
   type DocumentAgentOptions,
 } from "../documentAgentExtension.js";
 import type { AgentSelection } from "../selection.js";
+import { reasonsInRange } from "./attributions.js";
+import { createDecisions } from "./decisions.js";
+import { areasOf, suggestionsOf } from "./suggestions.js";
 import { createSuggestionTarget } from "./target.js";
 
 /** The options of the document agent extension on a document of Yjs 14. */
@@ -21,19 +20,16 @@ export type YjsOptions = {
   /**
    * The suggestion document of the review: the tool calls of the agent
    * write to it. The app gives the editor the same document in its
-   * collaboration (`suggestionDoc`), with a renderer of the two documents,
-   * and attributions that give the changes of `agentTransactionOrigin` the
-   * user of the agent.
+   * collaboration (`suggestionDoc`), with a renderer of the two documents.
    */
   suggestionDoc: Y.Doc;
+  /**
+   * The attributions of the suggestion document: the app gives the same
+   * attributions to the renderer, and records the changes of the agent in
+   * them (`recordAgentChanges`). The reasons of the agent come from them.
+   */
+  attributions: Y.ContentMap;
 };
-
-/** The names of the suggestion marks of core. */
-const suggestionMarks = new Set([
-  "y-attributed-insert",
-  "y-attributed-delete",
-  "y-attributed-format",
-]);
 
 /**
  * The suggestion document of Yjs 14 as a branch: the tool calls write to
@@ -55,6 +51,7 @@ function yjsBranch(
     options.suggestionDoc,
   );
   const target = createSuggestionTarget(editor, suggestionFragment);
+  const decisions = createDecisions(editor);
 
   function suggestions() {
     return suggestionsOf(editor);
@@ -107,55 +104,22 @@ function yjsBranch(
     hasChanges,
     // The renderer shows each change of the suggestion document at once.
     show() {},
-    // FUTURE: the reasons of the agent for each area.
     areas: () =>
       areasOf(editor).map((range, index) => ({
         id: index + 1,
-        reasons: [],
+        reasons: reasonsInRange(editor, options.attributions, range),
         // An area is in the text of one block.
         lastBlockId: blockIdAt(editor, range.from),
       })),
-    // Yjs decides the full run of adjacent suggestions around a place, thus
-    // the first place of an area decides the area.
-    accept(area) {
-      suggestions().applySuggestion(placeOf(editor, area));
-    },
-    reject(area) {
-      // FUTURE: a reject of a deletion inserts a copy of the deleted text
-      // (new item IDs), until Yjs has deletions that can be reverted.
-      suggestions().revertSuggestion(placeOf(editor, area));
-    },
-    acceptAll() {
-      suggestions().applyAllSuggestions();
-    },
-    rejectAll() {
-      suggestions().revertAllSuggestions();
-    },
+    accept: (area) => decisions.onArea("accept", area),
+    reject: (area) => decisions.onArea("reject", area),
+    acceptAll: () => decisions.onAll("accept"),
+    rejectAll: () => decisions.onAll("reject"),
     endReview() {
       suggestions().disableSuggestions();
     },
     mainDocument,
   };
-}
-
-/** The suggestion commands of core in the editor. */
-function suggestionsOf(editor: BlockNoteEditor<any, any, any>) {
-  const extension = editor.getExtension(SuggestionsExtension);
-  if (extension === undefined) {
-    throw new Error(
-      "The editor has no suggestions extension: give it a collaboration with a suggestion document",
-    );
-  }
-  return extension;
-}
-
-/** The first position of the area in the editor. */
-function placeOf(editor: BlockNoteEditor<any, any, any>, area: number) {
-  const range = areasOf(editor)[area - 1];
-  if (range === undefined) {
-    throw new Error(`The editor shows no area ${area}`);
-  }
-  return range.from;
 }
 
 /** The ID of the block that has the position of the editor. */
@@ -166,29 +130,6 @@ function blockIdAt(editor: BlockNoteEditor<any, any, any>, pos: number) {
     throw new Error("A block of the document has no ID");
   }
   return id;
-}
-
-/**
- * The ranges of the areas that the editor shows: text with a suggestion
- * mark, with no unchanged text between, in the sequence of the document.
- */
-function areasOf(editor: BlockNoteEditor<any, any, any>) {
-  const areas: { from: number; to: number }[] = [];
-  editor.prosemirrorState.doc.descendants((node, pos) => {
-    if (
-      !node.isText ||
-      !node.marks.some((mark) => suggestionMarks.has(mark.type.name))
-    ) {
-      return;
-    }
-    const last = areas.at(-1);
-    if (last !== undefined && last.to === pos) {
-      last.to = pos + node.nodeSize;
-    } else {
-      areas.push({ from: pos, to: pos + node.nodeSize });
-    }
-  });
-  return areas;
 }
 
 /**

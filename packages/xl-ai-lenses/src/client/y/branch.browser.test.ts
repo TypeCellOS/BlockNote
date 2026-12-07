@@ -4,29 +4,30 @@ import {
   withCollaboration,
   yfragmentToBlocks,
 } from "@blocknote/core/y";
-import { updateYDoc } from "@blocknote/xl-ai/text-lens/y";
 import * as Y from "@y/y";
 import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, type TestContext } from "vite-plus/test";
 
 import type { SetupEditor } from "../../../../../tests/src/commands/browser/setupEditor.js";
-import { testDocument, textsOf, valid } from "../../testUtil.js";
+import { operationsForTexts, testDocument, textsOf } from "../../testUtil.js";
 import {
   appChat,
   textAnswer,
-  titleEdit,
   toolCallsAnswer,
   transportOf,
 } from "../../testUtilChat.js";
+import { edit } from "../../testUtilReview.js";
 import { markdownToolkitImplementation, markdownToolImplementations } from "../../markdown/index.js";
+import { recordAgentChanges } from "./attributions.js";
 import { YjsDocumentAgentExtension } from "./branch.js";
 import { agentSuggestionClassName } from "./look.js";
-import { agentTransactionOrigin } from "./target.js";
+import { createSuggestionTarget } from "./target.js";
 
 // The document agent on a document of Yjs 14: the extension with the branch
 // of the suggestion document in a mounted editor, a chat with a mock model,
-// and the decisions of Yjs. The app part (the attributions and the renderer
-// of the two documents) is in `documents`.
+// and the decisions of Yjs. The part of the app (the documents, the
+// attributions and the renderer of the two documents) is in `documents` and
+// `reviewerOn`.
 
 const FRAGMENT = "doc";
 
@@ -35,61 +36,53 @@ type Fixtures = {
   onTestFinished: TestContext["onTestFinished"];
 };
 
-/**
- * Records each change of `agentTransactionOrigin` in the document as a
- * change of the agent user, as an app does.
- */
-function attributeAgentChanges(doc: Y.Doc): Y.ContentMap {
-  const attributions = Y.createContentMap();
-  doc.on("beforeObserverCalls", (tr) => {
-    if (tr.origin !== agentTransactionOrigin) {
-      return;
-    }
-    if (!tr.insertSet.isEmpty()) {
-      Y.insertIntoIdMap(
-        attributions.inserts,
-        Y.createIdMapFromIdSet(tr.insertSet, [
-          Y.createContentAttribute("insert", "agent"),
-        ]),
-      );
-    }
-    if (!tr.deleteSet.isEmpty()) {
-      Y.insertIntoIdMap(
-        attributions.deletes,
-        Y.createIdMapFromIdSet(tr.deleteSet, [
-          Y.createContentAttribute("delete", "agent"),
-        ]),
-      );
-    }
-  });
-  return attributions;
-}
+/** The documents of an app: the main document, its suggestion document, and the attributions of the suggestion document. */
+type Documents = {
+  main: Y.Doc;
+  suggestionDoc: Y.Doc;
+  attributions: Y.ContentMap;
+};
 
 /**
- * The main document with the test document, its suggestion document, and
- * the renderer of the two. `suggested` are the texts that the agent wrote
- * into the blocks of the suggestion document in an earlier session of the
- * editor.
+ * The main document with the test document, its suggestion document and
+ * the attributions, as an app makes them. `suggested` are the texts that
+ * the agent wrote into the blocks of the suggestion document in an earlier
+ * session of the editor, with the reason "An earlier run.". The
+ * attributions keep them, as the attributions that an app saves.
  */
-function documents(
-  onTestFinished: Fixtures["onTestFinished"],
-  suggested: string[] | undefined,
-) {
+async function documents(suggested: string[] | undefined): Promise<Documents> {
   const seed = BlockNoteEditor.create();
   const main = blocksToYDoc(seed, testDocument, FRAGMENT);
   const suggestionDoc = new Y.Doc({ isSuggestionDoc: true });
   Y.applyUpdate(suggestionDoc, Y.encodeStateAsUpdate(main));
-  const attributions = attributeAgentChanges(suggestionDoc);
+  const attributions = Y.createContentMap();
+  recordAgentChanges(suggestionDoc, attributions, "agent");
   if (suggested !== undefined) {
-    const fragment = suggestionDoc.get(FRAGMENT);
-    const document = yfragmentToBlocks(seed, fragment).map((block, index) => ({
-      ...block,
-      content: suggested[index],
-    }));
-    suggestionDoc.transact(() => {
-      valid(updateYDoc(seed, fragment, { document }));
-    }, agentTransactionOrigin);
+    await createSuggestionTarget(seed, suggestionDoc.get(FRAGMENT)).step(
+      (working) => ({
+        change: {
+          operations: operationsForTexts(working, suggested),
+          reason: "An earlier run.",
+        },
+        output: () => undefined,
+      }),
+      "earlier-call",
+    );
   }
+  return { main, suggestionDoc, attributions };
+}
+
+/**
+ * An editor on the documents with the extension of the Yjs 14 mode, and a
+ * chat whose model gives `answers`.
+ */
+async function reviewerOn(
+  { setupEditor, onTestFinished }: Fixtures,
+  opened: Documents,
+  answers: ReturnType<typeof textAnswer>[],
+) {
+  const { main, suggestionDoc, attributions } = opened;
+  const fragment = main.get(FRAGMENT);
   // The renderer reads the difference of the two documents when it starts.
   const renderer = Y.createDiffRenderer(main, suggestionDoc, { attributions });
   onTestFinished(() => {
@@ -97,22 +90,6 @@ function documents(
     suggestionDoc.destroy();
     main.destroy();
   });
-  return { fragment: main.get(FRAGMENT), suggestionDoc, renderer };
-}
-
-/**
- * An editor on the main document with the extension of the Yjs 14 mode,
- * and a chat whose model gives `answers`.
- */
-async function setup(
-  { setupEditor, onTestFinished }: Fixtures,
-  answers: ReturnType<typeof textAnswer>[],
-  suggested?: string[],
-) {
-  const { fragment, suggestionDoc, renderer } = documents(
-    onTestFinished,
-    suggested,
-  );
   const { editor } = await setupEditor({
     mountType: "dom",
     ...withCollaboration({
@@ -120,6 +97,7 @@ async function setup(
         YjsDocumentAgentExtension({
           fragment,
           suggestionDoc,
+          attributions,
           toolkit: markdownToolkitImplementation,
         }),
       ],
@@ -151,14 +129,31 @@ async function setup(
   };
 }
 
-/** A model that changes the title and the second paragraph: two areas. */
+/**
+ * An editor on new documents with the extension of the Yjs 14 mode, and a
+ * chat whose model gives `answers`. `suggested`: see `documents`.
+ */
+async function setup(
+  fixtures: Fixtures,
+  answers: ReturnType<typeof textAnswer>[],
+  suggested?: string[],
+) {
+  return reviewerOn(fixtures, await documents(suggested), answers);
+}
+
+/** A model that changes the title and the second paragraph, each with a reason: two areas. */
 function twoChanges() {
   return [
-    titleEdit("Title", "New title"),
-    titleEdit("Second paragraph.", "Second text."),
+    edit("Title", "New title", "A clearer title."),
+    edit("Second paragraph.", "Second text.", "A shorter text."),
     textAnswer("Done."),
   ];
 }
+
+const twoAreas = [
+  { id: 1, reasons: ["A clearer title."], lastBlockId: "title" },
+  { id: 2, reasons: ["A shorter text."], lastBlockId: "p2" },
+];
 
 const first = ["Title", "First paragraph.", "Second paragraph."];
 const changed = ["New title", "First paragraph.", "Second text."];
@@ -190,10 +185,7 @@ describe("YjsDocumentAgentExtension", () => {
 
     expect(mainTexts()).toEqual(first);
     expect(suggestionTexts()).toEqual(changed);
-    expect(review.areas).toEqual([
-      { id: 1, reasons: [], lastBlockId: "title" },
-      { id: 2, reasons: [], lastBlockId: "p2" },
-    ]);
+    expect(review.areas).toEqual(twoAreas);
     expect(editor.isEditable).toBe(false);
   });
 
@@ -290,7 +282,7 @@ describe("YjsDocumentAgentExtension", () => {
     ]);
     expect(agent.store.state).toEqual({
       status: "reviewing",
-      areas: [{ id: 1, reasons: [], lastBlockId: "p2" }],
+      areas: [{ id: 1, reasons: ["A shorter text."], lastBlockId: "p2" }],
     });
   });
 
@@ -340,8 +332,8 @@ describe("YjsDocumentAgentExtension", () => {
     expect(agent.store.state).toEqual({
       status: "reviewing",
       areas: [
-        { id: 1, reasons: [], lastBlockId: "title" },
-        { id: 2, reasons: [], lastBlockId: "p2" },
+        { id: 1, reasons: ["An earlier run."], lastBlockId: "title" },
+        { id: 2, reasons: ["An earlier run."], lastBlockId: "p2" },
       ],
     });
     expect(editor.isEditable).toBe(false);
@@ -373,6 +365,38 @@ describe("YjsDocumentAgentExtension", () => {
     expect(mainTexts()).toEqual(first);
     expect(suggestionTexts()).toEqual(first);
     expect(agent.store.state).toEqual({ status: "idle" });
+  });
+
+  it("gives an area the reasons of each tool call that changed it, and the reason of a removal", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const { agent, chat, suggestionTexts } = await setup(
+      { setupEditor, onTestFinished },
+      [
+        edit("First paragraph.", "First.", "One word is enough."),
+        edit("Second paragraph.", "Second text.", "A shorter text."),
+        // Next to the text of the tool call before: one area.
+        edit("Second text.", "Second short text.", "Say that it is short."),
+        textAnswer("Done."),
+      ],
+    );
+
+    const review = await reviewAfterRun({ agent, chat });
+
+    expect(suggestionTexts()).toEqual([
+      "Title",
+      "First.",
+      "Second short text.",
+    ]);
+    expect(review.areas).toEqual([
+      { id: 1, reasons: ["One word is enough."], lastBlockId: "p1" },
+      {
+        id: 2,
+        reasons: ["A shorter text.", "Say that it is short."],
+        lastBlockId: "p2",
+      },
+    ]);
   });
 });
 
