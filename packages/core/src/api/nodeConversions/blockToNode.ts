@@ -2,6 +2,7 @@ import { Fragment, Mark, Node, Schema } from "@tiptap/pm/model";
 
 import UniqueID from "../../extensions/tiptap-extensions/UniqueID/UniqueID.js";
 import type {
+  BlockSchema,
   InlineContentSchema,
   PartialBlockTableCell,
   PartialBlockTableContent,
@@ -202,23 +203,16 @@ export function inlineContentToNodes<
 }
 
 /**
- * converts an array of inline content elements to prosemirror nodes
+ * Converts simple or block table content into ProseMirror rows.
  */
 export function tableContentToNodes<
+  B extends BlockSchema,
   I extends InlineContentSchema,
   S extends StyleSchema,
 >(
-  tableContent: PartialTableContent<I, S>,
+  tableContent: PartialTableContent<I, S> | PartialBlockTableContent<B, I, S>,
   schema: Schema,
   styleSchema: StyleSchema = getStyleSchema(schema),
-): Node[] {
-  return tableRowsToNodes(tableContent, schema, styleSchema);
-}
-
-function tableRowsToNodes<I extends InlineContentSchema, S extends StyleSchema>(
-  tableContent: PartialTableContent<I, S> | PartialBlockTableContent<any, I, S>,
-  schema: Schema,
-  styleSchema: StyleSchema,
 ): Node[] {
   const rowNodes: Node[] = [];
   // Header rows and columns are used to determine the type of the cell
@@ -352,7 +346,7 @@ function blockOrInlineContentToContentNode(
     block.content.type === "tableContent" ||
     block.content.type === "blockTableContent"
   ) {
-    const nodes = tableRowsToNodes(block.content, schema, styleSchema);
+    const nodes = tableContentToNodes(block.content, schema, styleSchema);
     contentNode = schema.nodes[type].createChecked(block.props, nodes);
   } else {
     throw new UnreachableCaseError(block.content);
