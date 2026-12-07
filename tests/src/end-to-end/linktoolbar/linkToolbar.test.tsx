@@ -319,9 +319,29 @@ describe("Clicking a link in the editor", () => {
       const open = vi.spyOn(window, "open").mockReturnValue(null);
       try {
         const link = await waitForSelector(LINK_SELECTOR);
+        const content =
+          editor.domElement?.querySelector<HTMLElement>(".bn-inline-content");
+        if (!content) {
+          throw new Error("Missing fixture paragraph");
+        }
         editor.focus();
-        editor.setTextCursorPosition(editor.document[0], "start");
-        const anchorBefore = editor.prosemirrorView.state.selection.anchor;
+        await window.__blockNoteWaitForEditorFocus();
+        // Select the text before the link so both selection endpoints are
+        // observable in the DOM.
+        document
+          .getSelection()
+          ?.setBaseAndExtent(
+            ...textPosition(content, 0),
+            ...textPosition(content, 6),
+          );
+        await expect.poll(() => editor.getSelectedText()).toBe("before");
+        const selectionBefore = document.getSelection();
+        const endpointsBefore = {
+          anchorNode: selectionBefore?.anchorNode,
+          anchorOffset: selectionBefore?.anchorOffset,
+          focusNode: selectionBefore?.focusNode,
+          focusOffset: selectionBefore?.focusOffset,
+        };
 
         await userEvent.keyboard(`{${modifier}>}`);
         try {
@@ -331,11 +351,18 @@ describe("Clicking a link in the editor", () => {
         }
         expect(open).toHaveBeenCalledTimes(1);
         expect(open).toHaveBeenCalledWith(`${ORIGINAL_URL}/`, "_blank");
-        // The modifier click must not move the cursor into the link or
-        // open its toolbar.
-        expect(editor.prosemirrorView.state.selection.anchor).toBe(
-          anchorBefore,
-        );
+        // The modifier click must not move or extend the selection into
+        // the link, or open its toolbar.
+        const selectionAfter = document.getSelection();
+        expect({
+          anchorNode: selectionAfter?.anchorNode,
+          anchorOffset: selectionAfter?.anchorOffset,
+          focusNode: selectionAfter?.focusNode,
+          focusOffset: selectionAfter?.focusOffset,
+        }).toEqual(endpointsBefore);
+        await expect
+          .poll(() => document.querySelector(".bn-link-toolbar"))
+          .toBeNull();
 
         // A plain click keeps the existing behavior and opens the link.
         await userEvent.click(link);
