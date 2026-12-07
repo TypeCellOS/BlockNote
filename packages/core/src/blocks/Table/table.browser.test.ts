@@ -11,6 +11,8 @@ import { assert, expect } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 import { blockToNode } from "../../api/nodeConversions/blockToNode.js";
 import { getNodeById } from "../../api/nodeUtil.js";
+import { FilePanelExtension } from "../../extensions/FilePanel/FilePanel.js";
+import { FormattingToolbarExtension } from "../../extensions/FormattingToolbar/FormattingToolbar.js";
 import { createBlockSpec } from "../../schema/index.js";
 import { blockTable, TableBlockSchema } from "../block-table.js";
 import { defaultBlockSpecs } from "../defaultBlocks.js";
@@ -68,11 +70,14 @@ const initialContent: (typeof schema.PartialBlock)[] = [
 ];
 
 it.for([
+  { key: "Backspace", block: "left", edge: "start" },
   { key: "Backspace", block: "right", edge: "start" },
   { key: "Delete", block: "left", edge: "end" },
   { key: "Delete", block: "wide", edge: "end" },
   { key: "Backspace", block: "simple", edge: "start" },
-  { key: "Backspace", block: "inner-cell", edge: "start" },
+  { key: "Delete", block: "simple", edge: "end" },
+  { key: "Backspace", block: "inner-first", edge: "start" },
+  { key: "Delete", block: "inner-last", edge: "end" },
 ] as const)(
   "keeps $key at the $edge of $block inside its cell",
   async ({ key, block, edge }, { setupEditor }) => {
@@ -80,8 +85,16 @@ it.for([
       mountType: "dom",
       schema,
       initialContent: [
-        { id: "parent", content: "Parent", children: initialContent },
-        { id: "after", content: "After" },
+        {
+          id: "parent",
+          content: "Parent",
+          children: [
+            simpleTable,
+            { id: "before", content: "Before" },
+            initialContent[1],
+            { id: "after", content: "After" },
+          ],
+        },
       ],
     });
     editor.insertBlocks(
@@ -95,13 +108,17 @@ it.for([
                 cells: [
                   {
                     type: "blockTableCell",
-                    content: [{ id: "inner-cell", content: "Inner" }],
+                    content: [
+                      { id: "inner-first", content: "Inner first" },
+                      { id: "inner-last", content: "Inner last" },
+                    ],
                   },
                 ],
               },
             ],
           },
         },
+        { id: "after-inner-table", content: "After nested table" },
       ],
       "right",
       "after",
@@ -110,6 +127,11 @@ it.for([
     editor.focus();
     editor.setTextCursorPosition(block, edge);
     const selection = editor.transact((tr) => tr.selection);
+    expect(selection).toBeInstanceOf(TextSelection);
+    expect(selection.empty).toBe(true);
+    expect(selection.$from.parentOffset).toBe(
+      edge === "start" ? 0 : selection.$from.parent.content.size,
+    );
 
     await userEvent.keyboard(`{${key}}`);
 
@@ -236,6 +258,232 @@ it("navigates the grid without indenting or outdenting cell blocks", async ({
   expect(editor.document).toEqual(before);
   expect(editor.getParentBlock("nested")?.id).toBe("right");
   expect(editor.getTextCursorPosition().block.id).toBe("left");
+});
+
+it.for([
+  "bulletListItem",
+  "numberedListItem",
+  "checkListItem",
+  "toggleListItem",
+  "taskItem",
+] as const)(
+  "nests and unnests %s before navigating the nearest grid",
+  async (type, { setupEditor }) => {
+    const taskItem = createBlockSpec(
+      { type: "taskItem", propSchema: {}, content: "inline" },
+      {
+        meta: { listItem: true },
+        render() {
+          const dom = document.createElement("p");
+          return { dom, contentDOM: dom };
+        },
+      },
+    )();
+    const { editor } = await setupEditor({
+      mountType: "dom",
+      schema: schema.extend({ blockSpecs: { taskItem } }),
+      initialContent,
+    });
+    editor.insertBlocks(
+      [
+        {
+          type: "blockTable",
+          content: {
+            type: "blockTableContent",
+            rows: [
+              {
+                cells: [
+                  {
+                    type: "blockTableCell",
+                    content: [{ id: "inner-left", content: "Left" }],
+                  },
+                  {
+                    type: "blockTableCell",
+                    content: [
+                      { id: "parent", type, content: "Parent" },
+                      { id: "item", type, content: "Item" },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+      "right",
+      "after",
+    );
+    const before = editor.document;
+    editor.focus();
+    editor.setTextCursorPosition("item", "end");
+
+    await userEvent.keyboard("{Tab}");
+
+    expect(editor.getParentBlock("item")?.id).toBe("parent");
+    expect(editor.getTextCursorPosition().block.id).toBe("item");
+
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+
+    expect(editor.document).toEqual(before);
+    expect(editor.getTextCursorPosition().block.id).toBe("item");
+
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+
+    expect(editor.document).toEqual(before);
+    expect(editor.getTextCursorPosition().block.id).toBe("inner-left");
+  },
+);
+
+it.for(["formattingToolbar", "filePanel"] as const)(
+  "yields both directions to native focus while the %s store is open",
+  async (menu, { setupEditor, onTestFinished }) => {
+    const { editor } = await setupEditor({
+      mountType: "dom",
+      schema,
+      initialContent,
+    });
+    editor.insertBlocks(
+      [
+        {
+          id: "parent",
+          type: "bulletListItem",
+          content: "Parent",
+          children: [
+            { id: "nested", type: "bulletListItem", content: "Nested" },
+          ],
+        },
+        { id: "sibling", type: "bulletListItem", content: "Sibling" },
+      ],
+      "right",
+      "after",
+    );
+    const dom = editor.domElement!;
+    const before = dom.ownerDocument.createElement("button");
+    const after = dom.ownerDocument.createElement("button");
+    dom.before(before);
+    dom.after(after);
+    onTestFinished(() => {
+      before.remove();
+      after.remove();
+    });
+    const initialDocument = editor.document;
+
+    function openMenu() {
+      if (menu === "formattingToolbar") {
+        editor.getExtension(FormattingToolbarExtension)!.store.setState(true);
+      } else {
+        editor.getExtension(FilePanelExtension)!.showMenu("sibling");
+      }
+    }
+
+    editor.focus();
+    editor.setTextCursorPosition("sibling");
+    openMenu();
+    await userEvent.keyboard("{Tab}");
+
+    expect(dom.ownerDocument.activeElement).toBe(after);
+    expect(editor.document).toEqual(initialDocument);
+    expect(editor.getTextCursorPosition().block.id).toBe("sibling");
+
+    editor.focus();
+    editor.setTextCursorPosition("nested");
+    openMenu();
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+
+    expect(dom.ownerDocument.activeElement).toBe(before);
+    expect(editor.document).toEqual(initialDocument);
+    expect(editor.getTextCursorPosition().block.id).toBe("nested");
+  },
+);
+
+it("bypasses open menus in prefer-indent mode and falls back when a list cannot indent", async ({
+  setupEditor,
+}) => {
+  const { editor } = await setupEditor({
+    mountType: "dom",
+    schema,
+    initialContent,
+    tabBehavior: "prefer-indent",
+  });
+  editor.updateBlock("left", { type: "bulletListItem" });
+  editor.insertBlocks(
+    [{ id: "item", type: "bulletListItem", content: "Item" }],
+    "left",
+    "after",
+  );
+  const before = editor.document;
+  editor.focus();
+  editor.setTextCursorPosition("item");
+  editor.getExtension(FormattingToolbarExtension)!.store.setState(true);
+
+  await userEvent.keyboard("{Tab}");
+
+  expect(editor.getParentBlock("item")?.id).toBe("left");
+  editor.getExtension(FilePanelExtension)!.showMenu("item");
+
+  await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+
+  expect(editor.document).toEqual(before);
+  editor.setTextCursorPosition("left");
+  editor.getExtension(FilePanelExtension)!.showMenu("left");
+
+  await userEvent.keyboard("{Tab}");
+
+  expect(editor.getTextCursorPosition().block.id).toBe("right");
+  expect(editor.document).toEqual(before);
+});
+
+it.for(["middle", "left"] as const)(
+  "uses the head cell for a mixed list selection starting at %s",
+  async (start, { setupEditor }) => {
+    const { editor } = await setupEditor({
+      mountType: "dom",
+      schema,
+      initialContent,
+      tabBehavior: "prefer-indent",
+    });
+    editor.insertBlocks(
+      [
+        { id: "middle", content: "Paragraph" },
+        { id: "item", type: "bulletListItem", content: "List item" },
+      ],
+      "right",
+      "after",
+    );
+    const before = editor.document;
+    editor.focus();
+    editor.setSelection(start, "item");
+
+    await userEvent.keyboard("{Tab}");
+
+    expect(editor.getTextCursorPosition().block.id).toBe("wide");
+    expect(editor.document).toEqual(before);
+  },
+);
+
+it("keeps ordinary paragraph indentation outside a block table", async ({
+  setupEditor,
+}) => {
+  const { editor } = await setupEditor({
+    mountType: "dom",
+    schema,
+    initialContent: [
+      ...initialContent,
+      { id: "outside-parent", content: "Parent" },
+      { id: "outside-child", content: "Child" },
+    ],
+  });
+  const before = editor.document;
+  editor.focus();
+  editor.setTextCursorPosition("outside-child");
+
+  await userEvent.keyboard("{Tab}");
+
+  expect(editor.getParentBlock("outside-child")?.id).toBe("outside-parent");
+
+  await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+
+  expect(editor.document).toEqual(before);
 });
 
 it("uses the head cell for Tab instead of indenting code across the table boundary", async ({
