@@ -19,7 +19,7 @@ export default defineConfig(
             cache: {
               // CI requires built-package coverage; NEXTJS_TEST_MODE enables
               // the Next.js integration suite and selects dev or build mode.
-              env: ["CI", "NEXTJS_TEST_MODE"],
+              env: ["CI", "NEXTJS_TEST_MODE", "BLOCKNOTE_SKIP_BUILT_TESTS"],
               input: [
                 { auto: true },
                 { pattern: "!**/.next/**", base: "workspace" },
@@ -33,7 +33,13 @@ export default defineConfig(
         },
       },
       test: {
-        exclude: [...configDefaults.exclude, "**/*.browser.test.*"],
+        exclude: [
+          ...configDefaults.exclude,
+          "**/*.browser.test.*",
+          ...(process.env.BLOCKNOTE_SKIP_BUILT_TESTS === "1"
+            ? ["src/integration/builtPackages/builtPackages.test.ts"]
+            : []),
+        ],
         // Preserve Vitest 4 mock history during the toolchain upgrade.
         clearMocks: false,
         // Reuse the editor module graph within each worker.

@@ -7,7 +7,6 @@ import { PDFDict, PDFDocument, PDFName } from "@cantoo/pdf-lib";
 import { ColumnBlock, ColumnListBlock } from "@blocknote/xl-multi-column";
 import { testDocument } from "../../../../tests/src/fixtures/exporters/testDocument.js";
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { describe, expect } from "vite-plus/test";
 import {
   TypstExporter,
@@ -18,17 +17,17 @@ import {
 // assets, plus a color emoji font (Noto Color Emoji, pure-COLRv1) so emoji
 // render in color rather than as `.notdef` — matching the example.
 function fontBlobs(): Uint8Array[] {
-  const shared = "../../shared/assets/fonts";
+  const shared = new URL("../../../../shared/assets/fonts/", import.meta.url);
   const paths = [
-    `${shared}/inter/Inter_18pt-Regular.ttf`,
-    `${shared}/inter/Inter_18pt-Italic.ttf`,
-    `${shared}/inter/Inter_18pt-Bold.ttf`,
-    `${shared}/inter/Inter_18pt-BoldItalic.ttf`,
-    `${shared}/GeistMono-Regular.ttf`,
-    `${shared}/noto/Noto-COLRv1.ttf`,
+    "inter/Inter_18pt-Regular.ttf",
+    "inter/Inter_18pt-Italic.ttf",
+    "inter/Inter_18pt-Bold.ttf",
+    "inter/Inter_18pt-BoldItalic.ttf",
+    "GeistMono-Regular.ttf",
+    "noto/Noto-COLRv1.ttf",
   ];
   return paths.map(
-    (p) => new Uint8Array(readFileSync(resolve(process.cwd(), p))),
+    (path) => new Uint8Array(readFileSync(new URL(path, shared))),
   );
 }
 
