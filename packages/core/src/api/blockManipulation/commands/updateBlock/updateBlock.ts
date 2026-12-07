@@ -237,7 +237,17 @@ function updateBlockContentNode<
     } else if (block.content.type === "tableContent") {
       content = tableContentToNodes(block.content, pmSchema);
     } else if (block.content.type === "blockTableContent") {
-      throw new Error("Updating block table content is not yet implemented");
+      // Explicit block table content replaces the whole grid. Localized
+      // updates inside the grid go through table operations or block commands.
+      tr.replaceWith(
+        blockInfo.content.beforePos,
+        blockInfo.content.afterPos,
+        newNodeType.createChecked(
+          { ...blockInfo.content.node.attrs, ...block.props },
+          tableContentToNodes(block.content, pmSchema),
+        ),
+      );
+      return;
     } else {
       throw new UnreachableCaseError(block.content);
     }

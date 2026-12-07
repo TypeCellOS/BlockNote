@@ -1,7 +1,9 @@
 import { createExtension } from "../../editor/BlockNoteExtension.js";
+import type { TableCellProps } from "../../schema/index.js";
 import {
   canSplitTableCell,
   getMergeDirection,
+  getSelectedCellRectangle,
   mergeTableCells,
   splitTableCell,
   type MergeTarget,
@@ -82,6 +84,38 @@ export const TableBehaviorExtension = createExtension(({ editor }) => ({
   /** Merge a rectangle specified by physical cells, or the current cell selection. */
   mergeCells(input?: MergeTarget): boolean {
     return editor.transact(mergeTableCells(input));
+  },
+
+  /** Undefined when there is no cell rectangle; mixed values match no button. */
+  isCellSelectionAligned(textAlignment: TableCellProps["textAlignment"]) {
+    return editor.transact(({ selection }) => {
+      const target = getSelectedCellRectangle(selection);
+      if (!target) {
+        return;
+      }
+      let aligned = true;
+      target.selection.forEachCell((cell) => {
+        aligned &&= cell.attrs.textAlignment === textAlignment;
+      });
+      return aligned;
+    });
+  },
+
+  /** Update the selected cells without replacing their content or selection. */
+  setCellSelectionTextAlignment(
+    textAlignment: TableCellProps["textAlignment"],
+  ): void {
+    if (!editor.isEditable) {
+      return;
+    }
+    editor.transact((tr) => {
+      const target = getSelectedCellRectangle(tr.selection);
+      target?.selection.forEachCell((cell, pos) => {
+        if (cell.attrs.textAlignment !== textAlignment) {
+          tr.setNodeAttribute(pos, "textAlignment", textAlignment);
+        }
+      });
+    });
   },
 
   getHeaderAtHandle(input: RowOrColumnTarget) {

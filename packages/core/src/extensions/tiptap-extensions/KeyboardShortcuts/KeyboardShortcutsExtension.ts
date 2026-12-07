@@ -1144,24 +1144,8 @@ export const KeyboardShortcutsExtension = Extension.create<{
       ]);
     };
 
-    const options = this.options;
-    function handleTab(shift: boolean) {
-      const { editor, tabBehavior } = options;
-      if (
-        tabBehavior !== "prefer-indent" &&
-        (editor.getExtension(FormattingToolbarExtension)?.store.state ||
-          editor.getExtension(FilePanelExtension)?.store.state !== undefined)
-      ) {
-        // Let the browser navigate into and out of an open toolbar.
-        return false;
-      }
-      const cell = cellAround(editor.prosemirrorState.selection.$head);
-      const table = cell && findTable(cell);
-      if (cell && table?.node.type.name === "blockTable") {
-        return editor.transact((tr) =>
-          selectAdjacentBlockTableCell(tr, table, cell.pos, shift ? -1 : 1),
-        );
-      }
+    const { editor, tabBehavior } = this.options;
+    function indentSelection(shift: boolean) {
       const previousDoc = editor.prosemirrorState.doc;
       const moved = shift ? unnestBlock(editor) : nestBlock(editor);
       const state = editor.prosemirrorState;
@@ -1182,6 +1166,44 @@ export const KeyboardShortcutsExtension = Extension.create<{
           );
       }
       return moved;
+    }
+
+    function handleTab(shift: boolean) {
+      if (
+        tabBehavior !== "prefer-indent" &&
+        (editor.getExtension(FormattingToolbarExtension)?.store.state ||
+          editor.getExtension(FilePanelExtension)?.store.state !== undefined)
+      ) {
+        // Let the browser navigate into and out of an open toolbar.
+        return false;
+      }
+      const state = editor.prosemirrorState;
+      const { selection } = state;
+      const cell = cellAround(selection.$head);
+      const table = cell && findTable(cell);
+      if (cell && table?.node.type.name === "blockTable") {
+        // Indent a single list item. Ranges across blocks still navigate the
+        // grid, since the nesting commands can move non-list blocks in a range.
+        if (
+          selection instanceof NodeSelection ||
+          (selection instanceof TextSelection &&
+            selection.$from.sameParent(selection.$to))
+        ) {
+          const block = getBlockInfoNearPos(state, selection.from);
+          if (
+            block.hasContent &&
+            editor.schema.blockSpecs[block.blockNoteType].implementation.meta
+              .listItem &&
+            indentSelection(shift)
+          ) {
+            return true;
+          }
+        }
+        return editor.transact((tr) =>
+          selectAdjacentBlockTableCell(tr, table, cell.pos, shift ? -1 : 1),
+        );
+      }
+      return indentSelection(shift);
     }
 
     return {
