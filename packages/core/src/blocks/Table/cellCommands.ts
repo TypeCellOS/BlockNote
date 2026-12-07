@@ -120,7 +120,10 @@ function getMergeTarget(
     };
   }
 
-  const { selection } = tr;
+  return getSelectedCellRectangle(tr.selection);
+}
+
+export function getSelectedCellRectangle(selection: Transaction["selection"]) {
   if (!(selection instanceof CellSelection)) {
     return;
   }
