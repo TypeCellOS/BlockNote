@@ -7,12 +7,12 @@ import {
   splitCell,
   TableMap,
 } from "prosemirror-tables";
-import type { RelativeCellIndices } from "../../api/blockManipulation/tables/tables.js";
 import {
   getCellOffset,
   getGrid,
   resolveGrid,
   type CellTarget,
+  type RelativeCellIndices,
 } from "./grid.js";
 import { repairBlockTableCellBodies } from "./repairBlockTableCellBodies.js";
 
