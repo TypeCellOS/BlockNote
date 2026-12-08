@@ -26,10 +26,7 @@ import {
 import { Exporter, ExporterOptions } from "@blocknote/core";
 import { corsProxyResolveFileUrl } from "../corsProxy.js";
 import { loadFileBuffer } from "../fontFile.js";
-import {
-  docxBlockMappingForDefaultSchema,
-  mapBlockTable,
-} from "./defaultSchema/blocks.js";
+import { docxBlockMappingForDefaultSchema } from "./defaultSchema/blocks.js";
 import {
   clampListLevel,
   DOCX_LIST_LEVEL_COUNT,
@@ -160,6 +157,9 @@ export class DOCXExporter<
     listDefinitions?: Map<number, ListDefinition>,
     availableWidth?: number,
   ) {
+    const context = this.blockTableContexts.get(content);
+    listDefinitions ??= context?.listDefinitions;
+    availableWidth ??= context?.availableWidth;
     return renderBlockTable(
       content,
       this.options.colors,
@@ -177,6 +177,14 @@ export class DOCXExporter<
       availableWidth,
     );
   }
+
+  private readonly blockTableContexts = new WeakMap<
+    BlockTableContent<B, I, S>,
+    {
+      listDefinitions: Map<number, ListDefinition> | undefined;
+      availableWidth: number | undefined;
+    }
+  >();
 
   /**
    * Transforms sibling runs, sharing a built-in parent's numbering instance only
@@ -295,16 +303,28 @@ export class DOCXExporter<
       const content = b.content;
       let self: DOCXBlockResult;
       if (
-        Object.is(mapping, mapBlockTable) &&
         content &&
-        "type" in content &&
+        !Array.isArray(content) &&
         content.type === "blockTableContent"
       ) {
-        self = await this.transformBlockTable(
-          content,
+        // Give each table mapping a unique key so overlapping exports of the
+        // same input carry their own numbering collector and containing width.
+        const tableContent: BlockTableContent<B, I, S> = content;
+        const scopedContent = { ...tableContent };
+        this.blockTableContexts.set(scopedContent, {
           listDefinitions,
-          cell?.width,
-        );
+          availableWidth: cell?.width,
+        });
+        try {
+          self = await this.mapBlock(
+            { ...b, content: scopedContent },
+            nestingLevel,
+            numberingInstance,
+            children,
+          );
+        } finally {
+          this.blockTableContexts.delete(scopedContent);
+        }
       } else if (
         cell &&
         Object.is(mapping, docxBlockMappingForDefaultSchema.table) &&

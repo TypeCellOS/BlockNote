@@ -105,7 +105,11 @@ describe("react email exporter", () => {
                 cells: [
                   {
                     type: "blockTableCell",
-                    props: { colspan: 2 },
+                    props: {
+                      colspan: 2,
+                      backgroundColor: "#aabbcc",
+                      textColor: "#123456",
+                    },
                     content: [
                       { type: "paragraph", content: "Body after rowspan" },
                     ],
@@ -144,7 +148,7 @@ describe("react email exporter", () => {
       /<th scope="col"[^>]* colSpan="2"[^>]*><p[^>]*><span>Column header<\/span>/i,
     );
     expect(html).toMatch(
-      /<td[^>]* colSpan="2"[^>]*><p[^>]*><span>Body after rowspan<\/span>/i,
+      /<td[^>]*background:inherit;[^>]*color:inherit;[^>]* colSpan="2"[^>]*><p[^>]*><span>Body after rowspan<\/span>/i,
     );
     expect(html).toMatch(
       /<th scope="row"[^>]*><p[^>]*><span>Row header<\/span>/,

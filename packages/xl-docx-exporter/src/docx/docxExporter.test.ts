@@ -165,22 +165,11 @@ describe("exporter", () => {
     const { editor } = await setupEditor({
       schema: mixedSchema,
       initialContent: [
-        {
-          type: "blockTable",
-          content: {
-            type: "blockTableContent",
-            rows: [
-              {
-                cells: [
-                  {
-                    type: "blockTableCell",
-                    content: [{ type: "numberedListItem", content: "Inside" }],
-                  },
-                ],
-              },
-            ],
-          },
-        },
+        nestedTable({
+          type: "numberedListItem",
+          props: { start: 9 },
+          content: "Nested rich",
+        }),
       ],
     });
     const stockMapping = docxDefaultSchemaMappings.blockMapping.blockTable;
@@ -220,13 +209,13 @@ describe("exporter", () => {
     onTestFinished(() => delegatedZip.close());
     const entries = await delegatedZip.getEntries();
     const delegatedXml = await getZIPEntryContent(entries, "word/document.xml");
-    expect(delegatedXml).toContain("<w:tbl>");
     expect(
       renderListNumbers(
         delegatedXml,
         await getZIPEntryContent(entries, "word/numbering.xml"),
       ),
-    ).toEqual(["1. Inside"]);
+    ).toEqual(["5. Five", "6. Six", "1. One", "9. Nested rich"]);
+    expect(delegatedXml.match(/<w:gridCol w:w="1500"\/>/g)).toHaveLength(2);
   });
 
   it(
