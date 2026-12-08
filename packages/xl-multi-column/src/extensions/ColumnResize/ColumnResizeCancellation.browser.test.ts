@@ -79,10 +79,20 @@ it("keeps the side menu hidden when a block-cell resize starts under a stationar
   await expect.element(handle).not.toBeInTheDocument();
 
   editor.insertBlocks([table], "outside", "before");
+  await expect
+    .poll(() =>
+      document
+        .elementFromPoint(point.x, point.y)
+        ?.closest(".bn-block-column")
+        ?.getAttribute("data-id"),
+    )
+    .toBe("left");
   const owner = "stationary-layout-column-resize";
   onTestFinished(() => positionalMouse({ type: "cancel", owner }));
   await positionalMouse({ type: "down", owner });
-  expect(editor.getExtension(SideMenuExtension)?.menuFrozen).toBe(true);
+  await expect
+    .poll(() => editor.getExtension(SideMenuExtension)?.menuFrozen)
+    .toBe(true);
   expect(editor.getExtension(SideMenuExtension)?.store.state?.show).not.toBe(
     true,
   );
