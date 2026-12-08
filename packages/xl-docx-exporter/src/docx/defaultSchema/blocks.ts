@@ -7,7 +7,6 @@ import {
   DefaultBlockSchema,
   DefaultProps,
   PlainContent,
-  UnreachableCaseError,
 } from "@blocknote/core";
 import type { blockTable } from "@blocknote/core/blocks/block-table";
 import { multiColumnSchema } from "@blocknote/xl-multi-column";
@@ -26,7 +25,7 @@ import {
   TableRow,
   TextRun,
 } from "docx";
-import type { DOCXExporter, ListDefinition } from "../docxExporter.js";
+import type { DOCXExporter } from "../docxExporter.js";
 import { clampListLevel, listReference } from "../listLevels.js";
 import {
   createDOCXParagraph,
@@ -34,6 +33,7 @@ import {
   docxContent,
 } from "../mapping.js";
 import { Table } from "../util/Table.js";
+import { docxAlignment, docxPaletteColor } from "../util/styles.js";
 
 type BSchema = DefaultBlockSchema & {
   blockTable: typeof blockTable.config;
@@ -50,38 +50,15 @@ function blockPropsToStyles(
         ? undefined
         : {
             type: ShadingType.CLEAR,
-            fill: (() => {
-              const color = colors[props.backgroundColor]?.background;
-              if (!color) {
-                return undefined;
-              }
-              return color.slice(1);
-            })(),
+            fill: docxPaletteColor(colors, props.backgroundColor, "background"),
           },
     run:
       props.textColor === "default" || !props.textColor
         ? undefined
         : {
-            color: (() => {
-              const color = colors[props.textColor]?.text;
-              if (!color) {
-                return undefined;
-              }
-              return color.slice(1);
-            })(),
+            color: docxPaletteColor(colors, props.textColor, "text"),
           },
-    alignment:
-      !props.textAlignment || props.textAlignment === "left"
-        ? undefined
-        : props.textAlignment === "center"
-          ? "center"
-          : props.textAlignment === "right"
-            ? "right"
-            : props.textAlignment === "justify"
-              ? "distribute"
-              : (() => {
-                  throw new UnreachableCaseError(props.textAlignment);
-                })(),
+    alignment: docxAlignment(props.textAlignment),
   };
 }
 
@@ -111,15 +88,9 @@ const codeMapping = (
 export function mapBlockTable(
   block: { content: BlockTableContent<any, any, any> },
   exporter: Pick<DOCXExporter<any, any, any>, "options">,
-  _nestingLevel?: number,
-  _numberingInstance?: number,
-  listDefinitions?: Map<number, ListDefinition>,
-  availableWidth?: number,
 ) {
   return (exporter as DOCXExporter<any, any, any>).transformBlockTable(
     block.content,
-    listDefinitions,
-    availableWidth,
   );
 }
 
