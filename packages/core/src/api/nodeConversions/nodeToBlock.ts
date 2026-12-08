@@ -78,12 +78,12 @@ export function contentNodeToTableContent<
     type: "tableContent",
     ...readTable(contentNode, (cellNode, props): TableCell<I, S> => ({
       type: "tableCell",
-      props,
       content: readSimpleCellContent(
         cellNode,
         inlineContentSchema,
         styleSchema,
       ),
+      props,
     })),
   };
 }
