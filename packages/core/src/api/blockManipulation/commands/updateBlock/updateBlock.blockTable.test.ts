@@ -1,5 +1,9 @@
 import { assert, describe, expect } from "vite-plus/test";
-import { TableBlockSchema } from "../../../../blocks/block-table.js";
+import {
+  blockTable,
+  TableBlockSchema,
+} from "../../../../blocks/block-table.js";
+import { defaultBlockSpecs } from "../../../../blocks/defaultBlocks.js";
 import { getNodeById } from "../../../nodeUtil.js";
 
 const schema = TableBlockSchema.create();
@@ -105,4 +109,60 @@ describe("updateBlock on block tables", () => {
       props: { ...before.props, textColor: "red" },
     });
   });
+});
+
+describe("updateBlock across table families", () => {
+  const mixed = TableBlockSchema.create({
+    blockSpecs: { ...defaultBlockSpecs, blockTable },
+  });
+  const simple = {
+    type: "table",
+    content: { type: "tableContent", rows: [{ cells: ["Simple"] }] },
+  } as const satisfies typeof mixed.PartialBlock;
+  const rich = {
+    type: "blockTable",
+    content: { type: "blockTableContent", rows: [unchangedRow] },
+  } as const satisfies typeof mixed.PartialBlock;
+
+  it.for([
+    [simple, rich],
+    [rich, simple],
+  ] as const)(
+    "validates the cell content when changing $0.type to $1.type",
+    async ([from, to], { setupEditor }) => {
+      const { editor } = await setupEditor({
+        schema: mixed,
+        initialContent: [{ id: "table", ...from }],
+      });
+      const before = editor.document;
+
+      editor.transact(() => {
+        for (const invalid of [{ type: to.type }, { content: to.content }]) {
+          expect(() =>
+            editor.updateBlock("table", {
+              ...invalid,
+              children: [{ content: "Must not be inserted" }],
+            }),
+          ).toThrow(/requires .*Content/);
+          expect(editor.document).toEqual(before);
+        }
+      });
+      expect(editor.document).toEqual(before);
+
+      const updated = editor.updateBlock("table", to);
+      const actual = editor.getBlock("table");
+      expect(actual).toEqual(updated);
+      expect(updated).toMatchObject({
+        type: to.type,
+        content: { type: to.content.type },
+      });
+      assert(actual?.type === "table" || actual?.type === "blockTable");
+      const cell = actual.content.rows[0].cells[0];
+      expect(cell).toMatchObject(
+        to.type === "table"
+          ? { content: [{ text: "Simple" }] }
+          : { content: [{ id: "first", content: [{ text: "First" }] }] },
+      );
+    },
+  );
 });

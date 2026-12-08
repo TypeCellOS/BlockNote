@@ -17,7 +17,7 @@ import {
   type CellTarget,
   type RelativeCellIndices,
 } from "./grid.js";
-import { repairBlockTableCellBodies } from "./repairBlockTableCellBodies.js";
+import { createEmptyBlockTableCellBody } from "./structure.js";
 
 export type MergeTarget = {
   id: string;
@@ -67,17 +67,17 @@ export function splitTableCell(input?: CellTarget) {
       }
 
       if (table.type.name === "blockTable") {
-        // Upstream fills the shared cell type without knowing the table family.
-        // Repair only the newly added cells, from right to left to keep offsets.
+        // Give each newly split cell its own paragraph ID. Work right to left
+        // so replacing a body does not invalidate the remaining offsets.
         const rect = map.findCell(cellPos - tableStart);
         const splitMap = TableMap.get(tr.doc.nodeAt(tableStart - 1)!);
         for (const offset of splitMap.cellsInRect(rect).reverse()) {
           const pos = tableStart + offset;
           if (pos !== cellPos) {
-            repairBlockTableCellBodies(
-              tr,
-              pos,
-              pos + tr.doc.nodeAt(pos)!.nodeSize,
+            tr.replaceWith(
+              pos + 1,
+              pos + tr.doc.nodeAt(pos)!.nodeSize - 1,
+              createEmptyBlockTableCellBody(table.type.schema),
             );
           }
         }

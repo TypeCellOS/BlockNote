@@ -1,4 +1,4 @@
-import type { Node, ResolvedPos } from "prosemirror-model";
+import type { Node, ResolvedPos, Schema } from "prosemirror-model";
 import { Selection, TextSelection, type Transaction } from "prosemirror-state";
 import {
   addColSpan,
@@ -10,6 +10,7 @@ import {
 } from "prosemirror-tables";
 import { fixLayoutBlocksById } from "../../api/blockManipulation/layoutBlocks/fixLayoutBlock.js";
 import { removeBlockAt } from "../../api/blockManipulation/commands/replaceBlocks/replaceBlocks.js";
+import { blockToNode } from "../../api/nodeConversions/blockToNode.js";
 import {
   getAxisExtent,
   getAxisStrip,
@@ -19,10 +20,17 @@ import {
 } from "./grid.js";
 import { getHeaderCounts } from "./headers.js";
 
-function getEmptyCellBody(table: Node) {
+export function createEmptyBlockTableCellBody(schema: Schema) {
+  return schema.nodes.blockTableCellContent.createChecked(
+    undefined,
+    blockToNode({ type: "paragraph" }, schema),
+  );
+}
+
+function createEmptyCellBody(table: Node) {
   // The shared cell type defaults to inline content in mixed schemas.
   return table.type.name === "blockTable"
-    ? table.type.schema.nodes.blockTableCellContent.createAndFill()!
+    ? createEmptyBlockTableCellBody(table.type.schema)
     : undefined;
 }
 
@@ -35,7 +43,6 @@ export function insertRow(
   edgeHeaderColumns?: number,
 ) {
   const types = tableNodeTypes(table.type.schema);
-  const cellBody = getEmptyCellBody(table);
   const rowPos = tr.doc.resolve(tableStart).posAtIndex(row);
   let referenceRow: number | undefined = Math.max(0, row - 1);
   if (rowIsHeader(map, table, referenceRow)) {
@@ -57,7 +64,7 @@ export function insertRow(
               types.header_cell
           : col < edgeHeaderColumns;
       const type = isHeader ? types.header_cell : types.cell;
-      cells.push(type.createAndFill(undefined, cellBody)!);
+      cells.push(type.createAndFill(undefined, createEmptyCellBody(table))!);
       col++;
     }
   }
@@ -71,7 +78,6 @@ export function insertColumn(
   edgeHeaderRows?: number,
 ) {
   const types = tableNodeTypes(table.type.schema);
-  const cellBody = getEmptyCellBody(table);
   const atEdge = column === 0 || column === map.width;
   let referenceColumn: number | undefined = Math.max(0, column - 1);
   if (columnIsHeader(map, table, referenceColumn)) {
@@ -109,7 +115,7 @@ export function insertColumn(
     const cellType = isHeader ? types.header_cell : types.cell;
     tr.insert(
       mapping.map(tableStart + map.positionAt(row, column, table)),
-      cellType.createAndFill(undefined, cellBody)!,
+      cellType.createAndFill(undefined, createEmptyCellBody(table))!,
     );
   }
 }
