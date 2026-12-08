@@ -313,3 +313,152 @@ describe("TableHandlesView mouse handling", () => {
     ).toHaveLength(3);
   });
 });
+
+// Regression tests for https://github.com/TypeCellOS/BlockNote/issues/3350.
+// The handles' `colIndex` is the hovered cell's index within its row. When a
+// merged cell comes before it (a `rowspan` from the row above or a `colspan`
+// in the same row), that isn't the table column the cell is in, and column
+// drags used to move the wrong column or throw.
+describe("TableHandlesView column drags next to merged cells", () => {
+  let editor: BlockNoteEditor<any, any, any>;
+  let mountPoint: HTMLElement;
+
+  const mergedCell = (
+    text: string,
+    props: { rowspan?: number; colspan?: number },
+  ) => ({ type: "tableCell" as const, props, content: text });
+
+  function setup(rows: { cells: any[] }[]) {
+    mountPoint = document.createElement("div");
+    document.body.appendChild(mountPoint);
+
+    editor = BlockNoteEditor.create({
+      initialContent: [
+        {
+          id: "table-0",
+          type: "table",
+          content: { type: "tableContent", rows },
+        },
+      ],
+    }) as BlockNoteEditor<any, any, any>;
+    editor.mount(mountPoint);
+  }
+
+  afterEach(() => {
+    mountPoint.remove();
+    try {
+      editor.unmount();
+    } finally {
+      editor._tiptapEditor.destroy();
+    }
+  });
+
+  function tableCell(rowIndex: number, colIndex: number) {
+    const cell = mountPoint.querySelector(
+      `[data-id="table-0"] tbody tr:nth-child(${rowIndex + 1})`,
+    )?.children[colIndex];
+    if (!cell) {
+      throw new Error(`No cell at row ${rowIndex}, column ${colIndex}`);
+    }
+    return cell;
+  }
+
+  function center(el: Element) {
+    const rect = el.getBoundingClientRect();
+    return {
+      clientX: rect.left + rect.width / 2,
+      clientY: rect.top + rect.height / 2,
+    };
+  }
+
+  // Hovers `from`, drags its column handle onto `to` and drops it there, the
+  // way the column handle does. Returns any errors the handlers threw.
+  function dragColumn(from: Element, to: Element) {
+    const errors: unknown[] = [];
+    const collectError = (event: ErrorEvent) => {
+      errors.push(event.error ?? event.message);
+    };
+    window.addEventListener("error", collectError);
+
+    try {
+      const tableHandles = editor.getExtension(TableHandlesExtension)!;
+      from.dispatchEvent(
+        new MouseEvent("mousemove", { bubbles: true, ...center(from) }),
+      );
+
+      const dataTransfer = new DataTransfer();
+      tableHandles.colDragStart({
+        dataTransfer,
+        clientX: center(from).clientX,
+      });
+
+      to.dispatchEvent(
+        new DragEvent("dragover", {
+          bubbles: true,
+          cancelable: true,
+          dataTransfer,
+          ...center(to),
+        }),
+      );
+      to.dispatchEvent(
+        new DragEvent("drop", {
+          bubbles: true,
+          cancelable: true,
+          dataTransfer,
+          ...center(to),
+        }),
+      );
+      tableHandles.dragEnd();
+    } finally {
+      window.removeEventListener("error", collectError);
+    }
+
+    return errors;
+  }
+
+  function cellTexts() {
+    const table = editor.getBlock("table-0") as any;
+    return table.content.rows.map((row: any) =>
+      row.cells.map((cell: any) => cell.content[0].text),
+    );
+  }
+
+  it("moves the hovered cell's column when a merged cell spans into its row", () => {
+    // | A | B | C |
+    // | A | D | E |
+    // | F | G | H |
+    setup([
+      { cells: [mergedCell("A", { rowspan: 2 }), "B", "C"] },
+      { cells: ["D", "E"] },
+      { cells: ["F", "G", "H"] },
+    ]);
+
+    // "D" is the first cell of its row, but it's in the second column.
+    expect(dragColumn(tableCell(1, 0), tableCell(1, 1))).toEqual([]);
+
+    expect(cellTexts()).toEqual([
+      ["A", "C", "B"],
+      ["E", "D"],
+      ["F", "H", "G"],
+    ]);
+  });
+
+  it("moves a column next to a merged cell in the first row", () => {
+    // | a | a | c |
+    // | d | e | f |
+    // | g | h | i |
+    setup([
+      { cells: [mergedCell("a", { colspan: 2 }), "c"] },
+      { cells: ["d", "e", "f"] },
+      { cells: ["g", "h", "i"] },
+    ]);
+
+    expect(dragColumn(tableCell(1, 2), tableCell(1, 0))).toEqual([]);
+
+    expect(cellTexts()).toEqual([
+      ["c", "a"],
+      ["f", "d", "e"],
+      ["i", "g", "h"],
+    ]);
+  });
+});

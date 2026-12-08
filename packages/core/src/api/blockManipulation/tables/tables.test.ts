@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { Block, DefaultBlockSchema } from "../../../blocks/defaultBlocks.js";
+import { getColspan, getRowspan } from "../../../util/table.js";
 import {
+  canColumnBeDraggedInto,
+  canRowBeDraggedInto,
   getCellsAtColumnHandle,
   getCellsAtRowHandle,
   getRelativeTableCells,
@@ -1551,7 +1554,26 @@ describe("Test getRow", () => {
       },
     ]);
 
+    // "1-1" spans into the second row, so it's part of it too
     expect(getCellsAtRowHandle(tableWithRowspan, 1)).toEqual([
+      {
+        row: 0,
+        col: 0,
+        cell: tableWithRowspan.content.rows[0].cells[0],
+      },
+      {
+        row: 1,
+        col: 0,
+        cell: tableWithRowspan.content.rows[1].cells[0],
+      },
+      {
+        row: 1,
+        col: 1,
+        cell: tableWithRowspan.content.rows[1].cells[1],
+      },
+    ]);
+
+    expect(getCellsAtRowHandle(tableWithRowspan, 2)).toEqual([
       {
         row: 2,
         col: 0,
@@ -1568,6 +1590,7 @@ describe("Test getRow", () => {
         cell: tableWithRowspan.content.rows[2].cells[2],
       },
     ]);
+    expect(getCellsAtRowHandle(tableWithRowspan, 3)).toEqual([]);
   });
 
   it("should get the row of the table with complex rowspans and colspans", () => {
@@ -1593,6 +1616,25 @@ describe("Test getRow", () => {
     expect(getCellsAtRowHandle(tableWithComplexRowspansAndColspans, 1)).toEqual(
       [
         {
+          row: 0,
+          col: 0,
+          cell: tableWithComplexRowspansAndColspans.content.rows[0].cells[0],
+        },
+        {
+          row: 1,
+          col: 0,
+          cell: tableWithComplexRowspansAndColspans.content.rows[1].cells[0],
+        },
+        {
+          row: 1,
+          col: 1,
+          cell: tableWithComplexRowspansAndColspans.content.rows[1].cells[1],
+        },
+      ],
+    );
+    expect(getCellsAtRowHandle(tableWithComplexRowspansAndColspans, 2)).toEqual(
+      [
+        {
           row: 2,
           col: 0,
           cell: tableWithComplexRowspansAndColspans.content.rows[2].cells[0],
@@ -1614,7 +1656,7 @@ describe("Test getRow", () => {
         },
       ],
     );
-    expect(getCellsAtRowHandle(tableWithComplexRowspansAndColspans, 2)).toEqual(
+    expect(getCellsAtRowHandle(tableWithComplexRowspansAndColspans, 3)).toEqual(
       [],
     );
   });
@@ -1664,7 +1706,21 @@ describe("Test getColumn", () => {
       },
     ]);
 
+    // "1-1" spans into the second column, so it's part of it too
     expect(getCellsAtColumnHandle(tableWithColspan, 1)).toEqual([
+      {
+        row: 0,
+        col: 0,
+        cell: tableWithColspan.content.rows[0].cells[0],
+      },
+      {
+        row: 1,
+        col: 1,
+        cell: tableWithColspan.content.rows[1].cells[1],
+      },
+    ]);
+
+    expect(getCellsAtColumnHandle(tableWithColspan, 2)).toEqual([
       {
         row: 0,
         col: 1,
@@ -1676,7 +1732,7 @@ describe("Test getColumn", () => {
         cell: tableWithColspan.content.rows[1].cells[2],
       },
     ]);
-    expect(getCellsAtColumnHandle(tableWithColspan, 2)).toEqual([]);
+    expect(getCellsAtColumnHandle(tableWithColspan, 3)).toEqual([]);
   });
 
   it("should get the column of the table with rowspan", () => {
@@ -1751,6 +1807,20 @@ describe("Test getColumn", () => {
     ).toEqual([
       {
         row: 0,
+        col: 0,
+        cell: tableWithComplexRowspansAndColspans.content.rows[0].cells[0],
+      },
+      {
+        row: 2,
+        col: 1,
+        cell: tableWithComplexRowspansAndColspans.content.rows[2].cells[1],
+      },
+    ]);
+    expect(
+      getCellsAtColumnHandle(tableWithComplexRowspansAndColspans, 2),
+    ).toEqual([
+      {
+        row: 0,
         col: 1,
         cell: tableWithComplexRowspansAndColspans.content.rows[0].cells[1],
       },
@@ -1761,7 +1831,7 @@ describe("Test getColumn", () => {
       },
     ]);
     expect(
-      getCellsAtColumnHandle(tableWithComplexRowspansAndColspans, 2),
+      getCellsAtColumnHandle(tableWithComplexRowspansAndColspans, 3),
     ).toEqual([
       {
         row: 0,
@@ -1780,7 +1850,7 @@ describe("Test getColumn", () => {
       },
     ]);
     expect(
-      getCellsAtColumnHandle(tableWithComplexRowspansAndColspans, 3),
+      getCellsAtColumnHandle(tableWithComplexRowspansAndColspans, 4),
     ).toEqual([]);
   });
 });
@@ -2208,5 +2278,149 @@ describe("Test cropEmptyRowsOrColumns", () => {
         cells: [emptyCell, emptyCell],
       },
     ]);
+  });
+});
+
+describe("Dragging rows and columns next to merged cells", () => {
+  const cell = (
+    text: string,
+    spans: { rowspan?: number; colspan?: number } = {},
+  ) => ({
+    type: "tableCell" as const,
+    props: {
+      backgroundColor: "default",
+      textColor: "default",
+      textAlignment: "left" as const,
+      colspan: spans.colspan ?? 1,
+      rowspan: spans.rowspan ?? 1,
+    },
+    content: [{ type: "text" as const, text, styles: {} }],
+  });
+
+  const table = (rows: ReturnType<typeof cell>[][]) =>
+    ({
+      type: "table",
+      id: "table-0",
+      props: {
+        textColor: "default",
+      },
+      content: {
+        type: "tableContent",
+        columnWidths: [100, 100, 100],
+        rows: rows.map((cells) => ({ cells })),
+      },
+      children: [],
+    }) satisfies Block<
+      {
+        table: DefaultBlockSchema["table"];
+      },
+      any,
+      any
+    >;
+
+  // The text of each cell, row by row.
+  const text = (rows: { cells: any[] }[]) =>
+    rows.map((row) => row.cells.map((c) => c.content[0].text));
+
+  /**
+   *  | A | B | C |
+   *  | A | D | E |
+   *  | F | G | H |
+   *  | I | J | K |
+   */
+  const rowspanInFirstColumn = table([
+    [cell("A", { rowspan: 2 }), cell("B"), cell("C")],
+    [cell("D"), cell("E")],
+    [cell("F"), cell("G"), cell("H")],
+    [cell("I"), cell("J"), cell("K")],
+  ]);
+
+  /**
+   *  | a | a | c |
+   *  | d | e | f |
+   *  | g | h | i |
+   */
+  const colspanInFirstRow = table([
+    [cell("a", { colspan: 2 }), cell("c")],
+    [cell("d"), cell("e"), cell("f")],
+    [cell("g"), cell("h"), cell("i")],
+  ]);
+
+  it("treats a row covered by a merged cell as part of the merge", () => {
+    // The table handles only let a row be dragged if none of its cells span
+    // other rows. "A" spans into the second row, so it can't be dragged.
+    expect(
+      getCellsAtRowHandle(rowspanInFirstColumn, 1).some(
+        ({ cell }) => getRowspan(cell) > 1,
+      ),
+    ).toBe(true);
+    // Moving it on its own would split "A".
+    expect(canRowBeDraggedInto(rowspanInFirstColumn, 1, 3)).toBe(false);
+  });
+
+  it("refuses to drop a row into the middle of a merged cell", () => {
+    // Dragging "F" up onto "D" would put it between the two rows of "A".
+    expect(canRowBeDraggedInto(rowspanInFirstColumn, 2, 1)).toBe(false);
+    // Onto "A" itself, above the merge, is fine.
+    expect(canRowBeDraggedInto(rowspanInFirstColumn, 2, 0)).toBe(true);
+  });
+
+  it("moves a row below a merged cell to the row that was hovered", () => {
+    // The drop cursor is drawn at these cells.
+    expect(
+      getCellsAtRowHandle(rowspanInFirstColumn, 3).map(({ row, col }) => [
+        row,
+        col,
+      ]),
+    ).toEqual([
+      [3, 0],
+      [3, 1],
+      [3, 2],
+    ]);
+    expect(canRowBeDraggedInto(rowspanInFirstColumn, 2, 3)).toBe(true);
+    expect(text(moveRow(rowspanInFirstColumn, 2, 3))).toEqual([
+      ["A", "B", "C"],
+      ["D", "E"],
+      ["I", "J", "K"],
+      ["F", "G", "H"],
+    ]);
+  });
+
+  it("treats a column covered by a merged cell as part of the merge", () => {
+    // "a" spans into the second column, so it can't be dragged.
+    expect(
+      getCellsAtColumnHandle(colspanInFirstRow, 1).some(
+        ({ cell }) => getColspan(cell) > 1,
+      ),
+    ).toBe(true);
+    expect(canColumnBeDraggedInto(colspanInFirstRow, 1, 2)).toBe(false);
+  });
+
+  it("moves a column next to a merged cell", () => {
+    // Dragging the third column ("c", "f", "i") onto the first one.
+    expect(canColumnBeDraggedInto(colspanInFirstRow, 2, 0)).toBe(true);
+    expect(text(moveColumn(colspanInFirstRow, 2, 0))).toEqual([
+      ["c", "a"],
+      ["f", "d", "e"],
+      ["i", "g", "h"],
+    ]);
+  });
+
+  it("refuses to drop a column into the middle of a merged cell in a later row", () => {
+    /**
+     *  | P | Q | R | S | W |
+     *  | P | T | T | T | U |
+     *  | a | b | c | d | e |
+     */
+    const block = table([
+      [cell("P", { rowspan: 2 }), cell("Q"), cell("R"), cell("S"), cell("W")],
+      [cell("T", { colspan: 3 }), cell("U")],
+      [cell("a"), cell("b"), cell("c"), cell("d"), cell("e")],
+    ]);
+
+    // The third column is inside "T", which covers columns 1 to 3.
+    expect(canColumnBeDraggedInto(block, 0, 2)).toBe(false);
+    expect(canColumnBeDraggedInto(block, 0, 3)).toBe(true);
+    expect(canColumnBeDraggedInto(block, 4, 1)).toBe(true);
   });
 });
