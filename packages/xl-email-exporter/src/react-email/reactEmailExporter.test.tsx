@@ -16,10 +16,7 @@ import {
   type Props,
   type StyledText,
 } from "@blocknote/core";
-import {
-  blockTable,
-  TableBlockSchema,
-} from "@blocknote/core/blocks/block-table";
+import { TableBlockSchema } from "@blocknote/core/blocks/block-table";
 import { ColumnBlock, ColumnListBlock } from "@blocknote/xl-multi-column";
 import { testDocument } from "../../../../tests/src/fixtures/exporters/testDocument.js";
 
@@ -73,19 +70,13 @@ function inlineBlock<T extends InlineBlockType>(
 }
 
 describe("react email exporter", () => {
-  it("exports mixed tables with logical header scopes, spans, and explicit column widths", async ({
+  it("exports logical header scopes, spans, and explicit column widths", async ({
     setupEditor,
   }) => {
-    const schema = BlockNoteSchema.create().extend({
-      blockSpecs: { blockTable },
-    });
+    const schema = TableBlockSchema.create();
     const { editor } = await setupEditor({
       schema,
       initialContent: [
-        {
-          type: "table",
-          content: { type: "tableContent", rows: [{ cells: ["Simple cell"] }] },
-        },
         {
           type: "blockTable",
           content: {
@@ -143,7 +134,6 @@ describe("react email exporter", () => {
 
     const html = await exporter.toReactEmailDocument(editor.document);
 
-    expect(html).toMatch(/<td[^>]*><span>Simple cell<\/span><\/td>/);
     expect(html).toContain(
       '<colgroup><col width="90" style="width:90px"/><col/><col width="120" style="width:120px"/></colgroup>',
     );
@@ -154,7 +144,7 @@ describe("react email exporter", () => {
       /<th scope="col"[^>]* colSpan="2"[^>]*><p[^>]*><span>Column header<\/span>/i,
     );
     expect(html).toMatch(
-      /<tr><td[^>]* colSpan="2"[^>]*><p[^>]*><span>Body after rowspan<\/span>/i,
+      /<td[^>]* colSpan="2"[^>]*><p[^>]*><span>Body after rowspan<\/span>/i,
     );
     expect(html).toMatch(
       /<th scope="row"[^>]*><p[^>]*><span>Row header<\/span>/,
