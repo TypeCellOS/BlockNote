@@ -232,7 +232,7 @@ export class TypstExporter<
     nestingLevel = 0,
     context: "document" | "tableCell" = "document",
   ): Promise<string[]> {
-    // Typst cannot break the page from inside a table cell. Skip stock
+    // Typst cannot break the page from inside a table cell. Unwrap stock
     // page breaks before grouping lists so they don't split a run of items.
     if (
       context === "tableCell" &&
@@ -241,7 +241,14 @@ export class TypstExporter<
         typstBlockMappingForDefaultSchema.pageBreak,
       )
     ) {
-      blocks = blocks.filter((block) => block.type !== "pageBreak");
+      function unwrapPageBreaks(blocks: Block<B, I, S>[]): Block<B, I, S>[] {
+        return blocks.flatMap((block) =>
+          block.type === "pageBreak"
+            ? unwrapPageBreaks(block.children)
+            : [block],
+        );
+      }
+      blocks = unwrapPageBreaks(blocks);
     }
     const out: string[] = [];
     let i = 0;
