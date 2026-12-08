@@ -59,6 +59,11 @@ export default defineConfig({
     // declarations TypeScript consumes. Exclude only task-owned outputs.
     cache: { scripts: true },
     tasks: {
+      // Local Node run without the post-build smoke suite in `vp run test`.
+      "test:node": {
+        command: "BLOCKNOTE_SKIP_BUILT_TESTS=1 vp test --run --project '!e2e*'",
+        cache: false,
+      },
       // Docker owns image reuse. Always ask the daemon and execute browser runs:
       // image state, installed browsers, and reports aren't task-cache inputs.
       "e2e:image": {
