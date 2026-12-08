@@ -331,11 +331,8 @@ export class DOCXExporter<
         "type" in content &&
         content.type === "blockTableContent"
       ) {
-        self = await mapBlockTable(
-          { content },
-          this,
-          nestingLevel,
-          numberingInstance,
+        self = await this.transformBlockTable(
+          content,
           listDefinitions,
           cell?.width,
         );
