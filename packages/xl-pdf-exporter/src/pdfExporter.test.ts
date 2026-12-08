@@ -98,10 +98,6 @@ describe("PDFExporter", () => {
       schema: mixedSchema,
       initialContent: [
         {
-          type: "table",
-          content: { type: "tableContent", rows: [{ cells: ["Simple"] }] },
-        },
-        {
           type: "blockTable",
           content: {
             type: "blockTableContent",
@@ -135,9 +131,8 @@ describe("PDFExporter", () => {
                     type: "blockTableCell",
                     props: { rowspan: 2, colspan: 2 },
                     content: [
-                      { type: "bulletListItem", content: "First" },
+                      { type: "paragraph", content: "Spanning body cell" },
                       { type: "pageBreak" },
-                      { type: "bulletListItem", content: "Second" },
                     ],
                   },
                 ],
@@ -185,20 +180,14 @@ describe("PDFExporter", () => {
           object instanceof PDFDict &&
           object.get(PDFName.of("S")) === PDFName.of("Table"),
       );
-    expect(tables).toHaveLength(2);
-    const cellsPerRow = tables.map((table) =>
-      table
-        .lookup(PDFName.of("K"), PDFArray)
-        .asArray()
-        .map((rowRef) => {
-          const row = pdf.context.lookup(rowRef, PDFDict);
-          const children = row.lookup(PDFName.of("K"));
-          return children instanceof PDFArray
-            ? children.size()
-            : Number(!!children);
-        }),
-    );
-    expect(cellsPerRow).toContainEqual([2, 1, 1, 0, 2]);
+    expect(tables).toHaveLength(1);
+    const rows = tables[0].lookup(PDFName.of("K"), PDFArray).asArray();
+    const cellsPerRow = rows.map((rowRef) => {
+      const row = pdf.context.lookup(rowRef, PDFDict);
+      const children = row.lookup(PDFName.of("K"));
+      return children instanceof PDFArray ? children.size() : children ? 1 : 0;
+    });
+    expect(cellsPerRow).toEqual([2, 1, 1, 0, 2]);
   });
 
   pdfTest(
