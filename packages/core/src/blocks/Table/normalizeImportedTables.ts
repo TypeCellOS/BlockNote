@@ -29,9 +29,11 @@ export function normalizeImportedTables(doc: Node): Node {
             node.marks,
           ),
         );
+        return false;
       }
     }
-    return false;
+    // Block table cells can contain nested tables with their own grid problems.
+    return node.type.name === "blockTable";
   });
   if (!state || !transaction) {
     return repairBlockTableCellBodies(new Transform(doc)).doc;
