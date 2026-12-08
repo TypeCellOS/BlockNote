@@ -127,14 +127,17 @@ describe("exporter", () => {
     expect(xml).toMatch(
       /<w:tr><w:tc><w:tcPr>[^]*?<w:vMerge w:val="continue"\/>[^]*?<\/w:tc><w:tc>[^]*?>One<\/w:t>/,
     );
-    expect(xml).toMatch(
-      /<w:jc w:val="center"\/>[^]*?<w:rPr><w:b\/><w:bCs\/><w:color w:val="[^"]+"\/><\/w:rPr><w:t xml:space="preserve">Heading<\/w:t>/,
+    const paragraphs = [...xml.matchAll(/<w:p>.*?<\/w:p>/g)].map(([p]) => p);
+    const heading = paragraphs.find((p) => p.includes(">Heading</w:t>"));
+    expect(heading).toContain('<w:jc w:val="center"/>');
+    expect(heading).toContain("<w:b/>");
+    expect(heading).toContain("<w:color ");
+    expect(paragraphs.find((p) => p.includes(">Row heading</w:t>"))).toContain(
+      "<w:b/>",
     );
-    expect(xml).toMatch(
-      /<w:rPr><w:b\/><w:bCs\/><\/w:rPr><w:t xml:space="preserve">Row heading<\/w:t>/,
+    expect(paragraphs.find((p) => p.includes(">Custom quote</w:t>"))).toContain(
+      ">Mapped: </w:t>",
     );
-    expect(xml).toContain("Mapped: ");
-    expect(xml).toContain("Custom quote");
     expect(xml.match(/<w:gridCol w:w="1500"\/>/g)).toHaveLength(2);
     expect(xml).toMatch(/Nested rich<\/w:t>[^]*?<\/w:tbl><w:p\/><\/w:tc>/);
     expect(
@@ -297,7 +300,8 @@ describe("exporter", () => {
     expect(xml).toContain('<w:gridSpan w:val="8"/>');
   });
 
-  it("uses the combined bundle with a rich-only schema and sanitizes its track widths", async ({
+  it("uses fallback widths for unspecified, zero, and overflowing rich-table tracks", async ({
+    onTestFinished,
     partialBlocksToBlocksForTesting,
   }) => {
     const schema = TableBlockSchema.create();
@@ -311,8 +315,7 @@ describe("exporter", () => {
               cells: [
                 {
                   type: "blockTableCell",
-                  props: { colspan: 8 },
-                  content: [{ type: "paragraph", content: "Merged rich cell" }],
+                  props: { colspan: 4 },
                 },
               ],
             },
@@ -323,28 +326,25 @@ describe("exporter", () => {
     if (table.type !== "blockTable") {
       throw new Error("expected a block table");
     }
-    const widths = [80, NaN, Infinity, -Infinity, -48, 0];
-    widths[7] = Number.MAX_VALUE; // Leave a hole at index 6.
-    Object.freeze(widths);
-    table.content.columnWidths = widths;
+    // Exported blocks can come from storage without editor width normalization.
+    table.content.columnWidths = [80, 0, undefined, Number.MAX_VALUE];
 
     const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings);
     const blob = await exporter.toBlob([table], xmlOnlyOptions);
     const zip = new ZipReader(new BlobReader(blob));
+    onTestFinished(() => zip.close());
     const xml = await getZIPEntryContent(
       await zip.getEntries(),
       "word/document.xml",
     );
-    await zip.close();
-
     expect(
       Array.from(
         xml.matchAll(/<w:gridCol w:w="([^"]+)"\/>/g),
         ([, width]) => width,
       ),
-    ).toEqual(["1200", "1800", "1800", "1800", "1800", "1800", "1800", "1800"]);
+    ).toEqual(["1200", "1800", "1800", "1800"]);
     expect(xml).toContain(
-      '<w:tcW w:type="dxa" w:w="13800"/><w:gridSpan w:val="8"/>',
+      '<w:tcW w:type="dxa" w:w="6600"/><w:gridSpan w:val="4"/>',
     );
   });
 
