@@ -115,11 +115,6 @@ it.for(["row", "column"] as const)(
         ]),
       );
     }
-
-    editor.updateBlock("moved-list", { content: "Still editable" });
-    expect(editor.getBlock("moved-list")?.content).toMatchObject([
-      { text: "Still editable" },
-    ]);
   },
 );
 

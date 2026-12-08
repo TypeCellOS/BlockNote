@@ -7,7 +7,7 @@ import {
   type Rect,
   type TableMap,
 } from "prosemirror-tables";
-import type { Axis, Grid } from "./grid.js";
+import { getAxisRange, type Axis, type Grid } from "./grid.js";
 
 export function getHeaderCounts(table: Node, map: TableMap) {
   // A merged header counts in each row or column it covers. JSON describes
@@ -26,6 +26,32 @@ export function getHeaderCounts(table: Node, map: TableMap) {
   return { rows, columns };
 }
 
+/** Set header types by logical cell origin, keeping attributes and bodies in place. */
+export function setHeaderRoles(
+  tr: Transaction,
+  { table, map, tableStart }: Grid,
+  { rows, columns }: { rows: number; columns: number },
+  includesCell: (row: number, column: number) => boolean = () => true,
+): boolean {
+  const { cell: body, header_cell: header } = tableNodeTypes(table.type.schema);
+  let changed = false;
+  table.forEach((row, rowOffset, rowIndex) => {
+    row.forEach((cell, cellOffset) => {
+      const offset = rowOffset + 1 + cellOffset;
+      const col = map.colCount(offset);
+      if (!includesCell(rowIndex, col)) {
+        return;
+      }
+      const type = rowIndex < rows || col < columns ? header : body;
+      if (cell.type !== type) {
+        tr.setNodeMarkup(tableStart + offset, type, cell.attrs);
+        changed = true;
+      }
+    });
+  });
+  return changed;
+}
+
 /** Report whether headers are enabled in the first row or column's menu. */
 export function getHeaderAtHandle(
   grid: Grid,
@@ -33,7 +59,7 @@ export function getHeaderAtHandle(
   axis: Axis,
   headers: boolean,
 ): boolean | undefined {
-  if (!headers || (axis === "row" ? rect.top !== 0 : rect.left !== 0)) {
+  if (!headers || getAxisRange(rect, axis).start !== 0) {
     return;
   }
   const { rows, columns } = getHeaderCounts(grid.table, grid.map);
@@ -53,10 +79,10 @@ export function setHeaderAtHandle(
   headers: boolean,
   enabled: boolean,
 ): boolean {
-  if (!headers || (axis === "row" ? rect.top !== 0 : rect.left !== 0)) {
+  if (!headers || getAxisRange(rect, axis).start !== 0) {
     return false;
   }
-  const { table, map, tableStart } = grid;
+  const { table, map } = grid;
   const { rows, columns } = getHeaderCounts(table, map);
   const currentHeaderCount = axis === "row" ? rows : columns;
   const hasHeaders = currentHeaderCount > 0;
@@ -86,26 +112,11 @@ export function setHeaderAtHandle(
     }
   }
 
-  let changed = false;
   const affectedHeaderCount = enabled ? newHeaderCount : currentHeaderCount;
-  const types = tableNodeTypes(table.type.schema);
-  table.forEach((row, rowOffset, rowIndex) => {
-    row.forEach((cell, cellOffset) => {
-      const offset = rowOffset + 1 + cellOffset;
-      const col = map.colCount(offset);
-      const axisIndex = axis === "row" ? rowIndex : col;
-      if (axisIndex >= affectedHeaderCount) {
-        return;
-      }
-      const type =
-        rowIndex < headerRows || col < headerColumns
-          ? types.header_cell
-          : types.cell;
-      if (cell.type !== type) {
-        tr.setNodeMarkup(tableStart + offset, type, cell.attrs);
-        changed = true;
-      }
-    });
-  });
-  return changed;
+  return setHeaderRoles(
+    tr,
+    grid,
+    { rows: headerRows, columns: headerColumns },
+    (row, col) => (axis === "row" ? row : col) < affectedHeaderCount,
+  );
 }

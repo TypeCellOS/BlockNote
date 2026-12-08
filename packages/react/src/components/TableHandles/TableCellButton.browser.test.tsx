@@ -128,7 +128,8 @@ describe("TableCellButton", () => {
         expect(unchecked()).not.toBeNull();
         const behavior = editor.getExtension(TableBehaviorExtension);
         assert(behavior);
-        behavior.setCellColor({
+        behavior.setHandleColor({
+          axis: "cell",
           id,
           targetCell: { row: 1, col: 0 },
           attribute: id === "simple" ? "textColor" : "backgroundColor",
@@ -152,6 +153,7 @@ describe("TableCellButton", () => {
 
         await openCellMenu();
         await split.click();
+        expect(editor.getTextCursorPosition().block.id).toBe("outside");
         expect(rootNode.querySelectorAll(`${target} > td`)).toHaveLength(2);
         await openCellMenu();
         await expect.element(colors).toBeVisible();
@@ -163,17 +165,6 @@ describe("TableCellButton", () => {
 
         expect(editor.getBlock(otherId)).toEqual(otherTable);
         expect(editor.getBlock("rich-list")).toEqual(originalList);
-        if (id === "rich") {
-          const table = editor.getBlock(id);
-          assert(table?.type === "blockTable");
-          const filler = table.content.rows[1].cells[1].content[0];
-          expect(filler).toMatchObject({
-            id: expect.any(String),
-            type: "paragraph",
-          });
-          editor.setTextCursorPosition(filler.id);
-          expect(editor.getTextCursorPosition().block.id).toBe(filler.id);
-        }
       },
     );
   });

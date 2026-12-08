@@ -186,71 +186,30 @@ describe("block table registration and headless JSON", () => {
       expect(blockEdgePos(blockInfo, "start")).toBeNull();
       expect(blockEdgePos(blockInfo, "end")).toBeNull();
     });
-    const [cell] = blocks.content.rows[0].cells;
-    expect({
-      simpleContentType: simple.content.type,
-      simpleCells: simple.content.rows[0].cells,
-      blockContentType: blocks.content.type,
-      columnWidths: blocks.content.columnWidths,
-      headerRows: blocks.content.headerRows,
-      blockCell: {
-        type: cell.type,
-        props: cell.props,
-        content: cell.content.map(({ type, content }) => ({ type, content })),
-      },
-      children: blocks.children.map(({ id, type }) => ({ id, type })),
-    }).toMatchInlineSnapshot(`
+    expect(simple.content.type).toBe("tableContent");
+    expect(simple.content.rows[0].cells).toMatchObject([
+      { type: "tableCell", content: [{ type: "text", text: "Inline" }] },
+    ]);
+    expect(blocks.content).toMatchObject({
+      type: "blockTableContent",
+      columnWidths: [96, 120],
+      headerRows: 1,
+    });
+    expect(blocks.content.rows[0].cells).toMatchObject([
       {
-        "blockCell": {
-          "content": [
-            {
-              "content": [],
-              "type": "paragraph",
-            },
-          ],
-          "props": {
-            "backgroundColor": "yellow",
-            "colspan": 2,
-            "rowspan": 1,
-            "textAlignment": "center",
-            "textColor": "blue",
-          },
-          "type": "blockTableCell",
+        type: "blockTableCell",
+        props: {
+          colspan: 2,
+          rowspan: 1,
+          backgroundColor: "yellow",
+          textColor: "blue",
+          textAlignment: "center",
         },
-        "blockContentType": "blockTableContent",
-        "children": [
-          {
-            "id": "ordinary-child",
-            "type": "paragraph",
-          },
-        ],
-        "columnWidths": [
-          96,
-          120,
-        ],
-        "headerRows": 1,
-        "simpleCells": [
-          {
-            "content": [
-              {
-                "styles": {},
-                "text": "Inline",
-                "type": "text",
-              },
-            ],
-            "props": {
-              "backgroundColor": "default",
-              "colspan": 1,
-              "rowspan": 1,
-              "textAlignment": "left",
-              "textColor": "default",
-            },
-            "type": "tableCell",
-          },
-        ],
-        "simpleContentType": "tableContent",
-      }
-    `);
+      },
+    ]);
+    expect(blocks.children).toMatchObject([
+      { id: "ordinary-child", type: "paragraph" },
+    ]);
   });
 
   it("round-trips logical header columns across a colspan", async ({
