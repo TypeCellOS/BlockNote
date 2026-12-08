@@ -540,7 +540,57 @@ export const createReactEmailBlockMappingForDefaultSchema = (
       </EmailTable>
     );
   },
-  blockTable: createBlockTableMapping(textStyles),
+  blockTable: async (block, exporter) => {
+    if (!(exporter instanceof ReactEmailExporter)) {
+      throw new Error(
+        "The email block table mapping requires ReactEmailExporter",
+      );
+    }
+
+    const {
+      rows,
+      headerRows = 0,
+      headerCols = 0,
+      columnWidths,
+    } = block.content;
+    // HTML lays out the spans. Track occupied columns to find each cell's
+    // logical start for header scope, including rowspans from earlier rows.
+    const occupiedUntilRow: number[] = [];
+    const tableRows = [];
+    for (const [rowIndex, row] of rows.entries()) {
+      const cells = [];
+      let column = 0;
+      for (const cell of row.cells) {
+        while ((occupiedUntilRow[column] ?? 0) > rowIndex) {
+          column++;
+        }
+        const startColumn = column;
+        const endColumn = startColumn + (cell.props.colspan ?? 1);
+        for (; column < endColumn; column++) {
+          occupiedUntilRow[column] = rowIndex + (cell.props.rowspan ?? 1);
+        }
+        cells.push(
+          <EmailTableCell
+            key={startColumn}
+            cell={cell.props}
+            header={
+              rowIndex < headerRows
+                ? "col"
+                : startColumn < headerCols
+                  ? "row"
+                  : undefined
+            }
+            colors={exporter.options.colors}
+            textStyles={textStyles}
+          >
+            {await exporter.transformBlocks(cell.content)}
+          </EmailTableCell>,
+        );
+      }
+      tableRows.push(<tr key={rowIndex}>{cells}</tr>);
+    }
+    return <EmailTable columnWidths={columnWidths}>{tableRows}</EmailTable>;
+  },
   quote: (block, t) => {
     // Render block quote with a left border and subtle background for email compatibility
     return (
@@ -606,68 +656,6 @@ export const createReactEmailBlockMappingForDefaultSchema = (
     ) => <>{children}</>,
   },
 });
-
-const createBlockTableMapping =
-  (
-    textStyles: ReactEmailTextStyles = defaultReactEmailTextStyles,
-  ): BlockMapping<
-    { blockTable: typeof blockTable.config },
-    any,
-    any,
-    React.ReactElement<any>,
-    React.ReactElement<typeof Link> | React.ReactElement<HTMLSpanElement>
-  >["blockTable"] =>
-  async (block, exporter) => {
-    if (!(exporter instanceof ReactEmailExporter)) {
-      throw new Error(
-        "The email block table mapping requires ReactEmailExporter",
-      );
-    }
-
-    const {
-      rows,
-      headerRows = 0,
-      headerCols = 0,
-      columnWidths,
-    } = block.content;
-    // HTML lays out the spans. Track occupied columns to find each cell's
-    // logical start for header scope, including rowspans from earlier rows.
-    const occupiedUntilRow: number[] = [];
-    const tableRows = [];
-    for (const [rowIndex, row] of rows.entries()) {
-      const cells = [];
-      let column = 0;
-      for (const cell of row.cells) {
-        while ((occupiedUntilRow[column] ?? 0) > rowIndex) {
-          column++;
-        }
-        const startColumn = column;
-        const endColumn = startColumn + (cell.props.colspan ?? 1);
-        for (; column < endColumn; column++) {
-          occupiedUntilRow[column] = rowIndex + (cell.props.rowspan ?? 1);
-        }
-        cells.push(
-          <EmailTableCell
-            key={startColumn}
-            cell={cell.props}
-            header={
-              rowIndex < headerRows
-                ? "col"
-                : startColumn < headerCols
-                  ? "row"
-                  : undefined
-            }
-            colors={exporter.options.colors}
-            textStyles={textStyles}
-          >
-            {await exporter.transformBlocks(cell.content)}
-          </EmailTableCell>,
-        );
-      }
-      tableRows.push(<tr key={rowIndex}>{cells}</tr>);
-    }
-    return <EmailTable columnWidths={columnWidths}>{tableRows}</EmailTable>;
-  };
 
 export const reactEmailBlockMappingForDefaultSchema =
   createReactEmailBlockMappingForDefaultSchema();

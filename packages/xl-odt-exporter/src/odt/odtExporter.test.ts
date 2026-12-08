@@ -5,6 +5,7 @@ import {
 } from "@blocknote/core";
 import { blockTable } from "@blocknote/core/blocks/block-table";
 import { BlobReader, TextWriter, ZipReader } from "@zip.js/zip.js";
+import { nestedTable } from "../../../../tests/src/fixtures/exporters/nestedTable.js";
 import { testDocument } from "../../../../tests/src/fixtures/exporters/testDocument.js";
 import { describe, expect } from "vite-plus/test";
 import { createElement } from "react";
@@ -22,82 +23,7 @@ describe("exporter", () => {
       const { editor } = await setupEditor({
         schema,
         initialContent: [
-          {
-            type: "blockTable",
-            content: {
-              type: "blockTableContent",
-              headerRows: 1,
-              headerCols: 1,
-              columnWidths: [90, undefined, 120],
-              rows: [
-                {
-                  cells: [
-                    {
-                      type: "blockTableCell",
-                      props: {
-                        rowspan: 2,
-                        colspan: 2,
-                        backgroundColor: "yellow",
-                        textColor: "red",
-                        textAlignment: "center",
-                      },
-                      content: [{ type: "paragraph", content: "Heading" }],
-                    },
-                    {
-                      type: "blockTableCell",
-                      content: [
-                        {
-                          type: "numberedListItem",
-                          props: { start: 5 },
-                          content: "Five",
-                        },
-                        { type: "numberedListItem", content: "Six" },
-                      ],
-                    },
-                  ],
-                },
-                {
-                  cells: [
-                    {
-                      type: "blockTableCell",
-                      content: [
-                        { type: "numberedListItem", content: "One" },
-                        { type: "quote", content: "Custom quote" },
-                        {
-                          type: "table",
-                          content: {
-                            type: "tableContent",
-                            rows: [{ cells: ["Nested simple"] }],
-                          },
-                        },
-                        {
-                          type: "blockTable",
-                          content: {
-                            type: "blockTableContent",
-                            rows: [
-                              {
-                                cells: [
-                                  {
-                                    type: "blockTableCell",
-                                    content: [
-                                      {
-                                        type: "paragraph",
-                                        content: "Nested rich",
-                                      },
-                                    ],
-                                  },
-                                ],
-                              },
-                            ],
-                          },
-                        },
-                      ],
-                    },
-                  ],
-                },
-              ],
-            },
-          },
+          nestedTable({ type: "paragraph", content: "Nested rich" }),
         ],
       });
       const exporter = new ODTExporter(schema, {

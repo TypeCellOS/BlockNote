@@ -9,7 +9,6 @@ import {
   type StyleSchema,
   type TableCellProps,
   TableContent,
-  UnreachableCaseError,
 } from "@blocknote/core";
 import {
   Table as DocxTable,
@@ -20,6 +19,7 @@ import {
   TableRow,
   VerticalMergeType,
 } from "docx";
+import { docxAlignment, docxPaletteColor } from "./styles.js";
 
 const DEFAULT_COLUMN_WIDTH = 120;
 const TWIPS_PER_PIXEL = 15;
@@ -67,35 +67,17 @@ export const Table = (
                 ? undefined
                 : {
                     type: ShadingType.SOLID,
-                    color: (() => {
-                      const color =
-                        t.options.colors[cell.props.backgroundColor]
-                          ?.background;
-                      if (!color) {
-                        return undefined;
-                      }
-                      return color.slice(1);
-                    })(),
+                    color: docxPaletteColor(
+                      t.options.colors,
+                      cell.props.backgroundColor,
+                      "background",
+                    ),
                   },
             children: [
               new Paragraph({
                 children: t.transformInlineContent(cell.content),
 
-                alignment:
-                  !cell.props.textAlignment ||
-                  cell.props.textAlignment === "left"
-                    ? undefined
-                    : cell.props.textAlignment === "center"
-                      ? "center"
-                      : cell.props.textAlignment === "right"
-                        ? "right"
-                        : cell.props.textAlignment === "justify"
-                          ? "distribute"
-                          : (() => {
-                              throw new UnreachableCaseError(
-                                cell.props.textAlignment,
-                              );
-                            })(),
+                alignment: docxAlignment(cell.props.textAlignment),
                 run: {
                   // TODO add support for table headers exporting, bolding seems to not be working at the moment
                   bold: isHeaderRow || isHeaderColumn,
@@ -104,14 +86,11 @@ export const Table = (
                   color:
                     cell.props.textColor === "default" || !cell.props.textColor
                       ? undefined
-                      : (() => {
-                          const color =
-                            t.options.colors[cell.props.textColor]?.text;
-                          if (!color) {
-                            return undefined;
-                          }
-                          return color.slice(1);
-                        })(),
+                      : docxPaletteColor(
+                          t.options.colors,
+                          cell.props.textColor,
+                          "text",
+                        ),
                 },
               }),
             ],
