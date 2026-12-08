@@ -93,7 +93,7 @@ const schema = BlockNoteSchema.create({
 });
 
 describe("TableHandlesView mouse handling", () => {
-  let editor: BlockNoteEditor<any, any, any>;
+  let editor: typeof schema.BlockNoteEditor;
   let mountPoint: HTMLElement;
 
   beforeEach(() => {
@@ -227,7 +227,6 @@ describe("TableHandlesView mouse handling", () => {
   });
 
   it("switches table frames at the same cell indices and ignores nested custom HTML cells", () => {
-    const handles = editor.getExtension(TableHandlesExtension)!;
     const richWrapper = '[data-id="rich-grid"] .tableWrapper';
     const richCell = queryElement(`${richWrapper} tr > td`);
     const richListItem = queryElement(
@@ -247,7 +246,7 @@ describe("TableHandlesView mouse handling", () => {
       referencePosCell: richCell.getBoundingClientRect(),
       referencePosTable: richCell.closest("tbody")!.getBoundingClientRect(),
     });
-    expect(handles.getHoveredTableBlock()).toMatchObject({
+    expect(editor.getBlock(tableHandlesState()!.blockId)).toMatchObject({
       id: "rich-grid",
       type: "blockTable",
     });
@@ -263,7 +262,7 @@ describe("TableHandlesView mouse handling", () => {
       rowIndex: 0,
       colIndex: 0,
     });
-    expect(handles.getHoveredTableBlock()).toMatchObject({
+    expect(editor.getBlock(tableHandlesState()!.blockId)).toMatchObject({
       id: "table-0",
       type: "table",
     });
@@ -310,30 +309,6 @@ describe("TableHandlesView mouse handling", () => {
     expect(handles.store.state?.draggingState).toBeUndefined();
     expect(editor.document).toEqual(before);
   });
-
-  it.for([
-    { orientation: "row", side: "below" },
-    { orientation: "column", side: "right" },
-  ] as const)(
-    "assigns an ID to the default rich paragraph after inserting a $orientation",
-    (action) => {
-      moveMouseOver(queryElement('[data-id="rich-grid"] td'));
-      const handles = editor.getExtension(TableHandlesExtension)!;
-      handles.addRowOrColumn(0, action);
-
-      const table = handles.getHoveredTableBlock();
-      assert(table?.type === "blockTable");
-      const cell =
-        action.orientation === "row"
-          ? table.content.rows[1].cells[0]
-          : table.content.rows[0].cells[1];
-      expect(cell.content).toMatchObject([
-        { id: expect.stringMatching(/.+/), type: "paragraph", content: [] },
-      ]);
-      const [paragraph] = cell.content;
-      expect(editor.getBlock(paragraph.id)).toEqual(paragraph);
-    },
-  );
 
   it.for(["ltr", "rtl"] as const)(
     "%s adds outside and deletes the spans anchored by rich cells",
@@ -384,6 +359,16 @@ describe("TableHandlesView mouse handling", () => {
       const handles = editor.getExtension(TableHandlesExtension)!;
       const body = queryElement('[data-id="spanning-grid"] tbody');
       body.closest("table")!.dir = direction;
+      function expectInsertedParagraph(row: number, column: number) {
+        const table = editor.getBlock("spanning-grid");
+        assert(table?.type === "blockTable");
+        const { content } = table.content.rows[row].cells[column];
+        expect(content).toMatchObject([
+          { id: expect.stringMatching(/.+/), type: "paragraph", content: [] },
+        ]);
+        expect(editor.getBlock(content[0].id)).toEqual(content[0]);
+      }
+
       moveMouseOver(body.children[1].children[0]);
       handles.addRowOrColumn(0, {
         orientation: "column",
@@ -393,6 +378,7 @@ describe("TableHandlesView mouse handling", () => {
         Array.from(body.children[1].children, (cell) => cell.textContent),
       ).toEqual(["Remove", ""]);
       expect(editor.getBlock("remove-rich")?.id).toBe("remove-rich");
+      expectInsertedParagraph(1, 1);
 
       moveMouseOver(body.children[1].children[0]);
       expect(handles.removeRowOrColumn(0, "column")).toBe(true);
@@ -407,6 +393,7 @@ describe("TableHandlesView mouse handling", () => {
       expect(body.children).toHaveLength(3);
       expect(body.children[1].children).toHaveLength(1);
       expect(body.children[2].children).toHaveLength(2);
+      expectInsertedParagraph(2, 0);
 
       expect(handles.removeRowOrColumn(0, "row")).toBe(true);
       expect(body.children).toHaveLength(1);
@@ -429,7 +416,7 @@ describe("TableHandlesView mouse handling", () => {
       );
       editor.updateBlock("rich-paragraph", { content: "Updated" });
       handles.addRowOrColumn(0, { orientation: "row", side: "below" });
-      const rich = handles.getHoveredTableBlock();
+      const rich = editor.getBlock("rich-grid");
       assert(rich?.type === "blockTable");
       expect(rich.content.rows).toHaveLength(2);
       expect(rich.content.rows[0].cells[0].content[0]).toMatchObject({
@@ -448,7 +435,7 @@ describe("TableHandlesView mouse handling", () => {
 
     editor.transact(() => {
       editor.removeBlocks(["rich-grid"]);
-      expect(handles.getHoveredTableBlock()).toBeUndefined();
+      expect(editor.getBlock("rich-grid")).toBeUndefined();
       handles.addRowOrColumn(0, { orientation: "column", side: "right" });
       expect(handles.removeRowOrColumn(0, "row")).toBe(false);
     });

@@ -1,10 +1,12 @@
+import type { Node } from "prosemirror-model";
+import type { Transaction } from "prosemirror-state";
 import { createExtension } from "../../editor/BlockNoteExtension.js";
 import type { TableCellProps } from "../../schema/index.js";
 import {
-  canSplitTableCell,
   getMergeDirection,
-  getSelectedCellRectangle,
+  isCellSelectionAligned,
   mergeTableCells,
+  setCellTextAlignment,
   splitTableCell,
   type MergeTarget,
 } from "./cellCommands.js";
@@ -12,8 +14,13 @@ import {
   canMoveRowsOrColumns,
   moveRowsOrColumns,
   type Move,
+  type MoveSource,
 } from "./moveRowsOrColumns.js";
 import {
+  getAxisExtent,
+  getAxisRange,
+  getAxisStrip,
+  getCellOffsetsOverlappingRect,
   resolveTargetCell,
   resolveGrid,
   type Axis,
@@ -35,41 +42,69 @@ import {
 } from "./structure.js";
 
 type RowTarget = { id: string; rowIndex: number };
+type ColorTarget = CellTarget & { axis: Axis | "cell" };
+type Side = "before" | "after";
+
+function resolveGridAtIndex(doc: Node, id: string, axis: Axis, index: number) {
+  const grid = resolveGrid(doc, id);
+  if (
+    grid &&
+    Number.isInteger(index) &&
+    index >= 0 &&
+    index < getAxisExtent(grid.map, axis)
+  ) {
+    return grid;
+  }
+  return undefined;
+}
+
+function insertAtIndex(
+  tr: Transaction,
+  id: string,
+  axis: Axis,
+  index: number,
+  side: Side,
+): boolean {
+  const grid = resolveGridAtIndex(tr.doc, id, axis, index);
+  if (!grid || (side !== "before" && side !== "after")) {
+    return false;
+  }
+  const insert = axis === "row" ? insertRow : insertColumn;
+  insert(tr, grid, index + (side === "after" ? 1 : 0));
+  return true;
+}
+
+function deleteAtIndex(
+  tr: Transaction,
+  id: string,
+  axis: Axis,
+  index: number,
+): boolean {
+  const grid = resolveGridAtIndex(tr.doc, id, axis, index);
+  if (!grid) {
+    return false;
+  }
+  if (getAxisExtent(grid.map, axis) === 1) {
+    removeBlock(tr, grid);
+  } else {
+    deleteRowsOrColumns(tr, grid, axis, index, index + 1);
+  }
+  return true;
+}
 
 /** Runs table operations against the current editor document. */
 export const TableBehaviorExtension = createExtension(({ editor }) => ({
   key: "table-behavior",
 
-  getCellColors(input: CellTarget) {
+  canSplitCell(input: CellTarget): boolean {
     return editor.transact(({ doc }) => {
       const cell = resolveTargetCell(doc, input);
-      return cell
-        ? getHandleColors(cell.grid, cell.span, "cell", editor.settings.tables)
-        : undefined;
+      return (
+        !!cell &&
+        (cell.span.right - cell.span.left > 1 ||
+          cell.span.bottom - cell.span.top > 1)
+      );
     });
-  },
-
-  setCellColor(
-    input: CellTarget & { attribute: ColorAttribute; color: string },
-  ): boolean {
-    return editor.transact((tr) => {
-      const cell = resolveTargetCell(tr.doc, input);
-      return cell
-        ? setHandleColor(
-            tr,
-            cell.grid,
-            cell.span,
-            "cell",
-            editor.settings.tables,
-            input.attribute,
-            input.color,
-          )
-        : false;
-    });
-  },
-
-  canSplitCell(input: CellTarget): boolean {
-    return editor.transact(canSplitTableCell(input));
   },
 
   /** Split a physical cell in the given table, or the currently selected cell. */
@@ -86,36 +121,20 @@ export const TableBehaviorExtension = createExtension(({ editor }) => ({
     return editor.transact(mergeTableCells(input));
   },
 
-  /** Undefined when there is no cell rectangle; mixed values match no button. */
+  /** Check a cell rectangle or a text selection within a simple table. */
   isCellSelectionAligned(textAlignment: TableCellProps["textAlignment"]) {
-    return editor.transact(({ selection }) => {
-      const target = getSelectedCellRectangle(selection);
-      if (!target) {
-        return;
-      }
-      let aligned = true;
-      target.selection.forEachCell((cell) => {
-        aligned &&= cell.attrs.textAlignment === textAlignment;
-      });
-      return aligned;
-    });
+    return editor.transact(({ selection }) =>
+      isCellSelectionAligned(selection, textAlignment),
+    );
   },
 
   /** Update the selected cells without replacing their content or selection. */
   setCellSelectionTextAlignment(
     textAlignment: TableCellProps["textAlignment"],
   ): void {
-    if (!editor.isEditable) {
-      return;
+    if (editor.isEditable) {
+      editor.transact((tr) => setCellTextAlignment(tr, textAlignment));
     }
-    editor.transact((tr) => {
-      const target = getSelectedCellRectangle(tr.selection);
-      target?.selection.forEachCell((cell, pos) => {
-        if (cell.attrs.textAlignment !== textAlignment) {
-          tr.setNodeAttribute(pos, "textAlignment", textAlignment);
-        }
-      });
-    });
   },
 
   getHeaderAtHandle(input: RowOrColumnTarget) {
@@ -148,7 +167,7 @@ export const TableBehaviorExtension = createExtension(({ editor }) => ({
     });
   },
 
-  getHandleColors(input: RowOrColumnTarget) {
+  getHandleColors(input: ColorTarget) {
     return editor.transact(({ doc }) => {
       const cell = resolveTargetCell(doc, input);
       return cell
@@ -163,8 +182,8 @@ export const TableBehaviorExtension = createExtension(({ editor }) => ({
   },
 
   setHandleColor(
-    input: RowOrColumnTarget & {
-      attribute: "textColor" | "backgroundColor";
+    input: ColorTarget & {
+      attribute: ColorAttribute;
       color: string;
     },
   ): boolean {
@@ -184,10 +203,8 @@ export const TableBehaviorExtension = createExtension(({ editor }) => ({
     });
   },
 
-  canReorderHandle({ id, axis, targetCell }: RowOrColumnTarget): boolean {
-    return editor.transact(({ doc }) =>
-      canMoveRowsOrColumns(doc, { id, axis, source: targetCell }),
-    );
+  canReorderHandle(source: MoveSource): boolean {
+    return editor.transact(({ doc }) => canMoveRowsOrColumns(doc, source));
   },
 
   moveRowsOrColumns(input: Move): boolean {
@@ -206,9 +223,7 @@ export const TableBehaviorExtension = createExtension(({ editor }) => ({
   },
 
   /** Insert outside the hovered cell's full span. */
-  insertAtHandle(
-    input: RowOrColumnTarget & { side: "before" | "after" },
-  ): void {
+  insertAtHandle(input: RowOrColumnTarget & { side: Side }): void {
     editor.transact((tr) => {
       const cell = resolveTargetCell(tr.doc, input);
       const { axis, side } = input;
@@ -216,11 +231,10 @@ export const TableBehaviorExtension = createExtension(({ editor }) => ({
         return;
       }
       const { grid, span } = cell;
-      if (axis === "row") {
-        insertRow(tr, grid, side === "before" ? span.top : span.bottom);
-      } else {
-        insertColumn(tr, grid, side === "before" ? span.left : span.right);
-      }
+      const { start, end } = getAxisRange(span, axis);
+      const gap = side === "before" ? start : end;
+      const insert = axis === "row" ? insertRow : insertColumn;
+      insert(tr, grid, gap);
     });
   },
 
@@ -233,11 +247,8 @@ export const TableBehaviorExtension = createExtension(({ editor }) => ({
       }
       const { grid, span } = cell;
       const { axis } = input;
-      const [start, end, size] =
-        axis === "row"
-          ? [span.top, span.bottom, grid.map.height]
-          : [span.left, span.right, grid.map.width];
-      if (end - start === size) {
+      const { start, end } = getAxisRange(span, axis);
+      if (end - start === getAxisExtent(grid.map, axis)) {
         return false;
       }
       deleteRowsOrColumns(tr, grid, axis, start, end);
@@ -246,47 +257,15 @@ export const TableBehaviorExtension = createExtension(({ editor }) => ({
   },
 
   /** Insert beside a zero-based logical row. Returns false if no row was inserted. */
-  insertRow(input: RowTarget & { side: "before" | "after" }): boolean {
-    return editor.transact((tr) => {
-      const { id, rowIndex, side } = input;
-      const target = resolveGrid(tr.doc, id);
-      if (
-        !target ||
-        !Number.isInteger(rowIndex) ||
-        rowIndex < 0 ||
-        rowIndex >= target.map.height ||
-        (side !== "before" && side !== "after")
-      ) {
-        return false;
-      }
-
-      const row = rowIndex + (side === "after" ? 1 : 0);
-      insertRow(tr, target, row);
-      return true;
-    });
+  insertRow({ id, rowIndex, side }: RowTarget & { side: Side }): boolean {
+    return editor.transact((tr) =>
+      insertAtIndex(tr, id, "row", rowIndex, side),
+    );
   },
 
   /** Delete a zero-based logical row (or the table if it was the last row). */
-  deleteRow(input: RowTarget): boolean {
-    return editor.transact((tr) => {
-      const { id, rowIndex } = input;
-      const target = resolveGrid(tr.doc, id);
-      if (
-        !target ||
-        !Number.isInteger(rowIndex) ||
-        rowIndex < 0 ||
-        rowIndex >= target.map.height
-      ) {
-        return false;
-      }
-
-      if (target.map.height === 1) {
-        removeBlock(tr, target);
-      } else {
-        deleteRowsOrColumns(tr, target, "row", rowIndex, rowIndex + 1);
-      }
-      return true;
-    });
+  deleteRow({ id, rowIndex }: RowTarget): boolean {
+    return editor.transact((tr) => deleteAtIndex(tr, id, "row", rowIndex));
   },
 
   /** Insert beside a zero-based logical column. */
@@ -297,40 +276,17 @@ export const TableBehaviorExtension = createExtension(({ editor }) => ({
   }: {
     id: string;
     columnIndex: number;
-    side: "before" | "after";
+    side: Side;
   }): void {
     editor.transact((tr) => {
-      const target = resolveGrid(tr.doc, id);
-      if (
-        !target ||
-        !Number.isInteger(columnIndex) ||
-        columnIndex < 0 ||
-        columnIndex >= target.map.width ||
-        (side !== "before" && side !== "after")
-      ) {
-        return;
-      }
-      insertColumn(tr, target, columnIndex + (side === "after" ? 1 : 0));
+      insertAtIndex(tr, id, "column", columnIndex, side);
     });
   },
 
   /** Delete a zero-based logical column, or remove the table if it was the last column. */
   deleteColumn({ id, columnIndex }: { id: string; columnIndex: number }): void {
     editor.transact((tr) => {
-      const target = resolveGrid(tr.doc, id);
-      if (
-        !target ||
-        !Number.isInteger(columnIndex) ||
-        columnIndex < 0 ||
-        columnIndex >= target.map.width
-      ) {
-        return;
-      }
-      if (target.map.width === 1) {
-        removeBlock(tr, target);
-      } else {
-        deleteRowsOrColumns(tr, target, "column", columnIndex, columnIndex + 1);
-      }
+      deleteAtIndex(tr, id, "column", columnIndex);
     });
   },
 
@@ -345,26 +301,14 @@ export const TableBehaviorExtension = createExtension(({ editor }) => ({
     width: number;
   }): void {
     editor.transact((tr) => {
-      const target = resolveGrid(tr.doc, id);
-      if (
-        !target ||
-        !Number.isInteger(columnIndex) ||
-        columnIndex < 0 ||
-        columnIndex >= target.map.width ||
-        !Number.isFinite(width) ||
-        width <= 0
-      ) {
+      const target = resolveGridAtIndex(tr.doc, id, "column", columnIndex);
+      if (!target || !Number.isFinite(width) || width <= 0) {
         return;
       }
 
       const { map, table, tableStart } = target;
-      for (let row = 0; row < map.height; row++) {
-        const index = row * map.width + columnIndex;
-        const pos = map.map[index];
-        if (row > 0 && pos === map.map[index - map.width]) {
-          continue;
-        }
-
+      const strip = getAxisStrip(map, "column", columnIndex, columnIndex + 1);
+      for (const pos of getCellOffsetsOverlappingRect(map, strip)) {
         const cell = table.nodeAt(pos)!;
         const colwidth: number[] | null = cell.attrs.colwidth;
         const colspan: number = cell.attrs.colspan;

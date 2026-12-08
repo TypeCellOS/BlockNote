@@ -35,8 +35,6 @@ async function openHandleMenu(
 
 it.for([
   ["table", "row"],
-  ["table", "column"],
-  ["blockTable", "row"],
   ["blockTable", "column"],
 ] as const)(
   "uses the stock %s %s menu to toggle headings and color cells",

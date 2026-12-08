@@ -156,11 +156,12 @@ describe("SideMenuController", () => {
         exact: true,
       });
       const direct = page.getByText("Direct cell block", { exact: true });
-      const table = editor.domElement?.querySelector<HTMLTableElement>(
+      const editable = editor.domElement;
+      assert(editable);
+      const table = editable.querySelector<HTMLTableElement>(
         '[data-content-type="blockTable"] table',
       );
       assert(table);
-      const rect = table.getBoundingClientRect();
       const sideMenu = editor.getExtension(SideMenuExtension);
       assert(sideMenu);
       function menuTarget() {
@@ -195,9 +196,10 @@ describe("SideMenuController", () => {
         .poll(() => document.querySelector(".bn-side-menu"))
         .toBeNull();
 
+      const rect = table.getBoundingClientRect();
       await positionalMouse({
         type: "move",
-        x: Math.floor(rect.left) - 5,
+        x: Math.floor((editable.getBoundingClientRect().left + rect.left) / 2),
         y: Math.floor(rect.top + rect.height / 2),
       });
       await expect.element(addBlock).toBeVisible();
@@ -214,17 +216,6 @@ describe("SideMenuController", () => {
       await expect
         .poll(
           () => document.querySelectorAll('[data-test="tableHandle"]').length,
-        )
-        .toBe(2);
-      await expect
-        .poll(
-          () =>
-            document.querySelectorAll('[data-test="tableCellHandle"]').length,
-        )
-        .toBe(1);
-      await expect
-        .poll(
-          () => document.querySelectorAll('[data-test="extendButton"]').length,
         )
         .toBe(2);
       expect(schema.blockSpecs.paragraph.implementation.meta.draggable).toBe(

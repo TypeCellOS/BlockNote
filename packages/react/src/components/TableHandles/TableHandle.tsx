@@ -27,9 +27,8 @@ export const TableHandle = (
 
   const tableHandles = useExtension(TableHandlesExtension);
   const state = useExtensionState(TableHandlesExtension);
-  const block = tableHandles.getHoveredTableBlock();
 
-  if (!state || !block) {
+  if (!state?.show) {
     return null;
   }
 
