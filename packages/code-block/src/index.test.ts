@@ -8,8 +8,11 @@ describe("codeBlock", () => {
   it("should have defaultLanguage", () => {
     expect(codeBlockOptions.defaultLanguage).toBeDefined();
   });
-  it("should have supportedLanguages", () => {
-    expect(codeBlockOptions.supportedLanguages).toBeDefined();
+  it("lists bundled languages alphabetically by display name", () => {
+    const names = Object.values(codeBlockOptions.supportedLanguages).map(
+      ({ name }) => name,
+    );
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, "en")));
   });
   it("should not configure a highlighter (that's now the syntaxHighlighter extension)", () => {
     expect("createHighlighter" in codeBlockOptions).toBe(false);
