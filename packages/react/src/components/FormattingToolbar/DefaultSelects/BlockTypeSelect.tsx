@@ -91,6 +91,10 @@ export const BlockTypeSelect = (props: { items?: BlockTypeSelectItem[] }) => {
       editor.getSelection()?.blocks || [editor.getTextCursorPosition().block],
   });
   const firstSelectedBlock = selectedBlocks[0];
+  const isEditable = useEditorState({
+    editor,
+    selector: ({ editor }) => editor.isEditable,
+  });
 
   // Filters out all items in which the block type and props don't conform to
   // the schema.
@@ -175,7 +179,7 @@ export const BlockTypeSelect = (props: { items?: BlockTypeSelectItem[] }) => {
     [selectItems],
   );
 
-  if (!shouldShow || !editor.isEditable) {
+  if (!shouldShow || !isEditable) {
     return null;
   }
 
