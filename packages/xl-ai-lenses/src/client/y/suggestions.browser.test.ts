@@ -1,9 +1,16 @@
 import { describe, expect } from "vite-plus/test";
 
+import { tableOf } from "../../testUtil.js";
 import { textAnswer, toolCallsAnswer } from "../../testUtilChat.js";
 import { edit } from "../../testUtilReview.js";
 import { markedTexts } from "../../testUtilUI.js";
-import { reviewAfterRun, yjsReviewer } from "../../testUtilYjs.js";
+import {
+  earlierToolCall,
+  reviewAfterRun,
+  yjsDocumentsOf,
+  yjsReviewer,
+  yjsReviewerOn,
+} from "../../testUtilYjs.js";
 import { DocumentAgentAreaMark } from "../areaMark.js";
 
 // The suggestions of core in the editor of a review of the Yjs 14 mode: the
@@ -101,5 +108,34 @@ describe("changesOfDocument", () => {
       1: { inserted: "A new paragraph.", removed: "" },
       2: { inserted: "", removed: "Second paragraph." },
     });
+  });
+
+  it("gives a new row of a table as one change: the mark is on the row", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const documents = yjsDocumentsOf([tableOf([["A", "B"]])]);
+    // The agent adds a row, and changes the text of a cell of the first row.
+    await earlierToolCall(documents, () => [
+      tableOf([
+        ["A", "B2"],
+        ["C", "D"],
+      ]),
+    ]);
+    // The review of the earlier tool call continues when the editor mounts.
+    const { editor } = await yjsReviewerOn(
+      { setupEditor, onTestFinished },
+      documents,
+      [],
+    );
+    const areaMark = editor.getExtension(DocumentAgentAreaMark);
+    if (areaMark === undefined) {
+      throw new Error("The Yjs 14 mode did not add the area mark");
+    }
+
+    // Area 1 is the text of the cell, and area 2 is the row.
+    areaMark.mark(2);
+
+    expect(markedTexts(editor)).toBe("CD");
   });
 });

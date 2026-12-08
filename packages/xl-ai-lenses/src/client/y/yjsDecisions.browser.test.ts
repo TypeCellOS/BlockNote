@@ -14,7 +14,13 @@ import * as Y from "@y/y";
 import { describe, expect, type TestContext } from "vite-plus/test";
 
 import type { SetupEditor } from "../../../../../tests/src/commands/browser/setupEditor.js";
-import { testDocument, textsOf, valid } from "../../testUtil.js";
+import {
+  rowsOf,
+  tableOf,
+  testDocument,
+  textsOf,
+  valid,
+} from "../../testUtil.js";
 
 // A probe of the functions of Yjs 14 that the Yjs 14 mode uses for a review.
 // The agent writes into a suggestion document with the lens, as the agent
@@ -88,6 +94,7 @@ async function setup({ setupEditor, onTestFinished }: Fixtures) {
       const document = change(yfragmentToBlocks(editor, fragment));
       valid(updateYDoc(editor, fragment, { document }));
     },
+    mainBlocks: () => yfragmentToBlocks(editor, main.get(FRAGMENT)),
     mainTexts: () => textsOf(yfragmentToBlocks(editor, main.get(FRAGMENT))),
     suggestionTexts: () =>
       textsOf(yfragmentToBlocks(editor, suggestion.get(FRAGMENT))),
@@ -157,13 +164,21 @@ function areasOf(editor: BlockNoteEditor<any, any, any>) {
 
 /**
  * The positions of the blocks that the editor shows as new or as removed:
- * the blocks with an insert mark or a delete mark.
+ * the blocks with an insert mark or a delete mark. With `rows`, the
+ * positions of the rows of a table with such a mark.
  */
-function changedBlocksOf(editor: BlockNoteEditor<any, any, any>) {
+function changedBlocksOf(
+  editor: BlockNoteEditor<any, any, any>,
+  nodes: "blocks" | "rows" = "blocks",
+) {
   const positions: number[] = [];
   editor.prosemirrorState.doc.descendants((node, pos) => {
+    const isNode =
+      nodes === "rows"
+        ? node.type.spec.tableRole === "row"
+        : node.type.isInGroup("bnBlock");
     const changed =
-      node.type.isInGroup("bnBlock") &&
+      isNode &&
       node.marks.some((mark) =>
         ["y-attributed-insert", "y-attributed-delete"].includes(mark.type.name),
       );
@@ -417,5 +432,39 @@ describe("the decisions of Yjs 14 at the position of a new block or a removed bl
     await expect.poll(() => changedBlocksOf(editor)).toHaveLength(0);
     expect(mainTexts()).toEqual(all);
     expect(suggestionTexts()).toEqual(all);
+  });
+
+  // A defect of Yjs (`@y/y` 14.0.0-rc.26): after this reject, the two
+  // documents have a row without text in the place of the removed row.
+  // Thus the Yjs 14 mode has no reject for a removed row (see
+  // `decisions.ts`). When this test passes, that reject can use Yjs.
+  it.fails("KNOWN: rejects a removed row of a table: the two documents have the row", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const { editor, suggestions, agentWritesBlocks, mainBlocks } = await setup({
+      setupEditor,
+      onTestFinished,
+    });
+    const two = [
+      ["A", "B"],
+      ["C", "D"],
+    ];
+    // The main document gets a table with two rows.
+    agentWritesBlocks((blocks) => [...blocks, tableOf(two)]);
+    await expect.poll(() => changedBlocksOf(editor)).toHaveLength(1);
+    suggestions.applyAllSuggestions();
+    await expect.poll(() => changedBlocksOf(editor)).toHaveLength(0);
+    // The agent removes the second row.
+    agentWritesBlocks((blocks) => [
+      ...blocks.slice(0, -1),
+      tableOf([["A", "B"]]),
+    ]);
+    await expect.poll(() => changedBlocksOf(editor, "rows")).toHaveLength(1);
+
+    suggestions.revertSuggestion(changedBlocksOf(editor, "rows")[0]);
+
+    await expect.poll(() => changedBlocksOf(editor, "rows")).toHaveLength(0);
+    expect(rowsOf(mainBlocks())).toEqual(two);
   });
 });

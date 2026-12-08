@@ -1,4 +1,4 @@
-import type { BlockNoteEditor, PartialBlock } from "@blocknote/core";
+import type { Block, BlockNoteEditor, PartialBlock } from "@blocknote/core";
 import {
   applyOperations,
   type BlockOperation,
@@ -25,6 +25,30 @@ export const testDocument: PartialBlock[] = [
   { id: "p1", type: "paragraph", content: "First paragraph." },
   { id: "p2", type: "paragraph", content: "Second paragraph." },
 ];
+
+/** A table with the ID "table", and with these texts in the cells of its rows. */
+export function tableOf(rows: string[][]): PartialBlock {
+  return {
+    id: "table",
+    type: "table",
+    content: { type: "tableContent", rows: rows.map((cells) => ({ cells })) },
+  };
+}
+
+/** The texts of the cells of the table of a document, by row. */
+export function rowsOf(blocks: readonly Block<any, any, any>[]): string[][] {
+  const content = blocks.find(({ type }) => type === "table")?.content;
+  if (content === undefined || Array.isArray(content)) {
+    throw new Error("The document has no table");
+  }
+  return content.rows.map((row) =>
+    row.cells.map((cell) => {
+      // A cell is its inline content, or a cell with its inline content.
+      const inline = Array.isArray(cell) ? cell : cell.content;
+      return textsOf([{ content: inline }])[0];
+    }),
+  );
+}
 
 /** Fails the test if the result is an error, and narrows it to the success case. */
 export function valid<T extends object>(

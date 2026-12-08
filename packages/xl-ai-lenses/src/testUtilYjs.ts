@@ -51,23 +51,29 @@ export type YjsDocuments = {
 };
 
 /**
- * The main document with the test document, its suggestion document, the
+ * The main document with these blocks, its suggestion document, the
  * attributions and the changes of the agent, as an app makes them.
- * `suggested` are the texts that the agent wrote into the blocks of the
- * suggestion document in an earlier session of the editor, with the reason
- * "An earlier run.". The attributions keep them, as the attributions that an
+ */
+export function yjsDocumentsOf(blocks: PartialBlock[]): YjsDocuments {
+  const main = blocksToYDoc(BlockNoteEditor.create(), blocks, FRAGMENT);
+  const suggestionDoc = new Y.Doc({ isSuggestionDoc: true });
+  Y.applyUpdate(suggestionDoc, Y.encodeStateAsUpdate(main));
+  const attributions = Y.createContentMap();
+  const agentChanges = localAgentChanges(suggestionDoc, attributions, "agent");
+  return { main, suggestionDoc, attributions, agentChanges };
+}
+
+/**
+ * The documents of the test document (see `yjsDocumentsOf`). `suggested`
+ * are the texts that the agent wrote into the blocks of the suggestion
+ * document in an earlier session of the editor, with the reason "An
+ * earlier run.". The attributions keep them, as the attributions that an
  * app saves.
  */
 export async function yjsDocuments(
   suggested?: string[],
 ): Promise<YjsDocuments> {
-  const seed = BlockNoteEditor.create();
-  const main = blocksToYDoc(seed, testDocument, FRAGMENT);
-  const suggestionDoc = new Y.Doc({ isSuggestionDoc: true });
-  Y.applyUpdate(suggestionDoc, Y.encodeStateAsUpdate(main));
-  const attributions = Y.createContentMap();
-  const agentChanges = localAgentChanges(suggestionDoc, attributions, "agent");
-  const documents = { main, suggestionDoc, attributions, agentChanges };
+  const documents = yjsDocumentsOf(testDocument);
   if (suggested !== undefined) {
     await earlierToolCall(documents, (blocks) =>
       blocks.map((block, index) => ({ ...block, content: suggested[index] })),
@@ -216,6 +222,9 @@ export async function yjsReviewerOn(
     editor,
     ...yjsAgentChat(editor, answers),
     documents,
+    mainBlocks: () => yfragmentToBlocks(editor, main.get(FRAGMENT)),
+    suggestionBlocks: () =>
+      yfragmentToBlocks(editor, suggestionDoc.get(FRAGMENT)),
     mainTexts: () => textsOf(yfragmentToBlocks(editor, main.get(FRAGMENT))),
     suggestionTexts: () =>
       textsOf(yfragmentToBlocks(editor, suggestionDoc.get(FRAGMENT))),

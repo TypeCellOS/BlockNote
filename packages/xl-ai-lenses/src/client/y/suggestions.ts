@@ -31,9 +31,10 @@ export function suggestionsOf(editor: BlockNoteEditor<any, any, any>) {
 }
 
 /**
- * One area of a document that the editor shows: its range, and the IDs of
- * the blocks that it removes and of the blocks that it adds. A change of
- * text in a block that stays has no such blocks.
+ * One area of a document that the editor shows: its range, the IDs of the
+ * blocks that it removes and of the blocks that it adds, and if it removes
+ * a row of a table. A change of text in a block that stays has no such
+ * blocks and no such row.
  *
  * @internal
  */
@@ -42,6 +43,7 @@ export type Area = {
   to: number;
   removedBlocks: string[];
   newBlocks: string[];
+  removesRow: boolean;
 };
 
 /**
@@ -53,16 +55,20 @@ export type Area = {
  */
 export function areasOf(doc: Node): Area[] {
   const areas: Area[] = [];
-  for (const { from, to, kind, blockId } of changesOf(doc)) {
+  for (const change of changesOf(doc)) {
     let area = areas.at(-1);
-    if (area === undefined || area.to !== from) {
-      area = { from, to, removedBlocks: [], newBlocks: [] };
+    if (area === undefined || area.to !== change.from) {
+      const { from, to } = change;
+      area = { from, to, removedBlocks: [], newBlocks: [], removesRow: false };
       areas.push(area);
     }
-    area.to = to;
-    if (blockId !== undefined) {
-      const blocks = kind === "removed" ? area.removedBlocks : area.newBlocks;
-      blocks.push(blockId);
+    area.to = change.to;
+    if (change.what === "block" && change.kind === "removed") {
+      area.removedBlocks.push(change.blockId);
+    } else if (change.what === "block") {
+      area.newBlocks.push(change.blockId);
+    } else if (change.what === "row" && change.kind === "removed") {
+      area.removesRow = true;
     }
   }
   return areas;
@@ -70,8 +76,8 @@ export function areasOf(doc: Node): Area[] {
 
 /**
  * The change of each node of a document that the editor shows (see
- * `ChangeOfNode`): a new block, a removed block, and a text with a
- * suggestion mark are a change of their area.
+ * `ChangeOfNode`): a new or removed block, a new or removed row of a
+ * table, and a text with a suggestion mark are a change of their area.
  *
  * @internal
  */
@@ -117,38 +123,52 @@ export function withoutDeletedContent(doc: Node): Transaction {
   return tr;
 }
 
-/** A change that the editor shows: a new block or a removed block with its ID, or a text with a suggestion mark. */
+/**
+ * A change that the editor shows: a new or removed block with its ID, a new
+ * or removed row of a table, or a text with a suggestion mark.
+ */
 type Change = { from: number; to: number } & (
-  | { kind: "inserted" | "removed"; blockId: string }
-  | { kind: AreaChange["kind"]; blockId?: undefined }
+  | { what: "block"; kind: "inserted" | "removed"; blockId: string }
+  | { what: "row"; kind: "inserted" | "removed" }
+  | { what: "text"; kind: AreaChange["kind"] }
 );
 
 /**
  * The changes of a document that the editor shows, in the sequence of the
- * document. A change is a new block or a removed block (a block with an
- * insert mark or a delete mark), or a text with a suggestion mark. The
- * content of a new block or of a removed block is no change of its own:
- * for Yjs, the block is the suggestion.
+ * document. A change is a block or a row of a table with an insert mark or
+ * a delete mark (new or removed), or a text with a suggestion mark. The
+ * content of such a block or row is no change of its own: for Yjs, the
+ * block or the row is the suggestion, and Yjs decides it at its position.
  *
  * FUTURE: a change of only an attribute of a block (the mark
  * "y-attributed-attrs") is no change here. Yjs has no decision for it at a
  * place: the user decides it only with "Accept all" and "Reject all".
+ *
+ * FUTURE: a new or removed column of a table is a new or removed cell in
+ * each row. A cell is no change here, only its text is. Measured: a
+ * decision of Yjs at the position of one cell gives a table whose rows have
+ * different numbers of cells, and the editor then adds empty cells. A
+ * column needs one decision for its cells in each row.
  */
 function changesOf(doc: Node): Change[] {
   const changes: Change[] = [];
   doc.descendants((node, pos) => {
     const range = { from: pos, to: pos + node.nodeSize };
     const kind = kindOf(node.marks);
-    if (node.type.isInGroup("bnBlock") && kind !== undefined) {
+    if (kind !== undefined && node.type.isInGroup("bnBlock")) {
       const blockId: unknown = node.attrs.id;
       if (typeof blockId !== "string") {
         throw new Error("A block of the document has no ID");
       }
-      changes.push({ ...range, kind, blockId });
+      changes.push({ ...range, what: "block", kind, blockId });
+      return false;
+    }
+    if (kind !== undefined && node.type.spec.tableRole === "row") {
+      changes.push({ ...range, what: "row", kind });
       return false;
     }
     if (isSuggestionText(node)) {
-      changes.push({ ...range, kind });
+      changes.push({ ...range, what: "text", kind });
     }
     return true;
   });

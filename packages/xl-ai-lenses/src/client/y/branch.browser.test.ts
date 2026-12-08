@@ -1,6 +1,6 @@
 import { describe, expect } from "vite-plus/test";
 
-import { selectText, textsOf } from "../../testUtil.js";
+import { rowsOf, selectText, tableOf, textsOf } from "../../testUtil.js";
 import {
   lastRequestTexts,
   textAnswer,
@@ -13,6 +13,7 @@ import {
   reviewAfterRun,
   tabToolCall,
   yjsDocuments,
+  yjsDocumentsOf,
   yjsReviewer as setup,
   yjsReviewerOn,
   yjsTwoSlowTabs,
@@ -900,5 +901,207 @@ describe("YjsDocumentAgentExtension: a change of a block that Yjs shows as a rem
       "Second paragraph.",
       "First paragraph.",
     ]);
+  });
+});
+
+describe("YjsDocumentAgentExtension: a row and a column of a table", () => {
+  // For Yjs, a new row and a removed row of a table are one suggestion
+  // each: the row. Such a row is one change of the review, as a new block
+  // and a removed block are.
+
+  const two = [
+    ["A", "B"],
+    ["C", "D"],
+  ];
+  const three = [...two, ["E", "F"]];
+  const one = [["A", "B"]];
+
+  /**
+   * An editor with the open review of one tool call: the table had the
+   * rows `two`, and the agent gave it `rows`.
+   */
+  async function reviewOfRows(
+    fixtures: Parameters<typeof yjsReviewerOn>[0],
+    rows: string[][],
+  ) {
+    const documents = yjsDocumentsOf([
+      { id: "title", type: "heading", content: "Title" },
+      tableOf(two),
+    ]);
+    await earlierToolCall(documents, ([title]) => [title, tableOf(rows)]);
+    // The review of the earlier tool call continues when the editor mounts.
+    const reviewer = await yjsReviewerOn(fixtures, documents, []);
+    const review = reviewer.agent.store.state;
+    if (review.status !== "reviewing") {
+      throw new Error("The change of the table is no review");
+    }
+    return {
+      ...reviewer,
+      areas: review.areas,
+      mainRows: () => rowsOf(reviewer.mainBlocks()),
+      suggestionRows: () => rowsOf(reviewer.suggestionBlocks()),
+    };
+  }
+
+  it("gives a new row one area, with the reason of its tool call: an accept gives the main document the row", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const { agent, areas, mainRows } = await reviewOfRows(
+      { setupEditor, onTestFinished },
+      three,
+    );
+    expect(areas).toEqual([
+      { id: 1, reasons: ["An earlier run."], lastBlockId: "table" },
+    ]);
+
+    expect(agent.accept(areas[0])).toEqual({});
+
+    expect(mainRows()).toEqual(three);
+    expect(agent.store.state).toEqual({ status: "idle" });
+  });
+
+  it("rejects the area of a new row: the suggestion document does not have the row", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const { editor, agent, areas, mainRows, suggestionRows } =
+      await reviewOfRows({ setupEditor, onTestFinished }, three);
+
+    expect(agent.reject(areas[0])).toEqual({});
+
+    expect(suggestionRows()).toEqual(two);
+    expect(mainRows()).toEqual(two);
+    expect(agent.store.state).toEqual({ status: "idle" });
+    expect(hasOpenSuggestion(editor)).toBe(false);
+  });
+
+  it("gives a new row without text an area: an accept gives the main document the row", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const withEmptyRow = [...two, ["", ""]];
+    const { agent, areas, mainRows } = await reviewOfRows(
+      { setupEditor, onTestFinished },
+      withEmptyRow,
+    );
+    expect(areas).toHaveLength(1);
+
+    expect(agent.accept(areas[0])).toEqual({});
+
+    expect(mainRows()).toEqual(withEmptyRow);
+    expect(agent.store.state).toEqual({ status: "idle" });
+  });
+
+  it("accepts the area of a removed row: the main document does not have the row", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const { agent, areas, mainRows } = await reviewOfRows(
+      { setupEditor, onTestFinished },
+      one,
+    );
+    expect(areas).toEqual([
+      { id: 1, reasons: ["An earlier run."], lastBlockId: "table" },
+    ]);
+
+    expect(agent.accept(areas[0])).toEqual({});
+
+    expect(mainRows()).toEqual(one);
+    expect(agent.store.state).toEqual({ status: "idle" });
+  });
+
+  // Fails: a known limit. Yjs cannot reject the removal of a row: its
+  // reject gives the two documents an empty row. Thus the reject of such
+  // an area changes nothing (see the `REVIEW:` comment in `decisions.ts`).
+  it.fails("KNOWN: rejects the area of a removed row: the two documents have the row", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const { agent, areas, mainRows, suggestionRows } = await reviewOfRows(
+      { setupEditor, onTestFinished },
+      one,
+    );
+
+    agent.reject(areas[0]);
+
+    expect(mainRows()).toEqual(two);
+    expect(suggestionRows()).toEqual(two);
+  });
+
+  it('changes nothing with a reject of the area of a removed row: "Reject all" gives the row again', async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const { agent, areas, mainRows, suggestionRows } = await reviewOfRows(
+      { setupEditor, onTestFinished },
+      one,
+    );
+
+    expect(agent.reject(areas[0])).toEqual({});
+
+    expect(mainRows()).toEqual(two);
+    expect(suggestionRows()).toEqual(one);
+    expect(agent.store.state).toEqual({ status: "reviewing", areas });
+    expect(agent.rejectAll()).toEqual({});
+    expect(mainRows()).toEqual(two);
+    expect(suggestionRows()).toEqual(two);
+  });
+
+  // The two tests below fail: a known limit. A new column is a new cell in
+  // each row, and a cell is no change of the review: only its text is an
+  // area (see the `FUTURE:` comment at `changesOf` in `suggestions.ts`). An
+  // accept of such an area changes nothing, and a reject removes only the
+  // text of the cell.
+  const withColumn = [
+    ["A", "B", "X"],
+    ["C", "D", "Y"],
+  ];
+
+  /** Makes the decision on the last area of the review, `times` times or until the review has no area. */
+  function decideLastArea(
+    agent: Awaited<ReturnType<typeof setup>>["agent"],
+    decision: "accept" | "reject",
+    times: number,
+  ) {
+    for (let done = 0; done < times; done += 1) {
+      const review = agent.store.state;
+      const last =
+        review.status === "reviewing" ? review.areas.at(-1) : undefined;
+      if (last === undefined) {
+        return;
+      }
+      agent[decision](last);
+    }
+  }
+
+  it.fails("KNOWN: accepts each area of a new column: the main document gets the column", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const { agent, areas, mainRows } = await reviewOfRows(
+      { setupEditor, onTestFinished },
+      withColumn,
+    );
+
+    decideLastArea(agent, "accept", areas.length);
+
+    // The main document has no new cell.
+    expect(mainRows()).toEqual(withColumn);
+  });
+
+  it.fails("KNOWN: rejects each area of a new column: the suggestion document does not have the column", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const { agent, areas, suggestionRows } = await reviewOfRows(
+      { setupEditor, onTestFinished },
+      withColumn,
+    );
+
+    decideLastArea(agent, "reject", areas.length);
+
+    // The suggestion document has a new cell without text in each row.
+    expect(suggestionRows()).toEqual(two);
   });
 });

@@ -68,6 +68,21 @@ function decideArea(
     suggestions.applySuggestion(area.from);
     return;
   }
+  // AGENT-REVIEW (low): This reject changes nothing, and the card stays with
+  // no message (the same for the accept and the reject of a new column).
+  // Better: no reject action for such an area until it works.
+  if (area.removesRow) {
+    // REVIEW: a decision to check. Yjs cannot reject the removal of a
+    // row of a table: its reject gives the two documents an empty row in
+    // the place of the row (`@y/y` 14.0.0-rc.26, measured). Thus this
+    // reject changes nothing: the card stays, and "Reject all" gives the
+    // row again. The other options: a copy of the row with the lens, as
+    // for a removed block (the suggestion document gets the table with
+    // the row of the main document again, then Yjs accepts the area;
+    // this needs the rows of the two tables in one sequence), or wait
+    // for a release of Yjs that can revert a deletion.
+    return;
+  }
   // FUTURE: a reject of a deletion inserts a copy of the deleted text (new
   // item IDs), until Yjs has deletions that can be reverted.
   suggestions.revertSuggestion(area.from);
