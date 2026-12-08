@@ -1,6 +1,6 @@
 import { Extension } from "@tiptap/core";
 import { Fragment, Node, Slice } from "prosemirror-model";
-import { NodeSelection, Plugin } from "prosemirror-state";
+import { NodeSelection, Plugin, TextSelection } from "prosemirror-state";
 import { CellSelection } from "prosemirror-tables";
 import { Transform } from "prosemirror-transform";
 import type { EditorView } from "prosemirror-view";
@@ -58,6 +58,22 @@ function fragmentToExternalHTML<
       ) === undefined;
     if (isWithinBlockContent) {
       selectedFragment = fragmentWithoutParents;
+    } else if (selection instanceof TextSelection) {
+      const { $from, from, to } = selection;
+      for (let depth = $from.sharedDepth(to); depth > 0; depth--) {
+        const node = $from.node(depth);
+        if (node.type.name === "blockTableCellContent") {
+          // Keep the selected blocks' nesting inside the cell, without the
+          // table wrapper that would treat a partial block as a whole cell.
+          const start = $from.start(depth);
+          selectedFragment = node.slice(from - start, to - start, true).content;
+          break;
+        }
+        // Don't treat a selection across nested cells as text in the outer cell.
+        if (node.type.spec.tableRole === "table") {
+          break;
+        }
+      }
     }
   }
 

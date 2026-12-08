@@ -233,14 +233,15 @@ export const TableNode = Node.create({
     domOutputSpec.contentDOM.setAttribute("data-content-type", this.name);
 
     // Need to manually add colgroup element
-    const colGroup = document.createElement("colgroup");
+    const doc = domOutputSpec.contentDOM.ownerDocument;
+    const colGroup = doc.createElement("colgroup");
     for (const tableCell of node.children[0].children) {
       const colWidths: null | (number | undefined)[] =
         tableCell.attrs["colwidth"];
 
       if (colWidths) {
         for (const colWidth of tableCell.attrs["colwidth"]) {
-          const col = document.createElement("col");
+          const col = doc.createElement("col");
           if (colWidth) {
             col.style = `width: ${colWidth}px`;
           }
@@ -250,7 +251,7 @@ export const TableNode = Node.create({
       } else {
         // A cell without widths has one `<col>` for each column in its span.
         for (let i = 0; i < tableCell.attrs["colspan"]; i++) {
-          colGroup.appendChild(document.createElement("col"));
+          colGroup.appendChild(doc.createElement("col"));
         }
       }
     }
