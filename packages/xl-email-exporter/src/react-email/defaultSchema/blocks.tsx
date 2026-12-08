@@ -183,13 +183,13 @@ function EmailTableCell({
         padding: "8px 12px",
         background:
           cell.backgroundColor !== "default"
-            ? colors[cell.backgroundColor].background
+            ? (colors[cell.backgroundColor]?.background ?? "inherit")
             : "inherit",
         fontWeight: header ? "bold" : undefined,
         textAlign: cell.textAlignment || "left",
         color:
           cell.textColor !== "default"
-            ? colors[cell.textColor].text
+            ? (colors[cell.textColor]?.text ?? "inherit")
             : "inherit",
         ...defaultReactEmailTextStyles.tableCell.style,
         ...textStyles.tableCell?.style,

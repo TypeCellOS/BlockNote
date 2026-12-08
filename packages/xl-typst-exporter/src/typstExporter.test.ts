@@ -411,7 +411,12 @@ describe("TypstExporter", () => {
                         content: "First item",
                         children: [{ type: "pageBreak" }],
                       },
-                      { type: "numberedListItem", content: "Second item" },
+                      {
+                        type: "pageBreak",
+                        children: [
+                          { type: "numberedListItem", content: "Second item" },
+                        ],
+                      },
                       {
                         type: "blockTable",
                         content: {
