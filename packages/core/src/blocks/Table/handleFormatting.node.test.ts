@@ -80,22 +80,26 @@ it.for(["table", "blockTable"] as const)(
     const behavior = editor.getExtension(TableBehaviorExtension);
     const before = editor.getBlock("target");
     assert(before?.type === family && behavior);
-    const target = { id: "target", targetCell: { row: 1, col: 0 } };
+    const target = {
+      id: "target",
+      axis: "cell" as const,
+      targetCell: { row: 1, col: 0 },
+    };
     editor.setTextCursorPosition(family === "table" ? "target" : "list");
     const selection = editor.transact((tr) => tr.selection);
 
-    expect(behavior.getCellColors(target)).toEqual({
+    expect(behavior.getHandleColors(target)).toEqual({
       backgroundColor: "default",
     });
     expect(
-      behavior.setCellColor({
+      behavior.setHandleColor({
         ...target,
         attribute: "textColor",
         color: "red",
       }),
     ).toBe(false);
     expect(
-      behavior.setCellColor({
+      behavior.setHandleColor({
         ...target,
         attribute: "backgroundColor",
         color: "yellow",
@@ -104,7 +108,7 @@ it.for(["table", "blockTable"] as const)(
 
     const after = editor.getBlock("target");
     assert(after?.type === family);
-    expect(behavior.getCellColors(target)).toEqual({
+    expect(behavior.getHandleColors(target)).toEqual({
       backgroundColor: "yellow",
     });
     const original = before.content.rows[1].cells[0];

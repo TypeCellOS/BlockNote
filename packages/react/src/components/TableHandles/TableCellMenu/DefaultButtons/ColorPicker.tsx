@@ -26,13 +26,14 @@ export function ColorPickerButton(props: { children?: ReactNode }) {
   });
   const target = hoveredCell && {
     id: hoveredCell.id,
+    axis: "cell" as const,
     targetCell: { row: hoveredCell.row, col: hoveredCell.col },
   };
   const colors = useEditorState({
     editor,
     selector: ({ editor }) =>
       editor?.isEditable && target
-        ? behavior?.getCellColors(target)
+        ? behavior?.getHandleColors(target)
         : undefined,
   });
   const { textColor, backgroundColor } = colors ?? {};
@@ -45,7 +46,7 @@ export function ColorPickerButton(props: { children?: ReactNode }) {
     color: string,
   ) => {
     if (editor.isEditable) {
-      behavior?.setCellColor({ ...target, attribute, color });
+      behavior?.setHandleColor({ ...target, attribute, color });
     }
   };
 

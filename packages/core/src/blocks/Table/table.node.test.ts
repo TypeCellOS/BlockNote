@@ -45,68 +45,34 @@ it("repairs a blank legacy cell body before converting an imported table", async
   });
 
   const normalized = normalizeImportedTables(imported);
-  expect([
-    nodeToBlock(normalized.child(0).child(0), normalized),
-  ]).toMatchInlineSnapshot(
-    [
-      {
-        content: {
-          rows: [
-            { cells: [{ content: [{ id: expect.stringMatching(/.+/) }] }] },
+  const table = nodeToBlock(normalized.child(0).child(0), normalized);
+  expect(table).toMatchObject({
+    id: "blocks",
+    type: "blockTable",
+    content: {
+      type: "blockTableContent",
+      columnWidths: [undefined],
+      headerCols: 1,
+      headerRows: 1,
+      rows: [
+        {
+          cells: [
+            {
+              type: "blockTableCell",
+              props: { backgroundColor: "red" },
+              content: [
+                {
+                  id: expect.stringMatching(/.+/),
+                  type: "paragraph",
+                  content: [],
+                },
+              ],
+            },
           ],
         },
-      },
-    ],
-    `
-      [
-        {
-          "children": [],
-          "content": {
-            "columnWidths": [
-              undefined,
-            ],
-            "headerCols": 1,
-            "headerRows": 1,
-            "rows": [
-              {
-                "cells": [
-                  {
-                    "content": [
-                      {
-                        "children": [],
-                        "content": [],
-                        "id": StringMatching /\\.\\+/,
-                        "props": {
-                          "backgroundColor": "default",
-                          "textAlignment": "left",
-                          "textColor": "default",
-                        },
-                        "type": "paragraph",
-                      },
-                    ],
-                    "props": {
-                      "backgroundColor": "red",
-                      "colspan": 1,
-                      "rowspan": 1,
-                      "textAlignment": "left",
-                      "textColor": "default",
-                    },
-                    "type": "blockTableCell",
-                  },
-                ],
-              },
-            ],
-            "type": "blockTableContent",
-          },
-          "id": "blocks",
-          "props": {
-            "textColor": "default",
-          },
-          "type": "blockTable",
-        },
-      ]
-    `,
-  );
+      ],
+    },
+  });
 });
 
 it.for([

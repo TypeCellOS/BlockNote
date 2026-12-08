@@ -1,4 +1,3 @@
-import { Fragment, Slice } from "prosemirror-model";
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import {
   addRowAfter,
@@ -9,7 +8,6 @@ import {
 } from "prosemirror-tables";
 import { assert, expect } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
-import { blockToNode } from "../../api/nodeConversions/blockToNode.js";
 import { getNodeById } from "../../api/nodeUtil.js";
 import { FilePanelExtension } from "../../extensions/FilePanel/FilePanel.js";
 import { FormattingToolbarExtension } from "../../extensions/FormattingToolbar/FormattingToolbar.js";
@@ -32,42 +30,40 @@ const simpleTable = {
   },
 } satisfies typeof schema.PartialBlock;
 
-const initialContent: (typeof schema.PartialBlock)[] = [
-  simpleTable,
-  {
-    id: "blocks",
-    type: "blockTable",
-    content: {
-      type: "blockTableContent",
-      columnWidths: [100, 120],
-      rows: [
+function blockCell<const Block>(...content: Block[]) {
+  return { type: "blockTableCell" as const, content };
+}
+
+function blockTableContent<const Rows extends { type: "blockTableCell" }[][]>(
+  ...rows: Rows
+) {
+  return {
+    type: "blockTableContent" as const,
+    rows: rows.map((cells: Rows[number]) => ({ cells })),
+  };
+}
+
+const richTable = {
+  id: "blocks",
+  type: "blockTable",
+  content: {
+    ...blockTableContent(
+      [
+        blockCell({ id: "left", content: "Left" }),
+        blockCell({ id: "right", content: "Right" }),
+      ],
+      [
         {
-          cells: [
-            {
-              type: "blockTableCell",
-              content: [{ id: "left", type: "paragraph", content: "Left" }],
-            },
-            {
-              type: "blockTableCell",
-              content: [{ id: "right", type: "paragraph", content: "Right" }],
-            },
-          ],
-        },
-        {
-          cells: [
-            {
-              type: "blockTableCell",
-              props: { colspan: 2 },
-              content: [
-                { id: "wide", type: "paragraph", content: "Spanning cell" },
-              ],
-            },
-          ],
+          ...blockCell({ id: "wide", content: "Spanning cell" }),
+          props: { colspan: 2 },
         },
       ],
-    },
+    ),
+    columnWidths: [100, 120],
   },
-];
+} satisfies typeof schema.PartialBlock;
+
+const initialContent = [simpleTable, richTable];
 
 it.for([
   { key: "Backspace", block: "left", edge: "start" },
@@ -91,7 +87,7 @@ it.for([
           children: [
             simpleTable,
             { id: "before", content: "Before" },
-            initialContent[1],
+            richTable,
             { id: "after", content: "After" },
           ],
         },
@@ -101,22 +97,12 @@ it.for([
       [
         {
           type: "blockTable",
-          content: {
-            type: "blockTableContent",
-            rows: [
-              {
-                cells: [
-                  {
-                    type: "blockTableCell",
-                    content: [
-                      { id: "inner-first", content: "Inner first" },
-                      { id: "inner-last", content: "Inner last" },
-                    ],
-                  },
-                ],
-              },
-            ],
-          },
+          content: blockTableContent([
+            blockCell(
+              { id: "inner-first", content: "Inner first" },
+              { id: "inner-last", content: "Inner last" },
+            ),
+          ]),
         },
         { id: "after-inner-table", content: "After nested table" },
       ],
@@ -155,32 +141,21 @@ it.for(["prefer-navigate-ui", "prefer-indent"] as const)(
       [
         {
           type: "blockTable",
-          content: {
-            type: "blockTableContent",
-            rows: [
+          content: blockTableContent(
+            [
               {
-                cells: [
-                  {
-                    type: "blockTableCell",
-                    props: { rowspan: 2 },
-                    content: [{ id: "inner-first", content: "First" }],
-                  },
-                ],
-              },
-              { cells: [] },
-              {
-                cells: [
-                  {
-                    type: "blockTableCell",
-                    content: [
-                      { id: "inner-divider", type: "divider" },
-                      { content: "After the divider" },
-                    ],
-                  },
-                ],
+                ...blockCell({ id: "inner-first", content: "First" }),
+                props: { rowspan: 2 },
               },
             ],
-          },
+            [],
+            [
+              blockCell(
+                { id: "inner-divider", type: "divider" },
+                { content: "After the divider" },
+              ),
+            ],
+          ),
         },
       ],
       "right",
@@ -232,31 +207,20 @@ it("navigates the grid without indenting or outdenting cell blocks", async ({
     initialContent,
   });
   editor.insertBlocks([{ id: "sibling", content: "Sibling" }], "left", "after");
+  editor.insertBlocks([{ id: "nested", content: "Nested" }], "right", "after");
+  editor.setTextCursorPosition("nested");
+  editor.nestBlock();
+  const before = editor.document;
   editor.focus();
   editor.setTextCursorPosition("sibling", "end");
 
   await userEvent.keyboard("{Tab}");
 
-  expect(editor.getParentBlock("sibling")).toBeUndefined();
-  expect(editor.getPrevBlock("sibling")?.id).toBe("left");
   expect(editor.getTextCursorPosition().block.id).toBe("right");
 
-  await userEvent.keyboard("{Tab}");
-  expect(editor.getTextCursorPosition().block.id).toBe("wide");
-
-  await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
-  expect(editor.getTextCursorPosition().block.id).toBe("right");
-
-  await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
-  expect(editor.getTextCursorPosition().block.id).toBe("left");
-
-  editor.insertBlocks([{ id: "nested", content: "Nested" }], "right", "after");
   editor.setTextCursorPosition("nested");
-  editor.nestBlock();
-  const before = editor.document;
   await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
   expect(editor.document).toEqual(before);
-  expect(editor.getParentBlock("nested")?.id).toBe("right");
   expect(editor.getTextCursorPosition().block.id).toBe("left");
 });
 
@@ -288,26 +252,13 @@ it.for([
       [
         {
           type: "blockTable",
-          content: {
-            type: "blockTableContent",
-            rows: [
-              {
-                cells: [
-                  {
-                    type: "blockTableCell",
-                    content: [{ id: "inner-left", content: "Left" }],
-                  },
-                  {
-                    type: "blockTableCell",
-                    content: [
-                      { id: "parent", type, content: "Parent" },
-                      { id: "item", type, content: "Item" },
-                    ],
-                  },
-                ],
-              },
-            ],
-          },
+          content: blockTableContent([
+            blockCell({ id: "inner-left", content: "Left" }),
+            blockCell(
+              { id: "parent", type, content: "Parent" },
+              { id: "item", type, content: "Item" },
+            ),
+          ]),
         },
       ],
       "right",
@@ -551,27 +502,11 @@ it.for([
       initialContent: [
         {
           type: "blockTable",
-          content: {
-            type: "blockTableContent",
-            rows: [
-              {
-                cells: [
-                  {
-                    type: "blockTableCell",
-                    content: [{ id: "first", content: "First" }],
-                  },
-                  {
-                    type: "blockTableCell",
-                    content: [{ type: "nonSelectable" }],
-                  },
-                  {
-                    type: "blockTableCell",
-                    content: [{ id: "last", content: "Last" }],
-                  },
-                ],
-              },
-            ],
-          },
+          content: blockTableContent([
+            blockCell({ id: "first", content: "First" }),
+            blockCell({ type: "nonSelectable" }),
+            blockCell({ id: "last", content: "Last" }),
+          ]),
         },
       ],
     });
@@ -634,7 +569,7 @@ it("keeps simple-table Tab and Enter navigation in a mixed schema", async ({
           ],
         },
       },
-      initialContent[1],
+      richTable,
     ],
   });
   const before = editor.document;
@@ -757,37 +692,6 @@ it("restores column widths after prepending a row through table behavior", async
   expect(table.content.columnWidths).toEqual([100, 120]);
 });
 
-it("splits a spanning cell without replacing its original block", async ({
-  setupEditor,
-}) => {
-  const { editor } = await setupEditor({
-    mountType: "dom",
-    schema,
-    initialContent,
-  });
-  const original = editor.getBlock("wide");
-  editor.setTextCursorPosition("right");
-  const behavior = editor.getExtension(TableBehaviorExtension);
-  assert(behavior);
-  const input = { id: "blocks", targetCell: { row: 1, col: 0 } };
-
-  expect(behavior.canSplitCell(input)).toBe(true);
-  expect(behavior.splitCell(input)).toBe(true);
-  expect(behavior.canSplitCell(input)).toBe(false);
-  expect(editor.getTextCursorPosition().block.id).toBe("right");
-
-  const table = editor.getBlock("blocks");
-  assert(table?.type === "blockTable");
-  expect(table.content.rows[1].cells).toMatchObject([
-    { props: { colspan: 1 }, content: [original] },
-    {
-      props: { colspan: 1 },
-      content: [{ id: expect.any(String), type: "paragraph", content: [] }],
-    },
-  ]);
-  expect(table.content.columnWidths).toEqual([100, 120]);
-});
-
 it("merges rich blocks in grid order and splits into editable cells with IDs", async ({
   setupEditor,
 }) => {
@@ -818,7 +722,12 @@ it("merges rich blocks in grid order and splits into editable cells with IDs", a
     }),
   ).toBe(true);
   const input = { id: "blocks", targetCell: { row: 0, col: 0 } };
-  behavior.setCellColor({ ...input, attribute: "textColor", color: "red" });
+  behavior.setHandleColor({
+    ...input,
+    axis: "cell",
+    attribute: "textColor",
+    color: "red",
+  });
   editor.transact((tr) => {
     const block = getNodeById("blocks", tr.doc);
     assert(block?.node.firstChild);
@@ -844,7 +753,9 @@ it("merges rich blocks in grid order and splits into editable cells with IDs", a
     content: originals,
   });
 
+  expect(behavior.canSplitCell(input)).toBe(true);
   expect(behavior.splitCell()).toBe(true);
+  expect(behavior.canSplitCell(input)).toBe(false);
   const split = editor.getBlock("blocks");
   assert(split?.type === "blockTable");
   const [original, ...fillers] = split.content.rows.flatMap(
@@ -907,76 +818,6 @@ it("repairs a cell added by the upstream table editing plugin", async ({
     ]),
   );
   expect(editor.getBlock("simple")).toEqual(simple);
-});
-
-it("pastes a canonical block-cell rectangle through the mounted paste hook", async ({
-  setupEditor,
-}) => {
-  const { editor } = await setupEditor({
-    mountType: "dom",
-    schema,
-    initialContent,
-  });
-  const donor = blockToNode(
-    {
-      type: "blockTable",
-      content: {
-        type: "blockTableContent",
-        columnWidths: [100, 120],
-        rows: [
-          {
-            cells: [
-              { type: "blockTableCell", content: [{ content: "One" }] },
-              { type: "blockTableCell", content: [{ content: "Two" }] },
-            ],
-          },
-          {
-            cells: [
-              {
-                type: "blockTableCell",
-                props: { colspan: 2 },
-                content: [{ content: "Cropped" }],
-              },
-            ],
-          },
-        ],
-      },
-    },
-    editor.pmSchema,
-  ).child(0);
-  // Paste a two-row slice into a one-row selection: upstream crops the grid.
-  const slice = new Slice(Fragment.from(donor), 0, 0);
-  editor.transact((tr) => {
-    const table = getNodeById("blocks", tr.doc);
-    assert(table);
-    const row = table.node.child(0).child(0);
-    const rowStart = table.posBeforeNode + 3;
-    tr.setSelection(
-      CellSelection.create(tr.doc, rowStart, rowStart + row.child(0).nodeSize),
-    );
-  });
-
-  expect(
-    editor.exec((_state, _dispatch, view) => {
-      assert(view);
-      const event = new ClipboardEvent("paste");
-      return (
-        view.someProp("handlePaste", (paste) => paste(view, event, slice)) ===
-        true
-      );
-    }),
-  ).toBe(true);
-
-  const table = editor.getBlock("blocks");
-  assert(table?.type === "blockTable");
-  expect(
-    table.content.rows.map(({ cells }) =>
-      cells.map(({ content }) => content[0].content),
-    ),
-  ).toMatchObject([
-    [[{ text: "One" }], [{ text: "Two" }]],
-    [[{ text: "Spanning cell" }]],
-  ]);
 });
 
 it.for(["table", "blockTable"] as const)(

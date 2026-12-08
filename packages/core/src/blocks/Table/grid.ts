@@ -1,5 +1,5 @@
 import type { Node } from "prosemirror-model";
-import { TableMap } from "prosemirror-tables";
+import { type Rect, TableMap } from "prosemirror-tables";
 import { getNodeById } from "../../api/nodeUtil.js";
 
 export type Axis = "row" | "column";
@@ -12,6 +12,62 @@ export type CellTarget = {
   targetCell: RelativeCellIndices;
 };
 export type RowOrColumnTarget = CellTarget & { axis: Axis };
+
+export function getAxisRange(rect: Rect, axis: Axis) {
+  return axis === "row"
+    ? { start: rect.top, end: rect.bottom }
+    : { start: rect.left, end: rect.right };
+}
+
+export function getAxisExtent(map: TableMap, axis: Axis) {
+  return axis === "row" ? map.height : map.width;
+}
+
+export function getAxisStrip(
+  map: TableMap,
+  axis: Axis,
+  start: number,
+  end: number,
+): Rect {
+  return axis === "row"
+    ? { top: start, bottom: end, left: 0, right: map.width }
+    : { top: 0, bottom: map.height, left: start, right: end };
+}
+
+/**
+ * Returns each cell offset once if the cell occupies any slot in the rectangle.
+ * Unlike TableMap.cellsInRect, this includes merged cells that start outside it.
+ */
+export function getCellOffsetsOverlappingRect(
+  map: TableMap,
+  { top, bottom, left, right }: Rect,
+) {
+  const offsets = new Set<number>();
+  for (let row = top; row < bottom; row++) {
+    for (let col = left; col < right; col++) {
+      offsets.add(map.map[row * map.width + col]);
+    }
+  }
+  return offsets;
+}
+
+/** Equal offsets on either side of an interior gap belong to a spanning cell. */
+export function crossesMergedCell(map: TableMap, axis: Axis, gap: number) {
+  if (gap === 0 || gap === getAxisExtent(map, axis)) {
+    return false;
+  }
+  const isRow = axis === "row";
+  const lineStride = isRow ? map.width : 1;
+  const slotStride = isRow ? 1 : map.width;
+  const slots = isRow ? map.width : map.height;
+  for (let slot = 0; slot < slots; slot++) {
+    const index = gap * lineStride + slot * slotStride;
+    if (map.map[index] === map.map[index - lineStride]) {
+      return true;
+    }
+  }
+  return false;
+}
 
 export function resolveGrid(doc: Node, id: string) {
   const target = getNodeById(id, doc);
@@ -56,7 +112,7 @@ export function getCellSpan(doc: Node, grid: Grid, cell: RelativeCellIndices) {
 
 export function getCellOffset(
   doc: Node,
-  { table, tableStart }: Grid,
+  { table, tableStart }: Pick<Grid, "table" | "tableStart">,
   { row, col }: RelativeCellIndices,
 ) {
   if (
