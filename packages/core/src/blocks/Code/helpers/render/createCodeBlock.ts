@@ -1,21 +1,25 @@
 import type { BlockNoteEditor } from "../../../../editor/BlockNoteEditor.js";
 import type { BlockFromConfig } from "../../../../schema/index.js";
+import {
+  getLanguageId,
+  type CodeBlockOptions,
+} from "../../CodeBlockOptions.js";
+
+type SupportedLanguages = NonNullable<CodeBlockOptions["supportedLanguages"]>;
 
 // Select dropdown to change the block's language. Assumes `block` has a `language` prop.
 export const createLanguageSelect = (
   block: BlockFromConfig<any, any, any>,
   editor: BlockNoteEditor<any>,
   selectedLanguage: string,
-  supportedLanguages: Record<
-    string,
-    {
-      name: string;
-    }
-  >,
+  supportedLanguages: SupportedLanguages,
+  defaultLanguage = "text",
 ) => {
-  if (!(selectedLanguage in supportedLanguages)) {
-    throw new Error(`Language ${selectedLanguage} is not supported.`);
-  }
+  const languageOptions = { supportedLanguages };
+  const languageId =
+    getLanguageId(languageOptions, selectedLanguage) ??
+    getLanguageId(languageOptions, defaultLanguage) ??
+    getLanguageId(languageOptions, "text");
 
   const select = document.createElement("select");
   Object.entries(supportedLanguages).forEach(([id, { name }]) => {
@@ -24,7 +28,17 @@ export const createLanguageSelect = (
     option.text = name;
     select.appendChild(option);
   });
-  select.value = selectedLanguage;
+  if (languageId !== undefined) {
+    select.value = languageId;
+  } else {
+    // Custom lists may omit both the default and plain text.
+    const placeholder = document.createElement("option");
+    placeholder.text = "Plain Text";
+    placeholder.value = "";
+    placeholder.disabled = true;
+    select.prepend(placeholder);
+    placeholder.selected = true;
+  }
 
   const handleLanguageChange = (event: Event) => {
     if (!editor.isEditable) {
@@ -59,12 +73,8 @@ export const createCodeBlock = (
   editor: BlockNoteEditor<any>,
   options?: {
     selectedLanguage: string;
-    supportedLanguages: Record<
-      string,
-      {
-        name: string;
-      }
-    >;
+    supportedLanguages: SupportedLanguages;
+    defaultLanguage?: string;
   },
 ) => {
   const pre = document.createElement("pre");
@@ -81,6 +91,7 @@ export const createCodeBlock = (
       editor,
       options.selectedLanguage,
       options.supportedLanguages,
+      options.defaultLanguage,
     );
 
     sourceBlock.appendChild(languageSelect.dom);
