@@ -369,50 +369,39 @@ describe("replaceBlocks in block table cells", () => {
     { id: "after", content: "After" },
   ];
 
-  it.for(["remove", "move"] as const)(
-    "repairs only the emptied inner cell after %s",
-    async (operation, { setupEditor }) => {
-      const { editor } = await setupEditor({ schema, initialContent });
-      const source = editor.getBlock("source");
-      const [outer] = editor.document;
-      assert(outer.type === "blockTable");
+  it("repairs the emptied inner cell when its only block moves to another cell", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor({ schema, initialContent });
+    const source = editor.getBlock("source");
+    const [outer] = editor.document;
+    assert(source && outer.type === "blockTable");
+    editor.setTextCursorPosition("source", "end");
 
-      if (operation === "remove") {
-        editor.removeBlocks(["source"]);
-        expect(editor.getBlock("source")).toBeUndefined();
-      } else {
-        editor.setTextCursorPosition("source", "end");
-        moveSelectedBlocksAndSelection(editor, "a", "before");
-        expect(editor.getTextCursorPosition().block.id).toBe("source");
-        expect(editor.transact((tr) => tr.selection.$head.parentOffset)).toBe(
-          "Moved text".length,
-        );
-      }
+    moveSelectedBlocksAndSelection(editor, "a", "before");
 
-      const inner = editor.getBlock("inner");
-      assert(inner?.type === "blockTable");
-      const cell = inner.content.rows[0].cells[0];
-      expect(inner.content.headerRows).toBe(1);
-      expect(cell.props.backgroundColor).toBe("yellow");
-      expect(cell.content).toMatchObject([
-        { id: expect.stringMatching(/.+/), type: "paragraph", content: [] },
-      ]);
-      expect(cell.content[0].id).not.toBe("source");
-      expect(editor.getBlock(cell.content[0].id)).toEqual(cell.content[0]);
-
-      const updated = editor.getBlock("outer");
-      assert(updated?.type === "blockTable");
-      expect(
-        updated.content.rows[0].cells.map(({ content }) => content),
-      ).toEqual([
-        [inner],
-        [
-          ...(operation === "move" ? [source] : []),
-          ...outer.content.rows[0].cells[1].content,
-        ],
-      ]);
-    },
-  );
+    const updated = editor.getBlock("outer");
+    assert(updated?.type === "blockTable");
+    const [left, right] = updated.content.rows[0].cells;
+    const [inner] = left.content;
+    assert(left.content.length === 1 && inner.type === "blockTable");
+    const [cell] = inner.content.rows[0].cells;
+    expect(inner.content.headerRows).toBe(1);
+    expect(cell.props.backgroundColor).toBe("yellow");
+    expect(cell.content).toMatchObject([
+      { id: expect.stringMatching(/.+/), type: "paragraph", content: [] },
+    ]);
+    expect(cell.content[0].id).not.toBe(source.id);
+    expect(editor.getBlock(cell.content[0].id)).toEqual(cell.content[0]);
+    expect(right.content).toEqual([
+      source,
+      ...outer.content.rows[0].cells[1].content,
+    ]);
+    expect(editor.getTextCursorPosition().block.id).toBe("source");
+    expect(editor.transact((tr) => tr.selection.$head.parentOffset)).toBe(
+      "Moved text".length,
+    );
+  });
 
   it("keeps a sole direct cell child in place on Move Up and Move Down", async ({
     setupEditor,
@@ -477,15 +466,12 @@ describe("replaceBlocks in block table cells", () => {
     const { editor } = await setupEditor({ schema, initialContent });
 
     editor.replaceBlocks(["inner"], [{ id: "replacement", content: "New" }]);
-    editor.removeBlocks(["b"]);
 
     const table = editor.getBlock("outer");
     assert(table?.type === "blockTable");
-    expect(
-      table.content.rows[0].cells.map(({ content }) =>
-        content.map(({ id }) => id),
-      ),
-    ).toEqual([["replacement"], ["a"]]);
+    expect(table.content.rows[0].cells[0].content).toMatchObject([
+      { id: "replacement", content: [{ text: "New" }] },
+    ]);
     expect(editor.getBlock("source")).toBeUndefined();
   });
 

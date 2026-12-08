@@ -123,9 +123,10 @@ it("recovers inline content when pasting a block table into a simple-table-only 
   ]);
 });
 
-it.for(["rich-only", "mixed"] as const)(
-  "pastes a partial rich rectangle with its blocks intact in a %s schema",
+it.for(["rich-only", "mixed", "smaller selection"] as const)(
+  "pastes a partial rich rectangle into a %s destination",
   async (destination, { setupEditor }) => {
+    const pasteIntoSelection = destination === "smaller selection";
     const { editor: source } = await setupEditor({
       mountType: "dom",
       schema: TableBlockSchema.create(),
@@ -151,18 +152,41 @@ it.for(["rich-only", "mixed"] as const)(
         },
       ],
     });
+    const targetTable = {
+      id: "target",
+      type: "blockTable" as const,
+      content: {
+        type: "blockTableContent" as const,
+        rows: [
+          { cells: [richCell("Target A"), richCell("Target B")] },
+          { cells: [{ ...richCell("Untouched"), props: { colspan: 2 } }] },
+        ],
+      },
+    };
     const { editor } =
-      destination === "mixed"
+      destination === "rich-only"
         ? await setupEditor({
+            mountType: "dom",
+            schema: TableBlockSchema.create(),
+          })
+        : await setupEditor({
             mountType: "dom",
             schema: TableBlockSchema.create({
               blockSpecs: { ...defaultBlockSpecs, blockTable },
             }),
-          })
-        : await setupEditor({
-            mountType: "dom",
-            schema: TableBlockSchema.create(),
+            initialContent: pasteIntoSelection ? [targetTable] : undefined,
           });
+    const target = editor.getBlock("target");
+    if (pasteIntoSelection) {
+      editor.transact((tr) => {
+        const table = getNodeById("target", tr.doc)!;
+        const { map } = TableMap.get(table.node.child(0));
+        const start = table.posBeforeNode + 2;
+        tr.setSelection(
+          CellSelection.create(tr.doc, start + map[0], start + map[1]),
+        );
+      });
+    }
     source.transact((tr) => {
       const { map } = TableMap.get(tr.doc.nodeAt(2)!);
       tr.setSelection(CellSelection.create(tr.doc, 3 + map[0], 3 + map[3]));
@@ -179,50 +203,27 @@ it.for(["rich-only", "mixed"] as const)(
     clipboard.clearData("text/html");
     dispatchClipboard(editor.domElement!, "paste", clipboard);
 
-    const pasted = editor.document.find((block) => block.type === "blockTable");
+    const pasted = pasteIntoSelection
+      ? editor.getBlock("target")
+      : editor.document.find((block) => block.type === "blockTable");
     assert(pasted?.type === "blockTable");
     const [heading, second] = pasted.content.rows[0].cells;
     expect(pasted.content.rows.map((row) => row.cells.length)).toEqual([2, 1]);
     expect(heading.content).toMatchObject([
       { type: "heading", content: [{ text: "Selected heading" }] },
     ]);
-    expect(second.content).toMatchObject([{ content: [{ text: "Second" }] }]);
-    expect(pasted.content.rows[1].cells[0]).toMatchObject({
-      props: { colspan: 2 },
-      content: [{ content: [{ text: "Cropped" }] }],
-    });
-
-    editor.updateBlock(pasted.id, {
-      content: {
-        type: "blockTableContent",
-        rows: [
-          { cells: [richCell("Target A"), richCell("Target B")] },
-          { cells: [{ ...richCell("Untouched"), props: { colspan: 2 } }] },
-        ],
-      },
-    });
-    const target = editor.getBlock(pasted.id);
-    assert(target?.type === "blockTable");
-    editor.transact((tr) => {
-      const table = getNodeById(pasted.id, tr.doc)!;
-      const { map } = TableMap.get(table.node.child(0));
-      const start = table.posBeforeNode + 2;
-      tr.setSelection(
-        CellSelection.create(tr.doc, start + map[0], start + map[1]),
-      );
-    });
-    dispatchClipboard(editor.domElement!, "paste", clipboard);
-    const updated = editor.getBlock(pasted.id);
-    assert(updated?.type === "blockTable");
-    expect(updated.content.rows).toHaveLength(2);
-    expect(
-      updated.content.rows[0].cells.map(({ content }) => content),
-    ).toMatchObject(
-      [heading.content, second.content].map((blocks) =>
-        blocks.map(({ type, content }) => ({ type, content })),
-      ),
-    );
-    expect(updated.content.rows[1]).toEqual(target.content.rows[1]);
+    expect(second.content).toMatchObject([
+      { type: "paragraph", content: [{ text: "Second" }] },
+    ]);
+    if (pasteIntoSelection) {
+      assert(target?.type === "blockTable");
+      expect(pasted.content.rows[1]).toEqual(target.content.rows[1]);
+    } else {
+      expect(pasted.content.rows[1].cells[0]).toMatchObject({
+        props: { colspan: 2 },
+        content: [{ content: [{ text: "Cropped" }] }],
+      });
+    }
   },
 );
 
