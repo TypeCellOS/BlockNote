@@ -3,12 +3,14 @@ import {
   createPageBreakBlockSpec,
   defaultBlockSpecs,
 } from "@blocknote/core";
-import { typstDefaultSchemaMappings } from "@blocknote/xl-typst-exporter";
+import { blockTable } from "@blocknote/core/blocks/block-table";
+import { PDFArray, PDFDict, PDFDocument, PDFName } from "@cantoo/pdf-lib";
 import { readFileSync } from "node:fs";
 import { describe, expect } from "vite-plus/test";
 import {
   loadDefaultBodyFonts,
   PDFExporter,
+  typstDefaultSchemaMappings,
   type PdfExporterOptions,
   type PdfExportResult,
 } from "./index.js";
@@ -88,6 +90,117 @@ function expectExported(
 }
 
 describe("PDFExporter", () => {
+  it("keeps body rows in place when a header span crosses into the body", async ({
+    setupEditor,
+  }) => {
+    const mixedSchema = schema.extend({ blockSpecs: { blockTable } });
+    const { editor } = await setupEditor({
+      schema: mixedSchema,
+      initialContent: [
+        {
+          type: "table",
+          content: { type: "tableContent", rows: [{ cells: ["Simple"] }] },
+        },
+        {
+          type: "blockTable",
+          content: {
+            type: "blockTableContent",
+            headerRows: 1,
+            columnWidths: [100, 100],
+            rows: [
+              {
+                cells: [
+                  {
+                    type: "blockTableCell",
+                    props: { rowspan: 2 },
+                    content: [{ type: "paragraph", content: "Header left" }],
+                  },
+                  {
+                    type: "blockTableCell",
+                    content: [{ type: "paragraph", content: "Header right" }],
+                  },
+                ],
+              },
+              {
+                cells: [
+                  {
+                    type: "blockTableCell",
+                    content: [{ type: "paragraph", content: "Body right" }],
+                  },
+                ],
+              },
+              {
+                cells: [
+                  {
+                    type: "blockTableCell",
+                    props: { rowspan: 2, colspan: 2 },
+                    content: [
+                      { type: "bulletListItem", content: "First" },
+                      { type: "pageBreak" },
+                      { type: "bulletListItem", content: "Second" },
+                    ],
+                  },
+                ],
+              },
+              // No physical cells; the previous row's span occupies it.
+              { cells: [] },
+              {
+                cells: [
+                  {
+                    type: "blockTableCell",
+                    content: [{ type: "paragraph", content: "Last left" }],
+                  },
+                  {
+                    type: "blockTableCell",
+                    content: [{ type: "paragraph", content: "Last right" }],
+                  },
+                ],
+              },
+            ],
+          },
+        },
+        { type: "pageBreak" },
+        { type: "paragraph", content: "Second page" },
+      ],
+    });
+    const exporter = new PDFExporter(
+      mixedSchema,
+      typstDefaultSchemaMappings,
+      wasmAndFonts(),
+    );
+    const { bytes } = expectExported(
+      await exporter.toPDF(editor.document, { title: "Tables", lang: "en" }),
+    );
+    const pdf = await PDFDocument.load(bytes, { updateMetadata: false });
+    // The top-level page break survives; the one inside the cell cannot
+    // split the page (Typst would reject it there).
+    expect(pdf.getPageCount()).toBe(2);
+    // Count the cells in each tagged row to detect Typst silently moving the
+    // first body cell into the next row. A fully covered row has no new cells.
+    const tables = pdf.context
+      .enumerateIndirectObjects()
+      .map(([, object]) => object)
+      .filter(
+        (object): object is PDFDict =>
+          object instanceof PDFDict &&
+          object.get(PDFName.of("S")) === PDFName.of("Table"),
+      );
+    expect(tables).toHaveLength(2);
+    const cellsPerRow = tables.map((table) =>
+      table
+        .lookup(PDFName.of("K"), PDFArray)
+        .asArray()
+        .map((rowRef) => {
+          const row = pdf.context.lookup(rowRef, PDFDict);
+          const children = row.lookup(PDFName.of("K"));
+          return children instanceof PDFArray
+            ? children.size()
+            : Number(!!children);
+        }),
+    );
+    expect(cellsPerRow).toContainEqual([2, 1, 1, 0, 2]);
+  });
+
   pdfTest(
     "rejects caller assets that collide with exporter-registered ones",
     async ({ exporter, partialBlocksToBlocksForTesting }) => {

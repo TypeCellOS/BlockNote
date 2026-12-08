@@ -2,6 +2,7 @@ import {
   Block,
   BlockNoteSchema,
   BlockSchema,
+  BlockTableContent,
   COLORS_DEFAULT,
   InlineContentSchema,
   StyleSchema,
@@ -25,7 +26,10 @@ import {
 import { Exporter, ExporterOptions } from "@blocknote/core";
 import { corsProxyResolveFileUrl } from "../corsProxy.js";
 import { loadFileBuffer } from "../fontFile.js";
-import { docxBlockMappingForDefaultSchema } from "./defaultSchema/blocks.js";
+import {
+  docxBlockMappingForDefaultSchema,
+  mapBlockTable,
+} from "./defaultSchema/blocks.js";
 import {
   clampListLevel,
   DOCX_LIST_LEVEL_COUNT,
@@ -37,21 +41,22 @@ import {
   docxContent,
   isTabIndentedParagraph,
 } from "./mapping.js";
+import {
+  renderBlockTable,
+  Table as renderSimpleTable,
+  type TableCellAppearance,
+} from "./util/Table.js";
 
 // get constructor arg type from Document
 type DocumentOptions = Partial<ConstructorParameters<typeof Document>[0]>;
 type ListType = "bulletListItem" | "numberedListItem";
-type ListDefinition = {
+/** @internal */
+export type ListDefinition = {
   type: ListType;
   levels: Map<number, ListType>;
   // The number each numbered level starts at, for levels that don't start at 1.
   starts: Map<number, number>;
 };
-
-const sharedNumberingMappings = new Set<object>([
-  docxBlockMappingForDefaultSchema.bulletListItem,
-  docxBlockMappingForDefaultSchema.numberedListItem,
-]);
 
 const DEFAULT_TAB_STOP =
   /* default font size */ 16 *
@@ -107,11 +112,6 @@ export class DOCXExporter<
     super(schema, mappings, newOptions);
   }
 
-  /**
-   * Mostly for internal use, you probably want to use `toBlob` or `toDocxJsDocument` instead.
-   * Collects numbering definitions for this transformation only. Overrides must
-   * forward the collector so document options include the discovered levels.
-   */
   public transformStyledText(styledText: StyledText<S>, hyperlink?: boolean) {
     const stylesArray = this.mapStyles(styledText.styles);
 
@@ -139,6 +139,8 @@ export class DOCXExporter<
 
   /**
    * Mostly for internal use, you probably want to use `toBlob` or `toDocxJsDocument` instead.
+   * Collects numbering definitions for this transformation only. Overrides must
+   * forward the collector so document options include the discovered levels.
    */
   public async transformBlocks(
     blocks: Block<B, I, S>[],
@@ -152,6 +154,30 @@ export class DOCXExporter<
     );
   }
 
+  /** @internal Used by the stock DOCX block table mapping. */
+  public transformBlockTable(
+    content: BlockTableContent<B, I, S>,
+    listDefinitions?: Map<number, ListDefinition>,
+    availableWidth?: number,
+  ) {
+    return renderBlockTable(
+      content,
+      this.options.colors,
+      async (blocks, cell) =>
+        docxContent(
+          await this.transformBlockResults(
+            blocks,
+            0,
+            listDefinitions,
+            undefined,
+            cell,
+          ),
+          "table cell",
+        ),
+      availableWidth,
+    );
+  }
+
   /**
    * Transforms sibling runs, sharing a built-in parent's numbering instance only
    * when the child level has a compatible marker. Gaps, type switches, custom
@@ -160,8 +186,9 @@ export class DOCXExporter<
   private async transformBlockResults(
     blocks: Block<B, I, S>[],
     nestingLevel: number,
-    listDefinitions: Map<number, ListDefinition>,
+    listDefinitions: Map<number, ListDefinition> | undefined,
     parentInstance?: number,
+    cell?: TableCellAppearance,
   ): Promise<DOCXBlock[]> {
     const ret: DOCXBlock[] = [];
 
@@ -171,20 +198,27 @@ export class DOCXExporter<
     // to restart their counters without restarting the parent (#2225/#2227).
     let runListType: ListType | undefined;
     let runInstance = 0;
+    const defaultBlockMappings: Partial<Record<string, unknown>> =
+      docxBlockMappingForDefaultSchema;
 
     for (const b of blocks) {
       let numberingInstance = 0;
       let sharesNumbering = false;
-      if (b.type === "bulletListItem" || b.type === "numberedListItem") {
+      // Without a collector, use the standard numbering definitions.
+      if (
+        listDefinitions &&
+        (b.type === "bulletListItem" || b.type === "numberedListItem")
+      ) {
         // Generic block schemas do not narrow b.type to the literal union.
         const type: ListType =
           b.type === "bulletListItem" ? "bulletListItem" : "numberedListItem";
         // Only the built-in mappings guarantee use of listReference(instance).
         // Custom mappings can emit plain paragraphs or legacy references; an
         // equal instance argument alone does not make their counters restart.
-        sharesNumbering = sharedNumberingMappings.has(
-          this.mappings.blockMapping[type],
-        );
+        const mapping = this.mappings.blockMapping[type];
+        sharesNumbering =
+          Object.is(mapping, docxBlockMappingForDefaultSchema.bulletListItem) ||
+          Object.is(mapping, docxBlockMappingForDefaultSchema.numberedListItem);
         if (type !== runListType) {
           const level = clampListLevel(nestingLevel);
           // Like in the editor, the first item of a numbered list sets the
@@ -238,6 +272,7 @@ export class DOCXExporter<
         nestingLevel + 1,
         listDefinitions,
         sharesNumbering ? numberingInstance : undefined,
+        cell,
       );
 
       const placesChildren = this.placesChildren(b);
@@ -256,12 +291,41 @@ export class DOCXExporter<
 
       // The `numberedListIndex` slot carries the numbering instance for the docx
       // block mappings (bullet/numbered list items); other block types ignore it.
-      const self = await this.mapBlock(
-        b,
-        nestingLevel,
-        numberingInstance,
-        children,
-      );
+      const mapping = this.mappings.blockMapping[b.type];
+      const content = b.content;
+      let self: DOCXBlockResult;
+      if (
+        Object.is(mapping, mapBlockTable) &&
+        content &&
+        "type" in content &&
+        content.type === "blockTableContent"
+      ) {
+        self = await mapBlockTable(
+          { content },
+          this,
+          nestingLevel,
+          numberingInstance,
+          listDefinitions,
+          cell?.width,
+        );
+      } else if (
+        cell &&
+        Object.is(mapping, docxBlockMappingForDefaultSchema.table) &&
+        content &&
+        "type" in content &&
+        content.type === "tableContent"
+      ) {
+        self = renderSimpleTable(content, this, cell.width);
+      } else {
+        self = await this.mapBlock(
+          cell && Object.is(mapping, defaultBlockMappings[b.type])
+            ? this.withCellAppearance(b, cell)
+            : b,
+          nestingLevel,
+          numberingInstance,
+          children,
+        );
+      }
       const mapped = Array.isArray(self) ? self : [self];
       ret.push(...mapped);
       // A layout block's mapping is handed its children and places them itself,
@@ -271,6 +335,54 @@ export class DOCXExporter<
       }
     }
     return ret;
+  }
+
+  private withCellAppearance(
+    block: Block<B, I, S>,
+    cell: TableCellAppearance,
+  ): Block<B, I, S> {
+    if (
+      this.schema.blockSchema[block.type]?.content !== "inline" ||
+      !Array.isArray(block.content)
+    ) {
+      return block;
+    }
+
+    // Word has no cell-level alignment or foreground. Give regular block
+    // mappings inherited defaults while preserving explicit block and run styles.
+    const textColor =
+      typeof block.props.textColor === "string" &&
+      block.props.textColor !== "default"
+        ? block.props.textColor
+        : cell.textColor;
+    const inheritedStyles = {
+      ...(cell.header && this.schema.styleSchema.bold?.propSchema === "boolean"
+        ? { bold: true }
+        : {}),
+      ...(textColor !== "default" &&
+      this.schema.styleSchema.textColor?.propSchema === "string"
+        ? { textColor }
+        : {}),
+    };
+    function styleText(text: StyledText<S>): StyledText<S> {
+      return { ...text, styles: { ...inheritedStyles, ...text.styles } };
+    }
+    return {
+      ...block,
+      content: block.content.map((inline) => {
+        if (inline.type === "text" && "styles" in inline) {
+          return styleText(inline);
+        }
+        if (inline.type === "link" && "href" in inline) {
+          return { ...inline, content: inline.content.map(styleText) };
+        }
+        return inline;
+      }),
+      props:
+        block.props.textAlignment === "left" && cell.textAlignment
+          ? { ...block.props, textAlignment: cell.textAlignment }
+          : block.props,
+    };
   }
 
   protected async getFonts(): Promise<DocumentOptions["fonts"]> {

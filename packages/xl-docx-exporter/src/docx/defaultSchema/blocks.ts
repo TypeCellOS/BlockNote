@@ -1,6 +1,7 @@
 import {
   BlockFromConfigNoChildren,
   BlockMapping,
+  BlockTableContent,
   COLORS_DEFAULT,
   createPageBreakBlockConfig,
   DefaultBlockSchema,
@@ -8,6 +9,7 @@ import {
   PlainContent,
   UnreachableCaseError,
 } from "@blocknote/core";
+import type { blockTable } from "@blocknote/core/blocks/block-table";
 import { multiColumnSchema } from "@blocknote/xl-multi-column";
 import { getImageDimensions } from "../../imageDimensions.js";
 import {
@@ -24,6 +26,7 @@ import {
   TableRow,
   TextRun,
 } from "docx";
+import type { DOCXExporter, ListDefinition } from "../docxExporter.js";
 import { clampListLevel, listReference } from "../listLevels.js";
 import {
   createDOCXParagraph,
@@ -33,6 +36,7 @@ import {
 import { Table } from "../util/Table.js";
 
 type BSchema = DefaultBlockSchema & {
+  blockTable: typeof blockTable.config;
   pageBreak: ReturnType<typeof createPageBreakBlockConfig>;
 } & typeof multiColumnSchema.blockSchema;
 
@@ -103,6 +107,21 @@ const codeMapping = (
     ],
   });
 };
+
+export function mapBlockTable(
+  block: { content: BlockTableContent<any, any, any> },
+  exporter: Pick<DOCXExporter<any, any, any>, "options">,
+  _nestingLevel?: number,
+  _numberingInstance?: number,
+  listDefinitions?: Map<number, ListDefinition>,
+  availableWidth?: number,
+) {
+  return (exporter as DOCXExporter<any, any, any>).transformBlockTable(
+    block.content,
+    listDefinitions,
+    availableWidth,
+  );
+}
 
 export const docxBlockMappingForDefaultSchema: BlockMapping<
   BSchema,
@@ -331,9 +350,8 @@ export const docxBlockMappingForDefaultSchema: BlockMapping<
       ...caption(block.props, exporter),
     ];
   },
-  table: (block, exporter) => {
-    return Table(block.content, exporter);
-  },
+  table: (block, exporter) => Table(block.content, exporter),
+  blockTable: mapBlockTable,
 };
 
 function file(
