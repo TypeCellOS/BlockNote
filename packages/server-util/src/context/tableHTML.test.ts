@@ -3,7 +3,7 @@ import {
   blockTable,
   TableBlockSchema,
 } from "@blocknote/core/blocks/block-table";
-import { describe, expect, it } from "vite-plus/test";
+import { assert, describe, expect, it } from "vite-plus/test";
 import { useServerDOM } from "../../testServerDOM.js";
 import { ServerBlockNoteEditor } from "./ServerBlockNoteEditor.js";
 
@@ -154,4 +154,38 @@ describe("table HTML conversion without a mounted editor", () => {
       }
     },
   );
+
+  it("repairs a malformed grid inside a valid block table", async () => {
+    const [table] = await mixed.tryParseHTMLToBlocks(`
+      <table data-content-type="blockTable"><tr><td>
+        <p>Before</p>
+        <table data-content-type="blockTable">
+          <tr><td>A</td><td>B</td></tr>
+          <tr><td>C</td></tr>
+        </table>
+        <p>After</p>
+      </td></tr></table>
+    `);
+    assert(table.type === "blockTable");
+    const [before, nested, after] = table.content.rows[0].cells[0].content;
+    expect([before, after]).toMatchObject([
+      { type: "paragraph", content: [{ text: "Before" }] },
+      { type: "paragraph", content: [{ text: "After" }] },
+    ]);
+    assert(nested.type === "blockTable");
+    expect(nested.content.rows).toMatchObject([
+      {
+        cells: [
+          { content: [{ content: [{ text: "A" }] }] },
+          { content: [{ content: [{ text: "B" }] }] },
+        ],
+      },
+      {
+        cells: [
+          { content: [{ content: [{ text: "C" }] }] },
+          { content: [{ type: "paragraph", content: [] }] },
+        ],
+      },
+    ]);
+  });
 });

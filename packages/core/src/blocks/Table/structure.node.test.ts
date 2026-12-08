@@ -4,10 +4,92 @@ import { blockTable, TableBlockSchema } from "../block-table.js";
 import { defaultBlockSpecs } from "../defaultBlocks.js";
 import { resolveGrid } from "./grid.js";
 import { deleteRowsOrColumns, insertColumn, insertRow } from "./structure.js";
+import { TableBehaviorExtension } from "./TableBehaviorExtension.js";
 
 const schema = TableBlockSchema.create({
   blockSpecs: { ...defaultBlockSpecs, blockTable },
 });
+
+it.for([false, true])(
+  "gives split and inserted cells addressable paragraph IDs (mixed schema: %s)",
+  async (mixed, { setupEditor }) => {
+    const blockOnlySchema = TableBlockSchema.create();
+    const initialContent = [
+      {
+        id: "table",
+        type: "blockTable",
+        content: {
+          type: "blockTableContent",
+          columnWidths: [120, 180],
+          rows: [
+            {
+              cells: [
+                {
+                  type: "blockTableCell",
+                  props: { rowspan: 2, colspan: 2 },
+                  content: [{ id: "source", content: "Keep me" }],
+                },
+              ],
+            },
+            { cells: [] },
+          ],
+        },
+      },
+    ] satisfies (typeof blockOnlySchema.PartialBlock)[];
+    const { editor } = mixed
+      ? await setupEditor({ schema, initialContent })
+      : await setupEditor({ schema: blockOnlySchema, initialContent });
+    const behavior = editor.getExtension(TableBehaviorExtension);
+    assert(behavior);
+    const source = editor.getBlock("source");
+    assert(source);
+    const sourceId = source.id;
+
+    function expectAddressableCells(count: number) {
+      const table = editor.getBlock("table");
+      assert(table?.type === "blockTable");
+      const cells = table.content.rows.flatMap(({ cells }) => cells);
+      expect(cells).toHaveLength(count);
+      const blocks = cells.map(({ content }) => {
+        expect(content).toHaveLength(1);
+        const [block] = content;
+        if (block.id === sourceId) {
+          expect(block).toEqual(source);
+        } else {
+          expect(block).toMatchObject({ type: "paragraph", content: [] });
+        }
+        expect(editor.getBlock(block.id)).toEqual(block);
+        return block.id;
+      });
+      expect(new Set(blocks).size).toBe(count);
+      return blocks;
+    }
+
+    const ids = editor.transact(() => {
+      expect(
+        behavior.splitCell({ id: "table", targetCell: { row: 0, col: 0 } }),
+      ).toBe(true);
+      const splitIds = expectAddressableCells(4);
+      expect(splitIds[0]).toBe(sourceId);
+      const table = editor.getBlock("table");
+      assert(table?.type === "blockTable");
+      expect(table.content.columnWidths).toEqual([120, 180]);
+
+      expect(
+        behavior.insertRow({ id: "table", rowIndex: 0, side: "after" }),
+      ).toBe(true);
+      behavior.insertColumn({ id: "table", columnIndex: 0, side: "after" });
+      expect(behavior.resizeTableEdge("table", "row", 2)).toBe(true);
+      expect(behavior.resizeTableEdge("table", "column", 2)).toBe(true);
+
+      const grownIds = expectAddressableCells(25);
+      expect(grownIds).toEqual(expect.arrayContaining(splitIds));
+      return grownIds;
+    });
+
+    expect(expectAddressableCells(25)).toEqual(ids);
+  },
+);
 
 it("preserves adjacent rowspans after a colspan when inserting and deleting rows", async ({
   setupEditor,
