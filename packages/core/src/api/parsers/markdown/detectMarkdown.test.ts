@@ -206,6 +206,31 @@ describe("isMarkdown", () => {
       expect(isMarkdown("   \n   \n   ")).toBe(false); // only whitespace
     });
 
+    it("does not mistake raw HTML for Markdown", () => {
+      expect(
+        isMarkdown('<div class="my_section"><p>**Literal text**</p></div>'),
+      ).toBe(false);
+    });
+
+    it("rejects BlockNote clipboard HTML containing Markdown-like text", () => {
+      expect(
+        isMarkdown(
+          '<template data-blocknote-clipboard="true">**Literal text**</template>',
+        ),
+      ).toBe(false);
+    });
+
+    it("does not mistake HTML starting with a template for Markdown", () => {
+      expect(
+        isMarkdown("<template><span>**Literal text**</span></template>"),
+      ).toBe(false);
+    });
+
+    it("still detects Markdown with inline HTML or fenced HTML examples", () => {
+      expect(isMarkdown("<span>HTML</span> and **Markdown**")).toBe(true);
+      expect(isMarkdown("```html\n<div><p>Example</p></div>\n```")).toBe(true);
+    });
+
     it("should handle special characters", () => {
       expect(isMarkdown("**text with `backticks`**")).toBe(true);
       expect(isMarkdown("**text with [brackets]**")).toBe(true);

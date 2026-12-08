@@ -29,6 +29,16 @@ export const commands: Required<
   MOD,
   browserName,
   selectToLineEndKey,
+  captureEditorClipboard: async ({}, use) => {
+    const { captureEditorClipboard } =
+      await import("../utils/clipboardEvent.js");
+    await use(captureEditorClipboard);
+  },
+  dispatchClipboardEvent: async ({}, use) => {
+    const { dispatchClipboardEvent } =
+      await import("../utils/clipboardEvent.js");
+    await use(dispatchClipboardEvent);
+  },
   screenshotFull: async ({}, use) => {
     const { screenshotFull } = await import("./browser/screenshotFull.js");
     await use(screenshotFull);

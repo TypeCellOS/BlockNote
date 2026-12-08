@@ -24,9 +24,14 @@ export const testCopyHTML = async <
   initTestEditor(editor, testCase.document, testCase.getCopySelection);
 
   const { externalHTML, markdown } = copyToClipboard(editor);
+  const templateStart = '<template data-blocknote-clipboard="true">';
+  const templateEnd = "</template>";
+  expect(externalHTML.startsWith(templateStart)).toBe(true);
+  expect(externalHTML.endsWith(templateEnd)).toBe(true);
+  const html = externalHTML.slice(templateStart.length, -templateEnd.length);
 
   await expect(
-    prettify(normalizeHTMLStyleAttribute(externalHTML), { tag_wrap: true }),
+    prettify(normalizeHTMLStyleAttribute(html), { tag_wrap: true }),
   ).toMatchFileSnapshot(`./__snapshots__/text/html/${testCase.name}.html`);
   if (checkMarkdown) {
     // Both payloads are produced by the same copy operation.

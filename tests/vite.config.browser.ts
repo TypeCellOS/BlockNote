@@ -75,6 +75,7 @@ const LOCAL_BROWSER_FILES = [
   "src/integration/formatConversion/exportParseEquality/fileLinks.browser.test.ts",
   "src/integration/formatConversion/markdown.browser.test.ts",
   "../packages/core/src/api/clipboard/fromClipboard/officeHTML.browser.test.ts",
+  "../packages/core/src/api/clipboard/fromClipboard/pasteExtension.browser.test.ts",
   "../packages/core/src/api/exporters/markdown/htmlToMarkdown.browser.test.ts",
   "../packages/core/src/editor/managers/EventManager.browser.test.ts",
   "../packages/core/src/extensions/FormattingToolbar/FormattingToolbar.browser.test.ts",
