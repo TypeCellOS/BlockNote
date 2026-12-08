@@ -8,7 +8,6 @@ import { defaultProps, parseDefaultProps } from "../defaultProps.js";
 import { parseMediaElement } from "../File/helpers/parse/parseMediaElement.js";
 import { createResizableFileBlockWrapper } from "../File/helpers/render/createResizableFileBlockWrapper.js";
 import { createFigureWithCaption } from "../File/helpers/toExternalHTML/createFigureWithCaption.js";
-import { createLinkWithCaption } from "../File/helpers/toExternalHTML/createLinkWithCaption.js";
 
 export const FILE_IMAGE_ICON_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M5 11.1005L7 9.1005L12.5 14.6005L16 11.1005L19 14.1005V5H5V11.1005ZM4 3H20C20.5523 3 21 3.44772 21 4V20C21 20.5523 20.5523 21 20 21H4C3.44772 21 3 20.5523 3 20V4C3 3.44772 3.44772 3 4 3ZM15.5 10C14.6716 10 14 9.32843 14 8.5C14 7.67157 14.6716 7 15.5 7C16.3284 7 17 7.67157 17 8.5C17 9.32843 16.3284 10 15.5 10Z"></path></svg>';
@@ -26,7 +25,7 @@ export const createImageBlockConfig = createBlockConfig(
       propSchema: {
         textAlignment: defaultProps.textAlignment,
         backgroundColor: defaultProps.backgroundColor,
-        // File name.
+        // Alternative text.
         name: {
           default: "" as const,
         },
@@ -39,9 +38,6 @@ export const createImageBlockConfig = createBlockConfig(
           default: "" as const,
         },
 
-        showPreview: {
-          default: true,
-        },
         // File preview width in px.
         previewWidth: {
           default: undefined,
@@ -97,10 +93,9 @@ export const imageRender =
       image.src = block.props.url;
     }
 
-    // alt describes image content (per WCAG H86); figcaption (when present)
-    // is the contextual caption. Fall back to "" so unlabelled images are
-    // marked decorative rather than getting a noisy generic fallback.
-    image.alt = block.props.name || "";
+    if (block.props.name) {
+      image.alt = block.props.name;
+    }
     image.contentEditable = "false";
     image.draggable = false;
     if (block.props.previewWidth) {
@@ -132,26 +127,17 @@ export const imageToExternalHTML =
       return null;
     }
 
-    let image;
-    if (block.props.showPreview) {
-      image = document.createElement("img");
-      image.src = block.props.url;
-      image.alt = block.props.name || "";
-      if (block.props.previewWidth) {
-        image.width = block.props.previewWidth;
-      }
-    } else {
-      image = document.createElement("a");
-      image.href = block.props.url;
-      image.textContent = block.props.name || block.props.url;
+    const image = document.createElement("img");
+    image.src = block.props.url;
+    if (block.props.name) {
+      image.alt = block.props.name;
+    }
+    if (block.props.previewWidth) {
+      image.width = block.props.previewWidth;
     }
 
     if (block.props.caption) {
-      if (block.props.showPreview) {
-        return createFigureWithCaption(image, block.props.caption);
-      } else {
-        return createLinkWithCaption(image, block.props.caption);
-      }
+      return createFigureWithCaption(image, block.props.caption);
     }
 
     return {
