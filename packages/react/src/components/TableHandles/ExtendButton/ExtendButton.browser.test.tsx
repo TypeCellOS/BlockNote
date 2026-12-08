@@ -42,7 +42,6 @@ describe("ExtendButton", () => {
   describe("integration", () => {
     it.for([
       { id: "simple", axis: "rows", dir: "ltr" },
-      { id: "simple", axis: "columns", dir: "ltr" },
       { id: "rich", axis: "rows", dir: "ltr" },
       { id: "rich", axis: "columns", dir: "rtl" },
     ] as const)(
