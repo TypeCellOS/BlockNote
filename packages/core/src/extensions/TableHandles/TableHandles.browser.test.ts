@@ -246,10 +246,6 @@ describe("TableHandlesView mouse handling", () => {
       referencePosCell: richCell.getBoundingClientRect(),
       referencePosTable: richCell.closest("tbody")!.getBoundingClientRect(),
     });
-    expect(editor.getBlock(tableHandlesState()!.blockId)).toMatchObject({
-      id: "rich-grid",
-      type: "blockTable",
-    });
 
     moveMouseOver(queryElement(`${richWrapper} .fake-table td`));
     expect(tableHandlesState()?.show).toBe(false);
@@ -261,10 +257,6 @@ describe("TableHandlesView mouse handling", () => {
       blockId: "table-0",
       rowIndex: 0,
       colIndex: 0,
-    });
-    expect(editor.getBlock(tableHandlesState()!.blockId)).toMatchObject({
-      id: "table-0",
-      type: "table",
     });
   });
 

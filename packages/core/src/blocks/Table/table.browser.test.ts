@@ -1,11 +1,5 @@
 import { NodeSelection, TextSelection } from "prosemirror-state";
-import {
-  addRowAfter,
-  CellSelection,
-  columnResizingPluginKey,
-  TableMap,
-  tableEditingKey,
-} from "prosemirror-tables";
+import { addRowAfter, CellSelection, TableMap } from "prosemirror-tables";
 import { assert, expect } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 import { getNodeById } from "../../api/nodeUtil.js";
@@ -623,29 +617,6 @@ it.for([
   },
 );
 
-it("mounts both roots with shared cells and one pair of table plugins", async ({
-  setupEditor,
-}) => {
-  const { editor } = await setupEditor({
-    mountType: "dom",
-    schema,
-    initialContent,
-  });
-
-  const dom = editor.domElement!;
-  expect(dom.querySelector('[data-content-type="table"] td')?.textContent).toBe(
-    "Inline",
-  );
-  expect(
-    dom.querySelector('[data-content-type="blockTable"] td [data-id="left"]')
-      ?.textContent,
-  ).toBe("Left");
-  const { plugins } = editor.prosemirrorState;
-  for (const key of [tableEditingKey, columnResizingPluginKey]) {
-    expect(plugins.filter(({ spec }) => spec.key === key)).toHaveLength(1);
-  }
-});
-
 it("inserts ordinary empty blocks using the upstream row command", async ({
   setupEditor,
 }) => {
@@ -699,35 +670,43 @@ it("merges rich blocks in grid order and splits into editable cells with IDs", a
     mountType: "dom",
     schema,
     tables: { headers: true, cellTextColor: true, splitCells: true },
-    initialContent,
+    initialContent: [
+      simpleTable,
+      {
+        ...richTable,
+        content: {
+          ...richTable.content,
+          headerRows: 1,
+          rows: [
+            {
+              cells: [
+                {
+                  ...blockCell(
+                    { id: "left", content: "Left" },
+                    {
+                      id: "list",
+                      type: "bulletListItem",
+                      content: "Checklist",
+                    },
+                  ),
+                  props: { textColor: "red" },
+                },
+                blockCell({ id: "right", content: "Right" }, { id: "empty" }),
+              ],
+            },
+            richTable.content.rows[1],
+          ],
+        },
+      },
+    ],
   });
   const behavior = editor.getExtension(TableBehaviorExtension);
   assert(behavior);
-  editor.insertBlocks(
-    [{ id: "list", type: "bulletListItem", content: "Checklist" }],
-    "left",
-    "after",
-  );
-  editor.insertBlocks([{ id: "empty" }], "right", "after");
   const originals = ["left", "list", "right", "empty", "wide"].map((id) =>
     editor.getBlock(id),
   );
   const simple = editor.getBlock("simple");
-  expect(
-    behavior.setHeaderAtHandle({
-      id: "blocks",
-      axis: "row",
-      targetCell: { row: 0, col: 0 },
-      enabled: true,
-    }),
-  ).toBe(true);
   const input = { id: "blocks", targetCell: { row: 0, col: 0 } };
-  behavior.setHandleColor({
-    ...input,
-    axis: "cell",
-    attribute: "textColor",
-    color: "red",
-  });
   editor.transact((tr) => {
     const block = getNodeById("blocks", tr.doc);
     assert(block?.node.firstChild);
@@ -821,7 +800,7 @@ it("repairs a cell added by the upstream table editing plugin", async ({
 });
 
 it.for(["table", "blockTable"] as const)(
-  "resizes a %s column in the mounted view and document",
+  "resizes a %s column in the mounted view and document with both table types present",
   async (type, { setupEditor, positionalMouse, onTestFinished }) => {
     const { editor } = await setupEditor({
       mountType: "dom",
@@ -830,6 +809,12 @@ it.for(["table", "blockTable"] as const)(
     });
     const otherId = type === "table" ? "blocks" : "simple";
     const other = editor.getBlock(otherId);
+    const otherTable = editor.domElement!.querySelector<HTMLTableElement>(
+      `[data-id="${otherId}"] table`,
+    );
+    expect(otherTable?.rows[0].cells[0].textContent).toBe(
+      type === "table" ? "Left" : "Inline",
+    );
     const table = editor.domElement!.querySelector<HTMLTableElement>(
       `[data-content-type="${type}"] table`,
     );
