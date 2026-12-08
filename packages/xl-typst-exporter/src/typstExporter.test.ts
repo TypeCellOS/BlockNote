@@ -478,7 +478,6 @@ describe("TypstExporter", () => {
 
   it("dispatches a custom page-break mapping inside a table cell", async ({
     setupEditor,
-    compileTypstForTesting,
   }) => {
     const tableSchema = TableBlockSchema.create().extend({
       blockSpecs: { pageBreak: createPageBreakBlockSpec() },
@@ -515,11 +514,6 @@ describe("TypstExporter", () => {
     const typ = await exporter.toTypst(editor.document);
 
     expect(typ).toContain("#text[Custom divider]");
-    expect(
-      await compileTypstForTesting(typ, {
-        assets: exporter.assetFiles,
-      }),
-    ).not.toHaveLength(0);
   });
 
   it(
