@@ -59,6 +59,31 @@ describe("blocksForReject", () => {
     expect(idsIn(blocks)).toEqual(["a", "b", "other"]);
   });
 
+  it("takes a new block of the area out of the child blocks of a block that stays", () => {
+    // In the block `a`, the agent removed `b` and added `new`.
+    const main = [block("a", [block("b")])];
+    const suggestion = [block("a", [block("new")])];
+
+    const blocks = blocksForReject(suggestion, main, {
+      removedBlocks: ["b"],
+      newBlocks: ["new"],
+    });
+
+    expect(idsIn(blocks)).toEqual([["a", ["b"]]]);
+  });
+
+  it("puts a copy after a new block of a different area that the main document does not have", () => {
+    const main = [block("a"), block("b"), block("c")];
+    const suggestion = [block("a"), block("c"), block("other")];
+
+    const blocks = blocksForReject(suggestion, main, {
+      removedBlocks: ["b"],
+      newBlocks: [],
+    });
+
+    expect(idsIn(blocks)).toEqual(["a", "b", "c", "other"]);
+  });
+
   it("puts a copy into the block that has the removed block in the main document, with the child blocks of the copy", () => {
     const main = [block("a", [block("b", [block("c")]), block("d")])];
     const suggestion = [block("a", [block("d")])];
@@ -149,6 +174,18 @@ describe("blocksForAccept", () => {
     });
 
     expect(idsIn(blocks)).toEqual([["a", ["c"]]]);
+  });
+
+  it("keeps the ID of a new block in a block if the area removes the block with that ID there: a change of the type of a child block", () => {
+    const main = [block("p", [{ ...block("a"), type: "heading" }])];
+    const suggestion = [block("p", [block("a")])];
+
+    const blocks = blocksForAccept(suggestion, main, {
+      removedBlocks: ["a"],
+      newBlocks: ["a"],
+    });
+
+    expect(idsIn(blocks)).toEqual([["p", ["a"]]]);
   });
 
   it("finds a new block in a block", () => {

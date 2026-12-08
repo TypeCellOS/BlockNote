@@ -9,13 +9,16 @@ import {
 import { edit } from "../../testUtilReview.js";
 import {
   earlierToolCall,
+  hasOpenSuggestion,
   reviewAfterRun,
   tabToolCall,
   yjsDocuments,
   yjsReviewer as setup,
   yjsReviewerOn,
+  yjsTwoSlowTabs,
   yjsTwoTabs,
 } from "../../testUtilYjs.js";
+import type { ReviewArea } from "../branch.js";
 
 // The document agent on a document of Yjs 14: the extension with the branch
 // of the suggestion document in a mounted editor, a chat with a mock model,
@@ -28,6 +31,17 @@ function twoChanges() {
   return [
     edit("Title", "New title", "A clearer title."),
     edit("Second paragraph.", "Second text.", "A shorter text."),
+    textAnswer("Done."),
+  ];
+}
+
+/** A model that writes the document again as `markdown`. */
+function rewrite(markdown: string, reason = "") {
+  return [
+    toolCallsAnswer({
+      toolName: "writeDocument",
+      input: { markdown, reason },
+    }),
     textAnswer("Done."),
   ];
 }
@@ -219,6 +233,50 @@ describe("YjsDocumentAgentExtension", () => {
     expect(agent.store.state).toEqual({ status: "idle" });
   });
 
+  // Fails: a known defect. `hasChanges` of the branch compares the blocks
+  // of the two documents. After a change that the agent takes back with a
+  // second tool call, the blocks are equal, but the suggestion document has
+  // a removed text and a new text with the same characters. No review
+  // opens, thus no decision makes the two Y.Docs equal, and the next review
+  // shows the old difference as an area in the first paragraph.
+  it.fails("KNOWN: shows no area for a change that the agent took back before the review", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const documents = await yjsDocuments();
+    // Two tool calls: a new text in the first paragraph, and the old text
+    // again.
+    await earlierToolCall(documents, ([title, p1, p2]) => [
+      title,
+      { ...p1, content: "First section." },
+      p2,
+    ]);
+    await earlierToolCall(documents, ([title, p1, p2]) => [
+      title,
+      { ...p1, content: "First paragraph." },
+      p2,
+    ]);
+    const { agent } = await yjsReviewerOn(
+      { setupEditor, onTestFinished },
+      documents,
+      [],
+    );
+    expect(agent.store.state).toEqual({ status: "idle" });
+
+    // A later change of the agent of this tab, in the second paragraph only.
+    await tabToolCall(agent, ([title, p1, p2]) => [
+      title,
+      p1,
+      { ...p2, content: "Second text." },
+    ]);
+
+    const review = agent.store.state;
+    if (review.status !== "reviewing") {
+      throw new Error("The change of the second paragraph is no review");
+    }
+    expect(review.areas.map(({ lastBlockId }) => lastBlockId)).toEqual(["p2"]);
+  });
+
   it("rejects all of a kept review: the changes of the suggestion document go, and the main document does not change", async ({
     setupEditor,
     onTestFinished,
@@ -356,21 +414,136 @@ describe("YjsDocumentAgentExtension: two tabs of a shared document", () => {
   });
 });
 
+describe("YjsDocumentAgentExtension: two tabs that decide the same area before the decision of the other tab arrives", () => {
+  /**
+   * Two tabs with the open review of the changes of `answers`, on a slow
+   * network (see `yjsTwoSlowTabs`). `decideInEach` makes its decision in
+   * the first tab and in the second tab, and then each tab gets the
+   * decision of the other tab.
+   */
+  async function bothDecide(
+    fixtures: Parameters<typeof yjsTwoSlowTabs>[0],
+    answers: Parameters<typeof yjsTwoSlowTabs>[1],
+    decideInEach: (
+      agent: Awaited<ReturnType<typeof setup>>["agent"],
+      areas: readonly ReviewArea[],
+    ) => void,
+  ) {
+    const {
+      first: firstTab,
+      openSecond,
+      send,
+    } = await yjsTwoSlowTabs(fixtures, answers);
+    await reviewAfterRun(firstTab);
+    send();
+    // The second tab continues the open review when it mounts.
+    const secondTab = await openSecond();
+    for (const { agent } of [firstTab, secondTab]) {
+      const review = agent.store.state;
+      if (review.status !== "reviewing") {
+        throw new Error("A tab has no review");
+      }
+      decideInEach(agent, review.areas);
+    }
+    send();
+    return firstTab;
+  }
+
+  const withoutFirstParagraph = "# Title\n\nSecond paragraph.";
+
+  it("accepts a new block in the two tabs: the main document has the block one time", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const { mainTexts } = await bothDecide(
+      { setupEditor, onTestFinished },
+      rewrite("# Title\n\nFirst paragraph.\n\nSecond paragraph.\n\nNew."),
+      (agent, areas) => agent.accept(areas[0]),
+    );
+
+    expect(mainTexts()).toEqual([...first, "New."]);
+  });
+
+  // The four tests below fail: a known limit. Yjs cannot revert a deletion,
+  // thus a reject of a removal inserts a copy (the reject of Yjs for text,
+  // "Reject all" of Yjs, and `areaBlocks.ts` for a block). An accept of the
+  // new place of a moved block writes a block with a new ID. Each tab
+  // makes its own copy, and Yjs keeps the two copies. After two copies of
+  // a block, the main document has two blocks with one ID, and the lens
+  // throws for the next tool call of the agent.
+  // AGENT-REVIEW (medium): `it.fails` passes on each failure, also on a throw
+  // in the setup: these tests do not keep the wrong state of today (the
+  // doubled text is only in a comment), and a worse behavior still passes.
+  // Repair (small): normal tests named "KNOWN: ..." that assert the wrong
+  // state of today. No test covers the idle tab, or the order of the clicks
+  // on a moved block (see the AGENT-REVIEW comments at `startReview` in
+  // `branch.ts`, and in `areaBlocks.ts`).
+  it.fails("KNOWN: rejects a removed block in the two tabs: the main document has the block one time", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const { mainTexts } = await bothDecide(
+      { setupEditor, onTestFinished },
+      rewrite(withoutFirstParagraph),
+      (agent, areas) => agent.reject(areas[0]),
+    );
+
+    // The texts are: the title, the first paragraph two times, the second
+    // paragraph.
+    expect(mainTexts()).toEqual(first);
+  });
+
+  it.fails("KNOWN: rejects all in the two tabs: the main document has a removed block one time", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const { mainTexts } = await bothDecide(
+      { setupEditor, onTestFinished },
+      rewrite(withoutFirstParagraph),
+      (agent) => agent.rejectAll(),
+    );
+
+    expect(mainTexts()).toEqual(first);
+  });
+
+  it.fails("KNOWN: accepts the new place of a moved block in the two tabs: the main document has the block one time at its new place", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const { mainTexts } = await bothDecide(
+      { setupEditor, onTestFinished },
+      rewrite("# Title\n\nSecond paragraph.\n\nFirst paragraph."),
+      (agent, areas) => agent.accept(areas[0]),
+    );
+
+    // The old place of the block is still an area.
+    expect(mainTexts()).toEqual([
+      "Title",
+      "Second paragraph.",
+      "First paragraph.",
+      "Second paragraph.",
+    ]);
+  });
+
+  it.fails("KNOWN: rejects removed text in the two tabs: the main document has the text one time", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const { mainTexts } = await bothDecide(
+      { setupEditor, onTestFinished },
+      [edit("First paragraph.", "First.", ""), textAnswer("Done.")],
+      (agent, areas) => agent.reject(areas[0]),
+    );
+
+    // The first paragraph is "First paragraph paragraph.".
+    expect(mainTexts()).toEqual(first);
+  });
+});
+
 describe("YjsDocumentAgentExtension: a new block and a removed block", () => {
   // For Yjs, a new block and a removed block are one suggestion each: the
   // block, not its text. Such a block is one change of the review, and
   // blocks of this kind with nothing between them are one area.
-
-  /** A model that writes the document again as `markdown`. */
-  function rewrite(markdown: string, reason = "") {
-    return [
-      toolCallsAnswer({
-        toolName: "writeDocument",
-        input: { markdown, reason },
-      }),
-      textAnswer("Done."),
-    ];
-  }
 
   const withNewBlock =
     "# Title\n\nFirst paragraph.\n\nA new paragraph.\n\nSecond paragraph.";
@@ -469,6 +642,8 @@ describe("YjsDocumentAgentExtension: a new block and a removed block", () => {
     expect(mainTexts()).toEqual(first);
     expect(agent.store.state).toEqual({ status: "idle" });
     expect(editor.document.map(({ id }) => id)).toEqual(["title", "p1", "p2"]);
+    // The main document has the copy: the copy is no suggestion.
+    expect(hasOpenSuggestion(editor)).toBe(false);
   });
 
   it("rejects all with a removed block: the block is in the two documents again", async ({
@@ -492,19 +667,24 @@ describe("YjsDocumentAgentExtension: a new block and a removed block", () => {
     setupEditor,
     onTestFinished,
   }) => {
-    const { agent, chat, mainTexts, suggestionTexts } = await setup(
+    const { editor, agent, chat, mainTexts, suggestionTexts } = await setup(
       { setupEditor, onTestFinished },
       rewrite("# Title\n\nAlpha\n\nBeta"),
     );
     const review = await reviewAfterRun({ agent, chat });
     expect(suggestionTexts()).toEqual(["Title", "Alpha", "Beta"]);
-    expect(review.areas).toHaveLength(1);
+    // The editor shows the two removed paragraphs, then the two new
+    // blocks: the last block of the area is the last new block.
+    expect(review.areas).toEqual([
+      { id: 1, reasons: [], lastBlockId: editor.document[4].id },
+    ]);
 
     expect(agent.reject(review.areas[0])).toEqual({});
 
     expect(suggestionTexts()).toEqual(first);
     expect(mainTexts()).toEqual(first);
     expect(agent.store.state).toEqual({ status: "idle" });
+    expect(hasOpenSuggestion(editor)).toBe(false);
   });
 
   it("gives a new block without text an area: an accept gives the main document the block", async ({
@@ -567,21 +747,11 @@ describe("YjsDocumentAgentExtension: a new block and a removed block", () => {
     expect(agent.store.state).toEqual({ status: "idle" });
     expect(textsOf(editor.document)).toEqual(["Title", "First paragraph."]);
     expect(textsOf(editor.document[1].children)).toEqual(["Second paragraph."]);
+    expect(hasOpenSuggestion(editor)).toBe(false);
   });
 });
 
 describe("YjsDocumentAgentExtension: a change of a block that Yjs shows as a removed block and a new block", () => {
-  /** A model that writes the document again as `markdown`. */
-  function rewrite(markdown: string) {
-    return [
-      toolCallsAnswer({
-        toolName: "writeDocument",
-        input: { markdown, reason: "" },
-      }),
-      textAnswer("Done."),
-    ];
-  }
-
   // The title is a paragraph: the suggestion document has a new block with
   // the ID of the title in the place of the heading.
   const withoutHeading = "Title\n\nFirst paragraph.\n\nSecond paragraph.";
@@ -631,6 +801,7 @@ describe("YjsDocumentAgentExtension: a change of a block that Yjs shows as a rem
       ["p1", "paragraph"],
       ["p2", "paragraph"],
     ]);
+    expect(hasOpenSuggestion(editor)).toBe(false);
   });
 
   it("gives a moved block two areas: a reject of the removal keeps the block at its old place as a copy with a new ID", async ({

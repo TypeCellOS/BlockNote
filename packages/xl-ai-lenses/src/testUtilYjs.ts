@@ -5,6 +5,7 @@ import {
 } from "@blocknote/core";
 import {
   blocksToYDoc,
+  SuggestionsExtension,
   withCollaboration,
   yfragmentToBlocks,
 } from "@blocknote/core/y";
@@ -235,10 +236,11 @@ export async function yjsReviewer(
 }
 
 /**
- * Sends each update of one document to the other document, and back, as
- * the provider of a shared document does.
+ * Gives each update of one document to the other document, and back, as
+ * the provider of a shared document does. `deliver` gets each update as a
+ * function that applies it, and calls that function at once or later.
  */
-function relay(one: Y.Doc, other: Y.Doc) {
+function relay(one: Y.Doc, other: Y.Doc, deliver: (apply: () => void) => void) {
   const origin = { relay: true };
   for (const [from, to] of [
     [one, other],
@@ -246,10 +248,26 @@ function relay(one: Y.Doc, other: Y.Doc) {
   ] as const) {
     from.on("update", (update: Uint8Array, updateOrigin: unknown) => {
       if (updateOrigin !== origin) {
-        Y.applyUpdate(to, update, origin);
+        deliver(() => Y.applyUpdate(to, update, origin));
       }
     });
   }
+}
+
+/** Two tabs of a shared document (see `yjsTwoTabs`), with `deliver` of `relay`. */
+async function twoTabs(
+  fixtures: Fixtures,
+  answers: ReturnType<typeof textAnswer>[],
+  deliver: (apply: () => void) => void,
+) {
+  const first = await yjsReviewer(fixtures, answers);
+  const second = loadedAgain(first.documents);
+  relay(first.documents.main, second.main, deliver);
+  relay(first.documents.suggestionDoc, second.suggestionDoc, deliver);
+  return {
+    first,
+    openSecond: () => yjsReviewerOn(fixtures, second, []),
+  };
 }
 
 /**
@@ -260,18 +278,54 @@ function relay(one: Y.Doc, other: Y.Doc) {
  * the attributions, as an app that syncs them. `openSecond` makes the editor
  * of the second tab, for example after a run in the first tab.
  */
-export async function yjsTwoTabs(
+export function yjsTwoTabs(
   fixtures: Fixtures,
   answers: ReturnType<typeof textAnswer>[],
 ) {
-  const first = await yjsReviewer(fixtures, answers);
-  const second = loadedAgain(first.documents);
-  relay(first.documents.main, second.main);
-  relay(first.documents.suggestionDoc, second.suggestionDoc);
+  return twoTabs(fixtures, answers, (apply) => apply());
+}
+
+/**
+ * Two tabs as `yjsTwoTabs` gives them, on a slow network: each update of a
+ * document waits, and `send` gives each waiting update to the other tab.
+ * Thus a test can make a decision in each tab before the decision of the
+ * other tab arrives.
+ */
+export async function yjsTwoSlowTabs(
+  fixtures: Fixtures,
+  answers: ReturnType<typeof textAnswer>[],
+) {
+  const waiting: (() => void)[] = [];
+  const tabs = await twoTabs(fixtures, answers, (apply) => {
+    waiting.push(apply);
+  });
   return {
-    first,
-    openSecond: () => yjsReviewerOn(fixtures, second, []),
+    ...tabs,
+    send: () => {
+      for (const apply of waiting.splice(0)) {
+        apply();
+      }
+    },
   };
+}
+
+/**
+ * True if the editor shows a suggestion when it shows the suggestion
+ * document: the main document does not have each change of the suggestion
+ * document. For an editor without an open review: blocks that are equal do
+ * not show it, because a copy of a block has the ID of the block.
+ */
+export function hasOpenSuggestion(
+  editor: BlockNoteEditor<any, any, any>,
+): boolean {
+  const suggestions = editor.getExtension(SuggestionsExtension);
+  if (suggestions === undefined) {
+    throw new Error("The editor has no suggestions extension");
+  }
+  suggestions.enableSuggestions();
+  const open = suggestions.checkUnresolvedSuggestions();
+  suggestions.disableSuggestions();
+  return open;
 }
 
 /** Sends a request, and gives the state of the review after the run. */

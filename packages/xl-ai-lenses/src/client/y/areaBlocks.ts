@@ -26,6 +26,15 @@ import type { Area } from "./suggestions.js";
 // the removed block (new item IDs), as after the reject of removed text.
 // The other option: wait for a release of Yjs that can revert a deletion,
 // and give such an area no reject until then.
+//
+// A limit of each copy: two editors that reject the same area before the
+// update of the other editor arrives make one copy each, and Yjs keeps the
+// two copies. The main document then has the block two times with one ID,
+// and the lens throws for the next tool call of the agent. The reject of
+// Yjs for removed text and "Reject all" of Yjs have the same limit (the
+// text two times), and so has the new ID of a moved block below (the block
+// two times at its new place). The tests with "KNOWN:" for two tabs in
+// `branch.browser.test.ts` show each case.
 
 // AGENT-REVIEW (medium): The result of this rule depends on the order of the
 // clicks. If the user rejects the two places of a move (for the user, nothing
