@@ -1,22 +1,27 @@
 import {
   BlockFromConfig,
-  getColspan,
-  getRowspan,
+  type BlockSchema,
+  type BlockTableContent,
   BlockFromConfigNoChildren,
   BlockMapping,
   createPageBreakBlockConfig,
   DefaultBlockSchema,
   DefaultProps,
+  type InlineContentSchema,
   mapTableCell,
   PlainContent,
-  TableCell,
+  type StyleSchema,
+  type TableCellProps,
+  type TableContent,
 } from "@blocknote/core";
+import type { blockTable } from "@blocknote/core/blocks/block-table";
 import { multiColumnSchema } from "@blocknote/xl-multi-column";
 import { Fragment } from "react";
 import { ODTExporter } from "../odtExporter.js";
 import { keyODTNodes } from "../util/keyODTNodes.js";
 
 type BSchema = DefaultBlockSchema & {
+  blockTable: typeof blockTable.config;
   pageBreak: ReturnType<typeof createPageBreakBlockConfig>;
 } & typeof multiColumnSchema.blockSchema;
 
@@ -121,13 +126,17 @@ const createParagraphStyle = (
   ));
 };
 
+const TABLE_CELL_PADDING_IN = 0.075;
+const TABLE_CELL_BORDER_PT = 0.5;
+
 const createTableCellStyle = (
   exporter: ODTExporter<any, any, any>,
-): ((cell: TableCell<any, any>) => string) => {
+  rich: boolean,
+): ((cell: { props: TableCellProps }) => string) => {
   // To not create a new style for each cell within a table, we cache the styles based on unique cell properties
   const cellStyleCache = new Map<string, string>();
 
-  return (cell: TableCell<any, any>) => {
+  return (cell) => {
     const key = `${cell.props.backgroundColor}-${cell.props.textColor}-${cell.props.textAlignment}`;
 
     if (cellStyleCache.has(key)) {
@@ -137,22 +146,23 @@ const createTableCellStyle = (
     const styleName = exporter.registerStyle((name) => (
       <style:style style:family="table-cell" style:name={name}>
         <style:table-cell-properties
-          fo:border="0.5pt solid #000000"
+          fo:border={`${TABLE_CELL_BORDER_PT}pt solid #000000`}
           style:writing-mode="lr-tb"
           fo:padding-top="0in"
-          fo:padding-left="0.075in"
+          fo:padding-left={`${TABLE_CELL_PADDING_IN}in`}
           fo:padding-bottom="0in"
-          fo:padding-right="0.075in"
+          fo:padding-right={`${TABLE_CELL_PADDING_IN}in`}
           fo:background-color={
             cell.props.backgroundColor !== "default" &&
             cell.props.backgroundColor
-              ? exporter.options.colors?.[cell.props.backgroundColor]
-                  ?.background
+              ? (exporter.options.colors[cell.props.backgroundColor]
+                  ?.background ??
+                (rich ? cell.props.backgroundColor : undefined))
               : undefined
           }
           // TODO This is not applying because the children set their own colors
           fo:color={
-            cell.props.textColor !== "default" && cell.props.textColor
+            !rich && cell.props.textColor !== "default" && cell.props.textColor
               ? exporter.options.colors[cell.props.textColor]?.text
               : undefined
           }
@@ -181,6 +191,194 @@ const createTableStyle = (
 
   return tableStyleName;
 };
+
+export function renderDefaultTable<
+  B extends BlockSchema,
+  I extends InlineContentSchema,
+  S extends StyleSchema,
+>(
+  id: string,
+  table: TableContent<I, S> | BlockTableContent<B, I, S>,
+  exporter: ODTExporter<B, S, I>,
+  availableWidth?: number,
+) {
+  if (table.type === "blockTableContent") {
+    return renderTable(
+      id,
+      table,
+      table.rows.map((row) => row.cells),
+      exporter,
+      async (cell, header, width) => {
+        const content = await exporter.transformBlocks(cell.content, 0, width);
+        const { textColor, textAlignment } = cell.props;
+        return keyODTNodes(
+          content.map((node) =>
+            exporter.styleCellContent(node, {
+              alignment:
+                textAlignment === "right"
+                  ? "end"
+                  : textAlignment === "left"
+                    ? undefined
+                    : textAlignment,
+              color:
+                textColor === "default"
+                  ? undefined
+                  : (exporter.options.colors[textColor]?.text ?? textColor),
+              bold: header,
+            }),
+          ),
+        );
+      },
+      availableWidth,
+    );
+  }
+  return renderTable(
+    id,
+    table,
+    table.rows.map((row) => row.cells.map((cell) => mapTableCell(cell))),
+    exporter,
+    (cell) => (
+      <text:p text:style-name="Standard">
+        {keyODTNodes(exporter.transformInlineContent(cell.content))}
+      </text:p>
+    ),
+    availableWidth,
+  );
+}
+
+async function renderTable<Cell extends { props: TableCellProps }>(
+  id: string,
+  table: Pick<
+    TableContent<InlineContentSchema>,
+    "columnWidths" | "headerRows" | "headerCols"
+  > & {
+    type: "tableContent" | "blockTableContent";
+  },
+  rows: Cell[][],
+  exporter: ODTExporter<any, any, any>,
+  renderCell: (
+    cell: Cell,
+    header: boolean,
+    width: number,
+  ) => React.ReactNode | Promise<React.ReactNode>,
+  availableWidth?: number,
+) {
+  const rich = table.type === "blockTableContent";
+  const colCount =
+    table.columnWidths.length ||
+    Math.max(
+      1,
+      ...rows.map((cells) =>
+        cells.reduce((n, cell) => n + (cell.props.colspan ?? 1), 0),
+      ),
+    );
+  const explicitWidths = Array.from(
+    { length: colCount },
+    (_, col) => (table.columnWidths[col] ?? 0) * 0.75,
+  );
+  const explicitTotal = explicitWidths.reduce((sum, width) => sum + width, 0);
+  const unsetCount = explicitWidths.filter((width) => !width).length;
+  const defaultWidth =
+    availableWidth === undefined || !unsetCount
+      ? 90
+      : Math.max(
+          0.01,
+          Math.min(90, (availableWidth - explicitTotal) / unsetCount),
+        );
+  const widths = explicitWidths.map((width) => width || defaultWidth);
+  const tableStyleName = createTableStyle(exporter, {
+    width: (rich || availableWidth !== undefined
+      ? widths
+      : widths.slice(0, table.columnWidths.length)
+    ).reduce((sum, width) => sum + width, 0),
+  });
+  const getCellStyleName = createTableCellStyle(exporter, rich);
+  const headerRows = rich ? (table.headerRows ?? 0) : 0;
+  const headerCols = rich ? (table.headerCols ?? 0) : 0;
+
+  // ODF requires a placeholder at every covered grid position.
+  const coveredBelow = new Array<number>(colCount).fill(0);
+  const renderedRows = [];
+  for (const [rowIndex, cells] of rows.entries()) {
+    const rowChildren: React.ReactNode[] = [];
+    let nextCell = 0;
+    for (let col = 0; col < colCount;) {
+      if (coveredBelow[col] > 0) {
+        coveredBelow[col]--;
+        rowChildren.push(<table:covered-table-cell key={`cov-${col}`} />);
+        col++;
+        continue;
+      }
+      const cell = cells[nextCell++];
+      if (!cell) {
+        rowChildren.push(<table:table-cell key={`pad-${col}`} />);
+        col++;
+        continue;
+      }
+      const { colspan = 1, rowspan = 1 } = cell.props;
+      const style = getCellStyleName(cell);
+      const spanWidth = widths
+        .slice(col, col + colspan)
+        .reduce((sum, width) => sum + width, 0);
+      // Subtract the horizontal padding and borders defined on the cell style.
+      const contentWidth =
+        spanWidth - 2 * (TABLE_CELL_PADDING_IN * 72 + TABLE_CELL_BORDER_PT);
+      rowChildren.push(
+        <table:table-cell
+          key={`cell-${col}`}
+          table:style-name={style}
+          office:value-type={rich ? undefined : "string"}
+          style:text-align-source={rich ? undefined : "fix"}
+          style:paragraph-properties-text-align={
+            rich ? undefined : cell.props.textAlignment
+          }
+          table:number-columns-spanned={colspan > 1 ? colspan : undefined}
+          table:number-rows-spanned={rowspan > 1 ? rowspan : undefined}
+        >
+          {await renderCell(
+            cell,
+            rowIndex < headerRows || col < headerCols,
+            contentWidth,
+          )}
+        </table:table-cell>,
+      );
+      for (let i = 0; i < colspan; i++) {
+        if (i > 0) {
+          rowChildren.push(<table:covered-table-cell key={`cov-${col + i}`} />);
+        }
+        coveredBelow[col + i] += rowspan - 1;
+      }
+      col += colspan;
+    }
+    renderedRows.push(
+      <table:table-row key={rowIndex}>{rowChildren}</table:table-row>,
+    );
+  }
+  const columns = widths.map((width, i) => {
+    const style = exporter.registerStyle((name) => (
+      <style:style style:name={name} style:family="table-column">
+        <style:table-column-properties style:column-width={`${width}pt`} />
+      </style:style>
+    ));
+    return <table:table-column table:style-name={style} key={i} />;
+  });
+  return (
+    <table:table table:name={id} table:style-name={tableStyleName}>
+      {headerCols > 0 && (
+        <table:table-header-columns>
+          {columns.slice(0, headerCols)}
+        </table:table-header-columns>
+      )}
+      {columns.slice(headerCols)}
+      {headerRows > 0 && (
+        <table:table-header-rows>
+          {renderedRows.slice(0, headerRows)}
+        </table:table-header-rows>
+      )}
+      {renderedRows.slice(headerRows)}
+    </table:table>
+  );
+}
 
 const wrapWithLists = (
   content: React.ReactNode,
@@ -497,106 +695,17 @@ export const odtBlockMappingForDefaultSchema: BlockMapping<
     return imageFrame;
   },
 
-  table: (block, exporter) => {
-    const DEFAULT_COLUMN_WIDTH_PX = 120;
-    const tableWidthPX =
-      block.content.columnWidths.reduce(
-        (totalWidth, colWidth) =>
-          (totalWidth || 0) + (colWidth || DEFAULT_COLUMN_WIDTH_PX),
-        0,
-      ) || 0;
-    const tableWidthPT = tableWidthPX * 0.75;
-    const ex = exporter as ODTExporter<any, any, any>;
-    const getCellStyleName = createTableCellStyle(ex);
-    const tableStyleName = createTableStyle(ex, { width: tableWidthPT });
-
-    // Cells normalized once; merged cells span extra grid tracks, so the
-    // column count must count *spanned* tracks, not cells.
-    const rows = block.content.rows.map((row) =>
-      row.cells.map((c) => mapTableCell(c)),
-    );
-    const colCount =
-      block.content.columnWidths.length ||
-      Math.max(
-        1,
-        ...rows.map((cells) => cells.reduce((n, c) => n + getColspan(c), 0)),
-      );
-
-    // ODF's merged-cell model: the spanning cell carries
-    // table:number-columns/rows-spanned, and every covered grid position
-    // must still be occupied by a <table:covered-table-cell/> - both the
-    // horizontal continuations in the same row and the vertical ones in the
-    // rows below. BlockNote (like HTML) simply omits covered cells, so the
-    // grid walk below tracks how many upcoming rows each column is covered
-    // for (`coveredBelow`) and re-inserts the placeholders.
-    const coveredBelow: number[] = new Array(colCount).fill(0);
-    const renderedRows = rows.map((cells, rowIndex) => {
-      const rowChildren: React.ReactNode[] = [];
-      let nextCell = 0;
-      let col = 0;
-      while (col < colCount) {
-        if (coveredBelow[col] > 0) {
-          coveredBelow[col]--;
-          rowChildren.push(<table:covered-table-cell key={`cov-${col}`} />);
-          col++;
-          continue;
-        }
-        const cell = cells[nextCell++];
-        if (!cell) {
-          // A short row (fewer cells than the grid has tracks) still needs
-          // every position occupied.
-          rowChildren.push(<table:table-cell key={`pad-${col}`} />);
-          col++;
-          continue;
-        }
-        const colspan = getColspan(cell);
-        const rowspan = getRowspan(cell);
-        rowChildren.push(
-          <table:table-cell
-            key={`cell-${col}`}
-            table:style-name={getCellStyleName(cell)}
-            office:value-type="string"
-            style:text-align-source="fix"
-            style:paragraph-properties-text-align={cell.props.textAlignment}
-            table:number-columns-spanned={colspan > 1 ? colspan : undefined}
-            table:number-rows-spanned={rowspan > 1 ? rowspan : undefined}
-          >
-            <text:p text:style-name="Standard">
-              {keyODTNodes(exporter.transformInlineContent(cell.content))}
-            </text:p>
-          </table:table-cell>,
-        );
-        for (let i = 0; i < colspan; i++) {
-          if (i > 0) {
-            rowChildren.push(
-              <table:covered-table-cell key={`cov-${col + i}`} />,
-            );
-          }
-          coveredBelow[col + i] += rowspan - 1;
-        }
-        col += colspan;
-      }
-      return <table:table-row key={rowIndex}>{rowChildren}</table:table-row>;
-    });
-
-    return (
-      <table:table table:name={block.id} table:style-name={tableStyleName}>
-        {Array.from({ length: colCount }, (_, i) => {
-          const colWidthPX =
-            block.content.columnWidths[i] || DEFAULT_COLUMN_WIDTH_PX;
-          const colWidthPT = colWidthPX * 0.75;
-          const style = ex.registerStyle((name) => (
-            <style:style style:name={name} style:family="table-column">
-              <style:table-column-properties
-                style:column-width={`${colWidthPT}pt`}
-              />
-            </style:style>
-          ));
-          return <table:table-column table:style-name={style} key={i} />;
-        })}
-        {renderedRows}
-      </table:table>
-    );
+  table: (block, exporter) =>
+    renderDefaultTable(
+      block.id,
+      block.content,
+      exporter as ODTExporter<any, any, any>,
+    ),
+  blockTable: (block, exporter) => {
+    if (!(exporter instanceof ODTExporter)) {
+      throw new Error("The ODT block table mapping requires ODTExporter");
+    }
+    return renderDefaultTable(block.id, block.content, exporter);
   },
   codeBlock: codeMapping,
 

@@ -3,9 +3,12 @@ import {
   BlockMapping,
   createPageBreakBlockConfig,
   DefaultBlockSchema,
+  type ExporterOptions,
   mapTableCell,
   PlainContent,
+  type TableCellProps,
 } from "@blocknote/core";
+import type { blockTable } from "@blocknote/core/blocks/block-table";
 import { multiColumnSchema } from "@blocknote/xl-multi-column";
 import {
   CodeBlock,
@@ -16,6 +19,7 @@ import {
   PrismLanguage,
   Text,
 } from "@react-email/components";
+import { ReactEmailExporter } from "../reactEmailExporter.js";
 
 // Define TextProps type based on React Email Text component
 type TextProps = React.ComponentPropsWithoutRef<typeof Text>;
@@ -118,8 +122,85 @@ export const defaultReactEmailTextStyles = {
 } satisfies ReactEmailTextStyles;
 
 type BSchema = DefaultBlockSchema & {
+  blockTable: typeof blockTable.config;
   pageBreak: ReturnType<typeof createPageBreakBlockConfig>;
 };
+
+function EmailTable({
+  columnWidths,
+  children,
+}: {
+  columnWidths?: (number | undefined)[];
+  children: React.ReactNode;
+}) {
+  const hasColumnWidths = columnWidths?.some(Boolean);
+  return (
+    <table
+      style={{
+        borderCollapse: "collapse",
+        width: hasColumnWidths ? "auto" : "100%",
+        margin: "16px 0",
+        border: "1px solid #ddd",
+        borderRadius: 4,
+        overflow: "hidden",
+      }}
+      border={0}
+      cellPadding={0}
+      cellSpacing={0}
+    >
+      {hasColumnWidths && (
+        <colgroup>
+          {columnWidths?.map((columnWidth, index) => {
+            const width = columnWidth || undefined;
+            return <col key={index} width={width} style={{ width }} />;
+          })}
+        </colgroup>
+      )}
+      <tbody>{children}</tbody>
+    </table>
+  );
+}
+
+function EmailTableCell({
+  cell,
+  header,
+  colors,
+  textStyles,
+  children,
+}: {
+  cell: TableCellProps;
+  header?: "unscoped" | "row" | "col";
+  colors: ExporterOptions["colors"];
+  textStyles: ReactEmailTextStyles;
+  children: React.ReactNode;
+}) {
+  const CellTag = header ? "th" : "td";
+  return (
+    <CellTag
+      scope={header === "unscoped" ? undefined : header}
+      style={{
+        border: "1px solid #ddd",
+        padding: "8px 12px",
+        background:
+          cell.backgroundColor !== "default"
+            ? colors[cell.backgroundColor].background
+            : "inherit",
+        fontWeight: header ? "bold" : undefined,
+        textAlign: cell.textAlignment || "left",
+        color:
+          cell.textColor !== "default"
+            ? colors[cell.textColor].text
+            : "inherit",
+        ...defaultReactEmailTextStyles.tableCell.style,
+        ...textStyles.tableCell?.style,
+      }}
+      colSpan={(cell.colspan ?? 1) > 1 ? cell.colspan : undefined}
+      rowSpan={(cell.rowspan ?? 1) > 1 ? cell.rowspan : undefined}
+    >
+      {children}
+    </CellTag>
+  );
+}
 
 const codeMapping = (
   block: BlockFromConfigNoChildren<BSchema["codeBlock"], any, any>,
@@ -429,76 +510,37 @@ export const createReactEmailBlockMappingForDefaultSchema = (
     if (!table || typeof table !== "object" || !Array.isArray(table.rows)) {
       return <Text {...textStyles.tableError}>Table data not available</Text>;
     }
-    const headerRowsCount = (table.headerRows as number) ?? 0;
-    const headerColsCount = (table.headerCols as number) ?? 0;
+    const headerRowsCount = table.headerRows ?? 0;
+    const headerColsCount = table.headerCols ?? 0;
 
     return (
-      <table
-        style={{
-          borderCollapse: "collapse",
-          width: "100%",
-          margin: "16px 0",
-          border: "1px solid #ddd",
-          borderRadius: 4,
-          overflow: "hidden",
-        }}
-        border={0}
-        cellPadding={0}
-        cellSpacing={0}
-      >
-        <tbody>
-          {table.rows.map((row: any, rowIndex: number) => (
-            <tr key={"row-" + rowIndex}>
-              {row.cells.map((cell: any, colIndex: number) => {
-                // Use mapTableCell to normalize table cell data into a standard interface
-                // This handles partial cells, provides default values, and ensures consistent structure
-                const normalizedCell = mapTableCell(cell);
-                const isHeaderRow = rowIndex < headerRowsCount;
-                const isHeaderCol = colIndex < headerColsCount;
-                const isHeader = isHeaderRow || isHeaderCol;
-                const CellTag = isHeader ? "th" : "td";
-                return (
-                  <CellTag
-                    key={"row_" + rowIndex + "_col_" + colIndex}
-                    style={{
-                      border: "1px solid #ddd",
-                      padding: "8px 12px",
-                      background:
-                        normalizedCell.props.backgroundColor !== "default"
-                          ? t.options.colors[
-                              normalizedCell.props
-                                .backgroundColor as keyof typeof t.options.colors
-                            ].background
-                          : "inherit",
-                      fontWeight: isHeader ? "bold" : undefined,
-                      textAlign: normalizedCell.props.textAlignment || "left",
-                      color:
-                        normalizedCell.props.textColor !== "default"
-                          ? t.options.colors[
-                              normalizedCell.props
-                                .textColor as keyof typeof t.options.colors
-                            ].text
-                          : "inherit",
-                      ...defaultReactEmailTextStyles.tableCell.style,
-                      ...textStyles.tableCell?.style,
-                    }}
-                    {...((normalizedCell.props.colspan || 1) > 1 && {
-                      colSpan: normalizedCell.props.colspan || 1,
-                    })}
-                    {...((normalizedCell.props.rowspan || 1) > 1 && {
-                      rowSpan: normalizedCell.props.rowspan || 1,
-                    })}
-                  >
-                    {t.transformInlineContent(normalizedCell.content)}
-                  </CellTag>
-                );
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <EmailTable>
+        {table.rows.map((row, rowIndex) => (
+          <tr key={rowIndex}>
+            {row.cells.map((cell, colIndex) => {
+              const normalizedCell = mapTableCell(cell);
+              return (
+                <EmailTableCell
+                  key={colIndex}
+                  cell={normalizedCell.props}
+                  header={
+                    rowIndex < headerRowsCount || colIndex < headerColsCount
+                      ? "unscoped"
+                      : undefined
+                  }
+                  colors={t.options.colors}
+                  textStyles={textStyles}
+                >
+                  {t.transformInlineContent(normalizedCell.content)}
+                </EmailTableCell>
+              );
+            })}
+          </tr>
+        ))}
+      </EmailTable>
     );
   },
+  blockTable: createBlockTableMapping(textStyles),
   quote: (block, t) => {
     // Render block quote with a left border and subtle background for email compatibility
     return (
@@ -565,7 +607,68 @@ export const createReactEmailBlockMappingForDefaultSchema = (
   },
 });
 
-// Export the original mapping for backward compatibility
+const createBlockTableMapping =
+  (
+    textStyles: ReactEmailTextStyles = defaultReactEmailTextStyles,
+  ): BlockMapping<
+    { blockTable: typeof blockTable.config },
+    any,
+    any,
+    React.ReactElement<any>,
+    React.ReactElement<typeof Link> | React.ReactElement<HTMLSpanElement>
+  >["blockTable"] =>
+  async (block, exporter) => {
+    if (!(exporter instanceof ReactEmailExporter)) {
+      throw new Error(
+        "The email block table mapping requires ReactEmailExporter",
+      );
+    }
+
+    const {
+      rows,
+      headerRows = 0,
+      headerCols = 0,
+      columnWidths,
+    } = block.content;
+    // HTML lays out the spans. Track occupied columns to find each cell's
+    // logical start for header scope, including rowspans from earlier rows.
+    const occupiedUntilRow: number[] = [];
+    const tableRows = [];
+    for (const [rowIndex, row] of rows.entries()) {
+      const cells = [];
+      let column = 0;
+      for (const cell of row.cells) {
+        while ((occupiedUntilRow[column] ?? 0) > rowIndex) {
+          column++;
+        }
+        const startColumn = column;
+        const endColumn = startColumn + (cell.props.colspan ?? 1);
+        for (; column < endColumn; column++) {
+          occupiedUntilRow[column] = rowIndex + (cell.props.rowspan ?? 1);
+        }
+        cells.push(
+          <EmailTableCell
+            key={startColumn}
+            cell={cell.props}
+            header={
+              rowIndex < headerRows
+                ? "col"
+                : startColumn < headerCols
+                  ? "row"
+                  : undefined
+            }
+            colors={exporter.options.colors}
+            textStyles={textStyles}
+          >
+            {await exporter.transformBlocks(cell.content)}
+          </EmailTableCell>,
+        );
+      }
+      tableRows.push(<tr key={rowIndex}>{cells}</tr>);
+    }
+    return <EmailTable columnWidths={columnWidths}>{tableRows}</EmailTable>;
+  };
+
 export const reactEmailBlockMappingForDefaultSchema =
   createReactEmailBlockMappingForDefaultSchema();
 
