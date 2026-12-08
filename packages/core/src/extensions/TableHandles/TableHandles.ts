@@ -1,13 +1,7 @@
 import type { Node } from "prosemirror-model";
 import { EditorState, Plugin, PluginKey, PluginView } from "prosemirror-state";
-import {
-  CellSelection,
-  findTable,
-  setCellAttr,
-  TableMap,
-} from "prosemirror-tables";
+import { CellSelection, findTable, TableMap } from "prosemirror-tables";
 import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
-import { nodeToBlock } from "../../api/nodeConversions/nodeToBlock.js";
 import { getNodeById } from "../../api/nodeUtil.js";
 import type { blockTable } from "../../blocks/block-table.js";
 import {
@@ -15,8 +9,10 @@ import {
   isTableCellSelection,
 } from "../../blocks/defaultBlockTypeGuards.js";
 import { DefaultBlockSchema } from "../../blocks/defaultBlocks.js";
+import { setCellTextAlignment } from "../../blocks/Table/cellCommands.js";
 import {
   type Axis,
+  getCellOffset,
   getCellSpan,
   type RelativeCellIndices,
   resolveGrid,
@@ -56,17 +52,6 @@ function findTableNode(id: string, doc: Node) {
   return undefined;
 }
 
-function readTableBlock(id: string, doc: Node) {
-  const table = findTableNode(id, doc);
-  return (
-    table &&
-    nodeToBlock<TableHandlesSchema, InlineContentSchema, StyleSchema>(
-      table.block.node,
-      doc,
-    )
-  );
-}
-
 // TODO consider switching this to jotai, it is a bit messy and noisy
 export type TableHandlesState = {
   show: boolean;
@@ -83,7 +68,6 @@ export type TableHandlesState = {
     | {
         draggedCellOrientation: "row" | "col";
         originalIndex: number;
-        originalCell: RelativeCellIndices;
         mousePos: number;
       }
     | undefined;
@@ -119,14 +103,6 @@ function unsetHiddenDragImage(rootEl: Document | ShadowRoot) {
   }
 }
 
-function isInBlockTable(state: EditorState) {
-  const { selection } = state;
-  const $pos = isTableCellSelection(selection)
-    ? selection.$anchorCell
-    : selection.$head;
-  return findTable($pos)?.node.type.name === "blockTable";
-}
-
 // Hides elements in the DOMwith the provided class names.
 function hideElements(selector: string, rootEl: Document | ShadowRoot) {
   const elementsToHide = rootEl.querySelectorAll(selector);
@@ -155,8 +131,7 @@ export class TableHandlesView implements PluginView {
 
   startEdgeResize(axis: Axis) {
     const target = this.getEdgeTarget(axis);
-    const behavior = this.editor.getExtension(TableBehaviorExtension);
-    if (this.handlesFrozen || !target || !behavior) {
+    if (this.handlesFrozen || !target) {
       return;
     }
     const controller = new AbortController();
@@ -168,15 +143,7 @@ export class TableHandlesView implements PluginView {
       },
       { once: true },
     );
-    return {
-      ...target,
-      controller,
-      // Use ordinary edits so ProseMirror and Yjs can apply their own undo
-      // grouping rules to the live updates.
-      resize: (delta: number) =>
-        !controller.signal.aborted &&
-        behavior.resizeTableEdge(target.id, axis, delta),
-    };
+    return { target, controller };
   }
 
   public mouseState: "up" | "down" | "selecting" = "up";
@@ -253,7 +220,16 @@ export class TableHandlesView implements PluginView {
       return;
     }
     const table = this.getTableDOM(state.blockId);
-    return table && { id: state.blockId, body: table.body };
+    const behavior = this.editor.getExtension(TableBehaviorExtension);
+    if (table && behavior) {
+      const { blockId } = state;
+      return {
+        body: table.body,
+        resize: (delta: number) =>
+          behavior.resizeTableEdge(blockId, axis, delta),
+      };
+    }
+    return undefined;
   }
 
   private getTableDOM(id: string) {
@@ -555,7 +531,6 @@ export class TableHandlesView implements PluginView {
     this.state.draggingState = {
       draggedCellOrientation: axis === "row" ? "row" : "col",
       originalIndex: axis === "row" ? source.row : source.col,
-      originalCell: { ...source },
       mousePos,
     };
     setHiddenDragImage(this.pmView.root);
@@ -726,52 +701,42 @@ export const TableHandlesExtension = createExtension(({ editor }) => {
       : undefined;
   }
 
+  function getReorderSource(axis: Axis) {
+    const target = getHoveredTarget(axis);
+    if (target) {
+      const source = { id: target.id, axis, source: target.targetCell };
+      if (
+        editor.getExtension(TableBehaviorExtension)?.canReorderHandle(source)
+      ) {
+        return source;
+      }
+    }
+    return undefined;
+  }
+
   function startReorder(
-    axis: "row" | "column",
+    axis: Axis,
     mousePos: number,
     dataTransfer: DataTransfer | null,
   ) {
-    const target = getHoveredTarget(axis);
-    if (
-      !dataTransfer ||
-      !target ||
-      !view ||
-      !editor.getExtension(TableBehaviorExtension)?.canReorderHandle(target)
-    ) {
+    if (!dataTransfer || !view) {
       return false;
     }
-    return view.startReorder(
-      { id: target.id, axis, source: target.targetCell },
-      mousePos,
-      dataTransfer,
-    );
+    const source = getReorderSource(axis);
+    return !!source && view.startReorder(source, mousePos, dataTransfer);
   }
 
   return {
     key: "tableHandles",
     store,
     canReorderHoveredHandle(axis: "row" | "column"): boolean {
-      const target = getHoveredTarget(axis);
-      return (
-        !!target &&
-        (editor
-          .getExtension(TableBehaviorExtension)
-          ?.canReorderHandle(target) ??
-          false)
-      );
+      return getReorderSource(axis) !== undefined;
     },
     getEdgeTarget(axis: Axis) {
       return view?.getEdgeTarget(axis);
     },
     startEdgeResize(axis: Axis) {
       return view?.startEdgeResize(axis);
-    },
-    /** Read the hovered table block from the current document. */
-    getHoveredTableBlock() {
-      const id = view?.state?.blockId;
-      return id === undefined
-        ? undefined
-        : editor.transact(({ doc }) => readTableBlock(id, doc));
     },
     prosemirrorPlugins: [
       new Plugin({
@@ -921,32 +886,18 @@ export const TableHandlesExtension = createExtension(({ editor }) => {
         );
       }
 
-      const tableResolvedPos = state.doc.resolve(tablePos + 1);
-      const startRowResolvedPos = state.doc.resolve(
-        tableResolvedPos.posAtIndex(relativeStartCell.row) + 1,
+      const tableStart = tablePos + 1;
+      const table = { table: state.doc.resolve(tableStart).parent, tableStart };
+      const start = getCellOffset(state.doc, table, relativeStartCell);
+      const end = getCellOffset(state.doc, table, relativeEndCell);
+      if (start === undefined || end === undefined) {
+        throw new RangeError("Invalid table cell selection");
+      }
+      return state.apply(
+        state.tr.setSelection(
+          CellSelection.create(state.doc, tableStart + start, tableStart + end),
+        ),
       );
-      const startCellResolvedPos = state.doc.resolve(
-        // No need for +1, since CellSelection expects the position before the cell
-        startRowResolvedPos.posAtIndex(relativeStartCell.col),
-      );
-      const endRowResolvedPos = state.doc.resolve(
-        tableResolvedPos.posAtIndex(relativeEndCell.row) + 1,
-      );
-      const endCellResolvedPos = state.doc.resolve(
-        // No need for +1, since CellSelection expects the position before the cell
-        endRowResolvedPos.posAtIndex(relativeEndCell.col),
-      );
-
-      // Begin a new transaction to set the selection
-      const tr = state.tr;
-
-      // Set the selection to the given cell or a range of cells
-      tr.setSelection(
-        new CellSelection(startCellResolvedPos, endCellResolvedPos),
-      );
-
-      // Quickly apply the transaction to get the new state to update the selection before splitting the cell
-      return state.apply(tr);
     },
 
     /**
@@ -1037,23 +988,9 @@ export const TableHandlesExtension = createExtension(({ editor }) => {
 
     /** Updates alignment without replacing the table or moving the selection. */
     setCellTextAlignment(textAlignment: TableCellProps["textAlignment"]) {
-      if (isInBlockTable(editor.prosemirrorState)) {
-        return false;
-      }
-
-      if (isTableCellSelection(editor.prosemirrorState.selection)) {
-        // setCellAttr skips the whole selection when its anchor already matches.
-        // A mixed selection still needs its other cells updated.
-        editor.transact((tr) => {
-          if (isTableCellSelection(tr.selection)) {
-            tr.selection.forEachCell((_cell, pos) => {
-              tr.setNodeAttribute(pos, "textAlignment", textAlignment);
-            });
-          }
-        });
-        return true;
-      }
-      return editor.exec(setCellAttr("textAlignment", textAlignment));
+      return editor.transact((tr) =>
+        setCellTextAlignment(tr, textAlignment, true),
+      );
     },
 
     /**
@@ -1070,82 +1007,42 @@ export const TableHandlesExtension = createExtension(({ editor }) => {
            */
           cells: RelativeCellIndices[];
         } {
-      // Based on the current selection, find the table cells that are within the selected range
-
-      return editor.transact((tr) => {
-        const selection = tr.selection;
-
+      return editor.transact(({ doc, selection }) => {
         let $fromCell = selection.$from;
         let $toCell = selection.$to;
         if (isTableCellSelection(selection)) {
-          // When the selection is a table cell selection, we can find the
-          // from and to cells by iterating over the ranges in the selection
-          const { ranges } = selection;
-          ranges.forEach((range) => {
-            $fromCell = range.$from.min($fromCell ?? range.$from);
-            $toCell = range.$to.max($toCell ?? range.$to);
-          });
-        } else {
-          // When the selection is a normal text selection
-          // Assumes we are within a tableParagraph
-          // And find the from and to cells by resolving the positions
-          const fromCellPos =
-            selection.$from.pos - selection.$from.parentOffset - 1;
-          const toCellPos = selection.$to.pos - selection.$to.parentOffset - 1;
-
-          // Opt-out when the selection is not pointing into cells. This happens when the selection
-          // is at the start of the table's `blockContainer` node and therefore just before the
-          // actual `table` node.
-          if (fromCellPos < 0 || toCellPos < 0) {
-            return undefined;
+          for (const range of selection.ranges) {
+            $fromCell = $fromCell.min(range.$from);
+            $toCell = $toCell.max(range.$to);
           }
-
-          $fromCell = tr.doc.resolve(fromCellPos);
-          $toCell = tr.doc.resolve(toCellPos);
-
-          // Opt-out when the selection is not actually pointing into table
-          // cells (e.g. a gap cursor next to a nested block).
+        } else {
+          // A simple table paragraph is a direct child of the cell.
           if (
-            !isTableCellNode($fromCell.parent) ||
-            !isTableCellNode($toCell.parent)
+            !$fromCell.depth ||
+            !$toCell.depth ||
+            !isTableCellNode($fromCell.node(-1)) ||
+            !isTableCellNode($toCell.node(-1))
           ) {
             return undefined;
           }
+          $fromCell = doc.resolve($fromCell.before());
+          $toCell = doc.resolve($toCell.before());
         }
 
-        // Find the row and table that the from and to cells are in
-        const $fromRow = tr.doc.resolve(
-          $fromCell.pos - $fromCell.parentOffset - 1,
-        );
-        const $toRow = tr.doc.resolve($toCell.pos - $toCell.parentOffset - 1);
-
-        // Find the table
-        const $table = tr.doc.resolve($fromRow.pos - $fromRow.parentOffset - 1);
-
-        // Find the column and row indices of the from and to cells
-        const fromColIndex = $fromCell.index($fromRow.depth);
-        const fromRowIndex = $fromRow.index($table.depth);
-        const toColIndex = $toCell.index($toRow.depth);
-        const toRowIndex = $toRow.index($table.depth);
-
+        const tableDepth = $fromCell.depth - 2;
+        const from = {
+          row: $fromCell.index(tableDepth),
+          col: $fromCell.index(-1),
+        };
+        const to = { row: $toCell.index(tableDepth), col: $toCell.index(-1) };
         const cells: RelativeCellIndices[] = [];
-        for (let row = fromRowIndex; row <= toRowIndex; row++) {
-          for (let col = fromColIndex; col <= toColIndex; col++) {
+        for (let row = from.row; row <= to.row; row++) {
+          for (let col = from.col; col <= to.col; col++) {
             cells.push({ row, col });
           }
         }
 
-        return {
-          from: {
-            row: fromRowIndex,
-            col: fromColIndex,
-          },
-          to: {
-            row: toRowIndex,
-            col: toColIndex,
-          },
-          cells,
-        };
+        return { from, to, cells };
       });
     },
 

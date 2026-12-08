@@ -1,15 +1,20 @@
 import { Slice, type Node } from "prosemirror-model";
 import type { Transaction } from "prosemirror-state";
-import { tableNodeTypes, TableMap } from "prosemirror-tables";
+import { TableMap } from "prosemirror-tables";
 import { Mapping, ReplaceStep } from "prosemirror-transform";
 import {
+  crossesMergedCell,
+  getAxisExtent,
+  getAxisRange,
+  getAxisStrip,
+  getCellOffsetsOverlappingRect,
   getCellSpan,
   resolveGrid,
   type Axis,
   type Grid,
   type RelativeCellIndices,
 } from "./grid.js";
-import { getHeaderCounts } from "./headers.js";
+import { getHeaderCounts, setHeaderRoles } from "./headers.js";
 
 export type MoveSource = {
   id: string;
@@ -18,34 +23,6 @@ export type MoveSource = {
 };
 
 export type Move = MoveSource & { destination: RelativeCellIndices };
-
-// A gap is indexed by the row or column immediately after it. Equal cell
-// offsets on either side mean a merged cell crosses the gap.
-function crossesMergedCell(map: TableMap, axis: Axis, gap: number) {
-  if (axis === "row") {
-    if (gap === 0 || gap === map.height) {
-      return false;
-    }
-    for (let col = 0; col < map.width; col++) {
-      if (
-        map.map[(gap - 1) * map.width + col] === map.map[gap * map.width + col]
-      ) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  if (gap === 0 || gap === map.width) {
-    return false;
-  }
-  for (let row = 0; row < map.height; row++) {
-    if (map.map[row * map.width + gap - 1] === map.map[row * map.width + gap]) {
-      return true;
-    }
-  }
-  return false;
-}
 
 function resolveSource(doc: Node, { id, axis, source }: MoveSource) {
   const grid = resolveGrid(doc, id);
@@ -58,12 +35,9 @@ function resolveSource(doc: Node, { id, axis, source }: MoveSource) {
   }
 
   const { map } = grid;
-  const [start, end, count] =
-    axis === "row"
-      ? [span.top, span.bottom, map.height]
-      : [span.left, span.right, map.width];
+  const { start, end } = getAxisRange(span, axis);
   // A range covering the whole axis has nowhere to move.
-  if (start === 0 && end === count) {
+  if (start === 0 && end === getAxisExtent(map, axis)) {
     return;
   }
   // The target cell fits within this range, but a neighboring merged cell may
@@ -87,10 +61,10 @@ function resolveDrop(doc: Node, input: Move) {
   if (!destination) {
     return;
   }
-  const [destinationStart, destinationEnd] =
-    input.axis === "row"
-      ? [destination.top, destination.bottom]
-      : [destination.left, destination.right];
+  const { start: destinationStart, end: destinationEnd } = getAxisRange(
+    destination,
+    input.axis,
+  );
   // Insert outside the destination cell's span, on the side of travel.
   // An overlapping destination is part of the range being moved.
   if (destinationStart < end && destinationEnd > start) {
@@ -170,23 +144,14 @@ function applyMove(
 
   // The slices move the contents and spans; header types stay at the top
   // and start of the grid. Change only the cell wrappers after the move.
-  const { rows, columns } = getHeaderCounts(table, grid.map);
-  if (rows || columns) {
-    const { cell: body, header_cell: header } = tableNodeTypes(
-      table.type.schema,
-    );
+  const headers = getHeaderCounts(table, map);
+  if (headers.rows || headers.columns) {
     const movedTable = tr.doc.nodeAt(tableStart - 1)!;
-    const map = TableMap.get(movedTable);
-    movedTable.forEach((row, rowOffset, rowIndex) => {
-      row.forEach((cell, cellOffset) => {
-        const offset = rowOffset + 1 + cellOffset;
-        const colIndex = map.colCount(offset);
-        const type = rowIndex < rows || colIndex < columns ? header : body;
-        if (cell.type !== type) {
-          tr.setNodeMarkup(tableStart + offset, type, cell.attrs);
-        }
-      });
-    });
+    setHeaderRoles(
+      tr,
+      { table: movedTable, tableStart, map: TableMap.get(movedTable) },
+      headers,
+    );
   }
   mapping.appendMapping(tr.mapping.slice(firstStep + mapping.maps.length));
   const restored = selection.map(mapping).resolve(tr.doc);
@@ -213,17 +178,14 @@ export function getReorderDropTarget(doc: Node, input: Move) {
     after,
   } = plan;
   const index = after ? gap - 1 : gap;
-  const offsets =
-    input.axis === "row"
-      ? map.map.slice(index * map.width, (index + 1) * map.width)
-      : Array.from(
-          { length: map.height },
-          (_, row) => map.map[row * map.width + index],
-        );
+  const offsets = getCellOffsetsOverlappingRect(
+    map,
+    getAxisStrip(map, input.axis, index, index + 1),
+  );
   return {
     after,
     positions: Array.from(
-      new Set(offsets),
+      offsets,
       (offset) =>
         tableStart + offset + (after ? table.nodeAt(offset)!.nodeSize - 1 : 1),
     ),

@@ -1,7 +1,7 @@
 import { getNodeById } from "@blocknote/core";
 import { TableBlockSchema } from "@blocknote/core/blocks/block-table";
 import { CellSelection } from "@tiptap/pm/tables";
-import { describe, expect } from "vite-plus/test";
+import { assert, describe, expect } from "vite-plus/test";
 import { FormattingToolbar } from "../FormattingToolbar.js";
 import { TextAlignButton } from "./TextAlignButton.js";
 import { viewProps } from "./defaultButton.test.fixture.js";
@@ -428,8 +428,43 @@ describe("TextAlignButton", () => {
       setupEditor,
       page,
     }) => {
+      const schema = TableBlockSchema.create();
+      const inner = {
+        id: "inner",
+        type: "blockTable",
+        content: {
+          type: "blockTableContent",
+          columnWidths: [180, 180, 180],
+          rows: [
+            {
+              cells: [
+                {
+                  type: "blockTableCell",
+                  props: { textAlignment: "center" },
+                  content: [{ id: "default", content: "Default" }],
+                },
+                {
+                  type: "blockTableCell",
+                  content: [
+                    { id: "item", type: "bulletListItem", content: "Item" },
+                    {
+                      id: "override",
+                      props: { textAlignment: "right" },
+                      content: "Override",
+                    },
+                  ],
+                },
+                {
+                  type: "blockTableCell",
+                  content: [{ id: "neighbor", content: "Neighbor" }],
+                },
+              ],
+            },
+          ],
+        },
+      } satisfies typeof schema.PartialBlock;
       const { editor, rootNode } = await setupEditor({
-        schema: TableBlockSchema.create(),
+        schema,
         props: { ...viewProps, formattingToolbar: true },
         initialContent: [
           {
@@ -444,50 +479,7 @@ describe("TextAlignButton", () => {
                     {
                       type: "blockTableCell",
                       props: { textAlignment: "right" },
-                      content: [
-                        {
-                          id: "inner",
-                          type: "blockTable",
-                          content: {
-                            type: "blockTableContent",
-                            columnWidths: [180, 180, 180],
-                            rows: [
-                              {
-                                cells: [
-                                  {
-                                    type: "blockTableCell",
-                                    props: { textAlignment: "center" },
-                                    content: [
-                                      { id: "default", content: "Default" },
-                                    ],
-                                  },
-                                  {
-                                    type: "blockTableCell",
-                                    content: [
-                                      {
-                                        id: "item",
-                                        type: "bulletListItem",
-                                        content: "Item",
-                                      },
-                                      {
-                                        id: "override",
-                                        props: { textAlignment: "right" },
-                                        content: "Override",
-                                      },
-                                    ],
-                                  },
-                                  {
-                                    type: "blockTableCell",
-                                    content: [
-                                      { id: "neighbor", content: "Neighbor" },
-                                    ],
-                                  },
-                                ],
-                              },
-                            ],
-                          },
-                        },
-                      ],
+                      content: [inner],
                     },
                   ],
                 },
@@ -541,22 +533,19 @@ describe("TextAlignButton", () => {
 
       await expect.element(center).toHaveAttribute("aria-pressed", "true");
       expect(editor.transact((tr) => tr.selection.eq(selection))).toBe(true);
-      const inner = editor.getBlock("inner");
-      const outer = editor.getBlock("outer");
-      expect(inner?.content).toMatchObject({
-        rows: [
-          {
-            cells: [
-              { props: { textAlignment: "center" } },
-              { props: { textAlignment: "center" } },
-              { props: { textAlignment: "left" } },
-            ],
-          },
-        ],
-      });
-      expect(outer?.content).toMatchObject({
-        rows: [{ cells: [{ props: { textAlignment: "right" } }] }],
-      });
+      const innerTable = editor.getBlock("inner");
+      const outerTable = editor.getBlock("outer");
+      assert(
+        innerTable?.type === "blockTable" && outerTable?.type === "blockTable",
+      );
+      expect(
+        innerTable.content.rows[0].cells.map(
+          ({ props }) => props.textAlignment,
+        ),
+      ).toEqual(["center", "center", "left"]);
+      expect(outerTable.content.rows[0].cells[0].props.textAlignment).toBe(
+        "right",
+      );
       expect(editor.getBlock("item")?.props).toMatchObject({
         textAlignment: "left",
       });

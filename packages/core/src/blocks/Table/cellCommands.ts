@@ -1,12 +1,15 @@
 import { EditorState, type Transaction } from "prosemirror-state";
 import {
   cellAround,
+  cellNear,
   CellSelection,
   findTable,
   mergeCells,
   splitCell,
   TableMap,
 } from "prosemirror-tables";
+import type { TableCellProps } from "../../schema/index.js";
+import { isTableCellNode } from "../defaultBlockTypeGuards.js";
 import {
   getCellOffset,
   getGrid,
@@ -44,18 +47,6 @@ function getSplitTarget(tr: Transaction, input?: CellTarget) {
   const table = findTable(from);
   const grid = table && getGrid(table.node, table.start);
   return grid ? { grid, cellPos: from.pos, selection } : undefined;
-}
-
-export function canSplitTableCell(input: CellTarget) {
-  return (tr: Transaction): boolean => {
-    const target = getSplitTarget(tr, input);
-    return (
-      !!target &&
-      splitCell(
-        EditorState.create({ doc: tr.doc, selection: target.selection }),
-      )
-    );
-  };
 }
 
 export function splitTableCell(input?: CellTarget) {
@@ -133,6 +124,94 @@ export function getSelectedCellRectangle(selection: Transaction["selection"]) {
   }
   const grid = getGrid(table.node, table.start);
   return grid ? { grid, selection } : undefined;
+}
+
+export function isCellSelectionAligned(
+  selection: Transaction["selection"],
+  alignment: TableCellProps["textAlignment"],
+) {
+  if (selection instanceof CellSelection) {
+    const target = getSelectedCellRectangle(selection);
+    if (!target) {
+      return;
+    }
+    let aligned = true;
+    target.selection.forEachCell((cell) => {
+      aligned &&= cell.attrs.textAlignment === alignment;
+    });
+    return aligned;
+  }
+
+  const { $from, $to } = selection;
+  if (
+    !$from.depth ||
+    !$to.depth ||
+    !isTableCellNode($from.node(-1)) ||
+    !isTableCellNode($to.node(-1))
+  ) {
+    return;
+  }
+  const from = cellAround($from);
+  const to = cellAround($to);
+  if (!from || !to || from.index() > to.index()) {
+    return;
+  }
+  const table = findTable(from);
+  if (
+    table?.node.type.name !== "table" ||
+    findTable(to)?.start !== table.start
+  ) {
+    return;
+  }
+  // Text ranges use physical cells, unlike a rectangular CellSelection.
+  for (let row = from.index(-1); row <= to.index(-1); row++) {
+    for (let col = from.index(); col <= to.index(); col++) {
+      if (
+        table.node.child(row).maybeChild(col)?.attrs.textAlignment !== alignment
+      ) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+export function setCellTextAlignment(
+  tr: Transaction,
+  alignment: TableCellProps["textAlignment"],
+  simpleOnly = false,
+): boolean {
+  const { selection } = tr;
+  if (selection instanceof CellSelection) {
+    const target = getSelectedCellRectangle(selection);
+    if (
+      !target ||
+      (simpleOnly && target.grid.table.type.name === "blockTable")
+    ) {
+      return false;
+    }
+    target.selection.forEachCell((cell, pos) => {
+      if (cell.attrs.textAlignment !== alignment) {
+        tr.setNodeAttribute(pos, "textAlignment", alignment);
+      }
+    });
+    return true;
+  }
+
+  const { $head } = selection;
+  // Match setCellAttr's text-selection behavior: only the head cell is edited.
+  const cell =
+    cellAround($head) ??
+    ($head.parent.type.spec.tableRole === "row" ? cellNear($head) : undefined);
+  if (
+    !cell?.nodeAfter ||
+    findTable(cell)?.node.type.name !== "table" ||
+    cell.nodeAfter.attrs.textAlignment === alignment
+  ) {
+    return false;
+  }
+  tr.setNodeAttribute(cell.pos, "textAlignment", alignment);
+  return true;
 }
 
 export function getMergeDirection(tr: Pick<Transaction, "doc" | "selection">) {

@@ -1,6 +1,7 @@
 import { BlockNoteSchema } from "@blocknote/core";
 import { NodeSelection } from "@tiptap/pm/state";
 import { assert, describe, expect } from "vite-plus/test";
+import { getNodeById } from "../../../../core/src/api/nodeUtil.js";
 import {
   blockTable,
   TableBlockSchema,
@@ -316,7 +317,7 @@ describe("FormattingToolbar", () => {
                         type: "blockTableCell",
                         content:
                           selectionKind === "divider"
-                            ? [{ type: "divider" }]
+                            ? [{ id: "divider", type: "divider" }]
                             : [{ content: "Selected text" }],
                       },
                       {
@@ -330,10 +331,15 @@ describe("FormattingToolbar", () => {
             },
           ],
         });
-        await page.getByRole("textbox").click();
+        editor.focus();
         if (selectionKind === "divider") {
-          editor.setTextCursorPosition("first");
-          await pressKey("Tab");
+          editor.transact((tr) => {
+            const divider = getNodeById("divider", tr.doc);
+            assert(divider);
+            tr.setSelection(
+              NodeSelection.create(tr.doc, divider.posBeforeNode + 1),
+            );
+          });
         } else {
           selectText(editor, "Selected text");
         }
