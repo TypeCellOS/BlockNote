@@ -1,9 +1,14 @@
-import { NodeSelection } from "prosemirror-state";
+import { NodeSelection, TextSelection } from "prosemirror-state";
 import { CellSelection, TableMap } from "prosemirror-tables";
 import { assert, expect } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
 import { getNodeById } from "../../../api/nodeUtil.js";
 import { blockTable, TableBlockSchema } from "../../../blocks/block-table.js";
 import { defaultBlockSpecs } from "../../../blocks/defaultBlocks.js";
+
+const mixedSchema = TableBlockSchema.create({
+  blockSpecs: { ...defaultBlockSpecs, blockTable },
+});
 
 function dispatchClipboard(
   root: HTMLElement,
@@ -284,6 +289,137 @@ function richCell(text: string) {
     content: [{ type: "paragraph" as const, content: text }],
   };
 }
+
+it.for(["plain text", "HTML at caret", "HTML over cells"] as const)(
+  "pastes %s into a rich cell in a mixed schema",
+  async (source, { setupEditor }) => {
+    const plain = source === "plain text";
+    const { editor } = await setupEditor({
+      mountType: "dom",
+      schema: mixedSchema,
+      initialContent: [
+        {
+          id: "destination",
+          type: "blockTable",
+          content: {
+            type: "blockTableContent",
+            rows: [{ cells: [richCell("First"), richCell("Second")] }],
+          },
+        },
+      ],
+    });
+
+    editor.transact((tr) => {
+      const { map } = TableMap.get(tr.doc.nodeAt(2)!);
+      const first = 3 + map[0];
+      tr.setSelection(
+        source === "HTML at caret"
+          ? TextSelection.near(tr.doc.resolve(first + 1))
+          : CellSelection.create(tr.doc, first, plain ? first : 3 + map[1]),
+      );
+    });
+    const clipboard = new DataTransfer();
+    clipboard.setData(
+      plain ? "text/plain" : "text/html",
+      plain
+        ? "Pasted"
+        : "<table><tr><td><strong>Pasted</strong></td><td>Other value</td></tr></table>",
+    );
+    dispatchClipboard(editor.domElement!, "paste", clipboard);
+
+    const table = editor.getBlock("destination");
+    assert(table?.type === "blockTable");
+    const expected = [
+      { text: "Pasted", styles: plain ? {} : { bold: true } },
+      { text: plain ? "Second" : "Other value" },
+    ];
+    expect(
+      table.content.rows[0].cells.map((cell) => cell.content),
+    ).toMatchObject(
+      expected.map((text) => [
+        {
+          type: "paragraph",
+          content: [{ type: "text", ...text }],
+        },
+      ]),
+    );
+  },
+);
+
+it.for(["paragraphs", "nested bullets"] as const)(
+  "copies text selected with the keyboard across %s in one rich cell",
+  async (kind, { setupEditor, onTestFinished }) => {
+    const nested = kind === "nested bullets";
+    const type = nested ? "bulletListItem" : "paragraph";
+    const selectedBlocks = [
+      { type, content: "xFirst" },
+      { type, content: "Second" },
+    ] satisfies (typeof mixedSchema.PartialBlock)[];
+    const { editor } = await setupEditor({
+      schema: mixedSchema,
+      mountType: "dom",
+      initialContent: [
+        {
+          type: "blockTable",
+          content: {
+            type: "blockTableContent",
+            rows: [
+              {
+                cells: [
+                  {
+                    type: "blockTableCell",
+                    content: nested
+                      ? [{ content: "List parent", children: selectedBlocks }]
+                      : selectedBlocks,
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    });
+    const mac = navigator.platform.includes("Mac");
+    await userEvent.click(page.getByText("xFirst", { exact: true }), {
+      position: { x: 1, y: 8 },
+    });
+    await userEvent.keyboard("{ArrowRight}{Shift>}{ArrowDown}{/Shift}");
+    await userEvent.keyboard(
+      mac
+        ? "{Meta>}{Shift>}{ArrowRight}{/Shift}{/Meta}"
+        : "{Shift>}{End}{/Shift}",
+    );
+    expect(document.getSelection()?.toString().replace(/\s+/g, " ")).toBe(
+      "First Second",
+    );
+
+    const events = new AbortController();
+    onTestFinished(() => events.abort());
+    let copied: { trusted: boolean; html?: string; text?: string } | undefined;
+    editor.domElement!.addEventListener(
+      "copy",
+      (event) => {
+        copied = {
+          trusted: event.isTrusted,
+          html: event.clipboardData?.getData("text/html"),
+          text: event.clipboardData?.getData("text/plain").trim(),
+        };
+      },
+      { once: true, signal: events.signal },
+    );
+    await userEvent.keyboard(mac ? "{Meta>}c{/Meta}" : "{Control>}c{/Control}");
+
+    await expect
+      .poll(() => copied)
+      .toEqual({
+        trusted: true,
+        html: nested
+          ? '<ul><li><p class="bn-inline-content">First</p></li><li><p class="bn-inline-content">Second</p></li></ul>'
+          : "<p>First</p><p>Second</p>",
+        text: nested ? "* First\n* Second" : "First\n\nSecond",
+      });
+  },
+);
 
 it("retains cell-level bold on text when pasting spreadsheet HTML into a rich-only schema", async ({
   setupEditor,
