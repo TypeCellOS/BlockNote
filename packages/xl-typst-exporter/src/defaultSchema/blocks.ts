@@ -2,14 +2,14 @@ import {
   BlockMapping,
   createPageBreakBlockConfig,
   DefaultBlockSchema,
-  getColspan,
-  getRowspan,
+  ExporterOptions,
   mapTableCell,
   StyledText,
-  TableContent,
+  TableCellProps,
 } from "@blocknote/core";
+import type { blockTable } from "@blocknote/core/blocks/block-table";
 import { multiColumnSchema } from "@blocknote/xl-multi-column";
-import type { TypstExporter } from "../typstExporter.js";
+import { TypstExporter } from "../typstExporter.js";
 import { colorHex, PT, strLit, TOGGLE_CHEVRON } from "../util.js";
 
 /** The props the media helpers read - a structural subset of the default
@@ -101,8 +101,113 @@ async function imageFigure(
   )}, width: ${figureWidth(props)})${captionArg}, alt: ${strLit(alt)})]`;
 }
 
+type RenderedTableCell = { props: TableCellProps; body: string };
+
+function renderTable(
+  rows: RenderedTableCell[][],
+  {
+    columnWidths,
+    headerRows = 0,
+    headerCols = 0,
+  }: {
+    columnWidths: (number | undefined)[];
+    headerRows?: number;
+    headerCols?: number;
+  },
+  exporter: { options: ExporterOptions },
+): string {
+  const widths = columnWidths?.length
+    ? Array.from(columnWidths, (width) =>
+        width !== undefined && width > 0 && Number.isFinite(width)
+          ? `${(width * PT).toFixed(1)}pt`
+          : "auto",
+      )
+    : undefined;
+  // Typst needs a tuple even for one explicit track. When widths are
+  // absent, count logical tracks, including columns covered by a merge.
+  const columns = widths?.length
+    ? `(${widths.join(", ")}${widths.length === 1 ? "," : ""})`
+    : String(
+        Math.max(
+          1,
+          ...rows.map((cells) =>
+            cells.reduce((count, cell) => count + (cell.props.colspan ?? 1), 0),
+          ),
+        ),
+      );
+
+  const coveredUntil: number[] = [];
+  let headerSpanCrossesBoundary = false;
+  const renderedRows = rows.map((cells, row) => {
+    let col = 0;
+    return cells.map(({ props, body }) => {
+      // The supplied cells omit tracks occupied by earlier row spans.
+      while ((coveredUntil[col] ?? 0) > row) {
+        col++;
+      }
+      const { colspan = 1, rowspan = 1 } = props;
+      const isHeader = row < headerRows || col < headerCols;
+      if (rowspan > 1) {
+        for (let track = col; track < col + colspan; track++) {
+          coveredUntil[track] = row + rowspan;
+        }
+        if (row < headerRows && row + rowspan > headerRows) {
+          headerSpanCrossesBoundary = true;
+        }
+      }
+      col += colspan;
+
+      const text = colorHex(exporter, props.textColor, "text");
+      if (text) {
+        body = `#text(fill: rgb("${text}"))[${body}]`;
+      }
+      if (isHeader) {
+        body = `#strong[${body}]`;
+      }
+      const args: string[] = [];
+      if (colspan > 1) {
+        args.push(`colspan: ${colspan}`);
+      }
+      if (rowspan > 1) {
+        args.push(`rowspan: ${rowspan}`);
+      }
+      const fill = colorHex(exporter, props.backgroundColor, "background");
+      if (fill) {
+        args.push(`fill: rgb("${fill}")`);
+      }
+      if (props.textAlignment === "center" || props.textAlignment === "right") {
+        args.push(`align: ${props.textAlignment}`);
+      }
+      return args.length
+        ? `table.cell(${args.join(", ")})[${body}]`
+        : `[${body}]`;
+    });
+  });
+
+  // Typst's header wrapper extends to cover all its spans, pushing body
+  // cells past a crossing span instead of flowing them into free tracks.
+  // In that case keep visual header styling, without repeating/tagging rows
+  // as headers. Header columns are always visual only in Typst.
+  const nativeHeaderRows = headerSpanCrossesBoundary ? 0 : headerRows;
+  const headerCells = renderedRows.slice(0, nativeHeaderRows).flat();
+  const lines = [
+    ...(headerCells.length
+      ? [`  table.header(${headerCells.join(", ")}),`]
+      : []),
+    ...renderedRows
+      .slice(nativeHeaderRows)
+      // An entirely occupied row has no new cells to pass to Typst.
+      .filter((cells) => cells.length > 0)
+      .map((cells) => `  ${cells.join(", ")},`),
+  ];
+  return `#table(\n  columns: ${columns},\n  stroke: 0.5pt + luma(200),\n  inset: 6pt,\n${lines.join(
+    "\n",
+  )}\n)`;
+}
+
 export const typstBlockMappingForDefaultSchema: BlockMapping<
   DefaultBlockSchema & {
+    blockTable: typeof blockTable.config;
     pageBreak: ReturnType<typeof createPageBreakBlockConfig>;
   } & typeof multiColumnSchema.blockSchema,
   any,
@@ -212,123 +317,38 @@ export const typstBlockMappingForDefaultSchema: BlockMapping<
 
   // --- table -> Table > TR > (TH|TD) -----------------------------------------
   table: (block, exporter) => {
-    const data = block.content as TableContent<any, any>;
-    // Cells normalized once up front (a cell may be a bare content array);
-    // the track count and the rendered cells both read from this.
-    const rows = (data.rows ?? []).map((row) =>
-      row.cells.map((c) => mapTableCell(c)),
-    );
-    // The track count must count *spanned* tracks, not cells - a merged
-    // first-row cell covers several columns.
-    const ncol =
-      data.columnWidths?.length ||
-      Math.max(
-        1,
-        ...rows.map((cells) => cells.reduce((n, c) => n + getColspan(c), 0)),
-      );
-    const colSpec = data.columnWidths?.length
-      ? "(" +
-        Array.from(data.columnWidths, (width) =>
-          width !== undefined && width > 0 && Number.isFinite(width)
-            ? `${(width * PT).toFixed(1)}pt`
-            : "auto",
-        ).join(", ") +
-        ")"
-      : String(ncol);
-    const headerRows: number = data.headerRows ?? 0;
-    const headerCols: number = data.headerCols ?? 0;
-
-    function renderCell(
-      cell: (typeof rows)[number][number],
-      isHeader: boolean,
-    ) {
-      let inner = exporter.transformInlineContent(cell.content).join("");
-      const tc = colorHex(exporter, cell.props?.textColor, "text");
-      if (tc) {
-        inner = `#text(fill: rgb("${tc}"))[${inner}]`;
-      }
-      // Header cells are bold, matching the editor.
-      if (isHeader) {
-        inner = `#strong[${inner}]`;
-      }
-      const body = `[${inner}]`;
-      const opts: string[] = [];
-      // Merged cells span extra tracks; Typst then flows the remaining cells
-      // into the correct columns (the covered cells are absent from the row).
-      if (getColspan(cell) > 1) {
-        opts.push(`colspan: ${getColspan(cell)}`);
-      }
-      if (getRowspan(cell) > 1) {
-        opts.push(`rowspan: ${getRowspan(cell)}`);
-      }
-      const bc = colorHex(exporter, cell.props?.backgroundColor, "background");
-      if (bc) {
-        opts.push(`fill: rgb("${bc}")`);
-      }
-      const align = cell.props?.textAlignment;
-      if (align === "center" || align === "right") {
-        opts.push(`align: ${align}`);
-      }
-      return opts.length ? `table.cell(${opts.join(", ")})${body}` : body;
-    }
-
-    // Each cell's start track, for the header-column check: colspans in the
-    // same row shift the cells after them, and a row-spanning cell keeps
-    // covering its tracks in later rows (Typst flows the supplied cells past
-    // them, so cell index != column). `covered[track]` counts the remaining
-    // rows a track stays occupied by a span from an earlier row - header
-    // rows included, since their spans can reach into body rows.
-    const covered: number[] = [];
-    const startCols = rows.map((cells) => {
-      let col = 0;
-      const starts = cells.map((cell) => {
-        while ((covered[col] ?? 0) > 0) {
-          col++;
-        }
-        const start = col;
-        const rowspan = getRowspan(cell);
-        if (rowspan > 1) {
-          for (let i = 0; i < getColspan(cell); i++) {
-            covered[start + i] = rowspan;
-          }
-        }
-        col += getColspan(cell);
-        return start;
-      });
-      // This row consumed one row of every active span (the entries set
-      // above included the current row, so they end at rowspan - 1).
-      for (let i = 0; i < covered.length; i++) {
-        if (covered[i]) {
-          covered[i]--;
-        }
-      }
-      return starts;
-    });
-
-    // Typst allows at most ONE table.header, which may span several rows -
-    // all header-row cells go into a single call (tagged TH), body rows
-    // follow as plain cell lists. Cells in header COLUMNS get the same
-    // header treatment (bold, matching the editor and the other exporters);
-    // Typst's table.header only models header rows, so there is no per-cell
-    // TH tag to give them - the styling is what carries over.
-    const headerCells = rows
-      .slice(0, headerRows)
-      .flatMap((cells) => cells.map((c) => renderCell(c, true)));
-    const lines = [
-      ...(headerCells.length
-        ? [`  table.header(${headerCells.join(", ")}),`]
-        : []),
-      ...rows.slice(headerRows).map((cells, r) => {
-        const starts = startCols[r + headerRows];
-        const rendered = cells.map((cell, i) =>
-          renderCell(cell, starts[i] < headerCols),
-        );
-        return `  ${rendered.join(", ")},`;
+    const data = block.content;
+    const rows = (data.rows ?? []).map(({ cells }) =>
+      cells.map((cell) => {
+        const { props, content } = mapTableCell(cell);
+        return {
+          props,
+          body: exporter.transformInlineContent(content).join(""),
+        };
       }),
-    ];
-
-    return `#table(\n  columns: ${colSpec},\n  stroke: 0.5pt + luma(200),\n  inset: 6pt,\n${lines.join(
-      "\n",
-    )}\n)`;
+    );
+    return renderTable(rows, data, exporter);
+  },
+  blockTable: async (block, exporter, nestingLevel) => {
+    if (!(exporter instanceof TypstExporter)) {
+      throw new Error(
+        "The Typst block table mapping requires a TypstExporter.",
+      );
+    }
+    const data = block.content;
+    const rows: RenderedTableCell[][] = [];
+    for (const { cells } of data.rows) {
+      const row: RenderedTableCell[] = [];
+      for (const { props, content } of cells) {
+        const blocks = await exporter.transformBlocks(
+          content,
+          nestingLevel + 1,
+          "tableCell",
+        );
+        row.push({ props, body: blocks.join("\n\n") });
+      }
+      rows.push(row);
+    }
+    return renderTable(rows, data, exporter);
   },
 };

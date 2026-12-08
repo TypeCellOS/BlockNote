@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, vi } from "vite-plus/test";
 import { ReadableByteStreamController as PolyfillController } from "web-streams-polyfill";
 import { ReactEmailExporter } from "./reactEmailExporter.jsx";
-import { reactEmailDefaultSchemaMappings } from "./defaultSchema/index.js";
+import {
+  reactEmailDefaultSchemaMappings,
+  reactEmailDefaultSchemaMappingsWithStyles,
+} from "./defaultSchema/index.js";
 import {
   BlockNoteSchema,
   createPageBreakBlockSpec,
@@ -13,6 +16,10 @@ import {
   type Props,
   type StyledText,
 } from "@blocknote/core";
+import {
+  blockTable,
+  TableBlockSchema,
+} from "@blocknote/core/blocks/block-table";
 import { ColumnBlock, ColumnListBlock } from "@blocknote/xl-multi-column";
 import { testDocument } from "../../../../tests/src/fixtures/exporters/testDocument.js";
 
@@ -66,6 +73,158 @@ function inlineBlock<T extends InlineBlockType>(
 }
 
 describe("react email exporter", () => {
+  it("exports mixed tables with logical header scopes, spans, and explicit column widths", async ({
+    setupEditor,
+  }) => {
+    const schema = BlockNoteSchema.create().extend({
+      blockSpecs: { blockTable },
+    });
+    const { editor } = await setupEditor({
+      schema,
+      initialContent: [
+        {
+          type: "table",
+          content: { type: "tableContent", rows: [{ cells: ["Simple cell"] }] },
+        },
+        {
+          type: "blockTable",
+          content: {
+            type: "blockTableContent",
+            headerRows: 1,
+            headerCols: 1,
+            columnWidths: [90, undefined, 120],
+            rows: [
+              {
+                cells: [
+                  {
+                    type: "blockTableCell",
+                    props: { rowspan: 2 },
+                    content: [
+                      { type: "paragraph", content: "Spanning header" },
+                    ],
+                  },
+                  {
+                    type: "blockTableCell",
+                    props: { colspan: 2 },
+                    content: [{ type: "paragraph", content: "Column header" }],
+                  },
+                ],
+              },
+              {
+                cells: [
+                  {
+                    type: "blockTableCell",
+                    props: { colspan: 2 },
+                    content: [
+                      { type: "paragraph", content: "Body after rowspan" },
+                    ],
+                  },
+                ],
+              },
+              {
+                cells: [
+                  {
+                    type: "blockTableCell",
+                    content: [{ type: "paragraph", content: "Row header" }],
+                  },
+                  { type: "blockTableCell" },
+                  { type: "blockTableCell" },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    });
+    const exporter = new ReactEmailExporter(
+      schema,
+      reactEmailDefaultSchemaMappings,
+    );
+
+    const html = await exporter.toReactEmailDocument(editor.document);
+
+    expect(html).toMatch(/<td[^>]*><span>Simple cell<\/span><\/td>/);
+    expect(html).toContain(
+      '<colgroup><col width="90" style="width:90px"/><col/><col width="120" style="width:120px"/></colgroup>',
+    );
+    expect(html).toMatch(
+      /<th scope="col"[^>]* rowSpan="2"[^>]*><p[^>]*><span>Spanning header<\/span>/i,
+    );
+    expect(html).toMatch(
+      /<th scope="col"[^>]* colSpan="2"[^>]*><p[^>]*><span>Column header<\/span>/i,
+    );
+    expect(html).toMatch(
+      /<tr><td[^>]* colSpan="2"[^>]*><p[^>]*><span>Body after rowspan<\/span>/i,
+    );
+    expect(html).toMatch(
+      /<th scope="row"[^>]*><p[^>]*><span>Row header<\/span>/,
+    );
+  });
+
+  it("dispatches rich cell sibling blocks with configured mappings and list grouping", async ({
+    setupEditor,
+  }) => {
+    const schema = TableBlockSchema.create();
+    const { editor } = await setupEditor({
+      schema,
+      initialContent: [
+        {
+          type: "blockTable",
+          content: {
+            type: "blockTableContent",
+            rows: [
+              {
+                cells: [
+                  {
+                    type: "blockTableCell",
+                    content: [
+                      { type: "heading", content: "Mapped heading" },
+                      { type: "numberedListItem", content: "First item" },
+                      { type: "numberedListItem", content: "Second item" },
+                    ],
+                  },
+                  {
+                    type: "blockTableCell",
+                    content: [
+                      { type: "numberedListItem", content: "Other cell" },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    });
+    const mappings = reactEmailDefaultSchemaMappingsWithStyles({
+      textStyles: { tableCell: { style: { padding: 14 } } },
+    });
+    const exporter = new ReactEmailExporter(schema, {
+      ...mappings,
+      blockMapping: {
+        ...mappings.blockMapping,
+        heading: (block, exporter) => (
+          <h2>{exporter.transformInlineContent(block.content)}</h2>
+        ),
+      },
+    });
+
+    const html = await exporter.toReactEmailDocument(editor.document);
+
+    expect(html).not.toContain("<colgroup>");
+    expect(html).toMatch(
+      /<td[^>]*padding:14px[^>]*><h2><span>Mapped heading<\/span><\/h2><ol/,
+    );
+    const lists = html.match(/<ol\b[^>]*>.*?<\/ol>/g) ?? [];
+    expect(
+      lists.map((list) =>
+        [...list.matchAll(/<li><p[^>]*><span>([^<]+)<\/span>/g)].map(
+          (item) => item[1],
+        ),
+      ),
+    ).toEqual([["First item", "Second item"], ["Other cell"]]);
+  });
+
   it("should export a document (HTML snapshot)", async () => {
     const exporter = new ReactEmailExporter(
       fullSchema,
