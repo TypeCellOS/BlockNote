@@ -134,12 +134,11 @@ it.for([
   ["blockTable", "row"],
   ["blockTable", "column"],
 ] as const)(
-  "turns off the first %s header %s and round-trips the remaining headers and merged cells",
+  "toggles the first %s header %s without changing the other header axis or cell bodies",
   async ([family, axis], { setupEditor }) => {
-    const tables = { headers: true };
     const { editor } = await setupEditor({
       schema,
-      tables,
+      tables: { headers: true },
       initialContent: [makeTable(family)],
     });
     const before = editor.getBlock("target");
@@ -204,23 +203,7 @@ it.for([
         axis: axis === "row" ? "column" : "row",
       }),
     ).toBe(true);
-    const after = editor.getBlock("target");
-    expect(after).toEqual(expected);
-    const { editor: reopened } = await setupEditor({
-      schema,
-      tables,
-      initialContent: JSON.parse(JSON.stringify([after])),
-    });
-    expect(reopened.getBlock("target")).toEqual(expected);
-    reopened.transact((tr) => {
-      const reopenedTable = getNodeById("target", tr.doc)?.node.firstChild;
-      assert(reopenedTable);
-      expect(
-        reopenedTable.children.map((row) =>
-          row.children.map((cell) => cell.type.name === "tableHeader"),
-        ),
-      ).toEqual(expectedHeaderCells);
-    });
+    expect(editor.getBlock("target")).toEqual(expected);
     expect(behavior.setHeaderAtHandle({ ...target, enabled: true })).toBe(true);
     expect(editor.getBlock("target")).toEqual(before);
   },

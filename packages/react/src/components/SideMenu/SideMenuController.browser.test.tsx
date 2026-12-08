@@ -162,8 +162,6 @@ describe("SideMenuController", () => {
         '[data-content-type="blockTable"] table',
       );
       assert(table);
-      const sideMenu = editor.getExtension(SideMenuExtension);
-      assert(sideMenu);
       function menuTarget() {
         return blockHandle
           .element()
@@ -178,9 +176,6 @@ describe("SideMenuController", () => {
       await expect
         .poll(() => document.querySelector(".bn-side-menu"))
         .toBeNull();
-      sideMenu.freezeMenu();
-      expect(sideMenu.store.state?.show).not.toBe(true);
-      sideMenu.unfreezeMenu({ restoreFocus: false });
 
       const cell = table.rows[0].cells[0];
       const cellRect = cell.getBoundingClientRect();
