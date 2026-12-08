@@ -1,6 +1,7 @@
 import { NodeSelection } from "prosemirror-state";
 import { CellSelection, TableMap } from "prosemirror-tables";
 import { assert, expect } from "vite-plus/test";
+import { getNodeById } from "../../../api/nodeUtil.js";
 import { blockTable, TableBlockSchema } from "../../../blocks/block-table.js";
 import { defaultBlockSpecs } from "../../../blocks/defaultBlocks.js";
 
@@ -120,19 +121,6 @@ it("recovers inline content when pasting a block table into a simple-table-only 
       content: [{ type: "text", text: "Paragraph in cell" }],
     },
   ]);
-
-  source.transact((tr) =>
-    tr.setSelection(
-      CellSelection.create(tr.doc, 4), // The first cell of the first block.
-    ),
-  );
-  const cellClipboard = new DataTransfer();
-  dispatchClipboard(source.domElement!, "copy", cellClipboard);
-  expect(cellClipboard.getData("text/html")).toContain(
-    '<table data-content-type="blockTable">',
-  );
-  expect(cellClipboard.getData("text/html")).toContain("Heading in cell");
-  expect(cellClipboard.getData("text/html")).not.toContain("Other cell");
 });
 
 it.for(["rich-only", "mixed"] as const)(
@@ -153,12 +141,11 @@ it.for(["rich-only", "mixed"] as const)(
                     type: "blockTableCell",
                     content: [{ type: "heading", content: "Selected heading" }],
                   },
-                  {
-                    type: "blockTableCell",
-                    content: [{ type: "paragraph", content: "Unselected" }],
-                  },
+                  richCell("Second"),
                 ],
               },
+              { cells: [{ ...richCell("Cropped"), props: { colspan: 2 } }] },
+              { cells: [richCell("Unselected"), richCell("Also unselected")] },
             ],
           },
         },
@@ -176,52 +163,66 @@ it.for(["rich-only", "mixed"] as const)(
             mountType: "dom",
             schema: TableBlockSchema.create(),
           });
-    source.transact((tr) => tr.setSelection(CellSelection.create(tr.doc, 4)));
+    source.transact((tr) => {
+      const { map } = TableMap.get(tr.doc.nodeAt(2)!);
+      tr.setSelection(CellSelection.create(tr.doc, 3 + map[0], 3 + map[3]));
+    });
     const clipboard = new DataTransfer();
     dispatchClipboard(source.domElement!, "copy", clipboard);
     expect(clipboard.getData("blocknote/html")).toContain(
       'data-content-type="blockTable"',
     );
+    const external = clipboard.getData("text/html");
+    expect(external).toContain('<table data-content-type="blockTable">');
+    expect(external).toContain("Selected heading");
+    expect(external).not.toContain("Unselected");
     clipboard.clearData("text/html");
     dispatchClipboard(editor.domElement!, "paste", clipboard);
 
     const pasted = editor.document.find((block) => block.type === "blockTable");
     assert(pasted?.type === "blockTable");
-    expect(pasted.content.rows.map((row) => row.cells.length)).toEqual([1]);
-    expect(pasted.content.rows[0].cells[0].content).toMatchObject([
-      {
-        type: "heading",
-        content: [{ type: "text", text: "Selected heading" }],
-      },
+    const [heading, second] = pasted.content.rows[0].cells;
+    expect(pasted.content.rows.map((row) => row.cells.length)).toEqual([2, 1]);
+    expect(heading.content).toMatchObject([
+      { type: "heading", content: [{ text: "Selected heading" }] },
     ]);
+    expect(second.content).toMatchObject([{ content: [{ text: "Second" }] }]);
+    expect(pasted.content.rows[1].cells[0]).toMatchObject({
+      props: { colspan: 2 },
+      content: [{ content: [{ text: "Cropped" }] }],
+    });
 
     editor.updateBlock(pasted.id, {
       content: {
         type: "blockTableContent",
-        rows: [{ cells: [richCell("Target")] }],
+        rows: [
+          { cells: [richCell("Target A"), richCell("Target B")] },
+          { cells: [{ ...richCell("Untouched"), props: { colspan: 2 } }] },
+        ],
       },
     });
+    const target = editor.getBlock(pasted.id);
+    assert(target?.type === "blockTable");
     editor.transact((tr) => {
-      tr.doc.descendants((node, pos) => {
-        if (node.type.name === "tableCell") {
-          tr.setSelection(CellSelection.create(tr.doc, pos));
-        }
-      });
+      const table = getNodeById(pasted.id, tr.doc)!;
+      const { map } = TableMap.get(table.node.child(0));
+      const start = table.posBeforeNode + 2;
+      tr.setSelection(
+        CellSelection.create(tr.doc, start + map[0], start + map[1]),
+      );
     });
     dispatchClipboard(editor.domElement!, "paste", clipboard);
-    expect(editor.getBlock(pasted.id)?.content).toMatchObject({
-      rows: [
-        {
-          cells: [
-            {
-              content: [
-                { type: "heading", content: [{ text: "Selected heading" }] },
-              ],
-            },
-          ],
-        },
-      ],
-    });
+    const updated = editor.getBlock(pasted.id);
+    assert(updated?.type === "blockTable");
+    expect(updated.content.rows).toHaveLength(2);
+    expect(
+      updated.content.rows[0].cells.map(({ content }) => content),
+    ).toMatchObject(
+      [heading.content, second.content].map((blocks) =>
+        blocks.map(({ type, content }) => ({ type, content })),
+      ),
+    );
+    expect(updated.content.rows[1]).toEqual(target.content.rows[1]);
   },
 );
 

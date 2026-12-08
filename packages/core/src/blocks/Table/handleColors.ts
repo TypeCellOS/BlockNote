@@ -1,22 +1,25 @@
 import type { Transaction } from "prosemirror-state";
 import type { Rect, TableMap } from "prosemirror-tables";
-import type { Axis, Grid } from "./grid.js";
+import {
+  getAxisRange,
+  getAxisStrip,
+  getCellOffsetsOverlappingRect,
+  type Axis,
+  type Grid,
+} from "./grid.js";
 
 export type ColorAttribute = "textColor" | "backgroundColor";
 type ColorSettings = { cellTextColor: boolean; cellBackgroundColor: boolean };
 
 function getHandleCellOffsets(map: TableMap, rect: Rect, axis: Axis | "cell") {
-  const offsets = new Set<number>();
-  const top = axis === "column" ? 0 : rect.top;
-  const bottom = axis === "column" ? map.height : rect.bottom;
-  const left = axis === "row" ? 0 : rect.left;
-  const right = axis === "row" ? map.width : rect.right;
-  for (let row = top; row < bottom; row++) {
-    for (let col = left; col < right; col++) {
-      offsets.add(map.map[row * map.width + col]);
-    }
+  if (axis === "cell") {
+    return getCellOffsetsOverlappingRect(map, rect);
   }
-  return offsets;
+  const { start, end } = getAxisRange(rect, axis);
+  return getCellOffsetsOverlappingRect(
+    map,
+    getAxisStrip(map, axis, start, end),
+  );
 }
 
 /** Read the colors of all cells intersecting the hovered span on this axis. */

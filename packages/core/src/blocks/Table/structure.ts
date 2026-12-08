@@ -1,4 +1,4 @@
-import type { ResolvedPos } from "prosemirror-model";
+import type { Node, ResolvedPos } from "prosemirror-model";
 import { Selection, TextSelection, type Transaction } from "prosemirror-state";
 import {
   addColSpan,
@@ -10,8 +10,21 @@ import {
 } from "prosemirror-tables";
 import { fixLayoutBlocksById } from "../../api/blockManipulation/layoutBlocks/fixLayoutBlock.js";
 import { removeBlockAt } from "../../api/blockManipulation/commands/replaceBlocks/replaceBlocks.js";
-import type { Axis, Grid } from "./grid.js";
+import {
+  getAxisExtent,
+  getAxisStrip,
+  getCellOffsetsOverlappingRect,
+  type Axis,
+  type Grid,
+} from "./grid.js";
 import { getHeaderCounts } from "./headers.js";
+
+function getEmptyCellBody(table: Node) {
+  // The shared cell type defaults to inline content in mixed schemas.
+  return table.type.name === "blockTable"
+    ? table.type.schema.nodes.blockTableCellContent.createAndFill()!
+    : undefined;
+}
 
 // Keep upstream's header inference while stepping over the full colspan of a
 // crossing rowspan and selecting the body kind for the owning table.
@@ -21,13 +34,8 @@ export function insertRow(
   row: number,
   edgeHeaderColumns?: number,
 ) {
-  const { schema } = table.type;
-  const types = tableNodeTypes(schema);
-  // The shared cell type defaults to inline content in mixed schemas.
-  const cellBody =
-    table.type.name === "blockTable"
-      ? schema.nodes.blockTableCellContent.createAndFill()!
-      : undefined;
+  const types = tableNodeTypes(table.type.schema);
+  const cellBody = getEmptyCellBody(table);
   const rowPos = tr.doc.resolve(tableStart).posAtIndex(row);
   let referenceRow: number | undefined = Math.max(0, row - 1);
   if (rowIsHeader(map, table, referenceRow)) {
@@ -62,12 +70,8 @@ export function insertColumn(
   column: number,
   edgeHeaderRows?: number,
 ) {
-  const { schema } = table.type;
-  const types = tableNodeTypes(schema);
-  const cellBody =
-    table.type.name === "blockTable"
-      ? schema.nodes.blockTableCellContent.createAndFill()!
-      : undefined;
+  const types = tableNodeTypes(table.type.schema);
+  const cellBody = getEmptyCellBody(table);
   const atEdge = column === 0 || column === map.width;
   let referenceColumn: number | undefined = Math.max(0, column - 1);
   if (columnIsHeader(map, table, referenceColumn)) {
@@ -153,24 +157,20 @@ export function resizeTableEdge(
   delta: number,
 ): boolean {
   const { table, tableStart, map } = grid;
-  const extent = axis === "row" ? map.height : map.width;
+  const extent = getAxisExtent(map, axis);
   const requestedExtent = extent + delta;
   if (!Number.isSafeInteger(requestedExtent) || requestedExtent < 1) {
     return false;
   }
 
   if (delta < 0) {
-    const across = axis === "row" ? map.width : map.height;
     const spanAttr = axis === "row" ? "rowspan" : "colspan";
+    const strip = getAxisStrip(map, axis, requestedExtent, extent);
     // Validate the entire requested strip before deleting any part of it.
-    for (let line = requestedExtent; line < extent; line++) {
-      for (let index = 0; index < across; index++) {
-        const slot =
-          axis === "row" ? line * map.width + index : index * map.width + line;
-        const $cell = tr.doc.resolve(tableStart + map.map[slot] + 1);
-        if ($cell.parent.attrs[spanAttr] !== 1 || !isEmptyCell($cell)) {
-          return false;
-        }
+    for (const offset of getCellOffsetsOverlappingRect(map, strip)) {
+      const $cell = tr.doc.resolve(tableStart + offset + 1);
+      if ($cell.parent.attrs[spanAttr] !== 1 || !isEmptyCell($cell)) {
+        return false;
       }
     }
     deleteRowsOrColumns(tr, grid, axis, requestedExtent, extent);

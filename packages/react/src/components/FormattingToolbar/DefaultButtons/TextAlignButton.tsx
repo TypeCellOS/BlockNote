@@ -5,14 +5,9 @@ import {
   DefaultProps,
   editorHasBlockWithType,
   InlineContentSchema,
-  mapTableCell,
   StyleSchema,
-  TableContent,
 } from "@blocknote/core";
-import {
-  TableBehaviorExtension,
-  TableHandlesExtension,
-} from "@blocknote/core/extensions";
+import { TableBehaviorExtension } from "@blocknote/core/extensions";
 import { CellSelection } from "@tiptap/pm/tables";
 import type { IconType } from "../../../icons.js";
 import {
@@ -58,11 +53,12 @@ export function TextAlignButton({
   const state = useEditorState({
     editor,
     selector: ({ editor }) => {
+      const isSelected = tableBehavior?.isCellSelectionAligned(textAlignment);
+      if (isSelected !== undefined) {
+        return { type: "cells" as const, isSelected };
+      }
       if (editor.transact((tr) => tr.selection instanceof CellSelection)) {
-        const isSelected = tableBehavior?.isCellSelectionAligned(textAlignment);
-        return isSelected === undefined
-          ? undefined
-          : { type: "rectangle" as const, isSelected };
+        return;
       }
 
       const selectedBlocks = editor.getSelection()?.blocks || [
@@ -76,24 +72,6 @@ export function TextAlignButton({
           })
         ) {
           return [block.props.textAlignment];
-        }
-        if (
-          selectedBlocks.length === 1 &&
-          blockHasType(block, editor, "table")
-        ) {
-          const selection = editor
-            .getExtension(TableHandlesExtension)
-            ?.getCellSelection();
-          const content = block.content as TableContent<
-            InlineContentSchema,
-            StyleSchema
-          >;
-          return (
-            selection?.cells.map(
-              ({ row, col }) =>
-                mapTableCell(content.rows[row].cells[col]).props.textAlignment,
-            ) ?? []
-          );
         }
         return [];
       });
@@ -118,7 +96,7 @@ export function TextAlignButton({
       return;
     }
     editor.focus();
-    if (target.type === "rectangle") {
+    if (target.type === "cells") {
       tableBehavior?.setCellSelectionTextAlignment(textAlignment);
       return;
     }
@@ -134,9 +112,7 @@ export function TextAlignButton({
       ) {
         editor.updateBlock(block, { props: { textAlignment } });
       } else if (blockHasType(block, editor, "table")) {
-        editor
-          .getExtension(TableHandlesExtension)
-          ?.setCellTextAlignment(textAlignment);
+        tableBehavior?.setCellSelectionTextAlignment(textAlignment);
       }
     }
   }

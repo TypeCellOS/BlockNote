@@ -49,150 +49,71 @@ function parseTableSpan(
   return Math.min(value, rows.length - rows.indexOf(row));
 }
 
-const TiptapTableHeader = Node.create<{
-  HTMLAttributes: Record<string, any>;
-}>({
-  name: "tableHeader",
+function createTableCellNode(
+  name: "tableCell" | "tableHeader",
+  content: string,
+) {
+  const isHeader = name === "tableHeader";
+  const tag = isHeader ? "th" : "td";
 
-  addOptions() {
-    return {
-      HTMLAttributes: {},
-    };
-  },
+  return Node.create<{ HTMLAttributes: Record<string, unknown> }>({
+    name,
+    content,
+    tableRole: isHeader ? "header_cell" : "cell",
+    isolating: true,
 
-  /**
-   * We allow table headers and cells to have multiple tableContent nodes because
-   * when merging cells, prosemirror-tables will concat the contents of the cells naively.
-   * This would cause that content to overflow into other cells when prosemirror tries to enforce the cell structure.
-   *
-   * So, we manually fix this up when reading back in the `nodeToBlock` and only ever place a single tableContent back into the cell.
-   */
-  content: "tableContent+",
+    addOptions() {
+      return { HTMLAttributes: {} };
+    },
 
-  marks() {
-    return suggestionMarks(this.editor);
-  },
+    marks() {
+      return suggestionMarks(this.editor);
+    },
 
-  addAttributes() {
-    return {
-      colspan: {
-        default: 1,
-        parseHTML: (element) => parseTableSpan(element, "colspan"),
-      },
-      rowspan: {
-        default: 1,
-        parseHTML: (element) => parseTableSpan(element, "rowspan"),
-      },
-      colwidth: {
-        default: null,
-        parseHTML: (element) => {
-          const colwidth = element.getAttribute("colwidth");
-          const value = colwidth
-            ? colwidth
-                .split(",")
-                .slice(0, parseTableSpan(element, "colspan"))
-                .map((width) => parseInt(width, 10))
-            : null;
-
-          return value;
+    addAttributes() {
+      return {
+        colspan: {
+          default: 1,
+          parseHTML: (element) => parseTableSpan(element, "colspan"),
         },
-      },
-    };
-  },
-
-  tableRole: "header_cell",
-
-  isolating: true,
-
-  parseHTML() {
-    return [
-      {
-        tag: "th",
-        // A cell can contain multiple paragraphs. Flatten their inline content
-        // when importing into a simple table.
-        getContent: (node, schema) =>
-          parseTableContent(node as HTMLElement, schema),
-      },
-    ];
-  },
-
-  renderHTML({ HTMLAttributes }) {
-    return [
-      "th",
-      mergeAttributes(this.options.HTMLAttributes, HTMLAttributes),
-      0,
-    ];
-  },
-});
-
-const TiptapTableCell = Node.create<{
-  HTMLAttributes: Record<string, any>;
-}>({
-  name: "tableCell",
-
-  addOptions() {
-    return {
-      HTMLAttributes: {},
-    };
-  },
-
-  content: "tableContent+",
-
-  marks() {
-    return suggestionMarks(this.editor);
-  },
-
-  addAttributes() {
-    return {
-      colspan: {
-        default: 1,
-        parseHTML: (element) => parseTableSpan(element, "colspan"),
-      },
-      rowspan: {
-        default: 1,
-        parseHTML: (element) => parseTableSpan(element, "rowspan"),
-      },
-      colwidth: {
-        default: null,
-        parseHTML: (element) => {
-          const colwidth = element.getAttribute("colwidth");
-          const value = colwidth
-            ? colwidth
-                .split(",")
-                .slice(0, parseTableSpan(element, "colspan"))
-                .map((width) => parseInt(width, 10))
-            : null;
-
-          return value;
+        rowspan: {
+          default: 1,
+          parseHTML: (element) => parseTableSpan(element, "rowspan"),
         },
-      },
-    };
-  },
+        colwidth: {
+          default: null,
+          parseHTML: (element) => {
+            const colwidth = element.getAttribute("colwidth");
+            return colwidth
+              ? colwidth
+                  .split(",")
+                  .slice(0, parseTableSpan(element, "colspan"))
+                  .map((width) => parseInt(width, 10))
+              : null;
+          },
+        },
+      };
+    },
 
-  tableRole: "cell",
+    parseHTML() {
+      return [
+        {
+          tag,
+          getContent: (node, schema) =>
+            parseTableContent(node as HTMLElement, schema),
+        },
+      ];
+    },
 
-  isolating: true,
-
-  parseHTML() {
-    return [
-      {
-        tag: "td",
-        // A cell can contain multiple paragraphs. Flatten their inline content
-        // when importing into a simple table.
-        getContent: (node, schema) =>
-          parseTableContent(node as HTMLElement, schema),
-      },
-    ];
-  },
-
-  renderHTML({ HTMLAttributes }) {
-    return [
-      "td",
-      mergeAttributes(this.options.HTMLAttributes, HTMLAttributes),
-      0,
-    ];
-  },
-});
+    renderHTML({ HTMLAttributes }) {
+      return [
+        tag,
+        mergeAttributes(this.options.HTMLAttributes, HTMLAttributes),
+        0,
+      ];
+    },
+  });
+}
 
 /** @internal Shared view, structure, and HTML for both table roots. */
 export const TableNode = Node.create({
@@ -514,6 +435,8 @@ export type TableBlockConfig = BlockConfig<
 const tableExtensions = createExtension(({ editor }) => {
   const hasSimpleTable = "table" in editor.schema.blockSpecs;
   const hasBlockTable = "blockTable" in editor.schema.blockSpecs;
+  // Upstream merging concatenates the cells' bodies; allow multiple of either
+  // kind so the merge command can normalize them without spilling into other cells.
   const content = hasSimpleTable
     ? hasBlockTable
       ? "(tableContent+ | blockTableCellContent+)"
@@ -526,8 +449,8 @@ const tableExtensions = createExtension(({ editor }) => {
     tiptapExtensions: [
       TableExtension,
       ...(hasSimpleTable ? [TiptapTableParagraph] : []),
-      TiptapTableHeader.extend({ content }),
-      TiptapTableCell.extend({ content }),
+      createTableCellNode("tableHeader", content),
+      createTableCellNode("tableCell", content),
       TiptapTableRow,
     ],
   };
