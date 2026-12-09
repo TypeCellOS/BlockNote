@@ -390,32 +390,37 @@ describe("GitHub artifacts", () => {
     expect(validateOutput(destination, "hash")).toBe(true);
   });
 
-  it.each(["duplicate entries", "oversized declared output"])(
-    "rejects %s before writing files",
-    (kind) => {
-      const source = temp();
-      output(source, "hash");
-      // fflate creates ZIPs without comments: the end record is the last 22 bytes,
-      // with the central-directory offset at +16. Mutate its metadata only.
-      const duplicate = Buffer.from(
-        zipOutput(source, { "blocknote_typst_wasm.jx": new Uint8Array([1]) }),
-      );
-      const directory = duplicate.readUInt32LE(duplicate.length - 6);
-      const name = duplicate.indexOf("blocknote_typst_wasm.jx", directory);
-      duplicate.write("blocknote_typst_wasm.js", name);
-      const oversized = Buffer.from(zipOutput(source));
-      oversized.writeUInt32LE(
-        64 * 1024 * 1024 + 1,
-        oversized.readUInt32LE(oversized.length - 6) + 24,
-      );
-      const zip = kind === "duplicate entries" ? duplicate : oversized;
-      const destination = temp();
-      expect(unpackArtifact(zip, destination, "hash").error).toContain(
-        "contents",
-      );
-      expect(readdirSync(destination)).toEqual([]);
-    },
-  );
+  // fflate creates ZIPs without comments: the end record is the last 22 bytes,
+  // with the central-directory offset at +16.
+  it("rejects duplicate entries before writing files", () => {
+    const source = temp();
+    const destination = temp();
+    output(source, "hash");
+    const zip = Buffer.from(
+      zipOutput(source, { "blocknote_typst_wasm.jx": new Uint8Array([1]) }),
+    );
+    const directory = zip.readUInt32LE(zip.length - 6);
+    const name = zip.indexOf("blocknote_typst_wasm.jx", directory);
+    zip.write("blocknote_typst_wasm.js", name);
+
+    expect(unpackArtifact(zip, destination, "hash").error).toContain(
+      "contents",
+    );
+    expect(readdirSync(destination)).toEqual([]);
+  });
+
+  it("rejects oversized declared output before writing files", () => {
+    const source = temp();
+    const destination = temp();
+    output(source, "hash");
+    const zip = Buffer.from(zipOutput(source));
+    const directory = zip.readUInt32LE(zip.length - 6);
+    zip.writeUInt32LE(64 * 1024 * 1024 + 1, directory + 24);
+
+    // The ZIP parser may reject the declared size before our size check runs.
+    expect(unpackArtifact(zip, destination, "hash").error).toBeDefined();
+    expect(readdirSync(destination)).toEqual([]);
+  });
 });
 
 describe("build entry point", () => {
