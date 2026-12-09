@@ -1,7 +1,7 @@
 import { describe, expect } from "vite-plus/test";
 
 import { renderCollection } from "./collection.js";
-import { suites } from "./suites/index.js";
+import { goals, suites } from "./suites/index.js";
 import { checkCase, startDocument } from "./scenario/testUtil.js";
 
 describe("the collection of eval cases", () => {
@@ -28,7 +28,7 @@ describe("the collection of eval cases", () => {
   // `CASES.md` is in git: a change to the collection shows in a review. If
   // this test fails, make the page again with `-u`.
   it("CASES.md shows the collection as it is", async () => {
-    await expect(`${renderCollection(suites)}\n`).toMatchFileSnapshot(
+    await expect(`${renderCollection(suites, goals)}\n`).toMatchFileSnapshot(
       "./CASES.md",
     );
   });

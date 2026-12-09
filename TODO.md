@@ -1,0 +1,6 @@
+- should there be an insert operation with multiple blocks?
+- should we have everything in yjs mode to only have 1 path, and drop proposal someday?
+- multi document / chat demo
+- compare all functionality (internal) and the API surface (External) with current xl-ai
+- add additional formats + benchmark
+- revisit the table of "when to run changes on the server", and see if we need examples of that

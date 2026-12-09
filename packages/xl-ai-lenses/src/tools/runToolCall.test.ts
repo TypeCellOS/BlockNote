@@ -1,14 +1,15 @@
-import { tool } from "ai";
+import {
+  getStaticToolName,
+  isStaticToolUIPart,
+  tool,
+  type UIMessage,
+} from "ai";
 import { describe, expect } from "vite-plus/test";
 import * as z from "zod/mini";
 
 import { createBaseTarget } from "./baseTarget.js";
 import { runToolCall } from "./runToolCall.js";
-import type {
-  ToolCallRecord,
-  ToolImplementations,
-  ToolTarget,
-} from "./tool.js";
+import type { ToolImplementations, ToolTarget } from "./tool.js";
 
 // A small tool set that is not the markdown tools: the function knows no
 // tool.
@@ -27,10 +28,17 @@ const definitions = {
 
 const implementations: ToolImplementations<typeof definitions> = {
   countBlocks: (editor) => ({ output: { count: editor.document.length } }),
-  countCalls: (_editor, { label }, log) => ({
+  countCalls: (_editor, { label }, messages) => ({
     output: {
       label,
-      calls: log.filter((call) => call.toolName === "countCalls").length,
+      calls: messages
+        .flatMap((message) => message.parts)
+        .filter(
+          (part) =>
+            isStaticToolUIPart(part) &&
+            part.state === "output-available" &&
+            getStaticToolName(part) === "countCalls",
+        ).length,
     },
   }),
 };
@@ -57,16 +65,30 @@ describe("runToolCall", () => {
     expect(output).toEqual({ count: 2 });
   });
 
-  it("gives the implementation the input of the call and the log of the run", async ({
+  it("gives the implementation the input of the call and the messages of the run", async ({
     setupEditor,
   }) => {
     const { editor } = await setupEditor();
-    const log: ToolCallRecord<typeof definitions>[] = [
-      { toolName: "countBlocks", input: {}, output: { count: 1 } },
+    const messages: UIMessage[] = [
       {
-        toolName: "countCalls",
-        input: { label: "first" },
-        output: { label: "first", calls: 0 },
+        id: "agent",
+        role: "assistant",
+        parts: [
+          {
+            type: "tool-countBlocks",
+            toolCallId: "a",
+            state: "output-available",
+            input: {},
+            output: { count: 1 },
+          },
+          {
+            type: "tool-countCalls",
+            toolCallId: "b",
+            state: "output-available",
+            input: { label: "first" },
+            output: { label: "first", calls: 0 },
+          },
+        ],
       },
     ];
 
@@ -74,7 +96,7 @@ describe("runToolCall", () => {
       implementations,
       createBaseTarget(editor),
       { toolName: "countCalls", input: { label: "second" }, toolCallId: "c" },
-      log,
+      messages,
     );
 
     expect(output).toEqual({ label: "second", calls: 1 });

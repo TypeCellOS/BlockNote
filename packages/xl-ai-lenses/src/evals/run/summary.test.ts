@@ -43,11 +43,13 @@ const passed: TrialResult = {
   model: "anthropic/claude-haiku-5.5@anthropic",
   suite: "tables",
   name: "table: changes a cell",
+  kind: undefined,
   trial: 1,
   limit: undefined,
   pass: true,
   check: {
     pass: true,
+    setup: true,
     preserved: 1,
     requirements: [{ pass: true, detail: "ok" }],
   },
@@ -61,6 +63,7 @@ const failed: TrialResult = {
   pass: false,
   check: {
     pass: false,
+    setup: true,
     preserved: 0.5,
     requirements: [
       { pass: true, detail: "nothing outside the target changed" },
@@ -99,7 +102,12 @@ describe("summarize", () => {
 
     expect(summary.accuracy).toMatchObject({ passed: 1, scored: 2 });
     expect(summary.passes).toEqual([{ passed: 1, scored: 2 }]);
-    expect(summary.notScored).toEqual({ failed: 1, aborted: 0, truncated: 0 });
+    expect(summary.notScored).toEqual({
+      failed: 1,
+      aborted: 0,
+      truncated: 0,
+      setup: 0,
+    });
     expect(summary.damaged).toBe(1);
     expect(summary.suites).toEqual([{ suite: "tables", passed: 1, scored: 2 }]);
     expect(summary.limits).toEqual([
@@ -163,7 +171,53 @@ describe("summarize", () => {
     const summary = summarize([passed, stopped, cutOff]);
 
     expect(summary.accuracy).toMatchObject({ passed: 1, scored: 1 });
-    expect(summary.notScored).toEqual({ failed: 0, aborted: 1, truncated: 1 });
+    expect(summary.notScored).toEqual({
+      failed: 0,
+      aborted: 1,
+      truncated: 1,
+      setup: 0,
+    });
+  });
+
+  it("does not score a trial of a case that did not have its state, and names the case", () => {
+    const withoutState: TrialResult = {
+      ...failed,
+      name: "decisions: a reject",
+      check: {
+        pass: false,
+        setup: false,
+        preserved: 1,
+        requirements: [{ pass: false, detail: "request 1 made its change" }],
+      },
+    };
+
+    const summary = summarize([passed, failed, withoutState, withoutState]);
+
+    expect(summary.accuracy).toMatchObject({ passed: 1, scored: 2 });
+    expect(summary.notScored.setup).toBe(2);
+    expect(summary.setups).toEqual([
+      {
+        suite: "tables",
+        name: "decisions: a reject",
+        trials: 2,
+        detail: "request 1 made its change",
+      },
+    ]);
+    // A case that is not scored is not a failed case.
+    expect(summary.failures.map(({ name }) => name)).toEqual([
+      "table: removes a row",
+    ]);
+  });
+
+  it("gives the trials of each kind of case apart, for the cases that have a kind", () => {
+    const realistic: TrialResult = { ...passed, kind: "realistic" };
+    const probe: TrialResult = { ...failed, kind: "probe" };
+
+    expect(summarize([passed, failed]).kinds).toEqual([]);
+    expect(summarize([realistic, realistic, probe, passed]).kinds).toEqual([
+      { kind: "realistic", passed: 2, scored: 2 },
+      { kind: "probe", passed: 0, scored: 1 },
+    ]);
   });
 
   it("gives a wide interval for a small number of trials", () => {
@@ -252,6 +306,9 @@ describe("renderSummaries", () => {
       "| --- | --- |",
       "| tables | 1 of 2 |",
       "",
+      "| Kind of case | Passed |",
+      "| --- | --- |",
+      "",
       "| Limit of the toolkit | Case | Handled |",
       "| --- | --- | --- |",
       "| alignment | structure: centers each heading | 1 of 1 |",
@@ -259,6 +316,9 @@ describe("renderSummaries", () => {
       "| Case with a failed trial | Passed | First requirement that failed |",
       "| --- | --- | --- |",
       "| table: removes a row | 0 of 1 | the document is different |",
+      "",
+      "| Case that did not have its state (not scored) | Trials | First requirement that failed |",
+      "| --- | --- | --- |",
       "",
     ]);
   });

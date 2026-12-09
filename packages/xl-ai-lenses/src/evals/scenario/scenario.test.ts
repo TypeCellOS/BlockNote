@@ -1,7 +1,7 @@
 import { BlockNoteEditor } from "@blocknote/core";
 import { describe, expect } from "vite-plus/test";
 
-import { Checks, scorePreservation } from "./scenario.js";
+import { Checks, kindOf, scorePreservation } from "./scenario.js";
 
 /** Three paragraphs with the IDs `ref1`, `ref2` and `ref3`. */
 function threeParagraphs() {
@@ -38,6 +38,7 @@ describe("Checks", () => {
     checks.require(true, "a requirement");
     expect(checks.result()).toEqual({
       pass: true,
+      setup: true,
       preserved: 1,
       requirements: [{ pass: true, detail: "a requirement" }],
     });
@@ -52,10 +53,46 @@ describe("Checks", () => {
     checks.preserve(before, after, ["ref1"]);
     expect(checks.result()).toEqual({
       pass: false,
+      setup: true,
       preserved: 0.5,
       requirements: [
         { pass: false, detail: "changed outside the target: ref3" },
       ],
     });
+  });
+
+  it("a setup that fails is a requirement that failed, and the case did not have its state", () => {
+    const checks = new Checks();
+    checks.setup(true, "request 1 made its change");
+    expect(checks.result()).toMatchObject({ pass: true, setup: true });
+
+    checks.setup(false, "request 2 made its change");
+    checks.require(true, "the result is correct");
+
+    expect(checks.result()).toMatchObject({
+      pass: false,
+      setup: false,
+      requirements: [
+        { pass: true, detail: "request 1 made its change" },
+        { pass: false, detail: "request 2 made its change" },
+        { pass: true, detail: "the result is correct" },
+      ],
+    });
+  });
+
+  it("a requirement that fails leaves the state of the case as it is", () => {
+    const checks = new Checks();
+    checks.setup(true, "request 1 made its change");
+    checks.require(false, "the result is correct");
+
+    expect(checks.result()).toMatchObject({ pass: false, setup: true });
+  });
+});
+
+describe("kindOf", () => {
+  it("gives the kind of a case from its tags, or nothing", () => {
+    expect(kindOf(["decisions", "realistic", "reject"])).toBe("realistic");
+    expect(kindOf(["probe", "question"])).toBe("probe");
+    expect(kindOf(["tables", "update"])).toBeUndefined();
   });
 });

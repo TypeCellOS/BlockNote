@@ -1,4 +1,4 @@
-import type { Need } from "../scenario/scenario.js";
+import { CASE_KINDS, type CaseKind, type Need } from "../scenario/scenario.js";
 import type { ModelCall } from "./modelCalls.js";
 import type { ScenarioRun } from "./runScenario.js";
 
@@ -17,8 +17,9 @@ import type { ScenarioRun } from "./runScenario.js";
 // - A trial of a limit: a case that the toolkit cannot do (see `needs` of a
 //   case). The summary lists each limit, and if the agent handled it.
 // - A trial that is not scored: a request did not complete (an error of
-//   the provider, a time limit, an answer that was cut off). It says
-//   nothing about the agent.
+//   the provider, a time limit, an answer that was cut off), or the case
+//   did not have its state before the request that it measures (see `setup`
+//   of a check). It says nothing about what the case measures.
 //
 // More than one trial of a case is not a special case here: each trial is
 // one entry of its group. A case that passes only a part of its trials is
@@ -31,6 +32,8 @@ export type TrialResult = ScenarioRun & {
   model: string;
   suite: string;
   name: string;
+  /** The kind of the case, if its suite gives its cases a kind (see `kindOf`). */
+  kind: CaseKind | undefined;
   /** The number of the trial of its case, from 1. */
   trial: number;
   /**
@@ -64,11 +67,23 @@ export type Summary = {
    * two eval runs that is not larger says nothing.
    */
   passes: Passed[];
-  /** The trials that are not scored, by the end of the request that did not complete. */
-  notScored: { failed: number; aborted: number; truncated: number };
+  /**
+   * The trials that are not scored: by the end of the request that did not
+   * complete, and `setup` for a case that did not have its state.
+   */
+  notScored: {
+    failed: number;
+    aborted: number;
+    truncated: number;
+    setup: number;
+  };
+  /** The cases with a trial that did not have its state, each with the first requirement that failed. */
+  setups: { suite: string; name: string; trials: number; detail: string }[];
   /** The trials of the accuracy that changed a block outside the target of their case. */
   damaged: number;
   suites: ({ suite: string } & Passed)[];
+  /** The trials of the cases with a kind, for each kind that occurs. */
+  kinds: ({ kind: CaseKind } & Passed)[];
   limits: ({ limit: string; name: string } & Passed)[];
   /** The cases of the accuracy with a trial that failed, each with the first requirement that failed. */
   failures: ({ suite: string; name: string; detail: string } & Passed)[];
@@ -109,7 +124,9 @@ export function summarize(trials: readonly TrialResult[]): Summary {
   const ends = trials.flatMap((trial) =>
     trial.requests.map((request) => request.outcome),
   );
-  const scored = completed.filter((trial) => trial.limit === undefined);
+  const possible = completed.filter((trial) => trial.limit === undefined);
+  const scored = possible.filter((trial) => trial.check.setup);
+  const withoutState = possible.filter((trial) => !trial.check.setup);
   const limits = completed.filter((trial) => trial.limit !== undefined);
   const requests = scored.flatMap((trial) => trial.requests);
   const modelCalls = trials.flatMap((trial) =>
@@ -127,12 +144,25 @@ export function summarize(trials: readonly TrialResult[]): Summary {
       failed: ends.filter((end) => end === "failed").length,
       aborted: ends.filter((end) => end === "aborted").length,
       truncated: ends.filter((end) => end === "truncated").length,
+      setup: withoutState.length,
     },
+    setups: groups(withoutState, (trial) => trial.name).map(
+      ([name, trials]) => ({
+        suite: trials[0].suite,
+        name,
+        trials: trials.length,
+        detail: firstFailure(trials),
+      }),
+    ),
     damaged: scored.filter((trial) => trial.check.preserved < 1).length,
     suites: groups(scored, (trial) => trial.suite).map(([suite, trials]) => ({
       suite,
       ...passedOf(trials),
     })),
+    kinds: CASE_KINDS.flatMap((kind) => {
+      const ofKind = scored.filter((trial) => trial.kind === kind);
+      return ofKind.length === 0 ? [] : [{ kind, ...passedOf(ofKind) }];
+    }),
     limits: groups(limits, (trial) => trial.name).map(([name, trials]) => ({
       limit: trials[0].limit ?? "",
       name,
@@ -210,6 +240,10 @@ function details(summary: Summary): string[] {
     "| --- | --- |",
     ...summary.suites.map((suite) => `| ${suite.suite} | ${ratio(suite)} |`),
     "",
+    "| Kind of case | Passed |",
+    "| --- | --- |",
+    ...summary.kinds.map((kind) => `| ${kind.kind} | ${ratio(kind)} |`),
+    "",
     "| Limit of the toolkit | Case | Handled |",
     "| --- | --- | --- |",
     ...summary.limits.map(
@@ -221,6 +255,13 @@ function details(summary: Summary): string[] {
     ...summary.failures.map(
       (failure) =>
         `| ${failure.name} | ${ratio(failure)} | ${firstLine(failure.detail)} |`,
+    ),
+    "",
+    "| Case that did not have its state (not scored) | Trials | First requirement that failed |",
+    "| --- | --- | --- |",
+    ...summary.setups.map(
+      (setup) =>
+        `| ${setup.name} | ${setup.trials} | ${firstLine(setup.detail)} |`,
     ),
     "",
   ];

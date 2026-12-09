@@ -29,6 +29,10 @@ application code. This tells Tailwind to also generate CSS for utility classes
 it finds within the installed `@blocknote/shadcn` package. */
 @source "../node_modules/@blocknote/shadcn";
 
+/* This tells Tailwind to also generate CSS for utility classes it finds within
+the examples: an example can have ShadCN components of its own. */
+@source "../../examples";
+
 body {
   height: auto;
 }

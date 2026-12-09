@@ -1,4 +1,3 @@
-import type { PartialBlock } from "@blocknote/core";
 import { DefaultChatTransport } from "ai";
 import { afterAll, describe } from "vite-plus/test";
 import { commands } from "vite-plus/test/browser";
@@ -6,8 +5,9 @@ import { commands } from "vite-plus/test/browser";
 import type { AgentMessage } from "../../testUtilChat.js";
 import { suites } from "../suites/index.js";
 import { checkRefusal } from "../scenario/refusal.js";
-import type { Scenario } from "../scenario/scenario.js";
+import { kindOf, type Scenario } from "../scenario/scenario.js";
 import { chatUrl } from "./backendUrl.js";
+import { evalEditorOptions } from "./evalChat.js";
 import { limitOf } from "./toolkit.js";
 import { runScenario } from "./runScenario.js";
 import {
@@ -109,7 +109,11 @@ describe("evals", () => {
         // together. The trials start in the order of this loop, so the
         // variants of one case run at about the same time. Each trial has
         // its own editor and its own chat.
-        describe.concurrent(`${suite}: ${scenario.name} (trial ${trial})`, () => {
+        // The title has the kind of the case, so that a run can name one
+        // kind: `-t "realistic, trial"`.
+        const kind = kindOf(scenario.tags);
+        const kindLabel = kind === undefined ? "" : `${kind}, `;
+        describe.concurrent(`${suite}: ${scenario.name} (${kindLabel}trial ${trial})`, () => {
           for (const { toolkit, model } of variants) {
             // For a case that the toolkit cannot do, the correct result is
             // a refusal: that check is in the place of the check of the
@@ -125,13 +129,9 @@ describe("evals", () => {
             it(
               `${toolkit.name}, ${model}`,
               async ({ setupEditor }) => {
-                const { editor } = await setupEditor({
-                  mountType: false,
-                  // The cases are for the default schema of BlockNote.
-                  initialContent: scenario.document as PartialBlock[],
-                  // The expected documents have no empty block at the end.
-                  trailingBlock: false,
-                });
+                const { editor } = await setupEditor(
+                  evalEditorOptions(scenario.document),
+                );
                 const result = await runScenario(
                   asked,
                   editor,
@@ -146,6 +146,7 @@ describe("evals", () => {
                   model,
                   suite,
                   name: scenario.name,
+                  kind,
                   trial,
                   limit,
                   ...result,

@@ -199,3 +199,16 @@ index 4b012764b588a9486423d3c886932ccca871d28f..313c88ad1fea46bf52f52a4417fceb69
          for (const attr of attrNames){
              if (newNode.attrs[attr] !== oldNode.attrs[attr]) {
                  // delegate to trackAttrStep to handle the attribute change
+diff --git a/dist/replaceStep.js b/dist/replaceStep.js
+index 384c02d27667921a4f2e6c495b118f035fa86162..1091e7b0c862526bdcba97665dfe2b5747a171be 100644
+--- a/dist/replaceStep.js
++++ b/dist/replaceStep.js
+@@ -55,7 +55,7 @@ import { getSuggestionMarks } from "./utils.js";
+         if (insertion.isInSet(node.marks)) {
+             insertedRanges.push({
+                 from: Math.max(pos, stepFrom),
+-                to: Math.min(pos + node.nodeSize, step.to)
++                to: Math.min(pos + node.nodeSize, stepTo)
+             });
+             return false;
+         }

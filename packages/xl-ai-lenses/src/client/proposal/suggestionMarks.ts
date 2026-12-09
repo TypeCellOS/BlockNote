@@ -34,6 +34,7 @@ const SuggestionAddMark = Mark.create({
   addAttributes() {
     return {
       id: { default: null, validate: "number" },
+      area: { default: null, validate: "number|null" },
     };
   },
   extendMarkSchema(extension) {
@@ -49,6 +50,7 @@ const SuggestionAddMark = Mark.create({
           "ins",
           {
             "data-id": String(mark.attrs["id"]),
+            "data-area": String(mark.attrs["area"]),
             "data-inline": String(inline),
             // "contents", so that the mark also works for a table row.
             ...(!inline && { style: "display: contents" }),
@@ -81,6 +83,7 @@ const SuggestionDeleteMark = Mark.create({
   addAttributes() {
     return {
       id: { default: null, validate: "number" },
+      area: { default: null, validate: "number|null" },
     };
   },
   extendMarkSchema(extension) {
@@ -96,6 +99,7 @@ const SuggestionDeleteMark = Mark.create({
           "del",
           {
             "data-id": String(mark.attrs["id"]),
+            "data-area": String(mark.attrs["area"]),
             "data-inline": String(inline),
             // "contents", so that the mark also works for a table row.
             ...(!inline && { style: "display: contents" }),
@@ -128,10 +132,15 @@ const SuggestionModificationMark = Mark.create({
   addAttributes() {
     return {
       id: { default: null, validate: "number" },
+      area: { default: null, validate: "number|null" },
       type: { validate: "string" },
       attrName: { default: null, validate: "string|null" },
-      previousValue: { default: null },
-      newValue: { default: null },
+      // The default is `undefined`, not `null`: an attribute of a block can
+      // have no value (the start number of a numbered list), and a revert
+      // must give it no value again. ProseMirror gives an attribute with
+      // the value `undefined` the default of the mark.
+      previousValue: { default: undefined },
+      newValue: { default: undefined },
     };
   },
   extendMarkSchema(extension) {
@@ -147,6 +156,7 @@ const SuggestionModificationMark = Mark.create({
           {
             "data-type": "modification",
             "data-id": String(mark.attrs["id"]),
+            "data-area": String(mark.attrs["area"]),
             "data-mod-type": mark.attrs["type"] as string,
             "data-mod-prev-val": JSON.stringify(mark.attrs["previousValue"]),
             "data-mod-new-val": JSON.stringify(mark.attrs["newValue"]),
@@ -189,7 +199,10 @@ const SuggestionModificationMark = Mark.create({
 
 /**
  * The three suggestion marks as one BlockNote extension. An editor that
- * shows a proposal needs it (see `showProposal`).
+ * shows a proposal needs it (see `showProposal`): the extension of the
+ * proposal adds it.
+ *
+ * @internal
  */
 export const DocumentAgentSuggestionMarks = createExtension(() => ({
   key: "documentAgentSuggestionMarks",

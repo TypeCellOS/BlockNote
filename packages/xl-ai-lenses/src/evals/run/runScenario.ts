@@ -1,17 +1,17 @@
-import type { BlockNoteEditor } from "@blocknote/core";
-import type { ChatTransport } from "ai";
+import type { Block, BlockNoteEditor } from "@blocknote/core";
+import { type ChatTransport, getStaticToolName } from "ai";
 
 import { markdownToolDefinitions } from "../../definitions/index.js";
-import type { AgentMessage } from "../../testUtilChat.js";
+import { type AgentMessage, toolCallsWithOutput } from "../../testUtilChat.js";
 import type { ToolImplementations } from "../../tools/index.js";
-import { isCallOfEditor } from "../../tools/readDocumentForAgent.js";
-import { toolCallLog } from "../../tools/toolCallLog.js";
 import type { CheckResult, Scenario } from "../scenario/scenario.js";
 import { createEvalChat, type MeasuredRequest } from "./evalChat.js";
+import { createEvalReview } from "./evalReview.js";
 
-// Runs one case: sends its requests to the agent in one chat, gives the
-// check of the case the documents and what the agent did, and returns the
-// result with the measurements of each request.
+// Runs one case: sends its requests to the agent in one chat, makes the
+// decisions of the user between them, gives the check of the case the
+// documents and what the agent did, and returns the result with the
+// measurements of each request.
 
 /** One tool call of the agent that ended. */
 export type ToolCallSummary = {
@@ -45,10 +45,10 @@ export type ScenarioRun = {
 };
 
 /**
- * Runs the case on the editor, which has the document of the case.
- * `transport` is the connection to the agent, and `tools` are the
- * implementations of the tools of the toolkit (see `createEvalChat`).
- * `signal` stops the run.
+ * Runs the case on the editor, which has the document of the case and the
+ * document agent extension (see `evalEditorOptions`). `transport` is the
+ * connection to the agent, and `tools` are the implementations of the
+ * tools of the toolkit (see `createEvalChat`). `signal` stops the run.
  */
 export async function runScenario(
   scenario: Scenario,
@@ -58,28 +58,42 @@ export async function runScenario(
   signal: AbortSignal,
 ): Promise<ScenarioRun> {
   const evalChat = createEvalChat(editor, transport, tools);
+  const review = createEvalReview(editor);
   const before = editor.document;
   const asked: NonNullable<Scenario["followUps"]> = [
     { prompt: scenario.prompt },
     ...(scenario.followUps ?? []),
   ];
   const requests: RequestRun[] = [];
-  for (const { prompt, otherWriter } of asked) {
-    // A change of a second writer is not a change of the request.
-    otherWriter?.(editor);
-    const documentBefore = JSON.stringify(editor.document);
-    const request = await evalChat.send(prompt, signal);
+  /** The document after each request that ran. */
+  const documents: Block<any, any, any>[][] = [];
+  for (const followUp of asked) {
+    // A decision of the user and a change of a second writer are not
+    // changes of the request.
+    review.beforeRequest(followUp);
+    const documentBefore = JSON.stringify(await review.document());
+    const request = await evalChat.send(followUp.prompt, signal);
+    const document = await review.document();
     requests.push({
       ...request,
       answer: answerOf(request.messages),
-      changed: JSON.stringify(editor.document) !== documentBefore,
+      changed: JSON.stringify(document) !== documentBefore,
       toolCalls: toolCallsOf(request.messages),
     });
+    documents.push(document);
     if (request.outcome !== "completed") {
       break;
     }
   }
-  const check = scenario.check({ before, after: editor.document, requests });
+  const check = scenario.check({
+    before,
+    after: await review.document(),
+    requests: requests.map(({ answer, changed }, index) => ({
+      answer,
+      changed,
+      document: documents[index],
+    })),
+  });
   const completed = requests.every(({ outcome }) => outcome === "completed");
   return { pass: completed && check.pass, check, requests };
 }
@@ -93,18 +107,13 @@ function answerOf(messages: AgentMessage[]): string {
   return texts.at(-1) ?? "";
 }
 
-/** The tool calls of the agent in the messages of a request. */
+/**
+ * The tool calls of the agent in the messages of a request. The read of the
+ * editor is a data part of the message of the user, not a tool call.
+ */
 function toolCallsOf(messages: AgentMessage[]): ToolCallSummary[] {
-  // The agent did not make the read that the editor made for it.
-  const ofAgent = messages.map((message) => ({
-    ...message,
-    parts: message.parts.filter((part) => !isCallOfEditor(part)),
-  }));
-  return toolCallLog<typeof markdownToolDefinitions>(
-    ofAgent,
-    markdownToolDefinitions,
-  ).map(({ toolName, output }) => ({
-    toolName,
-    error: "error" in output ? output.error : undefined,
+  return toolCallsWithOutput(messages).map((part) => ({
+    toolName: getStaticToolName(part),
+    error: "error" in part.output ? part.output.error : undefined,
   }));
 }

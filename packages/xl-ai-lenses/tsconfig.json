@@ -4,6 +4,7 @@
     "useDefineForClassFields": true,
     "module": "ESNext",
     "lib": ["ESNext", "DOM"],
+    "jsx": "react-jsx",
     "moduleResolution": "bundler",
     "strict": true,
     "sourceMap": false,
@@ -21,10 +22,13 @@
     "skipLibCheck": true
   },
   "include": ["src", "src/**/*.json"],
-  "exclude": ["src/**/*.test.*", "src/**/*.eval.ts"],
+  "exclude": ["src/**/*.test.*", "src/**/*.eval.ts", "src/testUtil*.tsx"],
   "references": [
     {
       "path": "../core"
+    },
+    {
+      "path": "../react"
     },
     {
       "path": "../xl-ai"

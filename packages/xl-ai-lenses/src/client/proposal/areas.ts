@@ -1,3 +1,4 @@
+import { getNearestBlockPos } from "@blocknote/core";
 import type { Mark, Node } from "prosemirror-model";
 import type { Transaction } from "prosemirror-state";
 
@@ -15,6 +16,12 @@ import type { Transaction } from "prosemirror-state";
 // it by the rule above. Decided by the user on 28 November 2026: with one
 // area for the two places, a decision at one place changes the document at
 // the other place, and the display does not show that link.
+//
+// A mark has the number of its area as its attribute `area`. Its `id` stays
+// the ID that the library gave it: for the library, marks of one kind with
+// one ID at the two sides of a block boundary are one suggestion that
+// contains the boundary, and its commands then join the two blocks. An area
+// can go over a boundary that did not change, thus it cannot be that ID.
 
 /**
  * The names of the marks that show a suggestion (see `suggestionMarks.ts`).
@@ -24,9 +31,9 @@ import type { Transaction } from "prosemirror-state";
 export const SUGGESTION_MARKS = ["insertion", "deletion", "modification"];
 
 /**
- * Gives each suggestion in the document of `tr` the number of its area as
- * its ID. The areas have the numbers 1, 2, 3 and so on, in the sequence of
- * the document.
+ * Gives each suggestion in the document of `tr` the number of its area (the
+ * attribute `area`). The areas have the numbers 1, 2, 3 and so on, in the
+ * sequence of the document.
  *
  * @internal
  */
@@ -37,8 +44,64 @@ export function numberAreas(tr: Transaction): void {
     const run = runs.findIndex(
       ({ from, to }) => item.pos >= from && item.pos + item.node.nodeSize <= to,
     );
+    if (run === -1) {
+      // The runs come from the same nodes: each one is in a run.
+      throw new Error("A suggestion of the display is in no area");
+    }
     setArea(tr, item, run + 1);
   }
+}
+
+/**
+ * Gives the last block of each area of the document: the returned function
+ * gets the number of an area (see `numberAreas`), and gives the ID of the
+ * last block with a suggestion of that area, in the sequence of the
+ * document. The block of a suggestion is the marked block itself, or the
+ * block that has the marked text or content.
+ *
+ * @internal
+ */
+export function lastBlockOfEachArea(doc: Node): (area: number) => string {
+  const blocks = new Map<number, string>();
+  for (const { node, pos } of markedNodes(doc)) {
+    const id: unknown = getNearestBlockPos(doc, pos).node.attrs.id;
+    if (typeof id !== "string") {
+      throw new Error("A block of the document has no ID");
+    }
+    for (const mark of node.marks.filter(isSuggestion)) {
+      // A later block of the area replaces an earlier block.
+      blocks.set(areaOf(mark), id);
+    }
+  }
+  return (area) => {
+    const id = blocks.get(area);
+    if (id === undefined) {
+      throw new Error(`The document has no area ${area}`);
+    }
+    return id;
+  };
+}
+
+/**
+ * The area of a suggestion mark (see `numberAreas`).
+ *
+ * @internal
+ */
+export function areaOf(mark: Mark): number {
+  const area: unknown = mark.attrs.area;
+  if (typeof area !== "number") {
+    throw new Error("A suggestion of the display has no area");
+  }
+  return area;
+}
+
+/**
+ * True if the mark shows a suggestion (see `SUGGESTION_MARKS`).
+ *
+ * @internal
+ */
+export function isSuggestion(mark: Mark): boolean {
+  return SUGGESTION_MARKS.includes(mark.type.name);
 }
 
 /** A node with a suggestion mark, and its position in the document. */
@@ -46,10 +109,6 @@ type MarkedNode = { node: Node; pos: number };
 
 /** A run of suggestions: the range from its first mark to its last mark. */
 type Run = { from: number; to: number };
-
-function isSuggestion(mark: Mark): boolean {
-  return SUGGESTION_MARKS.includes(mark.type.name);
-}
 
 /** The nodes with a suggestion mark, in the sequence of the document. */
 function markedNodes(doc: Node): MarkedNode[] {
@@ -100,14 +159,14 @@ function onlyBoundaries(doc: Node, from: number, to: number): boolean {
 }
 
 /**
- * Gives the suggestion marks of the node the area as their ID. A mark step
- * does not move a position, thus the positions of the other marked nodes
- * stay correct.
+ * Gives the suggestion marks of the node their area. A mark step does not
+ * move a position, thus the positions of the other marked nodes stay
+ * correct.
  */
 function setArea(tr: Transaction, { node, pos }: MarkedNode, area: number) {
   for (const mark of node.marks) {
-    if (isSuggestion(mark) && mark.attrs.id !== area) {
-      const numbered = mark.type.create({ ...mark.attrs, id: area });
+    if (isSuggestion(mark) && mark.attrs.area !== area) {
+      const numbered = mark.type.create({ ...mark.attrs, area });
       // Remove the old mark first: a "modification" mark does not exclude
       // a mark of its own type.
       if (node.isInline) {

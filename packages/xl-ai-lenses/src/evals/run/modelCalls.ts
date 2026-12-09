@@ -105,7 +105,7 @@ export function modelCallMetadata({
  */
 export function modelCallsOf(messages: readonly UIMessage[]): ModelCall[] {
   return messages.flatMap((message) => {
-    // No model made a message of the user or a read of the editor.
+    // No model made a message of the user.
     if (message.metadata === undefined) {
       return [];
     }

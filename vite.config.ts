@@ -13,6 +13,10 @@ const componentTestFiles = [
   "packages/react/src/components/FormattingToolbar/DefaultButtons/NestBlockButtons.browser.test.tsx",
   "packages/react/src/components/FormattingToolbar/DefaultButtons/TextAlignButton.browser.test.tsx",
   "packages/react/src/components/FormattingToolbar/DefaultSelects/BlockTypeSelect.browser.test.tsx",
+  "packages/xl-ai-lenses/src/react/components/AIMenu/AIMenu.browser.test.tsx",
+  "packages/xl-ai-lenses/src/react/components/AIMenu/AIMenuController.browser.test.tsx",
+  "packages/xl-ai-lenses/src/react/components/FormattingToolbar/AIToolbarButton.browser.test.tsx",
+  "packages/xl-ai-lenses/src/react/components/ReviewPanel/ReviewPanel.browser.test.tsx",
 ];
 const testIdRestriction = {
   property: "getByTestId",
@@ -270,7 +274,10 @@ export default defineConfig({
           "packages/xl-ai-lenses/src/**/*.{ts,tsx}",
         ],
         rules: {
-          "import/no-cycle": "error",
+          // Also through type imports: the default of oxlint ignores them.
+          // With the index rule below, it also finds a cycle between two
+          // folders.
+          "import/no-cycle": ["error", { ignoreTypes: false }],
           // A file imports a file of a different folder only through the
           // index.ts of that folder. A file in a folder above is not in a
           // different folder ("!../../*": `model.ts` from `util/blocks/`).
@@ -334,6 +341,7 @@ export default defineConfig({
         files: [
           "packages/xl-ai-lenses/src/definitions/**/*.ts",
           "packages/xl-ai-lenses/src/toolkit/**/*.ts",
+          "packages/xl-ai-lenses/src/proposal/log.ts",
           "packages/xl-ai-lenses/src/route.ts",
         ],
         rules: {
@@ -354,9 +362,10 @@ export default defineConfig({
                     "!./definitions/index.js",
                     "!../definitions/index.js",
                     "!./toolkit/index.js",
+                    "!./proposal/log.js",
                   ],
                   message:
-                    "A chat route loads this file: it imports only the files of the folders `definitions` and `agent`.",
+                    "A chat route loads this file: it imports only the files of the folders `definitions` and `toolkit`, and `proposal/log.js`.",
                 },
                 {
                   group: ["**/*.test", "**/*.test.*"],
@@ -388,7 +397,7 @@ export default defineConfig({
           "packages/xl-ai/src/api/v2/benchmarks/**",
           "packages/xl-ai/src/api/v2/testUtil/**",
           "packages/xl-ai-lenses/src/**/*.test.{ts,tsx}",
-          "packages/xl-ai-lenses/src/testUtil*.ts",
+          "packages/xl-ai-lenses/src/testUtil*.{ts,tsx}",
           // The evals are test code: no entry point of the package has them.
           "packages/xl-ai-lenses/src/evals/**",
         ],
@@ -514,7 +523,13 @@ export default defineConfig({
       // - examples/ has 91 separate tsconfigs that each spin up a tsgolint
       //   instance, adding ~20s to the type-aware pass; it's demo code.
       "docs/**",
-      "examples/**",
+      // Each example but the one of the document agent: its code is the
+      // reference for an app of `@blocknote/xl-ai-lenses`.
+      "examples/*/*/**",
+      "!examples/09-ai/10-document-agent-ai-elements/src/",
+      "!examples/09-ai/10-document-agent-ai-elements/src/**",
+      // The shadcn components that the example copied (see its README).
+      "examples/09-ai/10-document-agent-ai-elements/src/components/ui/**",
       "playground/**",
       "tests/nextjs-test-app/**",
       "fumadocs/**",

@@ -4,8 +4,14 @@ import type { Scenario } from "./scenario/scenario.js";
 // cases test each capability, and each case with its tags. The page shows
 // where the collection is thin.
 
-/** The Markdown page for the suites of the collection. */
-export function renderCollection(suites: Record<string, Scenario[]>): string {
+/**
+ * The Markdown page for the suites of the collection. A suite with a goal
+ * has that sentence below its heading.
+ */
+export function renderCollection(
+  suites: Record<string, Scenario[]>,
+  goals: Readonly<Record<string, string | undefined>>,
+): string {
   const names = Object.keys(suites);
   const total = names.reduce((sum, name) => sum + suites[name].length, 0);
   return [
@@ -23,7 +29,7 @@ export function renderCollection(suites: Record<string, Scenario[]>): string {
     `| --- | ${names.map(() => "---").join(" | ")} | --- |`,
     ...tagRows(suites),
     "",
-    ...names.flatMap((name) => renderSuite(name, suites[name])),
+    ...names.flatMap((name) => renderSuite(name, suites[name], goals[name])),
   ].join("\n");
 }
 
@@ -51,10 +57,15 @@ function tagRows(suites: Record<string, Scenario[]>): string[] {
     );
 }
 
-function renderSuite(name: string, cases: Scenario[]): string[] {
+function renderSuite(
+  name: string,
+  cases: Scenario[],
+  goal: string | undefined,
+): string[] {
   return [
     `## Suite: ${name} (${cases.length} cases)`,
     "",
+    ...(goal === undefined ? [] : [`Goal: ${goal}`, ""]),
     "| Case | Tags | Needs | Requests | Source |",
     "| --- | --- | --- | --- | --- |",
     ...cases.map(

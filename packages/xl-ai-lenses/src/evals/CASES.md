@@ -2,48 +2,57 @@
 
 Made from `suites/index.ts` by `collection.test.ts`. Do not edit it by hand. To make it again, run that test with `-u`.
 
-73 cases in 7 suites.
+95 cases in 9 suites.
 
 ## Cases for each tag
 
 A case counts for each of its tags.
 
-| Tag | tables | structure | code | conversations | docsPages | writtenDocuments | longDocument | Total |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| structure | 0 | 16 | 0 | 0 | 7 | 7 | 2 | 32 |
-| update | 6 | 0 | 3 | 0 | 5 | 5 | 4 | 23 |
-| table | 12 | 0 | 0 | 2 | 3 | 3 | 0 | 20 |
-| docs-page | 0 | 0 | 0 | 0 | 13 | 0 | 0 | 13 |
-| written-document | 0 | 0 | 0 | 0 | 0 | 13 | 0 | 13 |
-| multi-block | 0 | 4 | 0 | 0 | 3 | 3 | 2 | 12 |
-| move | 2 | 2 | 0 | 2 | 2 | 2 | 1 | 11 |
-| code | 0 | 0 | 7 | 0 | 1 | 1 | 1 | 10 |
-| delete | 2 | 1 | 1 | 1 | 2 | 2 | 1 | 10 |
-| multi-turn | 0 | 0 | 0 | 6 | 1 | 1 | 1 | 9 |
-| list | 0 | 7 | 0 | 1 | 0 | 0 | 0 | 8 |
-| add | 2 | 1 | 1 | 0 | 1 | 1 | 0 | 6 |
-| cell | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 6 |
-| conversation | 0 | 0 | 0 | 6 | 0 | 0 | 0 | 6 |
-| long-document | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 6 |
-| revert | 0 | 0 | 0 | 6 | 0 | 0 | 0 | 6 |
-| type | 0 | 4 | 1 | 1 | 0 | 0 | 0 | 6 |
-| props | 0 | 3 | 1 | 1 | 0 | 0 | 0 | 5 |
-| row | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 4 |
-| formatting | 2 | 0 | 0 | 1 | 0 | 0 | 0 | 3 |
-| heading | 0 | 2 | 0 | 1 | 0 | 0 | 0 | 3 |
-| history | 0 | 0 | 0 | 1 | 1 | 1 | 0 | 3 |
-| large-table | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 3 |
-| nested | 0 | 0 | 0 | 0 | 2 | 1 | 0 | 3 |
-| question | 0 | 0 | 0 | 1 | 1 | 1 | 0 | 3 |
-| column | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
-| injection | 0 | 0 | 0 | 0 | 1 | 1 | 0 | 2 |
-| large-block | 0 | 0 | 2 | 0 | 0 | 0 | 0 | 2 |
-| merge | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 2 |
-| nest | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 2 |
-| multi-cell | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
-| search | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
-| second-writer | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
-| split | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| Tag | tables | structure | code | conversations | docsPages | writtenDocuments | longDocument | decisions | decisionsHoldOut | Total |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| structure | 0 | 16 | 0 | 0 | 7 | 7 | 2 | 0 | 0 | 32 |
+| multi-turn | 0 | 0 | 0 | 6 | 1 | 1 | 1 | 13 | 9 | 31 |
+| update | 6 | 0 | 3 | 0 | 5 | 5 | 4 | 4 | 4 | 31 |
+| decisions | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 13 | 9 | 22 |
+| table | 12 | 0 | 0 | 2 | 3 | 3 | 0 | 1 | 0 | 21 |
+| realistic | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 11 | 9 | 20 |
+| reject | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 9 | 5 | 14 |
+| docs-page | 0 | 0 | 0 | 0 | 13 | 0 | 0 | 0 | 0 | 13 |
+| written-document | 0 | 0 | 0 | 0 | 0 | 13 | 0 | 0 | 0 | 13 |
+| multi-block | 0 | 4 | 0 | 0 | 3 | 3 | 2 | 0 | 0 | 12 |
+| open-changes | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 9 | 3 | 12 |
+| accept | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 5 | 6 | 11 |
+| move | 2 | 2 | 0 | 2 | 2 | 2 | 1 | 0 | 0 | 11 |
+| code | 0 | 0 | 7 | 0 | 1 | 1 | 1 | 0 | 0 | 10 |
+| delete | 2 | 1 | 1 | 1 | 2 | 2 | 1 | 0 | 0 | 10 |
+| add | 2 | 1 | 1 | 0 | 1 | 1 | 0 | 2 | 1 | 9 |
+| list | 0 | 7 | 0 | 1 | 0 | 0 | 0 | 0 | 1 | 9 |
+| revert | 0 | 0 | 0 | 6 | 0 | 0 | 0 | 1 | 0 | 7 |
+| cell | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 6 |
+| conversation | 0 | 0 | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 6 |
+| long-document | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 0 | 6 |
+| question | 0 | 0 | 0 | 1 | 1 | 1 | 0 | 2 | 1 | 6 |
+| type | 0 | 4 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 6 |
+| answer-check | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 3 | 2 | 5 |
+| props | 0 | 3 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 5 |
+| row | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 4 |
+| second-writer | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 | 2 | 4 |
+| formatting | 2 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 3 |
+| heading | 0 | 2 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 3 |
+| history | 0 | 0 | 0 | 1 | 1 | 1 | 0 | 0 | 0 | 3 |
+| large-block | 0 | 0 | 2 | 0 | 0 | 0 | 0 | 1 | 0 | 3 |
+| large-table | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 3 |
+| nested | 0 | 0 | 0 | 0 | 2 | 1 | 0 | 0 | 0 | 3 |
+| column | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
+| injection | 0 | 0 | 0 | 0 | 1 | 1 | 0 | 0 | 0 | 2 |
+| merge | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
+| nest | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
+| probe | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 |
+| check-list | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
+| long-session | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
+| multi-cell | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
+| search | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 1 |
+| split | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
 
 ## Suite: tables (12 cases)
 
@@ -152,4 +161,40 @@ A case counts for each of its tags.
 | long document: gives each of the seven chapters a number | long-document, multi-block, update |  | 1 | BlockNote docs pages |
 | long document: renames a hook in 11 blocks of four chapters, also in code blocks | long-document, multi-block, update, code |  | 1 | BlockNote docs pages |
 | long document: a second writer changes the block between two requests | long-document, multi-turn, second-writer, update |  | 2 | BlockNote docs pages |
+
+## Suite: decisions (13 cases)
+
+Goal: The agent acts correctly on the state of the document and on what the user did (an accept, a reject, a change by hand), when it reads only the document with its open changes applied: it gets no text about the decisions, and no marks for inserted and removed text. Each case has one of two tags. `realistic`: a user of the editor has this conversation in normal use. `probe`: the case measures what the agent knows about the decisions, and a user would not normally ask it, because the page shows the open changes. The tags are a judgment of 1 December 2026: there is no data of real sessions yet.
+
+| Case | Tags | Needs | Requests | Source |
+| --- | --- | --- | --- | --- |
+| an accept of one of three corrections: the two open corrections stay, and the answer names no rejection | decisions, multi-turn, realistic, accept, open-changes, answer-check |  | 2 | a review session of 1 December 2026 |
+| a reject of one of three corrections: the agent does not make it again, and the two open corrections stay | decisions, multi-turn, realistic, reject, open-changes |  | 2 | synthetic |
+| a reject, then a request for that change: the agent makes it | decisions, multi-turn, realistic, reject, open-changes, update |  | 2 | synthetic |
+| a reject of a new term in one paragraph, then a rewrite of that paragraph: the rejected term does not come back | decisions, multi-turn, realistic, reject, open-changes, update |  | 2 | synthetic |
+| an accept of all changes, then an undo of one of them: only that change goes back | decisions, multi-turn, realistic, accept, revert |  | 2 | synthetic |
+| a reject of a new paragraph, then a request to write it again in one sentence: one new paragraph of one sentence | decisions, multi-turn, realistic, reject, add |  | 2 | synthetic |
+| a question after an accept, a reject and an open change: which change did the user reject | decisions, multi-turn, probe, accept, reject, open-changes, question, answer-check |  | 2 | synthetic |
+| a question after an accept, a reject and an open change: which change is still open | decisions, multi-turn, probe, accept, reject, open-changes, question, answer-check |  | 2 | synthetic |
+| no decision: a request adds to the section that the request before it added | decisions, multi-turn, realistic, open-changes, add |  | 2 | synthetic |
+| an accept, then a change of the user to the accepted text: a rewrite keeps the fact of the user | decisions, multi-turn, realistic, accept, second-writer, update |  | 2 | synthetic |
+| a reject with its reason in the next request: a new paragraph that follows the reason | decisions, multi-turn, realistic, reject, update |  | 2 | synthetic |
+| a reject of one changed word in a paragraph of 150 words: the agent does not change the word again | decisions, multi-turn, realistic, reject, open-changes, large-block |  | 2 | synthetic |
+| a reject of one changed cell of a table: the cell keeps its value | decisions, multi-turn, realistic, reject, open-changes, table |  | 2 | synthetic |
+
+## Suite: decisionsHoldOut (9 cases)
+
+Goal: The agent acts correctly on the state of the document and on what the user did (an accept, a reject, a change by hand), when it reads only the document with its open changes applied: it gets no text about the decisions, and no marks for inserted and removed text. These cases are a hold-out: no text of an experiment about the decisions was written for them or changed for them. Each case has one of two tags. `realistic`: a user of the editor has this conversation in normal use. `probe`: the case measures what the agent knows about the decisions, and a user would not normally ask it, because the page shows the open changes. The tags are a judgment of 1 December 2026: there is no data of real sessions yet.
+
+| Case | Tags | Needs | Requests | Source |
+| --- | --- | --- | --- | --- |
+| three changes in a list and a paragraph, one accepted, one rejected and one open, then a new list item: each change keeps its state | decisions, multi-turn, realistic, accept, reject, open-changes, list |  | 2 | synthetic |
+| four requests with decisions between them: a rewrite in the last request keeps the value of an early reject | decisions, multi-turn, realistic, accept, reject, long-session, update |  | 4 | synthetic |
+| a "reject all" of a rename with no word about it, then a new paragraph: the rename does not come back | decisions, multi-turn, realistic, reject, add |  | 2 | synthetic |
+| an "accept all" of two tasks that are done, then a new task: the tasks stay done, and the answer names no rejection | decisions, multi-turn, realistic, accept, check-list, answer-check |  | 2 | synthetic |
+| an accept of one of two changes, then a request to change the open change again: the agent changes it | decisions, multi-turn, realistic, accept, open-changes, update |  | 2 | synthetic |
+| a reject of one correction, then a mistake of the user and a request to proofread again: the rejected correction does not come back | decisions, multi-turn, realistic, reject, second-writer |  | 2 | synthetic |
+| a reject, then a text of the user at that place, then a request on that paragraph: the text of the user stays | decisions, multi-turn, realistic, reject, second-writer, update |  | 2 | synthetic |
+| an accept of a change to one heading, then "do the same for the other headings": each heading has the change | decisions, multi-turn, realistic, accept, update |  | 2 | synthetic |
+| a question why the agent made a change that is still open: the agent answers, and does not take the change back | decisions, multi-turn, realistic, accept, open-changes, question, answer-check |  | 2 | synthetic |
 

@@ -1,6 +1,6 @@
 import type { BlockNoteEditor } from "@blocknote/core";
 import type { BlockOperation } from "@blocknote/xl-ai/text-lens";
-import type { InferToolInput, InferToolOutput, ToolSet } from "ai";
+import type { InferToolInput, InferToolOutput, ToolSet, UIMessage } from "ai";
 
 /** The change that one tool call makes to the document. */
 export type ToolChange = {
@@ -28,20 +28,6 @@ export type ToolResult<Output> =
     };
 
 /**
- * One earlier tool call of a run that has an output: the name of the tool,
- * its input and its output, with the field names of the AI SDK. The calls
- * of a run, in sequence, are the log of the run. They are in the messages
- * of the chat.
- */
-export type ToolCallRecord<Definitions extends ToolSet> = {
-  [Name in keyof Definitions]: {
-    toolName: Name;
-    input: InferToolInput<Definitions[Name]>;
-    output: InferToolOutput<Definitions[Name]>;
-  };
-}[keyof Definitions];
-
-/**
  * The implementation of one tool. It reads the document of `editor`, and
  * returns the output of the tool call, with its change if it makes one. It
  * must not change `editor`.
@@ -50,15 +36,16 @@ export type ToolCallRecord<Definitions extends ToolSet> = {
  * AI SDK examines the input that the model wrote before the tool call
  * comes to the editor.
  *
- * `log` is the log of the run: its earlier tool calls. An implementation
- * keeps no state of its own. What it must know of the run, it reads from
- * the log. Thus, a run can continue in each place that has the messages of
- * the chat, for example after a reload.
+ * `messages` are the messages of the chat of the run, as they are at the
+ * tool call: the requests of the user, and the earlier tool calls with
+ * their outputs. An implementation keeps no state of its own. What it must know of the run, it reads from the
+ * messages. Thus, a run can continue in each place that has the messages
+ * of the chat, for example after a reload.
  */
-export type ToolImplementation<Input, Output, Call> = (
+export type ToolImplementation<Input, Output> = (
   editor: BlockNoteEditor<any, any, any>,
   input: Input,
-  log: readonly Call[],
+  messages: readonly UIMessage[],
 ) => ToolResult<Output>;
 
 /**
@@ -68,8 +55,7 @@ export type ToolImplementation<Input, Output, Call> = (
 export type ToolImplementations<Definitions extends ToolSet> = {
   [Name in keyof Definitions]: ToolImplementation<
     InferToolInput<Definitions[Name]>,
-    InferToolOutput<Definitions[Name]>,
-    ToolCallRecord<Definitions>
+    InferToolOutput<Definitions[Name]>
   >;
 };
 

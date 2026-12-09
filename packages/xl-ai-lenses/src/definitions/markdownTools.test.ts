@@ -103,14 +103,14 @@ describe("the result for the model", () => {
       await modelResult("writeDocument", {
         changed: true,
         notes: [],
-        seen: "abc",
+        documentHash: "abc",
       }),
     ).toEqual({ type: "text", value: "OK." });
     expect(
       await modelResult("writeDocument", {
         changed: false,
         notes: [],
-        seen: "abc",
+        documentHash: "abc",
       }),
     ).toEqual({
       type: "text",
@@ -126,7 +126,7 @@ describe("the result for the model", () => {
           { warning: "block-shape-replaced", text: "The report" },
           { warning: "merged-cells-removed" },
         ],
-        seen: "abc",
+        documentHash: "abc",
       }),
     ).toEqual({
       type: "text",
@@ -200,7 +200,7 @@ describe("the result for the model", () => {
       await modelResult("editText", {
         changed: true,
         notes: [],
-        seen: "abc",
+        documentHash: "abc",
       }),
     ).toEqual({ type: "text", value: "OK." });
   });

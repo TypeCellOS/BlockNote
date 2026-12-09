@@ -2,7 +2,9 @@
   "name": "@blocknote/xl-ai-lenses",
   "homepage": "https://github.com/TypeCellOS/BlockNote",
   "private": true,
-  "sideEffects": false,
+  "sideEffects": [
+    "*.css"
+  ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/TypeCellOS/BlockNote.git",
@@ -27,10 +29,25 @@
       "import": "./dist/client.js",
       "default": "./dist/client.js"
     },
+    "./locales": {
+      "types": "./types/src/locales.d.ts",
+      "import": "./dist/locales.js",
+      "default": "./dist/locales.js"
+    },
+    "./react": {
+      "types": "./types/src/react/index.d.ts",
+      "import": "./dist/react.js",
+      "default": "./dist/react.js"
+    },
     "./route": {
       "types": "./types/src/route.d.ts",
       "import": "./dist/route.js",
       "default": "./dist/route.js"
+    },
+    "./style.css": {
+      "import": "./dist/style.css",
+      "style": "./dist/style.css",
+      "default": "./dist/style.css"
     }
   },
   "scripts": {
@@ -40,18 +57,29 @@
   },
   "dependencies": {
     "@ai-sdk/provider-utils": "^5.0.68",
+    "@ai-sdk/react": "^4.0.157",
     "@blocknote/core": "workspace:^",
+    "@blocknote/react": "workspace:^",
     "@blocknote/xl-ai": "workspace:^",
+    "@floating-ui/react": "^0.27.18",
     "@handlewithcare/prosemirror-suggest-changes": "^0.1.8",
     "@tiptap/core": "^3.31.4",
     "ai": "^7.0.153",
     "prosemirror-model": "^1.25.11",
     "prosemirror-state": "^1.4.4",
+    "prosemirror-transform": "^1.12.1",
+    "prosemirror-view": "^1.42.5",
+    "react-icons": "^5.5.0",
     "zod": "^4.3.5"
   },
+  "peerDependencies": {
+    "react": "^18.0 || ^19.0 || >= 19.0.0-rc",
+    "react-dom": "^18.0 || ^19.0 || >= 19.0.0-rc"
+  },
   "devDependencies": {
-    "@ai-sdk/react": "^4.0.157",
     "@types/node": "22.13.13",
+    "@types/react": "^19.2.3",
+    "@types/react-dom": "^19.2.3",
     "rimraf": "^5.0.10",
     "typescript": "^7.0.2",
     "vite-plus": "catalog:"

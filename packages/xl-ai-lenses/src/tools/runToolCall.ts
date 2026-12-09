@@ -1,19 +1,15 @@
-import type { InferToolInput, InferToolOutput, ToolSet } from "ai";
+import type { InferToolInput, InferToolOutput, ToolSet, UIMessage } from "ai";
 
-import type {
-  ToolCallRecord,
-  ToolImplementations,
-  ToolTarget,
-} from "./tool.js";
+import type { ToolImplementations, ToolTarget } from "./tool.js";
 
 /**
  * Runs one tool call of an agent: the implementation of the tool with the
  * name of the call, as one step of the target. Returns the output of the
  * tool call, for the chat message of the call.
  *
- * `call` has the fields of a tool call of the AI SDK. `log` is the log of
- * the run: its earlier tool calls that have an output. `runChatToolCall`
- * makes the log for a tool call of a chat, and calls this function.
+ * `call` has the fields of a tool call of the AI SDK. `messages` are the
+ * messages of the chat of the run (see `ToolImplementation`).
+ * `runChatToolCall` calls this function for a tool call of a chat.
  *
  * @internal
  */
@@ -28,10 +24,10 @@ export function runToolCall<
     input: InferToolInput<Definitions[Name]>;
     toolCallId: string;
   },
-  log: readonly ToolCallRecord<Definitions>[],
+  messages: readonly UIMessage[],
 ): Promise<InferToolOutput<Definitions[Name]>> {
   return target.step(
-    (editor) => implementations[call.toolName](editor, call.input, log),
+    (editor) => implementations[call.toolName](editor, call.input, messages),
     call.toolCallId,
   );
 }

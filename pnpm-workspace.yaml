@@ -123,5 +123,8 @@ ignoredOptionalDependencies:
 # `fix/per-id-modifications-and-type-changes` of the fork
 # YousefED/prosemirror-suggest-changes. Remove the patch when a release has
 # them.
+# Also one line of upstream main that is in no release (commit f2e57a7, pull
+# request 40): a step that changes content that an earlier step of the same
+# transaction changed gets correct marks (`stepTo` in `replaceStep.js`).
 patchedDependencies:
   '@handlewithcare/prosemirror-suggest-changes@0.1.8': patches/@handlewithcare__prosemirror-suggest-changes@0.1.8.patch

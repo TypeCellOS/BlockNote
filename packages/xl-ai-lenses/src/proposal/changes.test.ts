@@ -6,12 +6,12 @@ import {
 import { describe, expect } from "vite-plus/test";
 
 import { operationsForTexts, testDocument, valid } from "../testUtil.js";
-import { proposalChanges } from "./changes.js";
+import { operationsTo, proposalChanges } from "./changes.js";
 import {
   applyStep,
   createProposal,
-  proposalDocument,
-  withBatch,
+  createProposalEditor,
+  withEntry,
 } from "./proposal.js";
 
 // The changes of a proposal to the document of an editor.
@@ -21,24 +21,22 @@ type Change = (
 ) => BlockOperation[];
 
 /**
- * An editor with the test document, and a proposal with a batch for each
+ * An editor with the test document, and a proposal with an entry for each
  * change, as the tool calls of a run make them: a change gives the
- * operations for the proposal document after the batches before it.
+ * operations for the proposal document after the entries before it.
  */
-function editorWithBatches(changes: Change[]) {
+function editorWithEntries(changes: Change[]) {
   const editor = BlockNoteEditor.create({
     initialContent: testDocument,
     trailingBlock: false,
   });
   let proposal = createProposal(editor.document);
-  const proposalEditor = proposalDocument(editor.schema, proposal);
+  const proposalEditor = createProposalEditor(editor.schema, proposal);
   changes.forEach((change, index) => {
-    proposal = withBatch(proposal, {
-      source: {
-        type: "tool-call",
-        toolCallId: `call-${index + 1}`,
-        reason: "",
-      },
+    proposal = withEntry(proposal, {
+      type: "tool-call",
+      toolCallId: `call-${index + 1}`,
+      reason: "",
       operations: applyStep(proposalEditor, change(proposalEditor)),
     });
   });
@@ -70,7 +68,7 @@ function summary(operations: BlockOperation[]): string[] {
 
 describe("proposalChanges", () => {
   it("gives the operations that change the document into the proposal document", () => {
-    const { editor, proposal } = editorWithBatches([
+    const { editor, proposal } = editorWithEntries([
       (proposalEditor) =>
         operationsForTexts(proposalEditor, ["A", "First paragraph.", "C"]),
     ]);
@@ -80,8 +78,8 @@ describe("proposalChanges", () => {
     expect(summary(operations)).toEqual(["update title", "update p2"]);
   });
 
-  it("gives one insert with the last text, for a block that a batch adds and a later batch changes", () => {
-    const { editor, proposal } = editorWithBatches([
+  it("gives one insert with the last text, for a block that an entry adds and a later entry changes", () => {
+    const { editor, proposal } = editorWithEntries([
       changeTo([...testDocument, added]),
       changeTo([...testDocument, paragraph("new", "Changed.")]),
     ]);
@@ -94,8 +92,8 @@ describe("proposalChanges", () => {
     });
   });
 
-  it("gives one update with the last text, for a block that two batches change", () => {
-    const { editor, proposal } = editorWithBatches([
+  it("gives one update with the last text, for a block that two entries change", () => {
+    const { editor, proposal } = editorWithEntries([
       changeTo([title, paragraph("p1", "Changed once."), second]),
       changeTo([title, paragraph("p1", "Changed twice."), second]),
     ]);
@@ -110,28 +108,30 @@ describe("proposalChanges", () => {
 
   it.each([
     [
-      "a text that a later batch changes back",
+      "a text that a later entry changes back",
       [title, paragraph("p1", "Changed."), second],
     ],
-    ["a block that a later batch removes", [...testDocument, added]],
-    ["a block that a later batch moves back", [first, title, second]],
+    ["a block that a later entry removes", [...testDocument, added]],
+    ["a block that a later entry moves back", [first, title, second]],
   ])("gives no operation for %s", (_, changed) => {
-    const { editor, proposal } = editorWithBatches([
+    const { editor, proposal } = editorWithEntries([
       changeTo(changed),
       changeTo(testDocument),
     ]);
 
     expect(proposalChanges(editor, proposal)).toEqual([]);
   });
+});
 
-  it("throws if the document is not the origin of the proposal", () => {
-    const { editor, proposal } = editorWithBatches([
-      changeTo([...testDocument, added]),
+describe("operationsTo", () => {
+  it("gives the operations that change the document into a different document", () => {
+    const { editor } = editorWithEntries([]);
+    const [heading, one, two] = editor.document;
+
+    const operations = operationsTo(editor, [heading, two, one]);
+
+    expect(operations).toEqual([
+      { type: "move", id: "p1", reference: "p2", placement: "after" },
     ]);
-    editor.updateBlock("p1", { content: "A user changed this." });
-
-    expect(() => proposalChanges(editor, proposal)).toThrow(
-      "The document is not the origin of the proposal",
-    );
   });
 });

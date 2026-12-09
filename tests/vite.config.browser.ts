@@ -95,7 +95,7 @@ const LOCAL_BROWSER_FILES = [
   "../packages/xl-ai/src/api/v2/**/*.browser.test.ts",
   // The document agent: tool calls on a document, with the same limits as
   // the text lens.
-  "../packages/xl-ai-lenses/src/**/*.browser.test.ts",
+  "../packages/xl-ai-lenses/src/**/*.browser.test.{ts,tsx}",
 ];
 
 function localBrowserTestOptions() {

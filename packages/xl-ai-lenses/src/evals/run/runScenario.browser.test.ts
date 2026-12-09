@@ -2,9 +2,20 @@ import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect } from "vite-plus/test";
 
 import { testDocument, textsOf } from "../../testUtil.js";
-import { markdownAgent, textAnswer, titleEdit } from "../../testUtilChat.js";
-import { Checks, type Scenario } from "../scenario/scenario.js";
+import {
+  lastRequestTexts,
+  markdownAgent,
+  textAnswer,
+  titleEdit,
+  toolCallsAnswer,
+} from "../../testUtilChat.js";
+import {
+  type CheckContext,
+  Checks,
+  type Scenario,
+} from "../scenario/scenario.js";
 import { markdownTools } from "../../tools/index.js";
+import { evalEditorOptions } from "./evalChat.js";
 import { runScenario } from "./runScenario.js";
 import { measuredTransport, noStop } from "./testUtil.js";
 
@@ -33,15 +44,41 @@ const titleCase: Scenario = {
   },
 };
 
+/** A reject of the change of the agent to the title. */
+const rejectTitle = {
+  decision: "reject",
+  scope: "block",
+  id: "title",
+} as const;
+
+/**
+ * A model that changes the title and the first paragraph for request 1,
+ * and answers request 2 with a text.
+ */
+function modelWithTwoChangesAndAnAnswer() {
+  return new MockLanguageModelV4({
+    doStream: [
+      toolCallsAnswer(
+        {
+          toolName: "editText",
+          input: { old: "Title", new: "A new title", reason: "" },
+        },
+        {
+          toolName: "editText",
+          input: { old: "First paragraph.", new: "First text.", reason: "" },
+        },
+      ),
+      textAnswer("Done."),
+      textAnswer("The change of the title."),
+    ],
+  });
+}
+
 describe("runScenario", () => {
   it("runs the request of a case, and gives the result of its check and what the agent did", async ({
     setupEditor,
   }) => {
-    const { editor } = await setupEditor({
-      mountType: false,
-      initialContent: testDocument,
-      trailingBlock: false,
-    });
+    const { editor } = await setupEditor(evalEditorOptions(testDocument));
     const model = new MockLanguageModelV4({
       doStream: [titleEdit("Title", "A new title"), textAnswer("Done.")],
     });
@@ -58,6 +95,7 @@ describe("runScenario", () => {
     // The runner gives the check the document before and after the run.
     expect(run.check).toEqual({
       pass: true,
+      setup: true,
       preserved: 1,
       requirements: [
         { pass: true, detail: "nothing outside the target changed" },
@@ -79,11 +117,7 @@ describe("runScenario", () => {
   it("sends each follow-up in the same chat, and a question changes nothing", async ({
     setupEditor,
   }) => {
-    const { editor } = await setupEditor({
-      mountType: false,
-      initialContent: testDocument,
-      trailingBlock: false,
-    });
+    const { editor } = await setupEditor(evalEditorOptions(testDocument));
     const model = new MockLanguageModelV4({
       doStream: [
         titleEdit("Title", "A new title"),
@@ -113,14 +147,10 @@ describe("runScenario", () => {
     ]);
   });
 
-  it("lets a second writer change the document before a follow-up, and the agent gets the new document", async ({
+  it("lets a second writer change the document after the decisions before a follow-up, and the agent gets the new document", async ({
     setupEditor,
   }) => {
-    const { editor } = await setupEditor({
-      mountType: false,
-      initialContent: testDocument,
-      trailingBlock: false,
-    });
+    const { editor } = await setupEditor(evalEditorOptions(testDocument));
     const model = new MockLanguageModelV4({
       doStream: [
         titleEdit("Title", "A new title"),
@@ -130,6 +160,50 @@ describe("runScenario", () => {
     });
 
     const run = await runScenario(
+      {
+        ...titleCase,
+        followUps: [
+          {
+            // No change is open after the accept: the user can edit.
+            decisions: [{ decision: "accept", scope: "rest" }],
+            otherWriter: (theEditor) =>
+              theEditor.updateBlock("p2", { content: "A user changed this." }),
+            prompt: "How many blocks has it?",
+          },
+        ],
+      },
+      editor,
+      measuredTransport(markdownAgent(model)),
+      markdownTools,
+      noStop,
+    );
+
+    expect(textsOf(editor.document)).toEqual([
+      "A new title",
+      "First paragraph.",
+      "A user changed this.",
+    ]);
+    // The change of the second writer is not a change of the request.
+    expect(run.requests[1].changed).toBe(false);
+    // The editor read the document for the agent again: the prompt has
+    // that read.
+    expect(run.requests[1].messages[0].parts.map((part) => part.type)).toEqual([
+      "text",
+      "data-document",
+    ]);
+    // The read is not a tool call of the agent.
+    expect(run.requests[1].toolCalls).toEqual([]);
+  });
+
+  it("fails a case with a change of a second writer during a review: the editor is read-only then", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor(evalEditorOptions(testDocument));
+    const model = new MockLanguageModelV4({
+      doStream: [titleEdit("Title", "A new title"), textAnswer("Done.")],
+    });
+
+    const run = runScenario(
       {
         ...titleCase,
         followUps: [
@@ -146,27 +220,59 @@ describe("runScenario", () => {
       noStop,
     );
 
-    expect(textsOf(editor.document)[2]).toBe("A user changed this.");
-    // The change of the second writer is not a change of the request.
+    await expect(run).rejects.toThrow(
+      "a change of a second writer during a review",
+    );
+  });
+
+  it("makes the decisions of the user before a follow-up: the request has the text of the user and the read, and no decision", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor(evalEditorOptions(testDocument));
+    const model = modelWithTwoChangesAndAnAnswer();
+    let context: CheckContext | undefined;
+
+    const run = await runScenario(
+      {
+        ...titleCase,
+        followUps: [{ decisions: [rejectTitle], prompt: "What did I reject?" }],
+        check(given) {
+          context = given;
+          return new Checks().result();
+        },
+      },
+      editor,
+      measuredTransport(markdownAgent(model)),
+      markdownTools,
+      noStop,
+    );
+
+    // The reject took the change of the title out of the document of the
+    // agent. The change of the paragraph is open: that document has it.
+    expect(textsOf(context?.after ?? [])).toEqual([
+      "Title",
+      "First text.",
+      "Second paragraph.",
+    ]);
+    // The decision is not a change of the request.
     expect(run.requests[1].changed).toBe(false);
-    // The editor read the document for the agent again: the message of the
-    // agent starts with that read.
-    expect(run.requests[1].messages[1].parts[0]).toMatchObject({
-      type: "tool-readDocument",
-      toolMetadata: { blocknote: { calledBy: "editor" } },
-    });
-    // The read is not a tool call of the agent.
-    expect(run.requests[1].toolCalls).toEqual([]);
+    // The editor read the document for the agent again: the reject changed
+    // it.
+    expect(lastRequestTexts(model)).toEqual([
+      "What did I reject?",
+      "Called the readDocument tool with the following input: {}\nResult of calling the readDocument tool:\n# Title\n\nFirst text.\n\nSecond paragraph.\n",
+    ]);
+    // The check gets the document after each request: request 1 left the
+    // new title, and request 2 the document after the reject.
+    expect(
+      context?.requests.map(({ document }) => textsOf(document)[0]),
+    ).toEqual(["A new title", "Title"]);
   });
 
   it("gives the expected failure of a tool call, and the case fails if the check fails", async ({
     setupEditor,
   }) => {
-    const { editor } = await setupEditor({
-      mountType: false,
-      initialContent: testDocument,
-      trailingBlock: false,
-    });
+    const { editor } = await setupEditor(evalEditorOptions(testDocument));
     // The agent names a text that the document does not have, and stops.
     const model = new MockLanguageModelV4({
       doStream: [
@@ -194,11 +300,7 @@ describe("runScenario", () => {
   it("stops at a request that does not complete, and the case fails", async ({
     setupEditor,
   }) => {
-    const { editor } = await setupEditor({
-      mountType: false,
-      initialContent: testDocument,
-      trailingBlock: false,
-    });
+    const { editor } = await setupEditor(evalEditorOptions(testDocument));
     const model = new MockLanguageModelV4({
       doStream: async () => {
         throw new Error("The provider refused the request.");

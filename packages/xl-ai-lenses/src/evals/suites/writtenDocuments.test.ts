@@ -101,7 +101,8 @@ describe("written document cases", () => {
     { answer: "Done.", changed: true },
     { answer: "Done.", changed: true },
     { answer: "The list of decisions has one new item.", changed: false },
-  ];
+    // The check of the conversation does not read the document of a request.
+  ].map((request) => ({ ...request, document: [] }));
 
   it("the conversation case passes if the new item is the first item of the list", () => {
     const result = conversation.check({

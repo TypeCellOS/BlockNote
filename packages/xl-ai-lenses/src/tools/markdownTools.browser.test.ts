@@ -1,5 +1,5 @@
 import type { BlockNoteEditor, PartialBlock } from "@blocknote/core";
-import type { InferToolInput } from "ai";
+import type { InferToolInput, InferToolOutput, UIMessage } from "ai";
 import { describe, expect } from "vite-plus/test";
 
 import type { SetupEditor } from "../../../../tests/src/commands/browser/setupEditor.js";
@@ -7,18 +7,44 @@ import type { markdownToolDefinitions } from "../definitions/index.js";
 import { testDocument, textsOf, valid } from "../testUtil.js";
 import { createBaseTarget } from "./baseTarget.js";
 import { hashText } from "./hash.js";
-import { markdownTools } from "./markdownTools.js";
+import { markdownTools, seenIn } from "./markdownTools.js";
 import { runToolCall } from "./runToolCall.js";
-import type { ToolCallRecord } from "./tool.js";
 
 // Browser tests: the markdown conversions of BlockNote need a DOM.
 
 type Definitions = typeof markdownToolDefinitions;
-type Log = ToolCallRecord<Definitions>[];
+/** The earlier tool calls of a run with their outputs, as a chat has them. */
+type Log = {
+  [Name in keyof Definitions]: {
+    toolName: Name;
+    input: InferToolInput<Definitions[Name]>;
+    output: InferToolOutput<Definitions[Name]>;
+  };
+}[keyof Definitions][];
 type Input<Name extends keyof Definitions> = InferToolInput<Definitions[Name]>;
 
 /** The markdown of the test document. */
 const TEST_MARKDOWN = "# Title\n\nFirst paragraph.\n\nSecond paragraph.\n";
+
+/**
+ * The messages of a chat with the tool calls of a log: one message of the
+ * agent, with each call and its output.
+ */
+function messagesOf(log: Log): UIMessage[] {
+  return [
+    {
+      id: "agent",
+      role: "assistant",
+      parts: log.map(({ toolName, input, output }, index) => ({
+        type: `tool-${toolName}`,
+        toolCallId: `call-${index + 1}`,
+        state: "output-available",
+        input,
+        output,
+      })),
+    },
+  ];
+}
 
 /**
  * One run of an agent on the base of an editor: the tools, and the log of
@@ -37,7 +63,7 @@ function startRun(editor: BlockNoteEditor<any, any, any>, log: Log = []) {
       markdownTools,
       target,
       { toolName, input, toolCallId },
-      log,
+      messagesOf(log),
     );
     // TypeScript cannot relate the three fields for a name that is a type
     // parameter.
@@ -133,6 +159,9 @@ describe("readDocument", () => {
 
     expect(await read()).toEqual({
       markdown: "# Title\n\nFirst paragraph.\n\nSecond paragraph.\n",
+      documentHash: hashText(
+        "# Title\n\nFirst paragraph.\n\nSecond paragraph.\n",
+      ),
     });
   });
 });
@@ -154,7 +183,7 @@ describe("writeDocument", () => {
     expect(output).toEqual({
       changed: true,
       notes: [],
-      seen: hashText(markdown),
+      documentHash: hashText(markdown),
     });
     expect(textsOf(editor.document)).toEqual([
       "Title",
@@ -212,7 +241,7 @@ describe("writeDocument", () => {
     expect(output).toEqual({
       changed: false,
       notes: [],
-      seen: hashText(markdown),
+      documentHash: hashText(markdown),
     });
     expect(editor.document).toEqual(before);
   });
@@ -231,6 +260,9 @@ describe("writeDocument", () => {
     expect(output).toEqual({
       error: "document-changed",
       markdown: "# Title\n\nFirst paragraph.\n\nA user changed this.\n",
+      documentHash: hashText(
+        "# Title\n\nFirst paragraph.\n\nA user changed this.\n",
+      ),
     });
     expect(editor.document).toEqual(before);
   });
@@ -286,6 +318,9 @@ describe("writeDocument", () => {
         input: {},
         output: {
           markdown: "# Title\n\nFirst paragraph.\n\nSecond paragraph.\n",
+          documentHash: hashText(
+            "# Title\n\nFirst paragraph.\n\nSecond paragraph.\n",
+          ),
         },
       },
       {
@@ -317,6 +352,42 @@ describe("writeDocument", () => {
 
     expect(output).toMatchObject({ error: "document-changed" });
     expect(editor.document).toEqual(before);
+  });
+
+  it("writes the document that the editor read for the agent in the message of the user", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setup(setupEditor);
+    // A request with the read of the editor, and no tool call yet.
+    const messages: UIMessage[] = [
+      {
+        id: "request",
+        role: "user",
+        parts: [
+          { type: "text", text: "Give the document a new title." },
+          {
+            type: "data-document",
+            data: {
+              markdown: TEST_MARKDOWN,
+              documentHash: hashText(TEST_MARKDOWN),
+            },
+          },
+        ],
+      },
+    ];
+
+    const result = markdownTools.writeDocument(
+      editor,
+      {
+        markdown: "# A new title\n\nFirst paragraph.\n\nSecond paragraph.\n",
+        reason: "",
+      },
+      messages,
+    );
+
+    expect(result.change).toMatchObject({
+      operations: [{ type: "update", id: "title" }],
+    });
   });
 
   it("gives a note for a warning of the lens, with the text of the block", async ({
@@ -360,7 +431,7 @@ describe("editText", () => {
     expect(output).toEqual({
       changed: true,
       notes: [],
-      seen: hashText(
+      documentHash: hashText(
         "# Title\n\nFirst paragraph, changed.\n\nSecond paragraph.\n",
       ),
     });
@@ -549,6 +620,9 @@ describe("editText", () => {
     expect(output).toEqual({
       error: "document-changed",
       markdown: "# Title\n\nFirst paragraph.\n\nA user changed this.\n",
+      documentHash: hashText(
+        "# Title\n\nFirst paragraph.\n\nA user changed this.\n",
+      ),
     });
     expect(editor.document).toEqual(before);
   });
@@ -581,6 +655,7 @@ describe("editText", () => {
     expect(output).toEqual({
       error: "document-changed",
       markdown: TEST_MARKDOWN,
+      documentHash: hashText(TEST_MARKDOWN),
     });
   });
 });
@@ -604,7 +679,7 @@ describe("replaceRange", () => {
     expect(output).toEqual({
       changed: true,
       notes: [],
-      seen: hashText(
+      documentHash: hashText(
         "# Title\n\nFirst paragraph.\n\nA new second paragraph.\n",
       ),
     });
@@ -788,6 +863,9 @@ describe("replaceRange", () => {
       error: "document-changed",
       markdown:
         "# A user changed this.\n\nFirst paragraph.\n\nSecond paragraph.\n",
+      documentHash: hashText(
+        "# A user changed this.\n\nFirst paragraph.\n\nSecond paragraph.\n",
+      ),
     });
     expect(editor.document).toEqual(before);
   });
@@ -823,16 +901,19 @@ describe("the implementation of a tool", () => {
         markdown: "# Title\n\nFirst paragraph, changed.\n\nSecond paragraph.\n",
         reason: "Change the first paragraph.",
       },
-      // The log of the run: the agent read the document.
-      [
+      // The messages of the run: the agent read the document.
+      messagesOf([
         {
           toolName: "readDocument",
           input: {},
           output: {
             markdown: "# Title\n\nFirst paragraph.\n\nSecond paragraph.\n",
+            documentHash: hashText(
+              "# Title\n\nFirst paragraph.\n\nSecond paragraph.\n",
+            ),
           },
         },
-      ],
+      ]),
     );
 
     expect(editor.document).toEqual(before);
@@ -885,5 +966,129 @@ describe("the base as the target", () => {
       "First paragraph.",
       "Second paragraph.",
     ]);
+  });
+});
+
+describe("seenIn", () => {
+  it("gives the hash of the last part that shows the agent the document: the read of the editor, or a tool call", () => {
+    const messages: UIMessage[] = [
+      {
+        id: "request",
+        role: "user",
+        parts: [
+          { type: "text", text: "Give the document a new title." },
+          {
+            type: "data-document",
+            data: { markdown: "# Title\n", documentHash: "read" },
+          },
+        ],
+      },
+      {
+        id: "answer",
+        role: "assistant",
+        parts: [
+          {
+            type: "tool-editText",
+            toolCallId: "call-1",
+            state: "output-available",
+            input: { old: "Title", new: "A title", reason: "" },
+            output: { changed: true, notes: [], documentHash: "edit" },
+          },
+          { type: "text", text: "Done." },
+        ],
+      },
+    ];
+
+    expect(seenIn(messages)).toBe("edit");
+    expect(seenIn(messages.slice(0, 1))).toBe("read");
+  });
+
+  it("leaves out each part that shows nothing of the document", () => {
+    const messages: UIMessage[] = [
+      {
+        id: "request",
+        role: "user",
+        parts: [
+          {
+            type: "data-document",
+            data: { markdown: "# Title\n", documentHash: "read" },
+          },
+        ],
+      },
+      {
+        id: "answer",
+        role: "assistant",
+        parts: [
+          // The editor did not run this call yet.
+          {
+            type: "tool-readDocument",
+            toolCallId: "call-1",
+            state: "input-available",
+            input: {},
+          },
+          // This call failed with an exception.
+          {
+            type: "tool-writeDocument",
+            toolCallId: "call-2",
+            state: "output-error",
+            input: { markdown: "# A title\n", reason: "" },
+            errorText: "The call failed.",
+          },
+          // A failure without the document.
+          {
+            type: "tool-writeDocument",
+            toolCallId: "call-3",
+            state: "output-available",
+            input: { markdown: "# A title\n", reason: "" },
+            output: { error: "invalid-document" },
+          },
+          // A tool of the app that does not show the document.
+          {
+            type: "tool-searchWeb",
+            toolCallId: "call-4",
+            state: "output-available",
+            input: { query: "BlockNote" },
+            output: { results: [] },
+          },
+        ],
+      },
+    ];
+
+    expect(seenIn(messages)).toBe("read");
+  });
+
+  it("takes the hash of each tool output that has it, also of a tool of the app", () => {
+    const messages: UIMessage[] = [
+      {
+        id: "answer",
+        role: "assistant",
+        parts: [
+          {
+            type: "tool-readDocument",
+            toolCallId: "call-1",
+            state: "output-available",
+            input: {},
+            output: { markdown: "# Title\n", documentHash: "read" },
+          },
+          {
+            type: "tool-appTool",
+            toolCallId: "call-2",
+            state: "output-available",
+            input: {},
+            output: { documentHash: "app" },
+          },
+        ],
+      },
+    ];
+
+    expect(seenIn(messages)).toBe("app");
+  });
+
+  it("gives undefined if the agent did not see the document", () => {
+    expect(
+      seenIn([
+        { id: "request", role: "user", parts: [{ type: "text", text: "Hi." }] },
+      ]),
+    ).toBeUndefined();
   });
 });

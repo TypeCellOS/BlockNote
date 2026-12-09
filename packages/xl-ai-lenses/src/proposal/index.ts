@@ -8,14 +8,19 @@
  * file. The other files export more only for the files of this folder and
  * for their unit tests.
  */
+export { operationsTo, proposalChanges } from "./changes.js";
+export { hasOpenChanges } from "./log.js";
 export {
   applyStep,
-  applyToDocument,
   createProposal,
-  proposalDocument,
-  type ProposalSchema,
-  withBatch,
+  createProposalEditor,
+  documentsOfOpenReview,
+  forkPoint,
+  isChangeEntry,
+  lensOperations, withEntry, type ChangeEntry, type ProposalSchema
 } from "./proposal.js";
-export { proposalChanges } from "./changes.js";
+export { blockIdsOf, reasonsOf } from "./reasons.js";
 export { createProposalTarget } from "./target.js";
-export type { Batch, BatchSource, Proposal } from "./types.js";
+export type { Copies, Entry, KeptProposal, Proposal } from "./types.js";
+
+// // TODO YED: review files in this proposal dir

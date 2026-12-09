@@ -1,11 +1,23 @@
 /// <reference types="node" />
-import { pipeAgentUIStreamToResponse, ToolLoopAgent } from "ai";
+import {
+  convertToModelMessages,
+  pipeUIMessageStreamToResponse,
+  safeValidateUIMessages,
+  ToolLoopAgent,
+  toUIMessageStream,
+  type UIMessage,
+} from "ai";
 import {
   createServer,
   type IncomingMessage,
   type ServerResponse,
 } from "node:http";
 
+import {
+  convertDocumentAgentDataPart,
+  type DocumentAgentDataTypes,
+  documentAgentDataSchemas,
+} from "../../definitions/index.js";
 import { EVAL_BACKEND_PORT } from "./backendUrl.js";
 import { modelCallMetadata } from "./modelCalls.js";
 import { languageModel } from "./models.js";
@@ -17,9 +29,9 @@ import { toolkitNamed } from "./variants.js";
 // browser and
 // runs the tools, as in an app.
 //
-// The route is the agent form of the AI SDK, as the example route of the
-// demo AI server (`packages/xl-ai-server`). The differences are for the
-// evals: a request names its variant (the toolkit and the model of the
+// The route makes the steps of a chat route (see `markdownToolkit`), as the
+// route of the demo AI server (`packages/xl-ai-server`). The differences are
+// for the evals: a request names its variant (the toolkit and the model of the
 // agent, see `chatUrl`), the stream has the measurements of each model
 // call, and an error has its real text.
 
@@ -55,17 +67,37 @@ export async function startEvalBackend(): Promise<() => Promise<void>> {
     // The model call stops when the eval stops the request.
     const stopped = new AbortController();
     response.on("close", () => stopped.abort());
-    await pipeAgentUIStreamToResponse({
+    // The steps of a chat route (see `markdownToolkit`), as in the route of
+    // the demo AI server: the check of the messages, then the messages for
+    // the model, then the stream of the agent. The eval chat sends only
+    // valid messages: a refusal is a defect of the eval code.
+    const validated = await safeValidateUIMessages<
+      UIMessage<unknown, DocumentAgentDataTypes>
+    >({ messages, tools: agent.tools, dataSchemas: documentAgentDataSchemas });
+    if (!validated.success) {
+      throw validated.error;
+    }
+    const prompt = await convertToModelMessages<
+      UIMessage<unknown, DocumentAgentDataTypes>
+    >(validated.data, {
+      tools: agent.tools,
+      ignoreIncompleteToolCalls: true,
+      convertDataPart: convertDocumentAgentDataPart,
+    });
+    const result = await agent.stream({ prompt, abortSignal: stopped.signal });
+    await pipeUIMessageStreamToResponse({
       response,
-      agent,
-      uiMessages: messages,
-      abortSignal: stopped.signal,
-      messageMetadata: modelCallMetadata,
-      // The default is a fixed text for each error. An eval must show a
-      // failure of the provider as what it is. This is not a route of an
-      // app: the text goes only to the result file of the eval.
-      onError: (error) =>
-        error instanceof Error ? error.message : String(error),
+      stream: toUIMessageStream({
+        stream: result.stream,
+        tools: agent.tools,
+        originalMessages: validated.data,
+        messageMetadata: modelCallMetadata,
+        // The default is a fixed text for each error. An eval must show a
+        // failure of the provider as what it is. This is not a route of an
+        // app: the text goes only to the result file of the eval.
+        onError: (error) =>
+          error instanceof Error ? error.message : String(error),
+      }),
     });
   }
 

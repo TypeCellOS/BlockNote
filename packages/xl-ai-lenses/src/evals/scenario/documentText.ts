@@ -33,6 +33,22 @@ export function tableText(blocks: AnyBlock[], id: string): string[][] {
   );
 }
 
+/**
+ * The text of the blocks as plain text, one line for each block: the text
+ * of a block, the cells of a table, and then the child blocks.
+ */
+export function plainText(blocks: readonly AnyBlock[]): string {
+  return blocks
+    .flatMap((block) => {
+      const own = Array.isArray(block.content)
+        ? blockText(block)
+        : tableText([block], block.id).flat().join(" ");
+      return [own, plainText(block.children)];
+    })
+    .filter((line) => line !== "")
+    .join("\n");
+}
+
 /** True if two documents have the same content. The IDs of the blocks can be different. */
 export function sameContent(a: AnyBlock[], b: AnyBlock[]): boolean {
   return JSON.stringify(withoutIds(a)) === JSON.stringify(withoutIds(b));

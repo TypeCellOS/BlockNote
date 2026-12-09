@@ -6,7 +6,7 @@ import {
 import type { Attrs, Node } from "prosemirror-model";
 import type { Transaction } from "prosemirror-state";
 
-import { DocumentAgentSuggestionMarks } from "./client/index.js";
+import { DocumentAgentSuggestionMarks } from "./client/proposal/suggestionMarks.js";
 import { testDocument } from "./testUtil.js";
 
 // Documents with suggestion marks for the unit tests of the display, without

@@ -42,6 +42,7 @@ export default defineConfig(
             ? ({} as Record<string, string>)
             : ({
                 "@blocknote/core": path.resolve(__dirname, "../core/src/"),
+                "@blocknote/react": path.resolve(__dirname, "../react/src/"),
                 "@blocknote/xl-ai": path.resolve(__dirname, "../xl-ai/src/"),
               } as Record<string, string>),
       },
@@ -51,17 +52,22 @@ export default defineConfig(
           entry: {
             "blocknote-xl-ai-lenses": path.resolve(__dirname, "src/index.ts"),
             client: path.resolve(__dirname, "src/client/index.ts"),
+            locales: path.resolve(__dirname, "src/locales.ts"),
+            react: path.resolve(__dirname, "src/react/index.ts"),
             route: path.resolve(__dirname, "src/route.ts"),
           },
           name: "blocknote-xl-ai-lenses",
+          cssFileName: "style",
           formats: ["es"],
           fileName: (_format, entryName) => `${entryName}.js`,
         },
         rollupOptions: {
-          // Each dependency stays outside the bundle.
+          // Each dependency stays outside the bundle, also React with its
+          // subpaths (`react/jsx-runtime`).
           external: (source) =>
             Object.keys({
               ...pkg.dependencies,
+              ...pkg.peerDependencies,
               ...pkg.devDependencies,
             }).some((dep) => source === dep || source.startsWith(dep + "/")),
         },

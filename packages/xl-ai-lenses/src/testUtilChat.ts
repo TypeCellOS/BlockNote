@@ -1,11 +1,19 @@
 import { Chat } from "@ai-sdk/react";
 import type { BlockNoteEditor } from "@blocknote/core";
 import {
+  type Agent,
   type ChatTransport,
-  DirectChatTransport,
-  type InferAgentUIMessage,
+  convertToModelMessages,
+  type InferUITools,
+  isStaticToolUIPart,
   lastAssistantMessageIsCompleteWithToolCalls,
+  safeValidateUIMessages,
   ToolLoopAgent,
+  type ToolSet,
+  type ToolUIPart,
+  toUIMessageStream,
+  type UIMessage,
+  type UIMessageStreamOptions,
 } from "ai";
 import {
   convertArrayToReadableStream,
@@ -14,12 +22,16 @@ import {
 } from "ai/test";
 
 import { markdownToolkit } from "./toolkit/index.js";
-import { markdownToolDefinitions } from "./definitions/index.js";
+import {
+  convertDocumentAgentDataPart,
+  documentAgentDataSchemas,
+  type DocumentAgentDataTypes,
+  markdownToolDefinitions,
+} from "./definitions/index.js";
 import { createBaseTarget } from "./tools/baseTarget.js";
 import { markdownTools } from "./tools/markdownTools.js";
 import { runChatToolCall } from "./tools/runChatToolCall.js";
 import type { ToolImplementations, ToolTarget } from "./tools/tool.js";
-import { toolCallLog } from "./tools/toolCallLog.js";
 
 // The parts of an app for the tests of a run in a chat: a `Chat` object of
 // the AI SDK, whose tool calls run in the editor ("client-side tools"), and
@@ -37,9 +49,14 @@ export function markdownAgent(model: MockLanguageModelV4) {
   return new ToolLoopAgent({ model, ...markdownToolkit });
 }
 
-/** A chat message whose tool calls have the types of the tools of the agent. */
-export type AgentMessage = InferAgentUIMessage<
-  ReturnType<typeof markdownAgent>
+/**
+ * A chat message whose tool calls have the types of the tools of the agent,
+ * and whose data parts have the types of the data parts of a request.
+ */
+export type AgentMessage = UIMessage<
+  unknown,
+  DocumentAgentDataTypes,
+  InferUITools<typeof markdownToolDefinitions>
 >;
 
 export type ModelCall = MockLanguageModelV4["doStreamCalls"][number];
@@ -72,6 +89,30 @@ function answer(
   };
 }
 
+/**
+ * An answer whose tool call the model does not finish: the stream gives the
+ * start of the input of the call, and then nothing, until a stop.
+ */
+export function unfinishedToolCallAnswer(toolName: string): ModelAnswer {
+  return {
+    stream: new ReadableStream<StreamPart>({
+      start(controller) {
+        controller.enqueue({ type: "stream-start", warnings: [] });
+        controller.enqueue({
+          type: "tool-input-start",
+          id: "unfinished",
+          toolName,
+        });
+        controller.enqueue({
+          type: "tool-input-delta",
+          id: "unfinished",
+          delta: '{"old":"Ti',
+        });
+      },
+    }),
+  };
+}
+
 /** An answer of the mock model that is a text. */
 export function textAnswer(text: string): ModelAnswer {
   return answer(textParts(text), "stop");
@@ -92,6 +133,66 @@ export function brokenAnswer(message: string): ModelAnswer {
   };
 }
 
+/** An answer that the provider ends with an error before its first part. */
+export function failedAnswer(message: string): ModelAnswer {
+  return {
+    stream: convertArrayToReadableStream<StreamPart>([
+      { type: "error", error: { message } },
+    ]),
+  };
+}
+
+/**
+ * An answer that the provider ends with an error while the model writes the
+ * input of a tool call.
+ */
+export function brokenToolCallAnswer(
+  toolName: string,
+  message: string,
+): ModelAnswer {
+  return {
+    stream: convertArrayToReadableStream<StreamPart>([
+      { type: "stream-start", warnings: [] },
+      { type: "tool-input-start", id: "unfinished", toolName },
+      { type: "tool-input-delta", id: "unfinished", delta: '{"old":"Ti' },
+      { type: "error", error: { message } },
+    ]),
+  };
+}
+
+/**
+ * A model whose stream gives the parts that the test gives with `output`,
+ * at the time of the call of `output`. The stream does not end until the
+ * chat stops the run. For a run with one model call.
+ */
+export function modelWithOpenStream(): {
+  doStream: MockLanguageModelV4["doStream"];
+  output: (...parts: StreamPart[]) => void;
+} {
+  let controller: ReadableStreamDefaultController<StreamPart> | undefined;
+  const doStream: MockLanguageModelV4["doStream"] = async ({
+    abortSignal,
+  }) => ({
+    stream: new ReadableStream<StreamPart>({
+      start(streamController) {
+        controller = streamController;
+        abortSignal?.addEventListener("abort", () =>
+          streamController.error(abortSignal.reason),
+        );
+      },
+    }),
+  });
+  function output(...parts: StreamPart[]) {
+    if (controller === undefined) {
+      throw new Error("The model has no call yet");
+    }
+    for (const part of parts) {
+      controller.enqueue(part);
+    }
+  }
+  return { doStream, output };
+}
+
 /** A text answer that the limit of the output tokens cut off. */
 export function cutOffAnswer(text: string): ModelAnswer {
   return answer(textParts(text), "length");
@@ -107,14 +208,17 @@ function textParts(text: string): StreamPart[] {
 
 const toolCallId = mockId({ prefix: "call" });
 
-/** An answer of the mock model that is one or more tool calls. */
+/**
+ * An answer of the mock model that is one or more tool calls. A call gets a
+ * new ID, or the ID that the test gives it.
+ */
 export function toolCallsAnswer(
-  ...calls: { toolName: string; input: unknown }[]
+  ...calls: { toolName: string; input: unknown; toolCallId?: string }[]
 ): ModelAnswer {
   return answer(
-    calls.map(({ toolName, input }) => ({
+    calls.map(({ toolName, input, toolCallId: id }) => ({
       type: "tool-call",
-      toolCallId: toolCallId(),
+      toolCallId: id ?? toolCallId(),
       toolName,
       input: JSON.stringify(input),
     })),
@@ -139,7 +243,55 @@ export function titleEdit(old: string, title: string): ModelAnswer {
  * call: the chat runs it, as with a route.
  */
 export function transportOf(model: MockLanguageModelV4) {
-  return new DirectChatTransport({ agent: markdownAgent(model) });
+  return agentTransport(markdownAgent(model));
+}
+
+// AGENT-REVIEW (low): This transport makes the steps of the demo route with
+// two differences: no `generateMessageId` (the client makes the IDs of the
+// messages of the agent; only the server tests cover the IDs of the server),
+// and a throw where the route answers 400. The doc of `transportOf` above says
+// that a route uses `createAgentUIStreamResponse`; the demo route does not.
+/**
+ * A transport that gives the agent the messages of each request, without a
+ * network, with the steps of a chat route of an app (see `markdownToolkit`).
+ * `messageMetadata` is the option of a UI message stream of the AI SDK.
+ *
+ * The `DirectChatTransport` of the AI SDK has no option for the data parts
+ * of a request: with it, the model does not get them.
+ */
+export function agentTransport<Tools extends ToolSet>(
+  agent: Agent<never, Tools>,
+  options?: Pick<UIMessageStreamOptions<UIMessage>, "messageMetadata">,
+): ChatTransport<AgentMessage> {
+  return {
+    async sendMessages({ messages, abortSignal }) {
+      const validated = await safeValidateUIMessages<AgentMessage>({
+        messages,
+        tools: agent.tools,
+        dataSchemas: documentAgentDataSchemas,
+      });
+      if (!validated.success) {
+        throw new Error("The messages of the chat are not valid");
+      }
+      const prompt = await convertToModelMessages<AgentMessage>(
+        validated.data,
+        {
+          tools: agent.tools,
+          ignoreIncompleteToolCalls: true,
+          convertDataPart: convertDocumentAgentDataPart,
+        },
+      );
+      const result = await agent.stream({ prompt, abortSignal });
+      return toUIMessageStream({
+        ...options,
+        stream: result.stream,
+        originalMessages: validated.data,
+        tools: agent.tools,
+      });
+    },
+    // No stream stays open after a request.
+    reconnectToStream: async () => null,
+  };
 }
 
 /**
@@ -186,12 +338,34 @@ export function markdownAgentChat(
   });
 }
 
+/**
+ * The tool calls of the agent in the messages that have an output, in
+ * sequence: not a call that waits for its output, and not a call that
+ * failed with an exception. For the tests and the evals.
+ */
+export function toolCallsWithOutput(
+  messages: readonly AgentMessage[],
+): ToolCallWithOutput[] {
+  return messages.flatMap((message) =>
+    message.parts.flatMap((part) =>
+      isStaticToolUIPart(part) && part.state === "output-available"
+        ? [part]
+        : [],
+    ),
+  );
+}
+
+/** A tool call of the agent with its output. */
+type ToolCallWithOutput = Extract<
+  ToolUIPart<InferUITools<typeof markdownToolDefinitions>>,
+  { state: "output-available" }
+>;
+
 /** For each tool call of the chat that has an output: true if it applied or read, false if it failed. */
 export function resultsOf(messages: AgentMessage[]): boolean[] {
-  return toolCallLog<typeof markdownToolDefinitions>(
-    messages,
-    markdownToolDefinitions,
-  ).map((call) => !("error" in call.output));
+  return toolCallsWithOutput(messages).map(
+    ({ output }) => !("error" in output),
+  );
 }
 
 /** A model that reads, then makes two edits in one answer, then answers. The second edit needs the first. */
@@ -226,5 +400,50 @@ export function toolResultTexts(call: ModelCall): string[] {
             : [],
         )
       : [],
+  );
+}
+
+/** The text of each tool result with an error that the model got in one model call. */
+export function toolErrorTexts(call: ModelCall): string[] {
+  return call.prompt.flatMap((message) =>
+    message.role === "tool"
+      ? message.content.flatMap((part) =>
+          part.type === "tool-result" && part.output.type === "error-text"
+            ? [part.output.value]
+            : [],
+        )
+      : [],
+  );
+}
+
+/** The start of the text of a read of the editor for the model (see `convertDocumentAgentDataPart`). */
+const READ_START =
+  "Called the readDocument tool with the following input: {}\nResult of calling the readDocument tool:\n";
+
+/**
+ * The markdown of each read of the editor that the model got in the
+ * messages of the user of one model call.
+ */
+export function documentReadTexts(call: ModelCall): string[] {
+  return call.prompt.flatMap((message) =>
+    message.role === "user" && typeof message.content !== "string"
+      ? message.content.flatMap((part) =>
+          part.type === "text" && part.text.startsWith(READ_START)
+            ? [part.text.slice(READ_START.length)]
+            : [],
+        )
+      : [],
+  );
+}
+
+/** The texts of the last message of the user in the last model call. */
+export function lastRequestTexts(model: MockLanguageModelV4): string[] {
+  const prompt = model.doStreamCalls.at(-1)?.prompt ?? [];
+  const request = prompt.filter((message) => message.role === "user").at(-1);
+  if (request === undefined) {
+    throw new Error("The model got no message of the user");
+  }
+  return request.content.flatMap((part) =>
+    part.type === "text" ? [part.text] : [],
   );
 }

@@ -14,8 +14,8 @@ import { valid } from "../testUtil.js";
 import {
   applyStep,
   createProposal,
-  proposalDocument,
-  withBatch,
+  createProposalEditor,
+  withEntry,
 } from "./proposal.js";
 
 // The proposal with a layout block of a custom schema. Browser tests: a
@@ -59,7 +59,7 @@ describe("applyStep", () => {
   it("gives operations with the paragraph that the editor adds to a tab, so that a replay has the same ID", async ({
     setupEditor,
   }) => {
-    // The experimental part of the step (`experimental_batchOperations`).
+    // The experimental part of the step (`experimental_entryOperations`).
     const { editor } = await setupEditor({
       mountType: false,
       schema: tabsSchema(),
@@ -85,7 +85,7 @@ describe("applyStep", () => {
     });
     const { schema } = editor;
     const origin = editor.document;
-    const proposalEditor = proposalDocument(schema, createProposal(origin));
+    const proposalEditor = createProposalEditor(schema, createProposal(origin));
     // The markdown does not show the tabs: it is "One", then "Two". A write
     // without "One" keeps tab t1 for the minimum of the tab set, and the
     // editor fills the tab with an empty paragraph.
@@ -102,18 +102,15 @@ describe("applyStep", () => {
     const [t1] = after[0].children;
     expect(t1.children).toHaveLength(1);
     expect(t1.children[0].id).not.toBe("a");
-    /** The proposal document after one batch with these operations. */
-    function replay(batchOperations: BlockOperation[]) {
-      const source = {
-        type: "tool-call" as const,
+    /** The proposal document after one entry with these operations. */
+    function replay(entryOperations: BlockOperation[]) {
+      const proposal = withEntry(createProposal(origin), {
+        type: "tool-call",
         toolCallId: "c",
         reason: "",
-      };
-      const proposal = withBatch(createProposal(origin), {
-        source,
-        operations: batchOperations,
+        operations: entryOperations,
       });
-      return proposalDocument(schema, proposal).document;
+      return createProposalEditor(schema, proposal).document;
     }
     expect(replay(kept)).toEqual(after);
     // With the operations as they are, a replay gives the paragraph a

@@ -28,6 +28,35 @@ is a limit of that toolkit. Its correct result is then no change, and an
 answer that says so. That result does not count for the accuracy: a report
 shows the limits of a toolkit apart from its scores.
 
+## Decisions of the user
+
+A case can have decisions of the user between two requests: the follow-up
+names them (`decisions`, see `UserDecision` in `scenario/scenario.ts`). The
+user accepts or rejects the areas of the review that end at one block (in
+an app, the cards below that block), or each open change. An eval runs the
+document agent extension of the package in the review mode, as an app
+does: a tool call puts its change into the proposal, and
+`run/evalReview.ts` makes the decisions through the extension. A change of
+a second writer (`otherWriter`) must come when no change is open: the
+editor is read-only during a review.
+
+The agent gets no text about the decisions: it reads the document again,
+and a rule of its instructions says what a change that is not in the
+document means (see `EXPERIMENTS.md`, "Decisions: one sentence in the
+instructions").
+
+Such a case needs a state before the request that it measures: the first
+request made the change that the user then decides on. The check of the
+case names that state with `Checks.setup`. A trial without that state says
+nothing about what the case measures, so it is not scored: the summary
+counts it as `setup` and lists its case.
+
+A suite can give each case one of two tags (`CASE_KINDS` in
+`scenario/scenario.ts`): `realistic` for a conversation that a user of the
+editor has in normal use, and `probe` for a case that measures what the
+agent knows and that a user would not normally ask. The summary gives the
+trials of each kind apart, and the test name of a trial has the kind.
+
 ## How to run the evals
 
 From the root of the repository, with the toolkits, the models and the
@@ -64,13 +93,19 @@ For example: `anthropic/claude-haiku-5.5@anthropic`, `openai/gpt-6-luna@openai`,
 The times of a run include the gateway. In one comparison with Haiku 5.5,
 it added about 0.3 seconds to each model call.
 
+The toolkit of the package is `markdown`. An experiment that is not
+decided can add toolkits for its variants: `EXPERIMENTS.md` names them.
+
 A run runs each case on each toolkit with each model. Such a pair is a
 variant, and the report of the run has one row for each variant. Trials
 run at the same time (6 at most, the number of connections that Chrome
 opens to one origin; see `maxConcurrency` in `tests/vite.config.browser.ts`). They start in the order of the cases, so
 the variants of one case run at about the same time. To run a
 part of the cases, add a filter for the test names, for example
-`-t "tables:"`.
+`-t "tables:"`. The filter is a regular expression on a name of the form
+`suite: case (trial 1)` or, for a case with a kind,
+`suite: case (realistic, trial 1)`: `-t "realistic, trial"` gives the
+realistic cases, and `-t "decisions(HoldOut)?:"` gives two suites.
 
 The results go to `packages/xl-ai-lenses/eval-results`, which is not in git.
 A run writes a folder there, with the time of its start as its name: one

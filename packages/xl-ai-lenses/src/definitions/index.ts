@@ -6,4 +6,12 @@
  * The API of this folder for the other folders: they import only this
  * file.
  */
+export { CHANGES_DOCUMENT, isDocumentChange } from "./documentChange.js";
 export { markdownToolDefinitions, type ToolNote } from "./markdownTools.js";
+export {
+  convertDocumentAgentDataPart,
+  documentAgentDataSchemas,
+  type DocumentAgentDataTypes,
+  type DocumentPart,
+  isDocumentPart,
+} from "./requestData.js";

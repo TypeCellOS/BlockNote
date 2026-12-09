@@ -3,7 +3,7 @@ import type { Transaction } from "prosemirror-state";
 import { describe, expect } from "vite-plus/test";
 
 import { suggestionsOf } from "../../testUtil.js";
-import { numberAreas } from "./areas.js";
+import { lastBlockOfEachArea, numberAreas } from "./areas.js";
 import {
   blockOf,
   markBlock,
@@ -348,5 +348,54 @@ describe("numberAreas", () => {
       "block deletion 2: Delta",
       "insertion 2: Echo",
     ]);
+  });
+});
+
+describe("lastBlockOfEachArea", () => {
+  it("gives each area its last block, in the sequence of the document", () => {
+    const tr = transactionFor();
+    // One area in the title and the first paragraph, one in the second.
+    markText(tr, "Title", "deletion");
+    markText(tr, "First", "insertion");
+    markText(tr, "Second", "insertion");
+    numberAreas(tr);
+
+    const lastBlockOf = lastBlockOfEachArea(tr.doc);
+
+    expect([lastBlockOf(1), lastBlockOf(2)]).toEqual(["p1", "p2"]);
+  });
+
+  it("gives the marked block itself, also if it has a child block", () => {
+    const tr = transactionFor(nested);
+    markBlock(tr, "parent", "insertion");
+    numberAreas(tr);
+
+    expect(lastBlockOfEachArea(tr.doc)(1)).toBe("parent");
+  });
+
+  it("gives the block that has a marked text: a child block", () => {
+    const tr = transactionFor(nested);
+    markText(tr, "Child", "insertion");
+    numberAreas(tr);
+
+    expect(lastBlockOfEachArea(tr.doc)(1)).toBe("child");
+  });
+
+  it("gives the block of a marked content node", () => {
+    const tr = transactionFor();
+    markBlockContent(tr, "p1", newAlignment);
+    numberAreas(tr);
+
+    expect(lastBlockOfEachArea(tr.doc)(1)).toBe("p1");
+  });
+
+  it("throws for a number that is not an area of the document", () => {
+    const tr = transactionFor();
+    markText(tr, "Title", "deletion");
+    numberAreas(tr);
+
+    expect(() => lastBlockOfEachArea(tr.doc)(2)).toThrow(
+      "The document has no area 2",
+    );
   });
 });

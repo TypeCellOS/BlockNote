@@ -4,13 +4,14 @@ import {
   computeOperations,
 } from "@blocknote/xl-ai/text-lens";
 import type { Node } from "prosemirror-model";
+import { TextSelection } from "prosemirror-state";
 
 import {
   applyStep,
   createProposal,
+  createProposalEditor,
   type Proposal,
-  proposalDocument,
-  withBatch,
+  withEntry,
 } from "./proposal/index.js";
 
 /**
@@ -49,8 +50,8 @@ export function operationsForTexts(
 }
 
 /**
- * The suggestion marks of a document: the mark, the ID and the text of each
- * node with a suggestion mark. A mark on a block (not on its text) has
+ * The suggestion marks of a document: the mark, the area and the text of
+ * each node with a suggestion mark. A mark on a block (not on its text) has
  * "block" before it.
  */
 export function suggestionsOf(doc: Node): string[] {
@@ -60,7 +61,7 @@ export function suggestionsOf(doc: Node): string[] {
       if (["insertion", "deletion", "modification"].includes(mark.type.name)) {
         const on = node.isText ? "" : "block ";
         found.push(
-          `${on}${mark.type.name} ${mark.attrs.id}: ${node.textContent}`,
+          `${on}${mark.type.name} ${mark.attrs.area}: ${node.textContent}`,
         );
       }
     }
@@ -79,18 +80,48 @@ export function textsOf(blocks: readonly { content?: unknown }[]): string[] {
 }
 
 /**
- * A proposal for the document of the editor, with one batch of a tool call:
+ * A proposal for the document of the editor, with one entry of a tool call:
  * the operations that `change` gives for the proposal document.
  */
-export function proposalWithBatch(
+export function proposalWithEntry(
   editor: BlockNoteEditor<any, any, any>,
   change: (proposalEditor: BlockNoteEditor<any, any, any>) => BlockOperation[],
 ): Proposal {
   const proposal = createProposal(editor.document);
-  const proposalEditor = proposalDocument(editor.schema, proposal);
+  const proposalEditor = createProposalEditor(editor.schema, proposal);
   const operations = applyStep(proposalEditor, change(proposalEditor));
-  return withBatch(proposal, {
-    source: { type: "tool-call", toolCallId: "call-1", reason: "A reason." },
+  return withEntry(proposal, {
+    type: "tool-call",
+    toolCallId: "call-1",
+    reason: "A reason.",
     operations,
   });
+}
+
+/**
+ * Selects the text in the editor, or puts the cursor after it with
+ * `cursorAfter`. The text must be in the text of one block of the
+ * document, one time.
+ */
+export function selectText(
+  editor: BlockNoteEditor<any, any, any>,
+  text: string,
+  { cursorAfter = false }: { cursorAfter?: boolean } = {},
+): void {
+  const found: number[] = [];
+  editor.prosemirrorState.doc.descendants((node, pos) => {
+    const index = node.isTextblock ? node.textContent.indexOf(text) : -1;
+    if (index !== -1) {
+      found.push(pos + 1 + index);
+    }
+    return true;
+  });
+  if (found.length !== 1) {
+    throw new Error(`The text "${text}" is not in the document one time`);
+  }
+  const from = found[0];
+  const to = from + text.length;
+  editor.transact((tr) =>
+    tr.setSelection(TextSelection.create(tr.doc, cursorAfter ? to : from, to)),
+  );
 }

@@ -5,11 +5,15 @@ import {
   type LensBlock,
   markdownFormat,
 } from "@blocknote/xl-ai/text-lens";
+import { isToolUIPart, type UIMessage } from "ai";
 
-import type { markdownToolDefinitions } from "../definitions/index.js";
+import {
+  isDocumentPart,
+  markdownToolDefinitions,
+} from "../definitions/index.js";
 import { hashText } from "./hash.js";
 import { warningNotes } from "./notes.js";
-import type { ToolCallRecord, ToolImplementations } from "./tool.js";
+import type { ToolImplementations } from "./tool.js";
 
 /**
  * The implementations of the markdown tools (see `markdownToolDefinitions`):
@@ -19,23 +23,24 @@ import type { ToolCallRecord, ToolImplementations } from "./tool.js";
  * The agent sends no version. Each tool call that changes the document is
  * strict, as the file tools of a coding agent: it applies only if the
  * document has the text that the agent saw. Else it is an expected failure,
- * and its output has the current text. What the agent saw is in the log of
- * the run (see {@link seenIn}).
+ * and its output has the current text. What the agent saw is in the
+ * messages of the run (see {@link seenIn}).
  */
 export const markdownTools: ToolImplementations<
   typeof markdownToolDefinitions
 > = {
   /** Reads the document as markdown. After this call, the agent saw this text. */
   readDocument(editor) {
-    return { output: { markdown: getDocumentText(editor, markdownFormat) } };
+    const markdown = getDocumentText(editor, markdownFormat);
+    return { output: { markdown, documentHash: hashText(markdown) } };
   },
 
   /**
    * Writes the full document. Only the changes of the markdown apply: the
    * lens keeps the data that markdown does not show.
    */
-  writeDocument(editor, { markdown, reason }, log) {
-    const document = seenDocument(editor, log);
+  writeDocument(editor, { markdown, reason }, messages) {
+    const document = seenDocument(editor, messages);
     if (document.error !== undefined) {
       return { output: document };
     }
@@ -46,8 +51,8 @@ export const markdownTools: ToolImplementations<
    * Replaces one text in the markdown of the document, as the edit tool of
    * a coding agent does. `old` must be in the markdown exactly one time.
    */
-  editText(editor, { old, new: replacement, reason }, log) {
-    const document = seenDocument(editor, log);
+  editText(editor, { old, new: replacement, reason }, messages) {
+    const document = seenDocument(editor, messages);
     if (document.error !== undefined) {
       return { output: document };
     }
@@ -76,8 +81,8 @@ export const markdownTools: ToolImplementations<
    * time from the end of `from` on (see {@link findRange}): a range that is
    * not the range of the agent would remove text without a warning.
    */
-  replaceRange(editor, { from, to, new: replacement, reason }, log) {
-    const document = seenDocument(editor, log);
+  replaceRange(editor, { from, to, new: replacement, reason }, messages) {
+    const document = seenDocument(editor, messages);
     if (document.error !== undefined) {
       return { output: document };
     }
@@ -94,34 +99,62 @@ export const markdownTools: ToolImplementations<
 };
 
 /**
- * What the agent of a run knows of the document, from the log of the run: a
- * hash of the markdown that the agent has, or `undefined` if the agent did
- * not see the document in this run. A change of another writer is not in it
- * until the agent sees the document again.
+ * What the agent of a run knows of the document, from the messages of the
+ * run: a hash of the markdown that the agent has, or `undefined` if the
+ * agent did not see the document in this run. A change of another writer is
+ * not in it until the agent sees the document again.
  *
- * The function knows no tool: it reads each output by the contract of an
- * output (see `definitions/markdownTools.ts`).
+ * The agent sees the document in the output of a tool call, and in the
+ * read that the editor adds to a request (`isDocumentPart`). The function
+ * knows no tool: it reads the field `documentHash` of each tool output (see
+ * the contract of an output in `definitions/markdownTools.ts`). Thus a tool
+ * of the app can give it too. A wrong hash is safe: the editor then sends a
+ * new read, and a change of the agent fails with `document-changed`, which
+ * shows the agent the current text.
  *
  * @internal
  */
-export function seenIn(log: readonly ToolCall[]): string | undefined {
-  for (let index = log.length - 1; index >= 0; index--) {
-    const { output } = log[index];
-    if ("markdown" in output) {
-      // The output showed the document to the agent.
-      return hashText(output.markdown);
+export function seenIn(messages: readonly UIMessage[]): string | undefined {
+  const parts = messages.flatMap((message) => message.parts);
+  for (let index = parts.length - 1; index >= 0; index--) {
+    const seen = seenInPart(parts[index]);
+    if (seen !== undefined) {
+      return seen;
     }
-    if ("seen" in output) {
-      // The tool call applied, and the agent knows its own change.
-      return output.seen;
-    }
-    // A failure without the document tells nothing of the document: look
-    // at the call before it.
   }
   return undefined;
 }
 
-type ToolCall = ToolCallRecord<typeof markdownToolDefinitions>;
+/**
+ * What one part of a message shows the agent of the document: the hash of
+ * the markdown, or `undefined` if the part shows nothing of the document.
+ */
+function seenInPart(part: UIMessage["parts"][number]): string | undefined {
+  if (isDocumentPart(part)) {
+    // The editor gave the agent the document with the request.
+    return part.data.documentHash;
+  }
+  if (
+    isToolUIPart(part) &&
+    part.state === "output-available" &&
+    hasDocumentHash(part.output)
+  ) {
+    return part.output.documentHash;
+  }
+  // A different part, a call that has no output, or a failure without the
+  // document: the part tells nothing of the document.
+  return undefined;
+}
+
+/** True for a tool output with the field `documentHash` of the contract. */
+function hasDocumentHash(output: unknown): output is { documentHash: string } {
+  return (
+    typeof output === "object" &&
+    output !== null &&
+    "documentHash" in output &&
+    typeof output.documentHash === "string"
+  );
+}
 
 /**
  * The check of each tool call that changes the document: the document must
@@ -133,13 +166,14 @@ type ToolCall = ToolCallRecord<typeof markdownToolDefinitions>;
  */
 function seenDocument(
   editor: BlockNoteEditor<any, any, any>,
-  log: readonly ToolCall[],
+  messages: readonly UIMessage[],
 ):
   | { error?: undefined; current: string }
-  | { error: "document-changed"; markdown: string } {
+  | { error: "document-changed"; markdown: string; documentHash: string } {
   const current = getDocumentText(editor, markdownFormat);
-  if (seenIn(log) !== hashText(current)) {
-    return { error: "document-changed", markdown: current };
+  const documentHash = hashText(current);
+  if (seenIn(messages) !== documentHash) {
+    return { error: "document-changed", markdown: current, documentHash };
   }
   return { current };
 }
@@ -168,7 +202,7 @@ function changeTo(
       output: {
         changed: false,
         notes: warningNotes(change.warnings, before, before),
-        seen: hashText(current),
+        documentHash: hashText(current),
       },
     };
   }
@@ -177,7 +211,7 @@ function changeTo(
     output: (after: BlockNoteEditor<any, any, any>) => ({
       changed: true,
       notes: warningNotes(change.warnings, before, after.document),
-      seen: hashText(getDocumentText(after, markdownFormat)),
+      documentHash: hashText(getDocumentText(after, markdownFormat)),
     }),
   };
 }

@@ -7,24 +7,32 @@
 // `@blocknote/xl-ai-lenses/client`. The chat route of a server uses the
 // entry point `@blocknote/xl-ai-lenses/route`.
 export { markdownToolkit } from "./toolkit/index.js";
-export { markdownToolDefinitions, type ToolNote } from "./definitions/index.js";
 export {
-  type Batch,
-  type BatchSource,
+  CHANGES_DOCUMENT,
+  convertDocumentAgentDataPart,
+  documentAgentDataSchemas,
+  type DocumentAgentDataTypes,
+  isDocumentChange,
+  markdownToolDefinitions,
+  type ToolNote,
+} from "./definitions/index.js";
+export {
   createProposal,
+  createProposalEditor,
   createProposalTarget,
+  type Entry,
+  forkPoint,
+  hasOpenChanges,
+  type KeptProposal,
   type Proposal,
   proposalChanges,
-  proposalDocument,
   type ProposalSchema,
-  withBatch,
+  withEntry,
 } from "./proposal/index.js";
 export {
-  createBaseTarget,
   markdownTools,
+  messagesToSend,
   runChatToolCall,
-  sendMessageWithDocument,
-  type ToolCallRecord,
   type ToolChange,
   type ToolImplementation,
   type ToolImplementations,

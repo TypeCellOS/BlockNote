@@ -175,6 +175,9 @@ export const longDocumentScenarios: Scenario[] = [
       'In the section "Best Practices" of the first chapter, change "Group related operations" to "Batch related operations".',
     followUps: [
       {
+        // The user accepts the change first: the editor is read-only while
+        // a change is open.
+        decisions: [{ decision: "accept", scope: "rest" }],
         // The second writer adds text to the list item that the agent
         // changed, and to one more item of the list.
         otherWriter(editor) {

@@ -28,7 +28,12 @@ function checkUndo(
   return undoScenario.check({
     before,
     after: editor.document as Block<any, any, any>[],
-    requests: changed.map((value) => ({ answer: "Done.", changed: value })),
+    requests: changed.map((value) => ({
+      answer: "Done.",
+      changed: value,
+      // The check of an undo case does not read the document of a request.
+      document: [],
+    })),
   });
 }
 
@@ -88,10 +93,11 @@ function correctAgent(editor: AnyEditor) {
   editor.removeBlocks(["risk"]);
 }
 
+// The check of the conversation does not read the document of a request.
 const correctRequests: RequestSummary[] = Array.from({ length: 10 }, (_, i) =>
   i === 4
-    ? { answer: "Write the docs for the beta", changed: false }
-    : { answer: "Done.", changed: true },
+    ? { answer: "Write the docs for the beta", changed: false, document: [] }
+    : { answer: "Done.", changed: true, document: [] },
 );
 
 function check(edit: (editor: AnyEditor) => void, requests: RequestSummary[]) {

@@ -1,6 +1,8 @@
 import { tool } from "ai";
 import * as z from "zod/mini";
 
+import { CHANGES_DOCUMENT } from "./documentChange.js";
+
 // The markdown tools, as tools of the AI SDK without `execute`: the editor
 // runs each tool call (see `tools/markdownTools.ts`), not the chat route.
 //
@@ -12,7 +14,12 @@ import * as z from "zod/mini";
 // - `markdown`: the full markdown of the document at the end of the tool
 //   call. The model gets it. The output of a read has it, and so does the
 //   failure `document-changed`.
-// - `seen`: the tool call applied (see `applied`).
+// - `documentHash`: a hash of the markdown of the document at the end of
+//   the tool call: the agent knows this document now. Each output that
+//   shows the document to the agent or changes it has it: the output of a
+//   read, of an applied change (see `applied`), and the failure
+//   `document-changed`. The model does not get it. `seenIn` reads it from
+//   each tool output, thus a tool of the app can give it too.
 // - `error`: an expected failure. It is a value, and the document did not
 //   change. Each tool has its own failures, with the text of each for the
 //   model.
@@ -53,12 +60,20 @@ const applied = z.object({
   /** False if the document already agreed with the text of the tool call. */
   changed: z.boolean(),
   notes: z.array(toolNote),
-  /**
-   * A hash of the markdown of the document after the tool call: what the
-   * agent knows now. It is for the tool calls after this one. The model
-   * does not get it.
-   */
-  seen: z.string(),
+  /** The hash of the document after the change (see the contract above). */
+  documentHash: z.string(),
+});
+
+/**
+ * The output of a read: the markdown of the document, and its hash (see
+ * the contract above). The read that the editor adds to a request has the
+ * same form (see `documentAgentDataSchemas`).
+ *
+ * @internal
+ */
+export const documentRead = z.object({
+  markdown: z.string(),
+  documentHash: z.string(),
 });
 
 /**
@@ -69,6 +84,7 @@ const applied = z.object({
 const documentChanged = z.object({
   error: z.literal("document-changed"),
   markdown: z.string(),
+  documentHash: z.string(),
 });
 
 const DOCUMENT_CHANGED_TEXT =
@@ -96,7 +112,7 @@ export const markdownToolDefinitions = {
   readDocument: tool({
     description: "Reads the current document as markdown.",
     inputSchema: z.object({}),
-    outputSchema: z.object({ markdown: z.string() }),
+    outputSchema: documentRead,
     // The model gets the markdown as plain text. The default of the AI SDK
     // for an object is JSON: the markdown as one JSON string, with `\n` for
     // each line break. Decided from the evals of 27 November 2026 (see "Tool
@@ -109,6 +125,7 @@ export const markdownToolDefinitions = {
   writeDocument: tool({
     description:
       "Writes the full document as markdown. Only your changes apply: the text that you do not change keeps its formatting. Use this tool for a change to most of the document, for a new structure, or for a new document. All changes of one call share one reason.",
+    metadata: CHANGES_DOCUMENT,
     inputSchema: z.object({
       markdown: z
         .string()
@@ -138,6 +155,7 @@ export const markdownToolDefinitions = {
   editText: tool({
     description:
       "Replaces one text in the markdown of the document. `old` must be in the document exactly one time: copy it exactly from the markdown, with sufficient text around it. Use this tool for a change of some words or of one sentence. Make one call for each change that has its own reason.",
+    metadata: CHANGES_DOCUMENT,
     inputSchema: z.object({
       old: z.string().check(z.describe("The exact markdown text to replace.")),
       new: z.string().check(z.describe("The markdown text to put there.")),
@@ -182,6 +200,7 @@ export const markdownToolDefinitions = {
   replaceRange: tool({
     description:
       "Replaces a longer text in the markdown of the document, for example a full paragraph: the text from `from` to `to`, with these two texts. You give only the first words and the last words of the text to replace, not the text between them. `from` must be in the document exactly one time, and `to` exactly one time after `from`: copy them exactly from the markdown, about five words each. Use this tool for a change of a full paragraph or of some paragraphs that are next to each other.",
+    metadata: CHANGES_DOCUMENT,
     inputSchema: z.object({
       from: z
         .string()
@@ -253,8 +272,8 @@ export const markdownToolDefinitions = {
  *
  * The model gets a short text, not the output as JSON (the default). The
  * JSON has the hash, which is not for the model, and it has a markdown
- * text as one JSON string. The output stays structured for the code (the log
- * of the run, the UI).
+ * text as one JSON string. The output stays structured for the code (the
+ * check of the seen text, the UI).
  *
  * The results stay text: the evals of 26 and 27 November 2026 compared the
  * two forms (see "Tool results as text or as JSON" in

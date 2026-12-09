@@ -8,11 +8,16 @@
  * for their unit tests.
  */
 export { createBaseTarget } from "./baseTarget.js";
+export type { DocumentAgentChat } from "./documentAgentChat.js";
 export { markdownTools } from "./markdownTools.js";
+export { messagesToSend } from "./messagesToSend.js";
 export { runChatToolCall } from "./runChatToolCall.js";
-export { sendMessageWithDocument } from "./sendMessageWithDocument.js";
+export { type AgentSelection, selectionPart } from "./selection.js";
+export {
+  type RequestPart,
+  sendMessageWithDocument,
+} from "./sendMessageWithDocument.js";
 export type {
-  ToolCallRecord,
   ToolChange,
   ToolImplementation,
   ToolImplementations,

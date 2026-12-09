@@ -1,7 +1,7 @@
 import { BlockNoteEditor } from "@blocknote/core";
 import { describe, expect } from "vite-plus/test";
 
-import { createProposal } from "./index.js";
+import { createProposal, createProposalEditor } from "./index.js";
 import { operationsForTexts, testDocument, textsOf } from "../testUtil.js";
 import { createProposalTarget } from "./target.js";
 import type { ToolResult } from "../tools/tool.js";
@@ -25,19 +25,24 @@ function setTexts(texts: string[]) {
 }
 
 describe("createProposalTarget", () => {
-  it("runs the steps one at a time, and gives the output of a step only after the caller kept its batch", async () => {
+  it("runs the steps one at a time, and gives the output of a step only after the caller kept its entry", async () => {
     const editor = BlockNoteEditor.create({
       initialContent: testDocument,
       trailingBlock: false,
     });
     const events: string[] = [];
     const target = createProposalTarget({
-      schema: editor.schema,
-      proposal: createProposal(editor.document),
-      // A place that needs time to keep a batch, as a store of a server.
-      onBatch: async (batch) => {
+      editor: createProposalEditor(
+        editor.schema,
+        createProposal(editor.document),
+      ),
+      // A place that needs time to keep an entry, as a store of a server.
+      onEntry: async (entry) => {
         await new Promise((resolve) => setTimeout(resolve, 10));
-        events.push(`kept ${batch.source.toolCallId}`);
+        if (entry.type !== "tool-call") {
+          throw new Error("The target keeps only the entries of tool calls");
+        }
+        events.push(`kept ${entry.toolCallId}`);
       },
     });
 
@@ -73,15 +78,17 @@ describe("createProposalTarget", () => {
     ]);
   });
 
-  it("continues with the next step after a step that throws", async () => {
+  it("throws the error of a step that threw at each later step: a throw is a fault", async () => {
     const editor = BlockNoteEditor.create({
       initialContent: testDocument,
       trailingBlock: false,
     });
     const target = createProposalTarget({
-      schema: editor.schema,
-      proposal: createProposal(editor.document),
-      onBatch: () => undefined,
+      editor: createProposalEditor(
+        editor.schema,
+        createProposal(editor.document),
+      ),
+      onEntry: () => undefined,
     });
     const defect = new Error("A defect in the tool.");
 
@@ -91,6 +98,6 @@ describe("createProposalTarget", () => {
     const next = target.step(setTexts(["A", "B", "C"]), "call-2");
 
     await expect(failed).rejects.toBe(defect);
-    expect(await next).toEqual(["A", "B", "C"]);
+    await expect(next).rejects.toBe(defect);
   });
 });

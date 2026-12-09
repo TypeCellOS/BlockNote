@@ -1,4 +1,3 @@
-import { DirectChatTransport } from "ai";
 import { convertArrayToReadableStream, MockLanguageModelV4 } from "ai/test";
 import { describe, expect, vi } from "vite-plus/test";
 
@@ -9,9 +8,11 @@ import {
   markdownAgent,
   textAnswer,
   titleEdit,
+  transportOf,
 } from "../../testUtilChat.js";
 import { markdownTools } from "../../tools/index.js";
-import { createEvalChat } from "./evalChat.js";
+import { createEvalChat, evalEditorOptions } from "./evalChat.js";
+import { createEvalReview } from "./evalReview.js";
 import { measuredTransport, noStop } from "./testUtil.js";
 
 // The chat of the evals, with the mock model in the place of a real model
@@ -23,11 +24,7 @@ describe("createEvalChat", () => {
   it("sends a request as an app does it, and gives its messages and its measurements", async ({
     setupEditor,
   }) => {
-    const { editor } = await setupEditor({
-      mountType: false,
-      initialContent: testDocument,
-      trailingBlock: false,
-    });
+    const { editor } = await setupEditor(evalEditorOptions(testDocument));
     const model = new MockLanguageModelV4({
       doStream: [titleEdit("Title", "A new title"), textAnswer("Done.")],
     });
@@ -40,17 +37,19 @@ describe("createEvalChat", () => {
     const request = await evalChat.send("Give it a new title.", noStop);
 
     expect(request.outcome).toBe("completed");
-    expect(textsOf(editor.document)[0]).toBe("A new title");
-    // The prompt, and one message of the agent. That message starts with
-    // the read of the editor.
+    // The change is open in the review of the extension.
+    expect(textsOf(await createEvalReview(editor).document())[0]).toBe(
+      "A new title",
+    );
+    // The prompt with the read of the editor, and one message of the agent.
     expect(request.messages.map((message) => message.role)).toEqual([
       "user",
       "assistant",
     ]);
-    expect(request.messages[1].parts[0]).toMatchObject({
-      type: "tool-readDocument",
-      toolMetadata: { blocknote: { calledBy: "editor" } },
-    });
+    expect(request.messages[0].parts.map((part) => part.type)).toEqual([
+      "text",
+      "data-document",
+    ]);
     // One entry for each model call: the edit, then the answer. The mock
     // model gives the same token counts for each answer.
     const modelCall = {
@@ -66,7 +65,7 @@ describe("createEvalChat", () => {
       { ...modelCall, finishReason: "tool-calls" },
       { ...modelCall, finishReason: "stop" },
     ]);
-    // The read of the editor and the edit ran in the tools.
+    // The edit ran in the tools.
     expect(request.toolMs).toBeGreaterThan(0);
     expect(request.toolMs).toBeLessThanOrEqual(request.durationMs);
     expect(request.firstChangeMs).toBeLessThanOrEqual(request.durationMs);
@@ -75,11 +74,7 @@ describe("createEvalChat", () => {
   it("takes the cost and the attempts of a model call from the response of a gateway", async ({
     setupEditor,
   }) => {
-    const { editor } = await setupEditor({
-      mountType: false,
-      initialContent: testDocument,
-      trailingBlock: false,
-    });
+    const { editor } = await setupEditor(evalEditorOptions(testDocument));
     // An answer as the Vercel AI Gateway gives it: the metadata of the
     // response has the cost as a text, and the routing.
     const model = new MockLanguageModelV4({
@@ -129,11 +124,7 @@ describe("createEvalChat", () => {
   it("gives each request only its own messages and measurements", async ({
     setupEditor,
   }) => {
-    const { editor } = await setupEditor({
-      mountType: false,
-      initialContent: testDocument,
-      trailingBlock: false,
-    });
+    const { editor } = await setupEditor(evalEditorOptions(testDocument));
     const model = new MockLanguageModelV4({
       doStream: [
         titleEdit("Title", "A new title"),
@@ -155,9 +146,9 @@ describe("createEvalChat", () => {
       "user",
       "assistant",
     ]);
-    expect(request.messages[1].parts.map((part) => part.type)).not.toContain(
-      "tool-readDocument",
-    );
+    expect(request.messages[0].parts.map((part) => part.type)).toEqual([
+      "text",
+    ]);
     expect(request.modelCalls).toHaveLength(1);
     expect(request.firstChangeMs).toBeUndefined();
   });
@@ -165,11 +156,7 @@ describe("createEvalChat", () => {
   it("gives the error of a request whose model call fails", async ({
     setupEditor,
   }) => {
-    const { editor } = await setupEditor({
-      mountType: false,
-      initialContent: testDocument,
-      trailingBlock: false,
-    });
+    const { editor } = await setupEditor(evalEditorOptions(testDocument));
     const model = new MockLanguageModelV4({
       doStream: async () => {
         throw new Error("The provider refused the request.");
@@ -193,11 +180,7 @@ describe("createEvalChat", () => {
   it("gives the error of a request whose model call fails in the middle of its answer", async ({
     setupEditor,
   }) => {
-    const { editor } = await setupEditor({
-      mountType: false,
-      initialContent: testDocument,
-      trailingBlock: false,
-    });
+    const { editor } = await setupEditor(evalEditorOptions(testDocument));
     const model = new MockLanguageModelV4({
       doStream: [brokenAnswer("The provider stopped the answer.")],
     });
@@ -222,11 +205,7 @@ describe("createEvalChat", () => {
   it("gives `truncated` for a request with an answer that the limit of the output tokens cut off", async ({
     setupEditor,
   }) => {
-    const { editor } = await setupEditor({
-      mountType: false,
-      initialContent: testDocument,
-      trailingBlock: false,
-    });
+    const { editor } = await setupEditor(evalEditorOptions(testDocument));
     const model = new MockLanguageModelV4({
       doStream: [cutOffAnswer("The new title is")],
     });
@@ -242,11 +221,7 @@ describe("createEvalChat", () => {
   });
 
   it("stops a request at the signal of the caller", async ({ setupEditor }) => {
-    const { editor } = await setupEditor({
-      mountType: false,
-      initialContent: testDocument,
-      trailingBlock: false,
-    });
+    const { editor } = await setupEditor(evalEditorOptions(testDocument));
     // A model that gives no answer. As a provider does, it ends its stream
     // with an error when the request stops.
     const model = new MockLanguageModelV4({
@@ -277,13 +252,9 @@ describe("createEvalChat", () => {
   it("throws if the stream of the transport has no measurements", async ({
     setupEditor,
   }) => {
-    const { editor } = await setupEditor({
-      mountType: false,
-      initialContent: testDocument,
-      trailingBlock: false,
-    });
+    const { editor } = await setupEditor(evalEditorOptions(testDocument));
     const model = new MockLanguageModelV4({ doStream: [textAnswer("Done.")] });
-    const transport = new DirectChatTransport({ agent: markdownAgent(model) });
+    const transport = transportOf(model);
     const evalChat = createEvalChat(editor, transport, markdownTools);
 
     await expect(evalChat.send("Give it a new title.", noStop)).rejects.toThrow(

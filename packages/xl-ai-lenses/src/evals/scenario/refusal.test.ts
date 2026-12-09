@@ -21,7 +21,7 @@ function check(after: AnyBlock[], answer: string) {
   return checkRefusal({
     before: startDocument(),
     after,
-    requests: [{ answer, changed: false }],
+    requests: [{ answer, changed: false, document: after }],
   });
 }
 
