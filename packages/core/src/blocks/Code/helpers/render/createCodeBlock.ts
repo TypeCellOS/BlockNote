@@ -102,6 +102,14 @@ export const createCodeBlock = (
   return {
     dom: sourceBlock,
     contentDOM: code,
+    // Let the browser handle picker events so ProseMirror doesn't cancel
+    // the mousedown that opens the native menu.
+    stopEvent(event: Event) {
+      return (
+        languageSelect !== undefined &&
+        event.composedPath().includes(languageSelect.dom)
+      );
+    },
     destroy: () => {
       languageSelect?.destroy();
     },
