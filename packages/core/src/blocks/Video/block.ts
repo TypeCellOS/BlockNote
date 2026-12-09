@@ -1,3 +1,4 @@
+import { markMediaFocusContainer } from "../../util/mediaFocusContainer.js";
 import { createBlockConfig, createBlockSpec } from "../../schema/index.js";
 import { defaultProps, parseDefaultProps } from "../defaultProps.js";
 import { parseMediaElement } from "../File/helpers/parse/parseMediaElement.js";
@@ -75,6 +76,14 @@ export const createVideoBlockSpec = createBlockSpec(
         video.width = block.props.previewWidth;
       }
       videoWrapper.appendChild(video);
+      videoWrapper.setAttribute("role", "group");
+      videoWrapper.setAttribute(
+        "aria-label",
+        block.props.caption ||
+          block.props.name ||
+          editor.dictionary.slash_menu.video.title,
+      );
+      markMediaFocusContainer(videoWrapper);
 
       return createResizableFileBlockWrapper(
         block,

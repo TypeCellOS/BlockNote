@@ -118,6 +118,8 @@ describe("FormattingToolbar", () => {
       const toolbar = page.getByRole("toolbar");
       const documentBefore = editor.document;
 
+      await expect.element(toolbar).toBeVisible();
+      toolbar.element().focus();
       await pressKey("Tab");
 
       await expect
@@ -186,10 +188,36 @@ describe("FormattingToolbar", () => {
   });
 
   describe("keyboard", () => {
-    it("tabs forward through the default controls for Parent and allows leaving", async ({
+    it("F6 reaches the floating toolbar when a text selection opens it", async ({
+      setupEditor,
+      selectText,
+      pressKey,
+      page,
+    }) => {
+      const { editor } = await setupEditor({
+        skin: "mantine",
+        props: { sideMenu: false },
+        initialContent: [{ type: "paragraph", content: "Select me" }],
+      });
+      editor.focus();
+      await pressKey("F6");
+      await expect.element(page.getByRole("textbox")).toHaveFocus();
+
+      selectText(editor, "Select me");
+      const toolbar = page.getByRole("toolbar");
+      await expect.element(toolbar).toBeVisible();
+      await pressKey("F6");
+      await expect.element(toolbar).toHaveFocus();
+      await pressKey("F6");
+      await expect.element(page.getByRole("textbox")).toHaveFocus();
+      expect(editor.getSelectedText()).toBe("Select me");
+    });
+
+    it("tabs forward through the default controls for Parent and wraps", async ({
       setupEditor,
       selectText,
       focusUntil,
+      pressKey,
       readAriaSnapshot,
       page,
     }) => {
@@ -213,13 +241,13 @@ describe("FormattingToolbar", () => {
       // so the snapshot detects skipped controls or changes in tab order.
       const sequence: string[] = [];
 
+      toolbar.element().focus();
       await focusUntil(async (active) => {
-        if (!toolbar.element().contains(active.element())) {
-          return true;
-        }
         await expect.element(active).toBeEnabled();
         sequence.push(readAriaSnapshot(active));
-        return false;
+        return (
+          active.element() === toolbar.getByRole("button").last().element()
+        );
       });
 
       expect(sequence).toMatchInlineSnapshot(`
@@ -248,13 +276,15 @@ describe("FormattingToolbar", () => {
           - img",
         ]
       `);
-      expect(toolbar.element().contains(document.activeElement)).toBe(false);
+      await pressKey("Tab");
+      await expect.element(toolbar.getByRole("button").first()).toHaveFocus();
     });
 
-    it("tabs forward through the default controls for Child and allows leaving", async ({
+    it("tabs forward through the default controls for Child and wraps", async ({
       setupEditor,
       selectText,
       focusUntil,
+      pressKey,
       readAriaSnapshot,
       page,
     }) => {
@@ -278,13 +308,13 @@ describe("FormattingToolbar", () => {
       // so the snapshot detects skipped controls or changes in tab order.
       const sequence: string[] = [];
 
+      toolbar.element().focus();
       await focusUntil(async (active) => {
-        if (!toolbar.element().contains(active.element())) {
-          return true;
-        }
         await expect.element(active).toBeEnabled();
         sequence.push(readAriaSnapshot(active));
-        return false;
+        return (
+          active.element() === toolbar.getByRole("button").last().element()
+        );
       });
 
       expect(sequence).toMatchInlineSnapshot(`
@@ -315,13 +345,15 @@ describe("FormattingToolbar", () => {
           - img",
         ]
       `);
-      expect(toolbar.element().contains(document.activeElement)).toBe(false);
+      await pressKey("Tab");
+      await expect.element(toolbar.getByRole("button").first()).toHaveFocus();
     });
 
-    it("tabs forward through the default controls for Sibling and allows leaving", async ({
+    it("tabs forward through the default controls for Sibling and wraps", async ({
       setupEditor,
       selectText,
       focusUntil,
+      pressKey,
       readAriaSnapshot,
       page,
     }) => {
@@ -345,13 +377,13 @@ describe("FormattingToolbar", () => {
       // so the snapshot detects skipped controls or changes in tab order.
       const sequence: string[] = [];
 
+      toolbar.element().focus();
       await focusUntil(async (active) => {
-        if (!toolbar.element().contains(active.element())) {
-          return true;
-        }
         await expect.element(active).toBeEnabled();
         sequence.push(readAriaSnapshot(active));
-        return false;
+        return (
+          active.element() === toolbar.getByRole("button").last().element()
+        );
       });
 
       expect(sequence).toMatchInlineSnapshot(`
@@ -382,13 +414,15 @@ describe("FormattingToolbar", () => {
           - img",
         ]
       `);
-      expect(toolbar.element().contains(document.activeElement)).toBe(false);
+      await pressKey("Tab");
+      await expect.element(toolbar.getByRole("button").first()).toHaveFocus();
     });
 
-    it("tabs backward through the default controls for Parent and allows leaving", async ({
+    it("tabs backward through the default controls for Parent and wraps", async ({
       setupEditor,
       selectText,
       focusUntil,
+      pressKey,
       readAriaSnapshot,
       page,
     }) => {
@@ -417,12 +451,11 @@ describe("FormattingToolbar", () => {
       const sequence = [readAriaSnapshot(lastControl)];
 
       await focusUntil(async (active) => {
-        if (!toolbar.element().contains(active.element())) {
-          return true;
-        }
         await expect.element(active).toBeEnabled();
         sequence.push(readAriaSnapshot(active));
-        return false;
+        return (
+          active.element() === toolbar.getByRole("button").first().element()
+        );
       }, "backward");
 
       expect(sequence).toMatchInlineSnapshot(`
@@ -451,13 +484,15 @@ describe("FormattingToolbar", () => {
           - text: Paragraph",
         ]
       `);
-      expect(toolbar.element().contains(document.activeElement)).toBe(false);
+      await pressKey("Shift+Tab");
+      await expect.element(toolbar.getByRole("button").last()).toHaveFocus();
     });
 
-    it("tabs backward through the default controls for Child and allows leaving", async ({
+    it("tabs backward through the default controls for Child and wraps", async ({
       setupEditor,
       selectText,
       focusUntil,
+      pressKey,
       readAriaSnapshot,
       page,
     }) => {
@@ -486,12 +521,11 @@ describe("FormattingToolbar", () => {
       const sequence = [readAriaSnapshot(lastControl)];
 
       await focusUntil(async (active) => {
-        if (!toolbar.element().contains(active.element())) {
-          return true;
-        }
         await expect.element(active).toBeEnabled();
         sequence.push(readAriaSnapshot(active));
-        return false;
+        return (
+          active.element() === toolbar.getByRole("button").first().element()
+        );
       }, "backward");
 
       expect(sequence).toMatchInlineSnapshot(`
@@ -522,13 +556,15 @@ describe("FormattingToolbar", () => {
           - text: Paragraph",
         ]
       `);
-      expect(toolbar.element().contains(document.activeElement)).toBe(false);
+      await pressKey("Shift+Tab");
+      await expect.element(toolbar.getByRole("button").last()).toHaveFocus();
     });
 
-    it("tabs backward through the default controls for Sibling and allows leaving", async ({
+    it("tabs backward through the default controls for Sibling and wraps", async ({
       setupEditor,
       selectText,
       focusUntil,
+      pressKey,
       readAriaSnapshot,
       page,
     }) => {
@@ -557,12 +593,11 @@ describe("FormattingToolbar", () => {
       const sequence = [readAriaSnapshot(lastControl)];
 
       await focusUntil(async (active) => {
-        if (!toolbar.element().contains(active.element())) {
-          return true;
-        }
         await expect.element(active).toBeEnabled();
         sequence.push(readAriaSnapshot(active));
-        return false;
+        return (
+          active.element() === toolbar.getByRole("button").first().element()
+        );
       }, "backward");
 
       expect(sequence).toMatchInlineSnapshot(`
@@ -593,7 +628,8 @@ describe("FormattingToolbar", () => {
           - text: Paragraph",
         ]
       `);
-      expect(toolbar.element().contains(document.activeElement)).toBe(false);
+      await pressKey("Shift+Tab");
+      await expect.element(toolbar.getByRole("button").last()).toHaveFocus();
     });
   });
 });

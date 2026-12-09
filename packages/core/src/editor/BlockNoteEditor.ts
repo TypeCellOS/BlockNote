@@ -852,6 +852,11 @@ export class BlockNoteEditor<
     { count: number; untrackFocus: () => void }
   >();
 
+  /** The currently registered roots for this editor's portalled UI. */
+  public get portalElements() {
+    return this._portalElements.keys();
+  }
+
   /**
    * Registers an element as a portal element for this editor's floating UI, so
    * {@link isWithinEditor} treats its contents as part of the editor. The view

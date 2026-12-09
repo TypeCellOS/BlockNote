@@ -1,3 +1,4 @@
+import { focusContainerProps } from "../focusContainers.js";
 import { Group as MantineGroup } from "@mantine/core";
 
 import { assertEmpty } from "@blocknote/core";
@@ -14,6 +15,7 @@ export const SideMenu = forwardRef<
 
   return (
     <MantineGroup
+      {...focusContainerProps}
       align={"center"}
       gap={0}
       className={className}

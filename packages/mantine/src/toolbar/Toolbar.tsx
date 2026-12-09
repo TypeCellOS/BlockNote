@@ -1,3 +1,4 @@
+import { focusContainerProps } from "../focusContainers.js";
 import { Flex } from "@mantine/core";
 
 import { assertEmpty } from "@blocknote/core";
@@ -22,13 +23,10 @@ export const Toolbar = forwardRef<HTMLDivElement, ToolbarProps>(
 
     assertEmpty(rest);
 
-    // No focus trap: the toolbar's menus and popovers portal next to it, so
-    // they are not in its subtree, and Mantine's trap would move focus back
-    // out of a just-opened form into the toolbar. Tab moves through the
-    // buttons and then on, as in the other skins.
     return (
       <EditorDirectionProvider>
         <Flex
+          {...focusContainerProps}
           className={className}
           aria-label={ariaLabel}
           ref={ref}

@@ -525,6 +525,8 @@ if (!screenReader) {
   });
 
   describe("keyboard", () => {
+    // TODO: Cover F6 order across nested blocks and portalled UI after the test overhaul.
+
     // At the start of this paragraph, the first ArrowUp leaves the caret in
     // place and the second reaches the heading (Chromium, Firefox, and WebKit).
     it.for([

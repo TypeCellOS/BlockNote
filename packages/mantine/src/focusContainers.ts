@@ -1,0 +1,158 @@
+import {
+  type BlockNoteEditor,
+  getBlockElement,
+  getBlockElementForNode,
+  getBlockInfoNearPos,
+  isDOMElement,
+} from "@blocknote/core";
+import type { KeyboardEvent } from "react";
+import { flushSync } from "react-dom";
+
+function available(element: HTMLElement) {
+  return (
+    element.checkVisibility({ visibilityProperty: true }) &&
+    !element.matches(":disabled") &&
+    !element.closest("[inert]")
+  );
+}
+
+function nextStop(
+  items: HTMLElement[],
+  current: EventTarget | null,
+  backwards: boolean,
+) {
+  if (backwards) {
+    items.reverse();
+  }
+  const index = items.findIndex((item) => item === current);
+  return items[index + 1] ?? items[0];
+}
+
+function hoverSelection(view: BlockNoteEditor["prosemirrorView"]) {
+  const { $head } = view.state.selection;
+  if (!$head.parent.inlineContent) {
+    return;
+  }
+  const { node } = view.domAtPos($head.pos);
+  const target = isDOMElement(node) ? node : node.parentElement;
+  const { left, top, bottom } = view.coordsAtPos($head.pos);
+  target?.dispatchEvent(
+    new MouseEvent("mousemove", {
+      bubbles: true,
+      composed: true,
+      clientX: left,
+      clientY: (top + bottom) / 2,
+    }),
+  );
+}
+
+function currentBlockElement(view: BlockNoteEditor["prosemirrorView"]) {
+  const { selection } = view.state;
+  const { block } = getBlockInfoNearPos(
+    view.state,
+    selection.$head.parent.inlineContent ? selection.head : selection.from,
+  );
+  return getBlockElementForNode(view, block.beforePos, block.node.attrs.id);
+}
+
+// A nested editor or a different editor's portal owns its own shortcuts.
+function inRoot(element: Element, root: HTMLElement) {
+  return (
+    root.contains(element) &&
+    element.closest(".bn-root") === root.closest(".bn-root")
+  );
+}
+
+function domOrder(a: HTMLElement, b: HTMLElement) {
+  const order = a.compareDocumentPosition(b);
+  if (order & Node.DOCUMENT_POSITION_DISCONNECTED) {
+    return 0;
+  }
+  return order & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
+}
+
+export function cycleFocus(
+  event: KeyboardEvent<HTMLElement>,
+  editor: Pick<
+    BlockNoteEditor,
+    "headless" | "prosemirrorView" | "portalElements"
+  >,
+) {
+  const target = event.target;
+  if (event.key !== "F6" || !isDOMElement(target)) {
+    return;
+  }
+  const view = event.currentTarget;
+  if (![view, ...editor.portalElements].some((root) => inRoot(target, root))) {
+    return;
+  }
+
+  const pmView = editor.headless ? undefined : editor.prosemirrorView;
+  if (pmView) {
+    // Hover can mount new controls and register portal roots.
+    flushSync(() => hoverSelection(pmView));
+  }
+  const currentBlock = pmView && currentBlockElement(pmView);
+  const stops = new Set<HTMLElement>();
+  for (const root of [view, ...editor.portalElements]) {
+    for (const element of root.querySelectorAll<HTMLElement>(
+      "[data-focus-container]",
+    )) {
+      if (
+        root === view &&
+        pmView?.dom.contains(element) &&
+        element !== pmView.dom &&
+        (!currentBlock || getBlockElement(element, pmView) !== currentBlock)
+      ) {
+        continue;
+      }
+      if (inRoot(element, root) && available(element)) {
+        stops.add(element);
+      }
+    }
+  }
+
+  const next = nextStop(
+    Array.from(stops).sort(domOrder),
+    target.closest("[data-focus-container]"),
+    event.shiftKey,
+  );
+  if (next) {
+    event.preventDefault();
+    if (pmView && next === pmView.dom) {
+      // Restore ProseMirror's selection as well as DOM focus.
+      pmView.focus();
+    } else {
+      next.focus({ preventScroll: true });
+    }
+  }
+}
+
+// Applied by each Mantine UI group. Block controls are individual stops and
+// handle Tab themselves, so this only searches the group's own UI controls.
+export const focusContainerProps = {
+  "data-focus-container": "",
+  tabIndex: -1,
+  onKeyDownCapture(event: KeyboardEvent<HTMLElement>) {
+    if (
+      event.key !== "Tab" ||
+      event.defaultPrevented ||
+      !(event.target instanceof Element) ||
+      event.target.closest("[data-focus-container]") !== event.currentTarget
+    ) {
+      return;
+    }
+    const items = Array.from(
+      event.currentTarget.querySelectorAll<HTMLElement>(
+        "button, input, select, textarea, a[href], [tabindex]",
+      ),
+    ).filter(
+      (el) =>
+        el.tabIndex >= 0 &&
+        el.closest("[data-focus-container]") === event.currentTarget &&
+        available(el),
+    );
+    event.preventDefault();
+    nextStop(items, event.target, event.shiftKey)?.focus();
+  },
+};

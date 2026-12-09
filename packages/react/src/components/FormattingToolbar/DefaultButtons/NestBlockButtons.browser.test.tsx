@@ -299,7 +299,7 @@ describe("NestBlockButtons", () => {
         });
         const compareFocusOutline = captureFocusOutline(button);
 
-        await pressKey("Tab");
+        button.element().focus();
 
         await expect.element(button).toHaveFocus();
         await compareFocusOutline(button);
@@ -329,15 +329,10 @@ describe("NestBlockButtons", () => {
             </>
           ),
         });
-        await page.getByRole("textbox").click();
+        page.getByRole("button", { name: "Next action" }).element().focus();
+        await pressKey("Shift+Tab");
 
-        await pressKey("Tab");
-
-        await expect
-          .element(
-            page.getByRole("button", { name: "Next action", exact: true }),
-          )
-          .toHaveFocus();
+        await expect.element(page.getByRole("textbox")).toHaveFocus();
       },
     );
   });

@@ -3,6 +3,7 @@ import {
   Button as MantineButton,
 } from "@mantine/core";
 
+import { focusContainerProps } from "../focusContainers.js";
 import { assertEmpty } from "@blocknote/core";
 import { ComponentProps } from "@blocknote/react";
 import { forwardRef } from "react";
@@ -30,6 +31,7 @@ export const Button = forwardRef<
   if (icon) {
     return (
       <MantineActionIcon
+        {...focusContainerProps}
         size={24}
         className={className}
         ref={ref}
@@ -47,6 +49,7 @@ export const Button = forwardRef<
 
   return (
     <MantineButton
+      {...focusContainerProps}
       className={className}
       ref={ref}
       onClick={onClick}

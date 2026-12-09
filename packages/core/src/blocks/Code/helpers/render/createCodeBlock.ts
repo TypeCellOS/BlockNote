@@ -1,3 +1,4 @@
+import { markBlockFocusContainer } from "../../../../util/blockFocusContainer.js";
 import type { BlockNoteEditor } from "../../../../editor/BlockNoteEditor.js";
 import type { BlockFromConfig } from "../../../../schema/index.js";
 
@@ -18,6 +19,7 @@ export const createLanguageSelect = (
   }
 
   const select = document.createElement("select");
+  markBlockFocusContainer(select);
   Object.entries(supportedLanguages).forEach(([id, { name }]) => {
     const option = document.createElement("option");
     option.value = id;

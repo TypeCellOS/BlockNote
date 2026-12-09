@@ -84,7 +84,7 @@
     <div class="bn-block" data-node-type="blockContainer" data-id="5">
       <div class="bn-block-content" data-content-type="checkListItem">
         <div contenteditable="false">
-          <input type="checkbox" disabled="" />
+          <input type="checkbox" data-focus-container="" disabled="" />
         </div>
         <p class="bn-inline-content">Check List Item 1</p>
       </div>
@@ -104,7 +104,7 @@
         data-checked="true"
       >
         <div contenteditable="false">
-          <input type="checkbox" checked="" disabled="" />
+          <input type="checkbox" data-focus-container="" checked="" disabled="" />
         </div>
         <p class="bn-inline-content">Check List Item 2</p>
       </div>
@@ -123,6 +123,8 @@
         <button
           class="bn-toggle-button"
           type="button"
+          contenteditable="false"
+          data-focus-container=""
           aria-label="Expand or collapse"
           aria-expanded="true"
         >

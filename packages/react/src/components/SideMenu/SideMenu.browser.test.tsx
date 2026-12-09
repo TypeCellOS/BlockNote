@@ -66,12 +66,37 @@ describe("SideMenu", () => {
   });
 
   describe("keyboard", () => {
+    it("F6 reveals and focuses the side menu at the head of a backward selection", async ({
+      setupEditor,
+      pressKey,
+    }) => {
+      const { editor, rootNode } = await setupEditor({
+        props: { formattingToolbar: false },
+        initialContent: [
+          { id: "first", type: "paragraph", content: "First" },
+          { id: "second", type: "paragraph", content: "Second" },
+        ],
+      });
+      editor.setTextCursorPosition("second", "start");
+      editor.focus();
+      await pressKey("Shift+ArrowLeft");
+      const selection = editor.prosemirrorState.selection;
+      expect(selection.head).toBeLessThan(selection.anchor);
+      expect(rootNode.querySelector(".bn-side-menu")).toBeNull();
+
+      await pressKey("F6");
+      expect(editor.getExtension(SideMenuExtension)?.store.state?.blockId).toBe(
+        "first",
+      );
+      expect(document.activeElement).toBe(
+        rootNode.querySelector(".bn-side-menu"),
+      );
+      expect(editor.prosemirrorState.selection.eq(selection)).toBe(true);
+    });
+
     it.for(["forward", "backward"] as const)(
-      "tabs %s through both controls and allows leaving",
-      async (
-        direction,
-        { setupEditor, page, focusUntil, readAriaSnapshot },
-      ) => {
+      "tabs %s through both controls and wraps",
+      async (direction, { setupEditor, page, pressKey, readAriaSnapshot }) => {
         const { editor } = await setupEditor({
           props: { sideMenu: false },
           children: <SideMenu />,
@@ -91,20 +116,16 @@ describe("SideMenu", () => {
           name: editor.dictionary.side_menu.drag_handle_label,
           exact: true,
         });
-        const [first] = direction === "forward" ? [add, drag] : [drag, add];
+        const [first, last] =
+          direction === "forward" ? [add, drag] : [drag, add];
         await expect.element(first).toBeVisible();
         first.element().focus();
         const before = editor.document;
-        const container = first.element().closest(".bn-side-menu");
-        assert(container);
+        const key = direction === "forward" ? "Tab" : "Shift+Tab";
         const sequence = [readAriaSnapshot(first)];
-        await focusUntil((active) => {
-          if (!container.contains(active.element())) {
-            return true;
-          }
-          sequence.push(readAriaSnapshot(active));
-          return false;
-        }, direction);
+        await pressKey(key);
+        await expect.element(last).toHaveFocus();
+        sequence.push(readAriaSnapshot(last));
         const expected = [
           '- button "Add block":\n  - img',
           '- button "Open block menu":\n  - img',
@@ -112,7 +133,8 @@ describe("SideMenu", () => {
         expect(sequence).toEqual(
           direction === "forward" ? expected : expected.toReversed(),
         );
-        expect(container.contains(document.activeElement)).toBe(false);
+        await pressKey(key);
+        await expect.element(first).toHaveFocus();
         expect(editor.document).toEqual(before);
       },
     );
