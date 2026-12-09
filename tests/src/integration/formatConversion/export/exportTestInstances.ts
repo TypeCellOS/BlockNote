@@ -1006,21 +1006,6 @@ export const exportCases: CoreExportCase[] = [
     ],
   },
   {
-    name: "image/noPreview",
-    content: [
-      {
-        type: "image",
-        props: {
-          name: "example",
-          url: "exampleURL",
-          caption: "Caption",
-          showPreview: false,
-          previewWidth: 256,
-        },
-      },
-    ],
-  },
-  {
     name: "image/nested",
     content: [
       {

@@ -9,7 +9,6 @@ import {
 import { useResolveUrl } from "../File/useResolveUrl.js";
 import { FigureWithCaption } from "../File/helpers/toExternalHTML/FigureWithCaption.js";
 import { FileBlockWrapper } from "../File/helpers/render/FileBlockWrapper.js";
-import { LinkWithCaption } from "../File/helpers/toExternalHTML/LinkWithCaption.js";
 
 export const AudioPreview = (
   props: Omit<
@@ -40,27 +39,18 @@ export const AudioToExternalHTML = (
     "contentRef"
   >,
 ) => {
-  if (!props.block.props.url) {
-    return <p>Add audio</p>;
+  // The upload placeholder (no URL) is not in the export.
+  if (!props.block.props.url?.trim()) {
+    return null;
   }
 
-  const audio = props.block.props.showPreview ? (
-    <audio src={props.block.props.url} />
-  ) : (
-    <a href={props.block.props.url}>
-      {props.block.props.name || props.block.props.url}
-    </a>
-  );
+  const audio = <audio src={props.block.props.url} />;
 
   if (props.block.props.caption) {
-    return props.block.props.showPreview ? (
+    return (
       <FigureWithCaption caption={props.block.props.caption}>
         {audio}
       </FigureWithCaption>
-    ) : (
-      <LinkWithCaption caption={props.block.props.caption}>
-        {audio}
-      </LinkWithCaption>
     );
   }
 

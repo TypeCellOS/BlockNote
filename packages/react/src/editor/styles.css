@@ -247,6 +247,10 @@ SideMenuController offsets its position to keep it centered on the line. */
   flex-direction: column;
   gap: 10px;
   overflow: auto;
+  /* The sidebar scrolls, and it cuts off what is outside its content box.
+     The padding keeps the ring, shadow and focus outline of a thread
+     visible (a 2px outline with a 2px offset). */
+  padding: 4px;
 }
 
 .bn-thread-expand-prompt .mantine-Text-root,

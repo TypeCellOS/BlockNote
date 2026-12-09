@@ -548,6 +548,10 @@ export class BlockNoteEditor<
         scrollMargin: { top: 72, bottom: 72, left: 0, right: 0 },
         ...newOptions._tiptapOptions?.editorProps,
         attributes: {
+          // Let StateManager supply the role dynamically instead of
+          // inheriting TipTap's unconditional textbox role. Explicit consumer
+          // roles below still take precedence.
+          role: "",
           // As of TipTap v2.5.0 the tabIndex is removed when the editor is not
           // editable, so you can't focus it. We want to revert this as we have
           // UI behaviour that relies on it.
@@ -1432,9 +1436,9 @@ export class BlockNoteEditor<
   /**
    * Parses blocks from an HTML string. Tries to create `Block` objects out of any HTML block-level elements, and
    * `InlineNode` objects from any HTML inline elements, though not all element types are recognized. If BlockNote
-   * doesn't recognize an HTML element's tag, it will parse it as a paragraph or plain text.
+   * doesn't recognize an HTML element's tag, it may parse its content as text.
    * @param html The HTML string to parse blocks from.
-   * @returns The blocks parsed from the HTML string.
+   * @returns The blocks parsed from the HTML string, or an empty array if there is no importable content.
    */
   public tryParseHTMLToBlocks(
     html: string,

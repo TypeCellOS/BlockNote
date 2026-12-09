@@ -61,9 +61,10 @@ export async function renderTestEditor(
       </main>
     ),
   });
-  await expect.element(page.getByRole("textbox")).toBeVisible();
+  const content = page.getByRole(editable ? "textbox" : "document");
+  await expect.element(content).toBeVisible();
   await expect
-    .element(page.getByRole("textbox"))
+    .element(content)
     .toHaveAttribute("contenteditable", String(editable));
   page
     .getByRole("button", { name: "Before editor", exact: true })
@@ -224,6 +225,11 @@ const readOnlyLinkDocument: PartialBlock[] = [
       },
     ],
   },
+];
+
+const headingAndLinkDocument: PartialBlock[] = [
+  { type: "heading", props: { level: 2 }, content: "Getting started" },
+  ...readOnlyLinkDocument,
 ];
 
 const editorEscapeDocument: PartialBlock[] = [
@@ -415,6 +421,45 @@ const schemaDocument: PartialBlock[] = [
 // Register these suites only in the regular browser run.
 if (!screenReader) {
   describe("aria", () => {
+    it("exposes heading level and link destination while editing", async ({
+      setupEditor,
+    }) => {
+      await setupEditor({ initialContent: headingAndLinkDocument });
+
+      const textbox = page.getByRole("textbox");
+      await expect
+        .element(
+          textbox.getByRole("heading", { name: "Getting started", level: 2 }),
+        )
+        .toBeVisible();
+      await expect
+        .element(textbox.getByRole("link", { name: "Documentation" }))
+        .toHaveAttribute("href", "https://www.blocknotejs.org/");
+    });
+
+    it("exposes read-only content and restores textbox semantics when editing resumes", async ({
+      setupEditor,
+    }) => {
+      const { rerender } = await setupEditor({
+        initialContent: readOnlyLinkDocument,
+      });
+      await expect.element(page.getByRole("textbox")).toBeVisible();
+
+      rerender({ editable: false });
+
+      await expect.element(page.getByRole("document"))
+        .toMatchAriaInlineSnapshot(`
+        - document:
+          - paragraph:
+            - link "Documentation":
+              - /url: https://www.blocknotejs.org/
+      `);
+
+      rerender({ editable: true });
+
+      await expect.element(page.getByRole("textbox")).toBeVisible();
+    });
+
     // Numbered list item indices are separate text elements, among other issues.
     it.skip("default schema: accessibility tree snapshot", async ({
       setupEditor,
@@ -426,6 +471,21 @@ if (!screenReader) {
 
   describe("axe", () => {
     for (const theme of ["light", "dark"] as const) {
+      it(`read-only heading and link pass axe (${theme})`, async ({
+        runAxe,
+        setupEditor,
+      }) => {
+        await setupEditor({
+          initialContent: headingAndLinkDocument,
+          props: { editable: false, theme },
+        });
+        const content = page.getByRole("document");
+        await expect.element(content).toBeVisible();
+
+        const results = await runAxe(content);
+        expect(results.violations).toEqual([]);
+      });
+
       it(`placeholder contrast: axe (${theme})`, async ({ runAxe }) => {
         const placeholder = document.createElement("div");
         placeholder.id = "placeholder-contrast";
@@ -465,6 +525,27 @@ if (!screenReader) {
   });
 
   describe("keyboard", () => {
+    // At the start of this paragraph, the first ArrowUp leaves the caret in
+    // place and the second reaches the heading (Chromium, Firefox, and WebKit).
+    it.for([
+      { key: "ArrowDown", from: "heading", edge: "start", to: "paragraph" },
+      { key: "ArrowUp", from: "paragraph", edge: "end", to: "heading" },
+    ] as const)(
+      "$key moves from the $from to the $to",
+      async ({ key, from, edge, to }, { pressKey, setupEditor }) => {
+        const editor = await renderTestEditor(setupEditor, [
+          { id: "heading", type: "heading", content: "Heading" },
+          { id: "paragraph", type: "paragraph", content: "Paragraph" },
+        ]);
+        editor.setTextCursorPosition(from, edge);
+        editor.focus();
+        await expect.poll(() => readDOMSelection().blockId).toBe(from);
+
+        await pressKey(key);
+        await expect.poll(() => readDOMSelection().blockId).toBe(to);
+      },
+    );
+
     // Firefox skips checkListItem with ArrowDown.
     // Chromium/WebKit reproduction: expand "Toggle heading", place the caret
     // immediately before the C in "Completed task", then press ArrowUp. It lands
@@ -662,11 +743,8 @@ if (!screenReader) {
       },
     );
 
-    // Focused inline links do not yet have a suitable visual focus indicator.
-    // TODO: Fix the focus appearance before enabling.
-    it.skip("read-only editor: Tab reaches inline links and leaves the editor", async ({
+    it("read-only editor: Tab reaches inline links and leaves the editor", async ({
       pressKey,
-      captureFocusOutline,
       focusUntil,
       setupEditor,
     }) => {
@@ -678,10 +756,8 @@ if (!screenReader) {
         exact: true,
       });
       await expect.element(link).toBeVisible();
-      const compareFocusOutline = captureFocusOutline(link);
       await focusUntil(link);
       await expect.element(link).toHaveFocus();
-      await compareFocusOutline(link);
       await pressKey("Tab");
       await expect
         .element(
@@ -690,6 +766,24 @@ if (!screenReader) {
         .toHaveFocus();
       await pressKey("Shift+Tab");
       await expect.element(link).toHaveFocus();
+    });
+
+    // Focused inline links do not yet have a suitable visual focus indicator.
+    it.skip("read-only editor: inline links show a visible keyboard focus indicator", async ({
+      captureFocusOutline,
+      focusUntil,
+      setupEditor,
+    }) => {
+      await renderTestEditor(setupEditor, readOnlyLinkDocument, {
+        editable: false,
+      });
+      const link = page.getByRole("link", {
+        name: "Documentation",
+        exact: true,
+      });
+      const compareFocusOutline = captureFocusOutline(link);
+      await focusUntil(link);
+      await compareFocusOutline(link);
     });
 
     // Read-only file/media blocks cannot be selected through the page tab order.

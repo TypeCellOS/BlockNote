@@ -82,7 +82,6 @@ describe("Test ServerBlockNoteEditor", () => {
         name: "Example",
         url: "exampleURL",
         caption: "Caption",
-        showPreview: true,
         previewWidth: 256,
       },
       content: undefined,
@@ -97,7 +96,6 @@ describe("Test ServerBlockNoteEditor", () => {
         name: "Example",
         url: "exampleURL",
         caption: "Caption",
-        showPreview: false,
         previewWidth: 256,
       },
       content: undefined,
@@ -115,7 +113,9 @@ describe("Test ServerBlockNoteEditor", () => {
 
   it("converts to HTML (blocksToFullHTML)", async () => {
     const html = await editor.blocksToFullHTML(blocks);
-    expect(html).toMatchSnapshot();
+    expect(
+      html.replace(/bn-export-list-[\da-f-]{36}-/g, "bn-export-list-"),
+    ).toMatchSnapshot();
   });
 
   it("converts to and from markdown (blocksToMarkdownLossy)", async () => {

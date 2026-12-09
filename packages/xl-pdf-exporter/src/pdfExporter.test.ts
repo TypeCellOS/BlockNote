@@ -5,7 +5,6 @@ import {
 } from "@blocknote/core";
 import { typstDefaultSchemaMappings } from "@blocknote/xl-typst-exporter";
 import { readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
 import { describe, expect } from "vite-plus/test";
 import {
   loadDefaultBodyFonts,
@@ -21,20 +20,25 @@ const schema = BlockNoteSchema.create({
   },
 });
 
-function read(p: string) {
-  return new Uint8Array(readFileSync(resolve(process.cwd(), p)));
+function readFont(name: string) {
+  return new Uint8Array(readFileSync(new URL(name, fontDir)));
 }
 
 // Node has no URL-relative wasm loading, so the module bytes are passed
 // explicitly. A minimal font set keeps the compiles fast; tests about the
 // bundled defaults leave `fonts`/`emojiFont` unset instead.
-const fontDir = "../../shared/assets/fonts";
+const fontDir = new URL("../../../shared/assets/fonts/", import.meta.url);
 let wasm: Uint8Array | undefined;
 let minimalFonts: Uint8Array[] | undefined;
 
 function readWasm() {
-  return (wasm ??= read(
-    "../xl-typst-compiler/pkg/blocknote_typst_wasm_bg.wasm",
+  return (wasm ??= new Uint8Array(
+    readFileSync(
+      new URL(
+        "../../xl-typst-compiler/pkg/blocknote_typst_wasm_bg.wasm",
+        import.meta.url,
+      ),
+    ),
   ));
 }
 
@@ -45,8 +49,8 @@ function wasmAndFonts(): Pick<
   return {
     wasm: readWasm(),
     fonts: (minimalFonts ??= [
-      read(join(fontDir, "inter/Inter_18pt-Regular.ttf")),
-      read(join(fontDir, "inter/Inter_18pt-Bold.ttf")),
+      readFont("inter/Inter_18pt-Regular.ttf"),
+      readFont("inter/Inter_18pt-Bold.ttf"),
     ]),
     emojiFont: [],
   };
@@ -265,11 +269,9 @@ describe("PDFExporter PDF/UA declaration", () => {
       // configured side by side in the constructor. (The appended bytes here
       // are already part of the defaults, so the compiler's dedup makes this
       // a pure wiring test.)
+      const regular = readFont("inter/Inter_18pt-Regular.ttf");
       const extended = exporter({
-        fonts: loadDefaultBodyFonts().then((fonts) => [
-          ...fonts,
-          read(join(fontDir, "inter/Inter_18pt-Regular.ttf")),
-        ]),
+        fonts: loadDefaultBodyFonts().then((fonts) => [...fonts, regular]),
         emojiFont: undefined,
       });
       const result = expectExported(

@@ -34,6 +34,7 @@ export const createCheckListItemBlockSpec = createBlockSpec(
     },
     meta: {
       isolating: false,
+      listItem: true,
     },
     parse(element) {
       if (element.tagName === "input") {

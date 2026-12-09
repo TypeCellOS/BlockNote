@@ -9,7 +9,6 @@
           "backgroundColor": "default",
           "caption": "",
           "name": "shot",
-          "showPreview": true,
           "textAlignment": "left",
           "url": "https://example.com/shot.png",
         },

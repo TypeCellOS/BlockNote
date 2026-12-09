@@ -33,9 +33,6 @@
         "name": {
           "default": "",
         },
-        "showPreview": {
-          "default": true,
-        },
         "url": {
           "default": "",
         },
@@ -96,6 +93,7 @@
         "defining": true,
         "draggable": true,
         "isolating": false,
+        "listItem": true,
         "selectable": true,
       },
       "node": null,
@@ -174,6 +172,7 @@
         "defining": true,
         "draggable": true,
         "isolating": false,
+        "listItem": true,
         "selectable": true,
       },
       "node": null,
@@ -393,9 +392,6 @@
           "default": undefined,
           "type": "number",
         },
-        "showPreview": {
-          "default": true,
-        },
         "textAlignment": {
           "default": "left",
           "values": [
@@ -469,6 +465,7 @@
         "defining": true,
         "draggable": true,
         "isolating": false,
+        "listItem": true,
         "selectable": true,
       },
       "node": null,
@@ -628,9 +625,6 @@
           "default": undefined,
           "type": "number",
         },
-        "showPreview": {
-          "default": true,
-        },
         "textAlignment": {
           "default": "left",
           "values": [
@@ -721,6 +715,7 @@
         "draggable": true,
         "dropsIntoChildren": [Function],
         "isolating": false,
+        "listItem": true,
         "selectable": true,
       },
       "node": null,
@@ -750,9 +745,6 @@
         "previewWidth": {
           "default": undefined,
           "type": "number",
-        },
-        "showPreview": {
-          "default": true,
         },
         "textAlignment": {
           "default": "left",

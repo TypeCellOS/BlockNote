@@ -62,6 +62,16 @@ export class StateManager {
           const { editable, restrictions } = this.editability.state;
           return editable && restrictions.size === 0;
         },
+        // ProseMirror resolves view editability before computing root attributes.
+        // Use the current view value so other plugins can also make it read-only.
+        attributes: (): Record<string, string> =>
+          this.prosemirrorView.editable
+            ? {
+                role: "textbox",
+                "aria-autocomplete": "list",
+                "aria-haspopup": "listbox",
+              }
+            : { role: "document" },
       },
       view: (view) => {
         const store = this.editability;

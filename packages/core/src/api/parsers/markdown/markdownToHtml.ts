@@ -11,22 +11,36 @@ import { parseAutolinkLiteral } from "./autolink.js";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-function isAlphanumeric(char: string | undefined): boolean {
-  if (!char) {
-    return false;
+/** Returns the position just after the underscore run at position `i`. */
+function underscoreRunEnd(text: string, i: number): number {
+  while (i < text.length && text[i] === "_") {
+    i++;
   }
-  return /\w/.test(char);
+  return i;
 }
 
-/**
- * Returns true when an underscore delimiter at position `i` is "intraword",
- * meaning the characters on both sides are alphanumeric (e.g. `snake_case`).
- * In that case the underscore should NOT be treated as emphasis per CommonMark.
- */
-function isIntraword(text: string, i: number, delimLen: number): boolean {
-  const before = i > 0 ? text[i - 1] : undefined;
-  const after = i + delimLen < text.length ? text[i + delimLen] : undefined;
-  return isAlphanumeric(before) && isAlphanumeric(after);
+// CommonMark treats ASCII punctuation and Unicode punctuation/symbols alike.
+const DELIMITER_PUNCTUATION =
+  /[\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e\p{P}\p{S}]/u;
+const DELIMITER_WHITESPACE = /[\t\n\f\r\p{Zs}]/u;
+
+function underscoreRun(text: string, start: number) {
+  const end = underscoreRunEnd(text, start);
+  const before = text.substring(start - 2, start).match(/.$/su)?.[0];
+  const after = text.substring(end, end + 2).match(/^./su)?.[0];
+  const beforeSpace = before === undefined || DELIMITER_WHITESPACE.test(before);
+  const afterSpace = after === undefined || DELIMITER_WHITESPACE.test(after);
+  const beforePunctuation =
+    before !== undefined && DELIMITER_PUNCTUATION.test(before);
+  const afterPunctuation =
+    after !== undefined && DELIMITER_PUNCTUATION.test(after);
+  // For underscores, the flanking rules reduce to requiring whitespace or
+  // punctuation on the outside and a non-whitespace character on the inside.
+  return {
+    end,
+    canOpen: !afterSpace && (beforeSpace || beforePunctuation),
+    canClose: !beforeSpace && (afterSpace || afterPunctuation),
+  };
 }
 
 // ─── Inline Parser ───────────────────────────────────────────────────────────
@@ -68,6 +82,27 @@ function tryBackslashEscape(
   return null;
 }
 
+function scanCodeSpan(text: string, start: number) {
+  let codeStart = start + 1;
+  while (text[codeStart] === "`") {
+    codeStart++;
+  }
+  const width = codeStart - start;
+  const backticks = /`+/g;
+  backticks.lastIndex = codeStart;
+
+  for (
+    let closing = backticks.exec(text);
+    closing;
+    closing = backticks.exec(text)
+  ) {
+    if (closing[0].length === width) {
+      return { codeStart, codeEnd: closing.index, end: backticks.lastIndex };
+    }
+  }
+  return { codeStart, codeEnd: undefined, end: codeStart };
+}
+
 function tryInlineCode(
   text: string,
   i: number,
@@ -75,69 +110,33 @@ function tryInlineCode(
   if (text[i] !== "`") {
     return null;
   }
-  const backticks = /`+/g;
-  backticks.lastIndex = i;
-  const opening = backticks.exec(text)![0];
-  const codeStart = backticks.lastIndex;
-
-  for (
-    let closing = backticks.exec(text);
-    closing;
-    closing = backticks.exec(text)
-  ) {
-    if (closing[0].length !== opening.length) {
-      continue;
-    }
-
-    // A code span keeps indentation after a newline; only the newline itself
-    // becomes a space. Trim one space from each end unless it is all spaces.
-    let code = text.slice(codeStart, closing.index).replace(/\n/g, " ");
-    if (code.startsWith(" ") && code.endsWith(" ") && /[^ ]/.test(code)) {
-      code = code.slice(1, -1);
-    }
-    return {
-      html: `<code>${escapeHtml(code)}</code>`,
-      end: backticks.lastIndex,
-    };
+  const { codeStart, codeEnd, end } = scanCodeSpan(text, i);
+  if (codeEnd === undefined) {
+    // Consume the whole unmatched run so a suffix cannot become another opener.
+    return { html: text.slice(i, end), end };
   }
 
-  // Consume the whole unmatched run so a suffix cannot become another opener.
-  return { html: opening, end: codeStart };
-}
-
-function tryImage(
-  text: string,
-  i: number,
-): { html: string; end: number } | null {
-  if (text[i] !== "!" || text[i + 1] !== "[") {
-    return null;
+  // Only the newline becomes a space. Trim one space from each end unless
+  // the span is all spaces.
+  let code = text.slice(codeStart, codeEnd).replace(/\n/g, " ");
+  if (code.startsWith(" ") && code.endsWith(" ") && /[^ ]/.test(code)) {
+    code = code.slice(1, -1);
   }
-  return parseImage(text, i);
-}
-
-function tryLink(
-  text: string,
-  i: number,
-): { html: string; end: number } | null {
-  if (text[i] !== "[") {
-    return null;
-  }
-  return parseLink(text, i);
+  return { html: `<code>${escapeHtml(code)}</code>`, end };
 }
 
 function tryAutolink(
   text: string,
   i: number,
 ): { html: string; end: number } | null {
-  const rest = text.substring(i);
-
   // CommonMark autolinks: <scheme:destination> and <email@example.com>.
   if (text[i] === "<") {
+    const rest = text.slice(i);
     const urlMatch = rest.match(/^<([a-zA-Z][a-zA-Z0-9+.-]{1,31}:[^\s<>]*)>/);
     if (urlMatch) {
-      const url = urlMatch[1];
+      const url = escapeHtml(urlMatch[1]);
       return {
-        html: `<a href="${escapeHtml(url)}">${escapeHtml(url)}</a>`,
+        html: `<a href="${url}">${url}</a>`,
         end: i + urlMatch[0].length,
       };
     }
@@ -168,7 +167,7 @@ function tryAutolink(
     return null;
   }
 
-  const literalMatch = rest.match(/^(https?:\/\/|www\.)[^\s<>]+/i);
+  const literalMatch = text.slice(i).match(/^(https?:\/\/|www\.)[^\s<>]+/i);
   if (!literalMatch) {
     return null;
   }
@@ -200,18 +199,11 @@ function tryBoldItalic(
   i: number,
   allowLinks: boolean,
 ): { html: string; end: number } | null {
-  if (
-    (text[i] === "*" && text[i + 1] === "*" && text[i + 2] === "*") ||
-    (text[i] === "_" &&
-      text[i + 1] === "_" &&
-      text[i + 2] === "_" &&
-      !isIntraword(text, i, 3))
-  ) {
-    const delimiter = text.substring(i, i + 3);
+  if (text.startsWith("***", i)) {
     return parseDelimited(
       text,
       i,
-      delimiter,
+      "***",
       "<strong><em>",
       "</em></strong>",
       allowLinks,
@@ -225,19 +217,8 @@ function tryBold(
   i: number,
   allowLinks: boolean,
 ): { html: string; end: number } | null {
-  if (
-    (text[i] === "*" && text[i + 1] === "*") ||
-    (text[i] === "_" && text[i + 1] === "_" && !isIntraword(text, i, 2))
-  ) {
-    const delimiter = text.substring(i, i + 2);
-    return parseDelimited(
-      text,
-      i,
-      delimiter,
-      "<strong>",
-      "</strong>",
-      allowLinks,
-    );
+  if (text.startsWith("**", i)) {
+    return parseDelimited(text, i, "**", "<strong>", "</strong>", allowLinks);
   }
   return null;
 }
@@ -247,22 +228,52 @@ function tryItalic(
   i: number,
   allowLinks: boolean,
 ): { html: string; end: number } | null {
-  if (text[i] === "*" || (text[i] === "_" && !isIntraword(text, i, 1))) {
-    return parseDelimited(text, i, text[i], "<em>", "</em>", allowLinks);
+  if (text[i] === "*") {
+    return parseDelimited(text, i, "*", "<em>", "</em>", allowLinks);
   }
   return null;
+}
+
+const UNDERSCORE_EMPHASIS = [
+  { delimiter: "___", open: "<strong><em>", close: "</em></strong>" },
+  { delimiter: "__", open: "<strong>", close: "</strong>" },
+  { delimiter: "_", open: "<em>", close: "</em>" },
+];
+
+function parseUnderscore(text: string, start: number, allowLinks: boolean) {
+  const run = underscoreRun(text, start);
+  if (run.canOpen) {
+    for (const { delimiter, open, close } of UNDERSCORE_EMPHASIS) {
+      if (delimiter.length <= run.end - start) {
+        const match = parseDelimited(
+          text,
+          start,
+          delimiter,
+          open,
+          close,
+          allowLinks,
+          run.end,
+        );
+        if (match) {
+          return match;
+        }
+      }
+    }
+  }
+  return { html: text.slice(start, run.end), end: run.end };
 }
 
 // Inline raw HTML: pass through tags, comments, CDATA, processing
 // instructions, and declarations verbatim so authors can mix HTML into
 // markdown (e.g. `text <em>foo</em> more`). Anything that doesn't match
 // these shapes falls through and gets HTML-escaped as plain text.
-const INLINE_HTML_TAG_RE =
-  /^<\/?[a-zA-Z][a-zA-Z0-9-]*(?:\s+[a-zA-Z_:][a-zA-Z0-9_.:-]*(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*\s*\/?>/;
-const HTML_COMMENT_RE = /^<!--[\s\S]*?-->/;
-const HTML_CDATA_RE = /^<!\[CDATA\[[\s\S]*?\]\]>/;
-const HTML_PI_RE = /^<\?[\s\S]*?\?>/;
-const HTML_DECL_RE = /^<![A-Za-z][\s\S]*?>/;
+const INLINE_HTML_PATTERNS = [
+  /^<!--[\s\S]*?-->/,
+  /^<!\[CDATA\[[\s\S]*?\]\]>/,
+  /^<\?[\s\S]*?\?>/,
+  /^<![A-Za-z][\s\S]*?>/,
+  /^<\/?[a-zA-Z][a-zA-Z0-9-]*(?:\s+[a-zA-Z_:][a-zA-Z0-9_.:-]*(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*\s*\/?>/,
+];
 
 function tryInlineHtml(
   text: string,
@@ -272,13 +283,7 @@ function tryInlineHtml(
     return null;
   }
   const rest = text.substring(i);
-  for (const re of [
-    HTML_COMMENT_RE,
-    HTML_CDATA_RE,
-    HTML_PI_RE,
-    HTML_DECL_RE,
-    INLINE_HTML_TAG_RE,
-  ]) {
+  for (const re of INLINE_HTML_PATTERNS) {
     const m = rest.match(re);
     if (m) {
       return { html: m[0], end: i + m[0].length };
@@ -318,9 +323,9 @@ const inlineTokenizers: InlineTokenizer[] = [
   tryLink,
   tryAutolink,
   tryStrikethrough,
-  tryBoldItalic, // *** / ___
-  tryBold, // ** / __
-  tryItalic, // * / _
+  tryBoldItalic,
+  tryBold,
+  tryItalic,
   tryInlineHtml,
 ];
 
@@ -338,7 +343,7 @@ function parseInline(text: string, allowLinks = true): string {
   let i = 0;
   const tokenizers = allowLinks ? inlineTokenizers : linkTextTokenizers;
 
-  while (i < text.length) {
+  inline: while (i < text.length) {
     // BlockNote renders both soft breaks and hard breaks as <br>. An inline
     // code span consumes its own newlines before they reach this branch.
     if (text[i] === "\n") {
@@ -350,38 +355,44 @@ function parseInline(text: string, allowLinks = true): string {
       continue;
     }
 
+    if (text[i] === "_") {
+      const run = parseUnderscore(text, i, allowLinks);
+      result += run.html;
+      i = run.end;
+      continue;
+    }
+
     // Try each tokenizer in priority order
-    let matched = false;
     if (canStartInlineToken(text, i)) {
       for (const tokenizer of tokenizers) {
         const r = tokenizer(text, i, allowLinks);
         if (r) {
           result += r.html;
           i = r.end;
-          matched = true;
-          break;
+          continue inline;
         }
       }
     }
 
-    if (!matched) {
-      // Batch consecutive plain-text characters and escape once
-      const runStart = i;
+    // Batch consecutive plain-text characters and escape once
+    const runStart = i;
+    i++;
+    while (i < text.length && !canStartInlineToken(text, i)) {
       i++;
-      while (i < text.length && !canStartInlineToken(text, i)) {
-        i++;
-      }
-      result += escapeHtml(text.substring(runStart, i));
     }
+    result += escapeHtml(text.slice(runStart, i));
   }
 
   return result;
 }
 
-function parseImage(
+function tryImage(
   text: string,
   start: number,
 ): { html: string; end: number } | null {
+  if (text[start] !== "!" || text[start + 1] !== "[") {
+    return null;
+  }
   const resource = findResource(text, start + 1);
   if (!resource) {
     return null;
@@ -399,8 +410,9 @@ function parseImage(
     // round-trips into BlockNote's video block. Captioned videos go through
     // raw `<figure>` HTML instead, see htmlToMarkdown.serializeMediaFigure.
     const name = alt || title;
+    const escapedUrl = escapeHtml(url);
     return {
-      html: `<video src="${escapeHtml(url)}"${name ? ` data-name="${escapeHtml(name)}"` : ""} data-url="${escapeHtml(url)}" controls></video>`,
+      html: `<video src="${escapedUrl}"${name ? ` data-name="${escapeHtml(name)}"` : ""} data-url="${escapedUrl}" controls></video>`,
       end: resource.end,
     };
   }
@@ -412,10 +424,13 @@ function parseImage(
   };
 }
 
-function parseLink(
+function tryLink(
   text: string,
   start: number,
 ): { html: string; end: number } | null {
+  if (text[start] !== "[") {
+    return null;
+  }
   const resource = findResource(text, start);
   if (!resource) {
     return null;
@@ -444,10 +459,21 @@ function findResource(text: string, open: number) {
 }
 
 function findClosingBracket(text: string, openPos: number): number {
-  let depth = 0;
-  for (let i = openPos; i < text.length; i++) {
+  let depth = 1;
+  for (let i = openPos + 1; i < text.length; i++) {
     if (text[i] === "\\" && i + 1 < text.length) {
       i++; // skip escaped
+      continue;
+    }
+    // Brackets inside code spans or HTML tags do not belong to the label.
+    const inline =
+      text[i] === "`"
+        ? scanCodeSpan(text, i)
+        : text[i] === "<"
+          ? tryInlineHtml(text, i)
+          : null;
+    if (inline) {
+      i = inline.end - 1;
       continue;
     }
     if (text[i] === "[") {
@@ -598,6 +624,7 @@ function parseDelimited(
   openTag: string,
   closeTag: string,
   allowLinks: boolean,
+  underscoreOpenEnd?: number,
 ): { html: string; end: number } | null {
   const len = delimiter.length;
   const afterOpen = start + len;
@@ -611,8 +638,14 @@ function parseDelimited(
     return null;
   }
 
+  // Only three opening widths are supported; longer runs try triple first.
+  const openingWidth =
+    underscoreOpenEnd === undefined
+      ? undefined
+      : Math.min(underscoreOpenEnd - start, 3);
+
   // Find closing delimiter
-  let j = afterOpen;
+  let j = underscoreOpenEnd ?? afterOpen;
   while (j < text.length) {
     // Skip escaped characters
     if (text[j] === "\\" && j + 1 < text.length) {
@@ -623,20 +656,41 @@ function parseDelimited(
     // A delimiter belongs to the token that contains it. In particular a
     // backtick in a destination or HTML attribute cannot open a code span.
     const token =
-      tryInlineCode(text, j) ??
-      (text[j] === "<"
-        ? ((allowLinks ? tryAutolink(text, j) : null) ?? tryInlineHtml(text, j))
-        : text[j] === "!" && text[j + 1] === "["
-          ? findResource(text, j + 1)
-          : allowLinks && text[j] === "["
-            ? findResource(text, j)
-            : null);
+      text[j] === "`"
+        ? scanCodeSpan(text, j)
+        : text[j] === "<"
+          ? ((allowLinks ? tryAutolink(text, j) : null) ??
+            tryInlineHtml(text, j))
+          : text[j] === "!" && text[j + 1] === "["
+            ? findResource(text, j + 1)
+            : allowLinks && text[j] === "["
+              ? findResource(text, j)
+              : null;
     if (token) {
       j = token.end;
       continue;
     }
 
-    if (text.substring(j, j + len) === delimiter) {
+    if (underscoreOpenEnd !== undefined && text[j] === "_") {
+      const run = underscoreRun(text, j);
+      const width = run.end - j;
+      // Give a later opener of the same width the first chance to close.
+      // This also bounds the scan between repeated unmatched openers.
+      if (
+        !run.canClose &&
+        run.canOpen &&
+        (Math.min(width, 3) === openingWidth || width === len)
+      ) {
+        return null;
+      }
+      if (!run.canClose || width < len || (len === 1 && width !== 1)) {
+        j = run.end;
+        continue;
+      }
+      break;
+    }
+
+    if (text.startsWith(delimiter, j)) {
       // Closing delimiter must not be preceded by whitespace
       if (text[j - 1] === " " || text[j - 1] === "\t") {
         j++;
@@ -656,73 +710,71 @@ function parseDelimited(
         continue;
       }
 
-      const inner = text.substring(afterOpen, j);
-      if (inner.length === 0) {
+      if (j === afterOpen) {
         j++;
         continue;
       }
 
-      return {
-        html: openTag + parseInline(inner, allowLinks) + closeTag,
-        end: j + len,
-      };
+      break;
     }
     j++;
   }
 
-  return null;
+  if (j >= text.length) {
+    return null;
+  }
+  return {
+    html:
+      openTag + parseInline(text.slice(afterOpen, j), allowLinks) + closeTag,
+    end: j + len,
+  };
 }
 
 // ─── Block-Level Types ───────────────────────────────────────────────────────
 
-interface BlockToken {
-  type: string;
-}
-
-interface HeadingToken extends BlockToken {
+interface HeadingToken {
   type: "heading";
   level: number;
   content: string;
 }
 
-interface ParagraphToken extends BlockToken {
+interface ParagraphToken {
   type: "paragraph";
   content: string;
 }
 
-interface CodeBlockToken extends BlockToken {
+interface CodeBlockToken {
   type: "codeBlock";
   language: string;
   code: string;
 }
 
-interface BlockquoteToken extends BlockToken {
+interface BlockquoteToken {
   type: "blockquote";
   children: Token[];
 }
 
-interface HorizontalRuleToken extends BlockToken {
+interface HorizontalRuleToken {
   type: "hr";
 }
 
-interface ListItemToken extends BlockToken {
+interface ListItemToken {
   type: "listItem";
   listType: "bullet" | "ordered" | "task";
-  indent: number;
   content: string;
   start?: number; // for ordered lists
   checked?: boolean; // for task lists
   childContent?: string; // recursively parsed content within this item
 }
 
-interface TableToken extends BlockToken {
+interface TableToken {
   type: "table";
   headers: string[];
   rows: string[][];
   alignments: ("left" | "center" | "right" | null)[];
 }
 
-interface RawHtmlToken extends BlockToken {
+interface RawHtmlToken {
   type: "rawHtml";
   content: string;
 }
@@ -740,7 +792,8 @@ type Token =
 /**
  * HTML block-level tag names (from the CommonMark type-6 list, plus `audio`
  * which BlockNote serializes as raw HTML since markdown has no shorthand
- * for it). When a line starts with `<` followed by one of these tag names,
+ * for it, and `video`, so that its `<source>` lines stay in the element).
+ * When a line starts with `<` followed by one of these tag names,
  * the run of non-blank lines is emitted verbatim as raw HTML rather than
  * wrapped in a paragraph.
  */
@@ -808,7 +861,11 @@ const HTML_BLOCK_TAGS = new Set([
   "tr",
   "track",
   "ul",
+  "video",
 ]);
+
+const VIDEO_OPEN_RE = /^ {0,3}<video(?=\s|\/?>|$)/i;
+const VIDEO_CLOSE_RE = /<\/video\s*>/i;
 
 function isHtmlBlockStart(line: string): boolean {
   // <!-- ..., <?..., <![CDATA[..., <!DOCTYPE, etc.
@@ -826,6 +883,7 @@ function isHtmlBlockStart(line: string): boolean {
 // it matches the same lines, but for a line without the last pipe its time
 // grows exponentially with the number of pipes.
 const TABLE_ROW_RE = /^\s*\|.+\|\s*$/;
+const THEMATIC_BREAK = /^\s{0,3}([-*_])\s*(\1\s*){2,}$/;
 
 // ─── Block-Level Tokenizer ──────────────────────────────────────────────────
 
@@ -842,9 +900,7 @@ function legacyCodeFenceOpening(line: string) {
   if (!opening || line.trimEnd().endsWith("```")) {
     return null;
   }
-  const fenceStart = line.indexOf("`");
-  const span = tryInlineCode(line, fenceStart);
-  if (span && span.end > fenceStart + opening[1].length) {
+  if (scanCodeSpan(line, line.indexOf("`")).codeEnd !== undefined) {
     return null;
   }
   return opening;
@@ -863,9 +919,7 @@ function laterBacktickCloserLengths(lines: string[]): number[] {
   return lengths;
 }
 
-function quoteMarker(line: string): boolean {
-  return /^ {0,3}>/.test(line);
-}
+const QUOTE_MARKER = /^ {0,3}>[ \t]?/;
 
 function endsInQuotedParagraph(tokens: Token[]): boolean {
   let last = tokens.at(-1);
@@ -895,7 +949,7 @@ function canContinueParagraph(line: string): boolean {
     !/^(#{1,6})\s/.test(line) &&
     !CODE_FENCE_OPENING.test(line) &&
     !/^\s{0,3}>/.test(line) &&
-    !/^(\s{0,3})([-*_])\s*(\2\s*){2,}$/.test(line) &&
+    !THEMATIC_BREAK.test(line) &&
     !/^\s*([-*+]|\d+[.)])\s+/.test(line) &&
     !TABLE_ROW_RE.test(line) &&
     !isHtmlBlockStart(line)
@@ -913,16 +967,19 @@ function tokenize(markdown: string): Token[] {
 
   while (i < lines.length) {
     const line = lines[i];
+    const trimmedLine = line.trim();
 
     // Blank line — skip
-    if (line.trim() === "") {
+    if (trimmedLine === "") {
       prevLineWasBlank = true;
       i++;
       continue;
     }
+    const afterBlank = prevLineWasBlank;
+    prevLineWasBlank = false;
 
     let fenceMatch = line.match(CODE_FENCE_OPENING);
-    if (!fenceMatch && prevLineWasBlank) {
+    if (!fenceMatch && afterBlank) {
       // Older BlockNote exports allowed backticks in info strings. Recover
       // explicitly closed blocks without treating ordinary spans as fences.
       const legacyOpening = legacyCodeFenceOpening(line);
@@ -937,22 +994,15 @@ function tokenize(markdown: string): Token[] {
       const fence = fenceMatch[1];
       const closing = codeFenceClosing(fence);
       const language = fenceMatch[2].trim();
-      const codeLines: string[] = [];
-      i++;
-      while (i < lines.length) {
-        if (closing.test(lines[i])) {
-          i++;
-          break;
-        }
-        codeLines.push(lines[i]);
+      const codeStart = ++i;
+      while (i < lines.length && !closing.test(lines[i])) {
         i++;
       }
-      tokens.push({
-        type: "codeBlock",
-        language: language || "",
-        code: codeLines.join("\n"),
-      });
-      prevLineWasBlank = false;
+      const code = lines.slice(codeStart, i).join("\n");
+      if (i < lines.length) {
+        i++;
+      }
+      tokens.push({ type: "codeBlock", language, code });
       continue;
     }
 
@@ -967,51 +1017,40 @@ function tokenize(markdown: string): Token[] {
         level: headingMatch[1].length,
         content: headingMatch[2],
       });
-      prevLineWasBlank = false;
       i++;
       continue;
     }
 
     // Horizontal rule: ---, ***, ___ (3+ chars, optionally with spaces)
-    if (/^(\s{0,3})([-*_])\s*(\2\s*){2,}$/.test(line)) {
+    if (THEMATIC_BREAK.test(line)) {
       // Setext H2: --- immediately after a paragraph (no blank line between)
       const prevToken = tokens.at(-1);
       if (
-        !prevLineWasBlank &&
-        line.trim().match(/^-+$/) &&
-        prevToken &&
-        prevToken.type === "paragraph"
+        !afterBlank &&
+        prevToken?.type === "paragraph" &&
+        /^-+$/.test(trimmedLine)
       ) {
-        const para = prevToken as ParagraphToken;
         tokens[tokens.length - 1] = {
           type: "heading",
           level: 2,
-          content: para.content,
+          content: prevToken.content,
         };
-        prevLineWasBlank = false;
-        i++;
-        continue;
+      } else {
+        tokens.push({ type: "hr" });
       }
-      tokens.push({ type: "hr" });
-      prevLineWasBlank = false;
       i++;
       continue;
     }
 
-    // Setext heading detection: check if next line is === or ---
-    if (i + 1 < lines.length) {
-      const nextLine = lines[i + 1];
-      if (/^={1,}\s*$/.test(nextLine) && line.trim().length > 0) {
-        tokens.push({
-          type: "heading",
-          level: 1,
-          content: line.trim(),
-        });
-        prevLineWasBlank = false;
-        i += 2;
-        continue;
-      }
-      // Setext H2 --- handled in HR section above
+    // Setext H1: the next line is ===. Setext H2 is handled above.
+    if (i + 1 < lines.length && /^=+\s*$/.test(lines[i + 1])) {
+      tokens.push({
+        type: "heading",
+        level: 1,
+        content: trimmedLine,
+      });
+      i += 2;
+      continue;
     }
 
     // Table: detect by looking for separator row
@@ -1019,23 +1058,22 @@ function tokenize(markdown: string): Token[] {
     if (tableResult) {
       tokens.push(tableResult.token);
       i = tableResult.nextLine;
-      prevLineWasBlank = false;
       continue;
     }
 
     // Blockquote
-    if (quoteMarker(line)) {
+    if (QUOTE_MARKER.test(line)) {
       const quoteLines: string[] = [];
       let children: Token[] | undefined;
       let continuedParagraph = false;
       do {
         const markedStart = quoteLines.length;
-        while (i < lines.length && quoteMarker(lines[i])) {
-          quoteLines.push(lines[i++].replace(/^ {0,3}>[ \t]?/, ""));
+        while (i < lines.length && QUOTE_MARKER.test(lines[i])) {
+          quoteLines.push(lines[i++].replace(QUOTE_MARKER, ""));
         }
         let lastLine = quoteLines.at(-1) ?? "";
-        while (quoteMarker(lastLine)) {
-          lastLine = lastLine.replace(/^ {0,3}>[ \t]?/, "");
+        while (QUOTE_MARKER.test(lastLine)) {
+          lastLine = lastLine.replace(QUOTE_MARKER, "");
         }
         // Only a paragraph can continue without the container marker.
         if (
@@ -1049,24 +1087,22 @@ function tokenize(markdown: string): Token[] {
           const tail = tokenize(
             continuedParagraph ? `text\n${marked}` : marked,
           );
-          if (!continuedParagraph) {
-            children = tail;
-          }
           if (!endsInQuotedParagraph(tail)) {
+            if (!continuedParagraph) {
+              children = tail;
+            }
             break;
           }
-          while (i < lines.length && canContinueParagraph(lines[i])) {
+          do {
             quoteLines.push(lines[i++]);
-          }
+          } while (i < lines.length && canContinueParagraph(lines[i]));
           continuedParagraph = true;
-          children = undefined;
         }
-      } while (i < lines.length && quoteMarker(lines[i]));
+      } while (i < lines.length && QUOTE_MARKER.test(lines[i]));
       tokens.push({
         type: "blockquote",
         children: children ?? tokenize(quoteLines.join("\n")),
       });
-      prevLineWasBlank = false;
       continue;
     }
 
@@ -1102,71 +1138,54 @@ function tokenize(markdown: string): Token[] {
       // (sub-lists can start at indent > marker position)
       const minChildIndent = indent + 1;
 
-      // Helper to check if a line belongs to this list item
-      const belongsToItem = (lineStr: string): boolean => {
-        if (lineStr.trim() === "") {
-          return true;
-        } // blank lines checked separately
-        const lineInd = lineStr.match(/^\s*/)![0].length;
-        // Lines at contentIndent are continuation text
-        if (lineInd >= contentIndent) {
-          return true;
-        }
-        // Lines between marker and content column that start a sub-list
-        if (
-          lineInd >= minChildIndent &&
-          lineStr.match(/^\s*([-*+]|\d+[.)])\s+/)
-        ) {
-          return true;
-        }
-        return false;
-      };
-
-      // Consume ALL subsequent lines that belong to this list item
       i++;
       const itemParagraph = [firstLineContent];
       if (canContinueParagraph(firstLineContent)) {
-        // Markdown allows the list indentation to be omitted on paragraph
-        // continuations, even inside a blockquote.
-        while (
-          i < lines.length &&
-          !belongsToItem(lines[i]) &&
-          canContinueParagraph(lines[i])
-        ) {
-          itemParagraph.push(lines[i++]);
+        // The first paragraph can wrap with or without the marker indentation.
+        // Stop before a blank line or a new block so those stay child content.
+        while (i < lines.length) {
+          const cur = lines[i];
+          const unindented = cur.trimStart();
+          if (!canContinueParagraph(unindented)) {
+            break;
+          }
+          const lineIndent = cur.length - unindented.length;
+          itemParagraph.push(cur.slice(Math.min(contentIndent, lineIndent)));
+          i++;
         }
       }
       const subLines: string[] = [];
       while (i < lines.length) {
-        const cur = lines[i];
-
-        if (cur.trim() === "") {
-          // Blank line: include if followed by content that belongs to this item
-          let lookAhead = i + 1;
-          while (lookAhead < lines.length && lines[lookAhead].trim() === "") {
-            lookAhead++;
-          }
-          if (lookAhead < lines.length && belongsToItem(lines[lookAhead])) {
-            subLines.push("");
-            i++;
-            continue;
-          }
+        // Keep blank lines only if the next nonblank line belongs to this item.
+        let next = i;
+        let unindented = lines[next].trimStart();
+        while (unindented === "" && next + 1 < lines.length) {
+          unindented = lines[++next].trimStart();
+        }
+        if (unindented === "") {
           break;
         }
 
-        if (!belongsToItem(cur)) {
+        const cur = lines[next];
+        const lineIndent = cur.length - unindented.length;
+        // A nested list may start between the marker and the content column.
+        if (
+          lineIndent < contentIndent &&
+          (lineIndent < minChildIndent ||
+            !/^([-*+]|\d+[.)])\s+/.test(unindented))
+        ) {
           break;
         }
 
-        // Strip indent: for lines at contentIndent+, strip contentIndent chars;
-        // for sub-list lines between minChildIndent and contentIndent, strip minChildIndent
-        const lineIndent = cur.match(/^\s*/)![0].length;
-        if (lineIndent >= contentIndent) {
-          subLines.push(cur.substring(contentIndent));
-        } else {
-          // Sub-list item between minChildIndent and contentIndent
-          subLines.push(cur.substring(minChildIndent));
+        while (i < next) {
+          subLines.push("");
+          i++;
         }
+        subLines.push(
+          cur.slice(
+            lineIndent >= contentIndent ? contentIndent : minChildIndent,
+          ),
+        );
         i++;
       }
 
@@ -1177,30 +1196,44 @@ function tokenize(markdown: string): Token[] {
       tokens.push({
         type: "listItem",
         listType,
-        indent,
         content: itemParagraph.join("\n").trim(),
         start,
         checked,
         childContent: childContent || undefined,
       });
-      prevLineWasBlank = false;
       continue;
     }
 
     // Block-level raw HTML: a line starting with `<tag>` (block-level tag),
     // `<!-- ... -->`, `<?...?>`, `<!DOCTYPE ...>`, or `<![CDATA[...]]>`.
-    // Lines are emitted verbatim until the next blank line.
+    // Lines are emitted verbatim until the next blank line, or through the
+    // closing tag for a complete video element (which can contain <source>).
     if (isHtmlBlockStart(line)) {
-      const htmlLines: string[] = [];
-      while (i < lines.length && lines[i].trim() !== "") {
-        htmlLines.push(lines[i]);
-        i++;
+      let end = i;
+      if (VIDEO_OPEN_RE.test(line)) {
+        // Stop looking at a new video so an unclosed tag can't swallow it.
+        let closingLine = i;
+        while (
+          !VIDEO_CLOSE_RE.test(lines[closingLine]) &&
+          closingLine + 1 < lines.length &&
+          !VIDEO_OPEN_RE.test(lines[closingLine + 1])
+        ) {
+          closingLine++;
+        }
+        if (VIDEO_CLOSE_RE.test(lines[closingLine])) {
+          end = closingLine + 1;
+        }
+      }
+      if (end === i) {
+        while (end < lines.length && lines[end].trim() !== "") {
+          end++;
+        }
       }
       tokens.push({
         type: "rawHtml",
-        content: htmlLines.join("\n"),
+        content: lines.slice(i, end).join("\n"),
       });
-      prevLineWasBlank = false;
+      i = end;
       continue;
     }
 
@@ -1230,7 +1263,6 @@ function tokenize(markdown: string): Token[] {
       type: "paragraph",
       content: paraLines.join("\n"),
     });
-    prevLineWasBlank = false;
   }
 
   return tokens;
@@ -1301,11 +1333,7 @@ function parsePipeCells(line: string): string[] {
   const cells: string[] = [];
   let current = "";
   for (let i = 0; i < content.length; i++) {
-    if (
-      content[i] === "\\" &&
-      i + 1 < content.length &&
-      content[i + 1] === "|"
-    ) {
+    if (content[i] === "\\" && content[i + 1] === "|") {
       current += "|";
       i++;
     } else if (content[i] === "|") {
@@ -1323,11 +1351,9 @@ function parsePipeCells(line: string): string[] {
 function parseAlignments(
   separatorLine: string,
 ): ("left" | "center" | "right" | null)[] {
-  const cells = parsePipeCells(separatorLine);
-  return cells.map((cell) => {
-    const trimmed = cell.trim();
-    const left = trimmed.startsWith(":");
-    const right = trimmed.endsWith(":");
+  return parsePipeCells(separatorLine).map((cell) => {
+    const left = cell.startsWith(":");
+    const right = cell.endsWith(":");
     if (left && right) {
       return "center";
     }
@@ -1351,41 +1377,28 @@ function tokensToHtml(tokens: Token[]): string {
     const token = tokens[i];
 
     switch (token.type) {
-      case "heading": {
-        const t = token as HeadingToken;
-        html += `<h${t.level}>${parseInline(t.content)}</h${t.level}>`;
-        i++;
+      case "heading":
+        html += `<h${token.level}>${parseInline(token.content)}</h${token.level}>`;
         break;
-      }
 
-      case "paragraph": {
-        const t = token as ParagraphToken;
-        html += `<p>${parseInline(t.content)}</p>`;
-        i++;
+      case "paragraph":
+        html += `<p>${parseInline(token.content)}</p>`;
         break;
-      }
 
       case "codeBlock": {
-        const t = token as CodeBlockToken;
-        const langAttr = t.language
-          ? ` data-language="${escapeHtml(t.language)}"`
+        const langAttr = token.language
+          ? ` data-language="${escapeHtml(token.language)}"`
           : "";
-        html += `<pre><code${langAttr}>${escapeHtml(t.code)}</code></pre>`;
-        i++;
+        html += `<pre><code${langAttr}>${escapeHtml(token.code)}</code></pre>`;
         break;
       }
 
-      case "blockquote": {
-        const t = token as BlockquoteToken;
-        const innerHtml = tokensToHtml(t.children);
-        html += `<blockquote>${innerHtml}</blockquote>`;
-        i++;
+      case "blockquote":
+        html += `<blockquote>${tokensToHtml(token.children)}</blockquote>`;
         break;
-      }
 
       case "hr":
-        html += `<hr>`;
-        i++;
+        html += "<hr>";
         break;
 
       case "listItem": {
@@ -1393,26 +1406,18 @@ function tokensToHtml(tokens: Token[]): string {
         const listHtml = emitListItems(tokens, i);
         html += listHtml.html;
         i = listHtml.nextIndex;
-        break;
+        continue;
       }
 
-      case "table": {
-        const t = token as TableToken;
-        html += emitTable(t);
-        i++;
+      case "table":
+        html += emitTable(token);
         break;
-      }
 
-      case "rawHtml": {
-        const t = token as RawHtmlToken;
-        html += t.content;
-        i++;
+      case "rawHtml":
+        html += token.content;
         break;
-      }
-
-      default:
-        i++;
     }
+    i++;
   }
 
   return html;
@@ -1424,63 +1429,48 @@ function emitListItems(
 ): { html: string; nextIndex: number } {
   let html = "";
   let i = startIdx;
-  let currentListType: "bullet" | "ordered" | null = null;
+  let currentTag: "ol" | "ul" | undefined;
 
-  while (i < tokens.length && tokens[i].type === "listItem") {
-    const item = tokens[i] as ListItemToken;
-    const effectiveType = getEffectiveListType(item.listType);
-
-    // Check if we need to switch list type
-    if (currentListType !== null && currentListType !== effectiveType) {
-      // Close current list, open new one
-      html += `</${currentListType === "ordered" ? "ol" : "ul"}>`;
-      currentListType = null;
+  while (i < tokens.length) {
+    const item = tokens[i];
+    if (item.type !== "listItem") {
+      break;
     }
 
-    // Open list if needed
-    if (currentListType === null) {
-      if (effectiveType === "ordered") {
-        const startAttr =
-          item.start !== undefined && item.start !== 1
-            ? ` start="${item.start}"`
-            : "";
-        html += `<ol${startAttr}>`;
-      } else {
-        html += `<ul>`;
+    const tag = item.listType === "ordered" ? "ol" : "ul";
+    if (currentTag !== tag) {
+      if (currentTag) {
+        html += `</${currentTag}>`;
       }
-      currentListType = effectiveType;
+      const startAttr =
+        tag === "ol" && item.start !== undefined && item.start !== 1
+          ? ` start="${item.start}"`
+          : "";
+      html += `<${tag}${startAttr}>`;
+      currentTag = tag;
     }
 
-    // Emit list item
+    html += "<li>";
     if (item.listType === "task") {
       const checkedAttr = item.checked ? " checked" : "";
-      html += `<li><input type="checkbox" disabled${checkedAttr}><p>${parseInline(item.content)}</p>`;
-    } else {
-      html += `<li><p>${parseInline(item.content)}</p>`;
+      html += `<input type="checkbox" disabled${checkedAttr}>`;
     }
+    html += `<p>${parseInline(item.content)}</p>`;
 
     // Render child content (nested items, continuation paragraphs, etc.)
     if (item.childContent) {
-      const childTokens = tokenize(item.childContent);
-      html += tokensToHtml(childTokens);
+      html += tokensToHtml(tokenize(item.childContent));
     }
 
     html += `</li>`;
     i++;
   }
 
-  // Close the list
-  if (currentListType !== null) {
-    html += `</${currentListType === "ordered" ? "ol" : "ul"}>`;
+  if (currentTag) {
+    html += `</${currentTag}>`;
   }
 
   return { html, nextIndex: i };
-}
-
-function getEffectiveListType(
-  listType: "bullet" | "ordered" | "task",
-): "bullet" | "ordered" {
-  return listType === "ordered" ? "ordered" : "bullet";
 }
 
 function emitTable(table: TableToken): string {
@@ -1490,7 +1480,7 @@ function emitTable(table: TableToken): string {
   // syntax does. When we serialize a headerless BlockNote table to markdown
   // we emit an empty header row; on re-parse, treat that empty header as
   // "no header" so the round-trip is stable (issue #739).
-  const headerIsEmpty = table.headers.every((h) => h.trim() === "");
+  const headerIsEmpty = table.headers.every((header) => header === "");
   const colCount = table.headers.length;
 
   if (!headerIsEmpty) {
@@ -1508,7 +1498,7 @@ function emitTable(table: TableToken): string {
     for (const row of table.rows) {
       html += "<tr>";
       for (let c = 0; c < colCount; c++) {
-        const cell = c < row.length ? row[c] : "";
+        const cell = row[c] ?? "";
         const align = table.alignments[c];
         const alignAttr = align ? ` align="${align}"` : "";
         html += `<td${alignAttr}>${parseInline(cell)}</td>`;

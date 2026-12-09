@@ -20,5 +20,5 @@ export function markdownToBlocks<
 >(markdown: string, pmSchema: Schema): Block<BSchema, I, S>[] {
   const htmlString = markdownToHTML(markdown);
 
-  return HTMLToBlocks(htmlString, pmSchema);
+  return HTMLToBlocks(htmlString, pmSchema, { fillEmpty: true });
 }

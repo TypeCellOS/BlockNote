@@ -15,6 +15,9 @@ export type CommandContext = Pick<
     page: typeof page;
     userEvent: typeof userEvent;
     setupEditor: SetupEditor;
+    blockDrag: ReturnType<
+      typeof import("./browser/blockDrag.js").bindBlockDrag
+    >;
   };
 
 /** Top-level test fixtures; pass this collection to test.extend unchanged. */
@@ -39,6 +42,10 @@ export const commands: Required<
   },
   positionalMouse: async ({}, use) => {
     await use(nodeCommands.positionalMouse);
+  },
+  blockDrag: async ({ onTestFinished }, use) => {
+    const { bindBlockDrag } = await import("./browser/blockDrag.js");
+    await use(bindBlockDrag(onTestFinished));
   },
   imeComposition: async ({}, use) => {
     await use(nodeCommands.imeComposition);

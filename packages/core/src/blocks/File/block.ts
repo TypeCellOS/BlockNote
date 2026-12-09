@@ -1,8 +1,7 @@
 import { createBlockConfig, createBlockSpec } from "../../schema/index.js";
 import { defaultProps, parseDefaultProps } from "../defaultProps.js";
-import { parseEmbedElement } from "./helpers/parse/parseEmbedElement.js";
-import { parseFigureElement } from "./helpers/parse/parseFigureElement.js";
 import { parseLinkFigure } from "./helpers/parse/parseLinkFigure.js";
+import { parseMediaElement } from "./helpers/parse/parseMediaElement.js";
 import { createFileBlockWrapper } from "./helpers/render/createFileBlockWrapper.js";
 import { createLinkWithCaption } from "./helpers/toExternalHTML/createLinkWithCaption.js";
 
@@ -32,45 +31,21 @@ export const createFileBlockConfig = createBlockConfig(
 );
 
 export const fileParse = () => (element: HTMLElement) => {
-  if (element.tagName === "EMBED") {
-    // Ignore if parent figure has already been parsed.
-    if (element.closest("figure")) {
-      return undefined;
-    }
-
-    const { backgroundColor } = parseDefaultProps(element);
-
-    return {
-      ...parseEmbedElement(element as HTMLEmbedElement),
-      backgroundColor,
-    };
-  }
-
   if (element.tagName === "FIGURE") {
     const linkFigure = parseLinkFigure(element);
     if (linkFigure) {
       const { backgroundColor } = parseDefaultProps(element);
-
       return { ...linkFigure, backgroundColor };
     }
-
-    const parsedFigure = parseFigureElement(element, "embed");
-    if (!parsedFigure) {
-      return undefined;
-    }
-
-    const { targetElement, caption } = parsedFigure;
-
-    const { backgroundColor } = parseDefaultProps(element);
-
-    return {
-      ...parseEmbedElement(targetElement as HTMLEmbedElement),
-      backgroundColor,
-      caption,
-    };
   }
 
-  return undefined;
+  const parsed = parseMediaElement(element, "embed");
+  if (!parsed) {
+    return undefined;
+  }
+
+  const { backgroundColor } = parseDefaultProps(element);
+  return { url: parsed.url, caption: parsed.caption, backgroundColor };
 };
 
 export const createFileBlockSpec = createBlockSpec(createFileBlockConfig, {
@@ -82,10 +57,9 @@ export const createFileBlockSpec = createBlockSpec(createFileBlockConfig, {
     return createFileBlockWrapper(block, editor);
   },
   toExternalHTML(block) {
-    if (!block.props.url) {
-      return {
-        dom: document.createElement("embed"),
-      };
+    // The upload placeholder (no URL) is not in the export.
+    if (!block.props.url?.trim()) {
+      return null;
     }
 
     const fileSrcLink = document.createElement("a");

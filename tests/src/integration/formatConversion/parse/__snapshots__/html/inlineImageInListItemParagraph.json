@@ -9,7 +9,6 @@
           "backgroundColor": "default",
           "caption": "",
           "name": "The menu",
-          "showPreview": true,
           "textAlignment": "left",
           "url": "https://github.com/octo/repo/raw/main/docs/menu.png",
         },

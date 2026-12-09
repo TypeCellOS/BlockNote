@@ -282,11 +282,8 @@ export function registerBlockDropHandlers(
    * and handles drop events for all editors.
    *
    * It specifically handles the following cases:
-   *  - If we are both the drag origin and drop point:
-   *    - Let normal drop handling take over
-   *  - If we are the drop point but not the drag origin:
-   *    - Collapse selection to prevent PM from deleting unrelated content
-   *    - If drop event is outside our editor bounds, dispatch synthetic drop event to our editor
+   *  - If we are the drop point, prepare the selection and forward any drop
+   *    outside the block bounds to the editor.
    *  - If we are the drag origin but not the drop point:
    *    - Delete the dragged content from our editor after a delay
    */
@@ -307,30 +304,19 @@ export function registerBlockDropHandlers(
     }
     const { isDropPoint, isDropWithinEditorBounds, isDragOrigin } = context;
 
-    if (!isDropWithinEditorBounds && isDropPoint) {
-      // Any time that the drop event is outside of the editor bounds (but still close to an editor instance)
-      // We dispatch a synthetic event that is in the bounds of the editor instance, to have the correct drop point
-      dispatchSyntheticEvent(event);
-    }
-
     if (isDropPoint) {
-      // The current instance is the drop point
-
-      if (view.dragging) {
-        // Do not collapse selection when text content is being dragged
-        return;
+      if (!view.dragging) {
+        // Collapse any unrelated selection before ProseMirror handles the drop.
+        const tr = view.state.tr;
+        view.dispatch(
+          tr.setSelection(TextSelection.create(tr.doc, tr.selection.anchor)),
+        );
       }
-      // Because the editor selection is unrelated to the dragged content, we
-      // don't want PM to delete its content. Therefore, we collapse the
-      // selection.
-      view.dispatch(
-        view.state.tr.setSelection(
-          TextSelection.create(
-            view.state.tr.doc,
-            view.state.tr.selection.anchor,
-          ),
-        ),
-      );
+      if (!isDropWithinEditorBounds) {
+        // The forwarded drop runs synchronously and sets the selection at the
+        // insertion point. Leave that selection in place.
+        dispatchSyntheticEvent(event);
+      }
       return;
     } else if (isDragOrigin) {
       // The current instance is the drag origin, but not the drop point
