@@ -328,6 +328,15 @@ export type ComponentProps = {
   };
   // TODO: We should try to make everything as generic as we can
   Generic: {
+    Modal: {
+      Root: {
+        fullScreen?: boolean;
+        label: string;
+        className?: string;
+        onClose: () => void;
+        children: ReactNode;
+      };
+    };
     Badge: {
       Root: {
         className?: string;

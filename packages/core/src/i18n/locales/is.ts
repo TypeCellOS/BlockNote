@@ -271,6 +271,12 @@ export const is: Dictionary = {
   },
 
   formatting_toolbar: {
+    image_preview: {
+      open: "Stækka mynd",
+      zoom_in: "Stækka",
+      zoom_out: "Minnka",
+      close: "Loka",
+    },
     bold: {
       tooltip: "Feitletrað",
       secondary_tooltip: "Mod+B",

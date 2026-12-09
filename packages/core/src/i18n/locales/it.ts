@@ -280,6 +280,12 @@ export const it: Dictionary = {
   },
 
   formatting_toolbar: {
+    image_preview: {
+      open: "Ingrandisci immagine",
+      zoom_in: "Aumenta zoom",
+      zoom_out: "Riduci zoom",
+      close: "Chiudi",
+    },
     bold: {
       tooltip: "Grassetto",
       secondary_tooltip: "Cmd+B",

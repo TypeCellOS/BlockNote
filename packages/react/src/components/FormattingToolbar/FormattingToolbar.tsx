@@ -7,6 +7,7 @@ import { CreateLinkButton } from "./DefaultButtons/CreateLinkButton.js";
 import { FileCaptionButton } from "./DefaultButtons/FileCaptionButton.js";
 import { FileDeleteButton } from "./DefaultButtons/FileDeleteButton.js";
 import { FileRenameButton } from "./DefaultButtons/FileRenameButton.js";
+import { ImagePreviewButton } from "./DefaultButtons/ImagePreviewButton.js";
 import { FileReplaceButton } from "./DefaultButtons/FileReplaceButton.js";
 import {
   NestBlockButton,
@@ -29,6 +30,7 @@ export const getFormattingToolbarItems = (
 ): JSX.Element[] => [
   <BlockTypeSelect key={"blockTypeSelect"} items={blockTypeSelectItems} />,
   <TableCellMergeButton key={"tableCellMergeButton"} />,
+  <ImagePreviewButton key="imagePreviewButton" />,
   <FileCaptionButton key={"fileCaptionButton"} />,
   <FileReplaceButton key={"replaceFileButton"} />,
   <FileRenameButton key={"fileRenameButton"} />,

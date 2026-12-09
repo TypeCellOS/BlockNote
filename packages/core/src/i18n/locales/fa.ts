@@ -226,6 +226,12 @@ export const fa = {
   },
 
   formatting_toolbar: {
+    image_preview: {
+      open: "بزرگ‌نمایی تصویر",
+      zoom_in: "بزرگ‌نمایی",
+      zoom_out: "کوچک‌نمایی",
+      close: "بستن",
+    },
     bold: {
       tooltip: "پررنگ",
       secondary_tooltip: "Mod+B",

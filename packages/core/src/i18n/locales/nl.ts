@@ -258,6 +258,12 @@ export const nl: Dictionary = {
     },
   },
   formatting_toolbar: {
+    image_preview: {
+      open: "Afbeelding vergroten",
+      zoom_in: "Inzoomen",
+      zoom_out: "Uitzoomen",
+      close: "Sluiten",
+    },
     bold: {
       tooltip: "Vet",
       secondary_tooltip: "Mod+B",
