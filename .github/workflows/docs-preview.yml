@@ -1,0 +1,166 @@
+name: Build docs preview
+
+# Run this from the default branch and enter an open, same-repository PR number.
+# Run it again to refresh the preview after a push. Each export shares the
+# 1 GB Pages site; pr-preview-cleanup.yml removes it when the PR closes.
+on:
+  workflow_dispatch:
+    inputs:
+      pr-number:
+        description: Pull request number
+        required: true
+        type: number
+
+permissions: {}
+
+jobs:
+  build:
+    name: Export docs
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      number: ${{ steps.pr.outputs.number }}
+      sha: ${{ steps.pr.outputs.sha }}
+      artifact-id: ${{ steps.artifact.outputs.artifact-id }}
+    steps:
+      - name: Resolve the open PR
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.pr-number }}
+        run: |
+          if [[ ! "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::Enter a positive integer PR number."
+            exit 1
+          fi
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")
+          if ! jq -e --arg repo "$GITHUB_REPOSITORY" \
+            '.state == "open" and .head.repo.full_name == $repo' <<< "$pr" >/dev/null; then
+            echo "::error::The PR must be open and its branch must be in this repository."
+            exit 1
+          fi
+          echo "number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "sha=$(jq -r '.head.sha' <<< "$pr")" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.pr.outputs.sha }}
+          persist-credentials: false
+
+      - name: Check that the PR supports static previews
+        run: |
+          if [[ ! -f docs/preview/build.mjs ]]; then
+            echo "::error::Update the PR branch from the default branch to pick up docs preview support."
+            exit 1
+          fi
+
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          node-version-file: ".node-version"
+          cache: true
+
+      - uses: $/.github/actions/typst-cache
+
+      - name: Build docs dependencies
+        run: vp run --filter 'docs...' build
+
+      - name: Export documentation
+        env:
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          NEXT_TELEMETRY_DISABLED: "1"
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: |
+          node docs/preview/build.mjs "/${GITHUB_REPOSITORY#*/}/docs-preview/pr-$PR_NUMBER" docs-preview
+
+      - name: Upload docs preview
+        id: artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: docs-preview
+          path: docs-preview/
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy:
+    name: Publish docs preview
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    concurrency:
+      group: pr-preview-${{ needs.build.outputs.number }}
+      queue: max
+    steps:
+      - name: Check that the preview is current
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ needs.build.outputs.number }}
+          HEAD_SHA: ${{ needs.build.outputs.sha }}
+        run: |
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")
+          if jq -e --arg sha "$HEAD_SHA" --arg repo "$GITHUB_REPOSITORY" \
+            '.state == "open" and .head.sha == $sha and .head.repo.full_name == $repo' \
+            <<< "$pr" >/dev/null; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::PR closed or changed during the build; the preview was not published."
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.pr.outputs.current == 'true'
+        with:
+          persist-credentials: false
+
+      - name: Disable Jekyll for Next.js assets
+        if: steps.pr.outputs.current == 'true'
+        run: |
+          mkdir -p pages-settings
+          touch pages-settings/.nojekyll
+
+      # This adds the site-wide marker without touching any preview directories.
+      # Without it Jekyll ignores files under Next.js's _next directory.
+      - name: Publish Pages marker
+        if: steps.pr.outputs.current == 'true'
+        uses: JamesIves/github-pages-deploy-action@4a3abc783e1a24aeb44c16e869ad83caf6b4cc23 # v4.7.4
+        with:
+          branch: gh-pages
+          folder: pages-settings
+          clean: false
+          force: false
+          commit-message: Serve GitHub Pages previews without Jekyll
+
+      - name: Download docs preview
+        if: steps.pr.outputs.current == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact-id }}
+          path: docs-preview
+
+      - name: Deploy docs preview
+        if: steps.pr.outputs.current == 'true'
+        id: preview
+        uses: rossjrw/pr-preview-action@873417d2df72380da1f3978378fb58560bcde976 # v1
+        with:
+          source-dir: docs-preview
+          preview-branch: gh-pages
+          umbrella-dir: docs-preview
+          pr-number: ${{ needs.build.outputs.number }}
+          action: deploy
+          comment: false
+          deploy-commit-message: Deploy docs preview for PR ${{ needs.build.outputs.number }}
+
+      - name: Post docs preview link
+        if: steps.pr.outputs.current == 'true'
+        uses: marocchino/sticky-pull-request-comment@67d0dec7b07ed060a405f9b2a64b8ab319fdd7db # v2.9.2
+        with:
+          number: ${{ needs.build.outputs.number }}
+          header: docs-preview
+          message: |
+            [Open the docs preview](${{ steps.preview.outputs.preview-url }}) (commit `${{ needs.build.outputs.sha }}`).

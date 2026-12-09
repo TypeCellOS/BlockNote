@@ -1,4 +1,5 @@
 "use client";
+import { docsAsset, docsPreviewBasePath } from "@/lib/preview";
 import {
   SearchDialog,
   SearchDialogClose,
@@ -28,6 +29,7 @@ export default function DefaultSearchDialog(props: SharedProps) {
     type: "static",
     initOrama,
     locale,
+    ...(docsPreviewBasePath && { from: docsAsset("/search-index.json") }),
   });
 
   return (

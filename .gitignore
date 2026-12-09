@@ -21,6 +21,7 @@ coverage
 /build
 /playground/dist-vercel/
 /playground/relative-ci/
+/.docs-preview-*/
 
 # misc
 .DS_Store

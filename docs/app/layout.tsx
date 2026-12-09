@@ -1,6 +1,7 @@
 import { Footer } from "@/components/Footer";
 import { Provider } from "@/components/provider";
 import { getFullMetadata } from "@/lib/getFullMetadata";
+import { docsPreviewBasePath } from "@/lib/preview";
 import { Analytics } from "@vercel/analytics/next";
 import { Metadata, Viewport } from "next";
 import "./global.css";
@@ -26,9 +27,11 @@ export const viewport: Viewport = {
 export default function Layout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <head>
-        <link rel="ard" href="/.well-known/ard.json" />
-      </head>
+      {!docsPreviewBasePath && (
+        <head>
+          <link rel="ard" href="/.well-known/ard.json" />
+        </head>
+      )}
       <body className="flex min-h-screen flex-col">
         {/* `bn-scroll-container` enables smoother mobile formatting toolbar. */}
         <div className="bn-scroll-container flex min-h-screen flex-col">
@@ -37,7 +40,7 @@ export default function Layout({ children }: LayoutProps<"/">) {
             <Footer />
           </Provider>
         </div>
-        <Analytics />
+        {!docsPreviewBasePath && <Analytics />}
       </body>
     </html>
   );

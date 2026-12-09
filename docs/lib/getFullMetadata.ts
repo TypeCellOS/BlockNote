@@ -1,3 +1,4 @@
+import { docsAsset, docsPreviewBasePath } from "@/lib/preview";
 import { Metadata } from "next";
 
 export const getFullMetadata = (metadata: {
@@ -11,13 +12,13 @@ export const getFullMetadata = (metadata: {
   description: metadata.description,
   icons: {
     icon: [
-      { url: "/favicon.ico", sizes: "any", type: "image/x-icon" },
-      { url: "/favicon.svg", sizes: "any", type: "image/svg+xml" },
-      { url: "/favicon.png", type: "image/png" },
+      { url: docsAsset("/favicon.ico"), sizes: "any", type: "image/x-icon" },
+      { url: docsAsset("/favicon.svg"), sizes: "any", type: "image/svg+xml" },
+      { url: docsAsset("/favicon.png"), type: "image/png" },
     ],
-    apple: { url: "/apple-touch-icon.png", type: "image/png" },
+    apple: { url: docsAsset("/apple-touch-icon.png"), type: "image/png" },
   },
-  manifest: "/site.webmanifest",
+  manifest: docsPreviewBasePath ? undefined : "/site.webmanifest",
   openGraph: {
     images: metadata.openGraphImages || "/og/image.png",
     locale: "en_US",
@@ -26,8 +27,8 @@ export const getFullMetadata = (metadata: {
     url: metadata.path || "/",
   },
   robots: {
-    follow: true,
-    index: true,
+    follow: !docsPreviewBasePath,
+    index: !docsPreviewBasePath,
   },
   twitter: {
     card: "summary_large_image",

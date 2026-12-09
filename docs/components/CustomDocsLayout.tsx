@@ -2,6 +2,7 @@ import { Header } from "@/components/fumadocs/layout/home/client";
 import { buttonVariants } from "@/components/fumadocs/ui/button";
 import { cn } from "@/lib/fumadocs/cn";
 import { baseOptions } from "@/lib/layout.shared";
+import { websiteLink } from "@/lib/preview";
 import { SidebarTrigger } from "fumadocs-ui/components/sidebar/base";
 import { DocsLayout, DocsLayoutProps } from "fumadocs-ui/layouts/docs";
 import { SidebarIcon } from "lucide-react";
@@ -29,6 +30,7 @@ export function CustomDocsLayout({
         searchToggle={{ enabled: false }}
         // inject regular header
         nav={{
+          url: base.nav?.url,
           component: (
             <div className="col-span-full [grid-area:header]">
               <Header
@@ -97,7 +99,7 @@ export function CustomDocsLayout({
               ),
               title: "Examples",
               description: "See BlockNote in action",
-              url: "/examples",
+              url: websiteLink("/examples"),
             },
           ],
         }}
