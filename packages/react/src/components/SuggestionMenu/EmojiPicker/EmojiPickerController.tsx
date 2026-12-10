@@ -7,18 +7,21 @@ import { FloatingUIOptions } from "../../Popovers/FloatingUIOptions.js";
 import { SuggestionMenuPopover } from "../SuggestionMenuPopover.js";
 import { InlineEmojiPicker } from "./InlineEmojiPicker.js";
 
+const VIEWPORT_PADDING = 10;
+
 const middleware = [
   offset(10),
   autoPlacement({
     allowedPlacements: ["bottom-start", "top-start"],
-    padding: 10,
+    padding: VIEWPORT_PADDING,
   }),
-  shift(),
+  shift({ padding: VIEWPORT_PADDING }),
   size({
-    apply({ elements, availableHeight }) {
+    apply({ elements, availableHeight, availableWidth }) {
       elements.floating.style.maxHeight = `${Math.max(0, availableHeight)}px`;
+      elements.floating.style.maxWidth = `${Math.max(0, availableWidth)}px`;
     },
-    padding: 10,
+    padding: VIEWPORT_PADDING,
   }),
 ];
 
