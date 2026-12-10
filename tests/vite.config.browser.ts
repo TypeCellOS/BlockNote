@@ -70,6 +70,7 @@ const blockNoteSrcAliases = Object.fromEntries(
 // Native Chromium is a quick feedback loop, not a replacement for the Docker
 // matrix. Only admit files that don't read or write platform-specific artifacts
 // and don't need mobile, native clipboard, or Docker's OS-level dependencies.
+//
 const LOCAL_BROWSER_FILES = [
   "src/end-to-end/linktoolbar/linkToolbar.test.tsx",
   "src/integration/formatConversion/exportParseEquality/fileLinks.browser.test.ts",
