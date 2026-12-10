@@ -770,6 +770,29 @@ if (!screenReader) {
       },
     );
 
+    it("outlines the editor body on mouse and keyboard focus", async ({
+      setupEditor,
+      pressKey,
+      captureFocusOutline,
+    }) => {
+      await renderTestEditor(
+        setupEditor,
+        [{ type: "checkListItem", content: "Task" }],
+        { sideMenu: false },
+      );
+      const body = page.getByRole("textbox");
+      const compareOutline = captureFocusOutline(body);
+      await pressKey("Tab");
+      await expect.element(body).toHaveFocus();
+      await compareOutline();
+
+      page.getByRole("checkbox").element().focus();
+      await expect.element(body).toHaveStyle({ outlineStyle: "none" });
+      await page.getByText("Task", { exact: true }).click();
+      await expect.element(body).toHaveFocus();
+      await compareOutline();
+    });
+
     it("read-only editor: Tab reaches inline links and leaves the editor", async ({
       pressKey,
       focusUntil,
