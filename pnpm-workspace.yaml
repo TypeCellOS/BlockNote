@@ -32,25 +32,21 @@ overrides:
   # incompatible types. Keep direct imports and prosemirror-state/@tiptap/pm
   # on one resolution (1.12.0 vs 1.12.1 breaks the core build).
   "prosemirror-transform": "^1.12.7"
-  # vite-plus declares @types/node and jsdom as peers, so every distinct version
-  # of them in the workspace produces a separate vite-plus (and therefore vitest)
-  # instance. `vp run test` starts the runner from the workspace root while each
-  # test file resolves `vite-plus/test` relative to itself, so a package on a
-  # different instance ends up with a second SnapshotClient and every
+  # Vitest's @types/node and jsdom peers flow through to vite-plus, so distinct
+  # versions can create separate Vitest instances. `vp run test` starts the
+  # runner from the workspace root while test files resolve `vite-plus/test`
+  # relative to themselves. A second instance gets its own SnapshotClient, so
   # `toMatchSnapshot` fails with "The snapshot state for '...' is not found".
   # Pin both so the whole workspace shares one instance.
-  "@types/node": "25.9.5"
-  "jsdom": "29.0.2"
-  "vitest": "5.0.5"
-  # Keep the browser runner and its adapters on the same version as Vitest.
-  "@vitest/browser": "5.0.5"
-  "@vitest/browser-playwright": "5.0.5"
-  "@vitest/browser-preview": "5.0.5"
-  "@vitest/runner": "5.0.5"
-  # @vitest/mocker must stay >=4.1.10: earlier builds only recognize `vitest`
-  # as the mocks-API source, so `vi.mock` imported from `vite-plus/test` fails
-  # to hoist ("problems in resolving the mocks API"). 4.1.10 adds vite-plus/test.
-  "@vitest/mocker": "5.0.5"
+  "@types/node": "25.9.12"
+  "jsdom": "29.1.1"
+  # Match the Vitest release bundled with vite-plus, including its browser tools.
+  "vitest": "5.1.2"
+  "@vitest/browser": "5.1.2"
+  "@vitest/browser-playwright": "5.1.2"
+  "@vitest/browser-preview": "5.1.2"
+  "@vitest/runner": "5.1.2"
+  "@vitest/mocker": "5.1.2"
   "@y/y": "14.0.0-rc.26"
   "@y/prosemirror": "2.0.0-15"
   "lib0": "1.0.0-rc.36"
@@ -66,7 +62,7 @@ packageExtensions:
   # and every importer shares one instance.
   vite-plus:
     dependencies:
-      "@vitest/ui": "5.0.5"
+      "@vitest/ui": "5.1.2"
 allowBuilds:
   "@parcel/watcher": true
   "@sentry/cli": true
@@ -82,8 +78,8 @@ allowBuilds:
   # wasm-pack's binary shim self-installs on first run; no install script.
   wasm-pack: false
 catalog:
-  vite: ^8.0.0
-  vite-plus: ^1.7.0
+  vite: ^8.4.2
+  vite-plus: ^1.10.0
 minimumReleaseAgeExclude:
   - frimousse
   - vite-plus

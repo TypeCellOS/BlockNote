@@ -6,7 +6,7 @@ import Inspect from "vite-plugin-inspect";
 
 import tailwindcss from "@tailwindcss/vite";
 
-import { defineConfig, type Plugin } from "vite-plus";
+import { defineConfig, type Plugin, type UserConfig } from "vite-plus";
 import { buildCacheInputs } from "../scripts/build-cache-inputs.js";
 import { typescriptBuild } from "../scripts/vite-typescript-build.js";
 
@@ -90,7 +90,7 @@ const devAliases: Record<string, string> = {
 };
 
 // https://vitejs.dev/config/
-export default defineConfig(((conf: { command: string }) => ({
+export default defineConfig((conf): UserConfig => ({
   run: {
     tasks: {
       build: {
@@ -174,4 +174,4 @@ export default defineConfig(((conf: { command: string }) => ({
           }
         : devAliases,
   },
-})) as Parameters<typeof defineConfig>[0]);
+}));

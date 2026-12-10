@@ -106,7 +106,7 @@
     "@types/node": "22.13.13",
     "@types/react": "^19.2.3",
     "@types/react-dom": "^19.2.3",
-    "@vitejs/plugin-react": "^6.0.1",
+    "@vitejs/plugin-react": "^6.3.1",
     "glob": "^10.5.0",
     "msw": "^2.11.5",
     "msw-snapshot": "^5.3.0",
