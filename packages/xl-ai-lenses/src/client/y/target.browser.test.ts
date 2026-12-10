@@ -109,6 +109,42 @@ describe("createSuggestionTarget", () => {
     expect(texts()).toEqual(["New title", "First.", "Second paragraph."]);
   });
 
+  it("writes only the changes of its tool call: the update of a write has no deletion of an earlier write", async () => {
+    const { editor, suggestionDoc, local } = documents();
+    const updates: Uint8Array[] = [];
+    const recording: AgentChanges = {
+      ...local,
+      async write(change) {
+        updates.push(change.updateV2);
+        await local.write(change);
+      },
+    };
+    const target = createSuggestionTarget(
+      editor,
+      suggestionDoc.get(FRAGMENT),
+      recording,
+    );
+
+    await target.step(
+      writeTexts(
+        ["New title", "First paragraph.", "Second paragraph."],
+        "A clearer title.",
+      ),
+      "call-1",
+    );
+    await target.step(
+      writeTexts(["New title", "First.", "Second paragraph."], "Shorter."),
+      "call-2",
+    );
+
+    const [first, second] = updates.map(
+      (update) => Y.createContentIdsFromUpdateV2(update).deletes,
+    );
+    expect(first.isEmpty()).toBe(false);
+    expect(second.isEmpty()).toBe(false);
+    expect(Y.intersectSets(first, second).isEmpty()).toBe(true);
+  });
+
   it("gives the error of a failed write to its tool call, and runs the next tool call", async () => {
     const { editor, suggestionDoc, local, texts } = documents();
     let calls = 0;
