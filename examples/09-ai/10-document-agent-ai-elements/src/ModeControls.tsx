@@ -21,11 +21,11 @@ const CHOICES: readonly ModeChoice[] = [
   },
   {
     value: "proposal-marked-view",
-    label: "Proposal, marked view (experimental)",
+    label: "Proposal, marked view",
     mode: "proposal",
     display: "marked-view",
   },
-  { value: "yjs", label: "Yjs 14 (YHub)", mode: "yjs" },
+  { value: "yjs", label: "Yjs (YHub)", mode: "yjs" },
 ];
 
 /** The choice that the page shows now. */
