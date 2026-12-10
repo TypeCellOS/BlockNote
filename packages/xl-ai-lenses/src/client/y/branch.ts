@@ -31,10 +31,10 @@ export type YjsOptions = {
    */
   suggestionDoc: Y.Doc;
   /**
-   * How the change of a tool call gets into the suggestion document with
-   * the agent as its author and with its reason, and how the review reads
-   * the reasons again. It depends on where the app keeps the attributions
-   * of the suggestion document (see `localAgentChanges`).
+   * How the change of a tool call gets into the suggestion document, with
+   * the agent as its source. It depends on where the app keeps the
+   * attributions of the suggestion document (see `localAgentChanges`). The
+   * reasons go with the change, as data of the branch (see `reasons.ts`).
    */
   agentChanges: AgentChanges;
 };
@@ -131,7 +131,7 @@ function yjsBranch(
     areas: () =>
       areasOf(editor.prosemirrorState.doc).map((range, index) => ({
         id: index + 1,
-        reasons: reasonsInRange(editor, options.agentChanges, range),
+        reasons: reasonsInRange(editor, options.suggestionDoc, range),
         // The last position in the area: in the text of a block, or in
         // the last new or removed block of the area.
         lastBlockId: blockIdAt(editor, range.to - 1),

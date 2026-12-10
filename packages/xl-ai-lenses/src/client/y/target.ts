@@ -9,11 +9,13 @@ import * as Y from "@y/y";
 
 import type { ToolResult, ToolTarget } from "../../tools/index.js";
 import type { AgentChanges } from "./agentChanges.js";
+import { withReason } from "./reasons.js";
 
 /**
  * The suggestion document as the target of the tool calls of a run: the
  * change of each tool call goes into the suggestion document through
- * `agentChanges`, with the reason of the tool call. The target does not
+ * `agentChanges`, with the reason of the tool call in the same update (see
+ * `reasons.ts`). The target does not
  * write into the suggestion document itself: `agentChanges` decides how the
  * change gets its author.
  *
@@ -30,6 +32,7 @@ export function createSuggestionTarget(
 ): ToolTarget {
   async function runStep<Output>(
     run: (editor: BlockNoteEditor<any, any, any>) => ToolResult<Output>,
+    toolCallId: string,
   ): Promise<Output> {
     const working = BlockNoteEditor.create({
       schema: editor.schema,
@@ -40,10 +43,9 @@ export function createSuggestionTarget(
       return result.output;
     }
     const { operations, reason } = result.change;
-    await agentChanges.write({
-      updateV2: updateOf(editor, fragment, operations),
-      reason,
-    });
+    await agentChanges.write(
+      withReason(updateOf(editor, fragment, operations), toolCallId, reason),
+    );
     working.transact((tr) => applyOperations(tr, operations));
     return result.output(working);
   }
@@ -54,13 +56,13 @@ export function createSuggestionTarget(
   // that step, and the next step runs.
   let previous = Promise.resolve();
   return {
-    async step(run) {
+    async step(run, toolCallId) {
       const before = previous;
       const { promise, resolve } = Promise.withResolvers<void>();
       previous = promise;
       try {
         await before;
-        return await runStep(run);
+        return await runStep(run, toolCallId);
       } finally {
         resolve();
       }

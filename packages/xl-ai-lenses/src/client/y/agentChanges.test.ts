@@ -38,40 +38,13 @@ function agentUpdate(suggestionDoc: Y.Doc): Uint8Array {
   return updates[0];
 }
 
-/** The ID of the first inserted item and of the first deleted item of an update. */
-function idsOf(update: Uint8Array) {
-  const { inserts, deletes } = Y.createContentIdsFromUpdateV2(update);
-  function first(set: typeof inserts) {
-    return [...set.clients].flatMap(([client, ranges]) =>
-      ranges
-        .getIds()
-        .map(({ clock }: { clock: number }) => Y.createID(client, clock)),
-    )[0];
-  }
-  return { inserted: first(inserts), deleted: first(deletes) };
-}
-
 describe("localAgentChanges", () => {
-  it("writes the change into the suggestion document, and gives its reason for the inserted and for the deleted content", async () => {
+  it("writes the change into the suggestion document", async () => {
     const { suggestionDoc, local } = documents();
-    const update = agentUpdate(suggestionDoc);
 
-    await local.write({ updateV2: update, reason: "Shorter." });
+    await local.write(agentUpdate(suggestionDoc));
 
     expect(suggestionDoc.get("text").toString()).toBe("Hi world");
-    const { inserted, deleted } = idsOf(update);
-    expect(local.reasonsOf(inserted)).toEqual(["Shorter."]);
-    expect(local.reasonsOf(deleted)).toEqual(["Shorter."]);
-  });
-
-  it("gives no reason for a tool call without a reason", async () => {
-    const { suggestionDoc, local } = documents();
-    const update = agentUpdate(suggestionDoc);
-
-    await local.write({ updateV2: update, reason: "" });
-
-    const { inserted } = idsOf(update);
-    expect(local.reasonsOf(inserted)).toEqual([]);
   });
 
   it("gives the renderer the agent as the author of the change", async ({
@@ -88,10 +61,7 @@ describe("localAgentChanges", () => {
     onTestFinished(() => renderer.destroy());
     const local = localAgentChanges(suggestionDoc, attributions, "agent");
 
-    await local.write({
-      updateV2: agentUpdate(suggestionDoc),
-      reason: "Shorter.",
-    });
+    await local.write(agentUpdate(suggestionDoc));
 
     expect(suggestionDoc.get("text").toDelta({ renderer }).toJSON()).toEqual({
       type: "delta",

@@ -6,6 +6,7 @@ import { describe, expect } from "vite-plus/test";
 import { operationsForTexts, testDocument, textsOf } from "../../testUtil.js";
 import type { ToolResult } from "../../tools/index.js";
 import { type AgentChanges, localAgentChanges } from "./agentChanges.js";
+import { agentReasons } from "./reasons.js";
 import { createSuggestionTarget } from "./target.js";
 
 // The target of the tool calls in the Yjs 14 mode: the change of each tool
@@ -43,11 +44,11 @@ function writeTexts(texts: string[], reason: string) {
 describe("createSuggestionTarget", () => {
   it("does not write into the suggestion document itself: the change gets there only through the write of the agent changes, with its reason", async () => {
     const { editor, suggestionDoc, local, texts } = documents();
-    const writes: { reason: string }[] = [];
+    const writes: Uint8Array[] = [];
     const recordOnly: AgentChanges = {
       ...local,
-      async write({ reason }) {
-        writes.push({ reason });
+      async write(updateV2) {
+        writes.push(updateV2);
       },
     };
     const target = createSuggestionTarget(
@@ -64,8 +65,17 @@ describe("createSuggestionTarget", () => {
       "call-1",
     );
 
-    expect(writes).toEqual([{ reason: "A clearer title." }]);
+    expect(writes).toHaveLength(1);
     expect(texts()).toEqual(["Title", "First paragraph.", "Second paragraph."]);
+    // The written update has the reason of the tool call.
+    const replica = new Y.Doc({ isSuggestionDoc: true });
+    Y.applyUpdateV2(replica, Y.encodeStateAsUpdateV2(suggestionDoc));
+    Y.applyUpdateV2(replica, writes[0]);
+    const { inserts } = Y.createContentIdsFromUpdateV2(writes[0]);
+    const [[client, ranges]] = [...inserts.clients];
+    expect(
+      agentReasons(replica)(Y.createID(client, ranges.getIds()[0].clock)),
+    ).toEqual(["A clearer title."]);
   });
 
   it("runs two tool calls that come at the same time one after the other: the second reads the change of the first, also if the write waits", async () => {
@@ -115,7 +125,7 @@ describe("createSuggestionTarget", () => {
     const recording: AgentChanges = {
       ...local,
       async write(change) {
-        updates.push(change.updateV2);
+        updates.push(change);
         await local.write(change);
       },
     };
