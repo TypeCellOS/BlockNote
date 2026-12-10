@@ -64,7 +64,10 @@ export function markMediaFocusContainer(group: HTMLElement | null) {
     if (event.target !== group) {
       return;
     }
-    if (event.key === "Tab" && event.shiftKey) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      player.focus();
+    } else if (event.key === "Tab" && event.shiftKey) {
       // Let the browser Tab backward from the guard to its last native control.
       end.onfocus = null;
       end.focus({ preventScroll: true });

@@ -213,6 +213,29 @@ describe("FormattingToolbar", () => {
       expect(editor.getSelectedText()).toBe("Select me");
     });
 
+    it("Enter focuses the first enabled toolbar control", async ({
+      setupEditor,
+      page,
+      pressKey,
+    }) => {
+      await setupEditor({
+        props: { formattingToolbar: false },
+        children: (
+          <FormattingToolbar>
+            <button disabled>Unavailable</button>
+            <button>First action</button>
+            <button>Second action</button>
+          </FormattingToolbar>
+        ),
+      });
+      const toolbar = page.getByRole("toolbar");
+      toolbar.element().focus();
+      await pressKey("Enter");
+      await expect
+        .element(toolbar.getByRole("button", { name: "First action" }))
+        .toHaveFocus();
+    });
+
     it("tabs forward through the default controls for Parent and wraps", async ({
       setupEditor,
       selectText,

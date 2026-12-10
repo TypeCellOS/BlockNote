@@ -134,8 +134,10 @@ export const focusContainerProps = {
   "data-focus-container": "",
   tabIndex: -1,
   onKeyDownCapture(event: KeyboardEvent<HTMLElement>) {
+    const enterContainer =
+      event.key === "Enter" && event.target === event.currentTarget;
     if (
-      event.key !== "Tab" ||
+      (event.key !== "Tab" && !enterContainer) ||
       event.defaultPrevented ||
       !(event.target instanceof Element) ||
       event.target.closest("[data-focus-container]") !== event.currentTarget
@@ -152,7 +154,12 @@ export const focusContainerProps = {
         el.closest("[data-focus-container]") === event.currentTarget &&
         available(el),
     );
-    event.preventDefault();
-    nextStop(items, event.target, event.shiftKey)?.focus();
+    const next = enterContainer
+      ? items[0]
+      : nextStop(items, event.target, event.shiftKey);
+    if (next || event.key === "Tab") {
+      event.preventDefault();
+      next?.focus();
+    }
   },
 };

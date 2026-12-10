@@ -94,6 +94,29 @@ describe("SideMenu", () => {
       expect(editor.prosemirrorState.selection.eq(selection)).toBe(true);
     });
 
+    it("Enter focuses the first side menu control", async ({
+      setupEditor,
+      page,
+      pressKey,
+    }) => {
+      const { rootNode } = await setupEditor({
+        props: { sideMenu: false },
+        children: (
+          <SideMenu>
+            <button>First action</button>
+            <button>Second action</button>
+          </SideMenu>
+        ),
+      });
+      const menu = rootNode.querySelector<HTMLElement>(".bn-side-menu");
+      assert(menu);
+      menu.focus();
+      await pressKey("Enter");
+      await expect
+        .element(page.getByRole("button", { name: "First action" }))
+        .toHaveFocus();
+    });
+
     it.for(["forward", "backward"] as const)(
       "tabs %s through both controls and wraps",
       async (direction, { setupEditor, page, pressKey, readAriaSnapshot }) => {
