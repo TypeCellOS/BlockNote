@@ -1,35 +1,17 @@
-import {
-  TableBehaviorExtension,
-  TableHandlesExtension,
-} from "@blocknote/core/extensions";
-
 import { useComponentsContext } from "../../../../editor/ComponentsContext.js";
-import { useBlockNoteEditor } from "../../../../hooks/useBlockNoteEditor.js";
-import { useExtensionState } from "../../../../hooks/useExtension.js";
 import { useDictionary } from "../../../../i18n/dictionary.js";
+import { useTableMenuTarget } from "../../hooks/useTableMenuTarget.js";
 import type { TableHandleMenuProps } from "../TableHandleMenuProps.js";
 
 export function TableHeaderButton({ orientation: axis }: TableHandleMenuProps) {
   const Components = useComponentsContext()!;
   const dict = useDictionary();
-  const editor = useBlockNoteEditor();
-  const behavior = editor.getExtension(TableBehaviorExtension);
-  const state = useExtensionState(TableHandlesExtension);
+  const { behavior, target, getCurrentTarget } = useTableMenuTarget(axis);
 
-  if (
-    !behavior ||
-    !state?.show ||
-    state.rowIndex === undefined ||
-    state.colIndex === undefined
-  ) {
+  if (!behavior || !target) {
     return null;
   }
 
-  const target = {
-    id: state.blockId,
-    axis,
-    targetCell: { row: state.rowIndex, col: state.colIndex },
-  };
   const enabled = behavior.getHeaderAtHandle(target);
   if (enabled === undefined) {
     return null;
@@ -40,9 +22,13 @@ export function TableHeaderButton({ orientation: axis }: TableHandleMenuProps) {
       className={"bn-menu-item"}
       checked={enabled}
       onClick={() => {
-        const current = behavior.getHeaderAtHandle(target);
+        const currentTarget = getCurrentTarget();
+        if (!currentTarget) {
+          return;
+        }
+        const current = behavior.getHeaderAtHandle(currentTarget);
         if (current !== undefined) {
-          behavior.setHeaderAtHandle({ ...target, enabled: !current });
+          behavior.setHeaderAtHandle({ ...currentTarget, enabled: !current });
         }
       }}
     >

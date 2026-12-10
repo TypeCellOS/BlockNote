@@ -167,28 +167,37 @@ export function canMoveRowsOrColumns(doc: Node, input: MoveSource): boolean {
   return resolveSource(doc, input) !== undefined;
 }
 
+export function getReorderSourceStrip(doc: Node, input: MoveSource) {
+  const source = resolveSource(doc, input);
+  if (!source) {
+    return;
+  }
+  const rect = getAxisStrip(
+    source.grid.map,
+    input.axis,
+    source.start,
+    source.end,
+  );
+  return {
+    grid: source.grid,
+    rect,
+    offsets: getCellOffsetsOverlappingRect(source.grid.map, rect),
+  };
+}
+
 export function getReorderDropTarget(doc: Node, input: Move) {
   const plan = resolveDrop(doc, input);
   if (!plan) {
     return;
   }
-  const {
-    grid: { table, tableStart, map },
-    gap,
-    after,
-  } = plan;
-  const index = after ? gap - 1 : gap;
+  const index = plan.after ? plan.gap - 1 : plan.gap;
   const offsets = getCellOffsetsOverlappingRect(
-    map,
-    getAxisStrip(map, input.axis, index, index + 1),
+    plan.grid.map,
+    getAxisStrip(plan.grid.map, input.axis, index, index + 1),
   );
   return {
-    after,
-    positions: Array.from(
-      offsets,
-      (offset) =>
-        tableStart + offset + (after ? table.nodeAt(offset)!.nodeSize - 1 : 1),
-    ),
+    after: plan.after,
+    offsets,
   };
 }
 

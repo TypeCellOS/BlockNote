@@ -1,34 +1,13 @@
-import {
-  TableBehaviorExtension,
-  TableHandlesExtension,
-} from "@blocknote/core/extensions";
 import type { ReactNode } from "react";
 
 import { useBlockNoteEditor } from "../../../../hooks/useBlockNoteEditor.js";
 import { useEditorState } from "../../../../hooks/useEditorState.js";
-import { useExtensionState } from "../../../../hooks/useExtension.js";
+import { useTableMenuTarget } from "../../hooks/useTableMenuTarget.js";
 import { TableColorMenu } from "../../TableColorMenu.js";
 
 export function ColorPickerButton(props: { children?: ReactNode }) {
   const editor = useBlockNoteEditor();
-  const behavior = editor.getExtension(TableBehaviorExtension);
-  const hoveredCell = useExtensionState(TableHandlesExtension, {
-    selector: (state) =>
-      state?.show &&
-      state.rowIndex !== undefined &&
-      state.colIndex !== undefined
-        ? {
-            id: state.blockId,
-            row: state.rowIndex,
-            col: state.colIndex,
-          }
-        : undefined,
-  });
-  const target = hoveredCell && {
-    id: hoveredCell.id,
-    axis: "cell" as const,
-    targetCell: { row: hoveredCell.row, col: hoveredCell.col },
-  };
+  const { behavior, target, getCurrentTarget } = useTableMenuTarget("cell");
   const colors = useEditorState({
     editor,
     selector: ({ editor }) =>
@@ -45,8 +24,9 @@ export function ColorPickerButton(props: { children?: ReactNode }) {
     attribute: "textColor" | "backgroundColor",
     color: string,
   ) => {
-    if (editor.isEditable) {
-      behavior?.setHandleColor({ ...target, attribute, color });
+    const current = getCurrentTarget();
+    if (current) {
+      behavior?.setHandleColor({ ...current, attribute, color });
     }
   };
 

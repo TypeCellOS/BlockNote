@@ -30,6 +30,7 @@ import {
   SourceInlineContentWithPreviewExtension,
   SuggestionMenu,
   TableHandlesExtension,
+  TableReorderExtension,
   TrailingNodeExtension,
 } from "../../../extensions/index.js";
 import {
@@ -195,7 +196,7 @@ export function getDefaultExtensions(
     "table" in editor.schema.blockSpecs ||
     "blockTable" in editor.schema.blockSpecs
   ) {
-    extensions.push(TableHandlesExtension(options));
+    extensions.push(TableHandlesExtension(options), TableReorderExtension());
   }
 
   if (options.animations !== false) {
