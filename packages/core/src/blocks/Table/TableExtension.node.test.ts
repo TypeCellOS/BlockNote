@@ -4,7 +4,7 @@ import { TextSelection } from "prosemirror-state";
 import { CellSelection, mergeCells, tableEditing } from "prosemirror-tables";
 import { describe, expect } from "vite-plus/test";
 
-import { TableHandlesExtension } from "../../extensions/TableHandles/TableHandles.js";
+import { TableBehaviorExtension } from "./TableBehaviorExtension.js";
 import { mapTableCell } from "../../util/table.js";
 import type { PartialBlock } from "../defaultBlocks.js";
 
@@ -31,18 +31,17 @@ function textPosition(doc: Node, text: string): number {
   return position;
 }
 
-describe("TableHandlesExtension.getCellSelection", () => {
+describe("TableBehaviorExtension.getCellSelection", () => {
   it("returns undefined for a gap cursor left of a leading table without crashing", async ({
     setupEditor,
   }) => {
     const { editor } = await setupEditor({
       initialContent: [tableWithRows([["Cell 1", "Cell 2"]])],
     });
-    const handles = editor.getExtension(TableHandlesExtension)!;
+    const behavior = editor.getExtension(TableBehaviorExtension)!;
     editor.transact((tr) => tr.setSelection(new GapCursor(tr.doc.resolve(0))));
 
-    expect(() => handles.getCellSelection()).not.toThrow();
-    expect(handles.getCellSelection()).toBeUndefined();
+    expect(behavior.getCellSelection()).toBeUndefined();
   });
 
   it("returns undefined for a gap cursor next to a nested block without crashing", async ({
@@ -58,15 +57,14 @@ describe("TableHandlesExtension.getCellSelection", () => {
         },
       ],
     });
-    const handles = editor.getExtension(TableHandlesExtension)!;
+    const behavior = editor.getExtension(TableBehaviorExtension)!;
     editor.transact((tr) => {
       // A left-margin click can place a gap cursor just before nested text.
       const pos = textPosition(tr.doc, "Nested") - 1;
       tr.setSelection(new GapCursor(tr.doc.resolve(pos)));
     });
 
-    expect(() => handles.getCellSelection()).not.toThrow();
-    expect(handles.getCellSelection()).toBeUndefined();
+    expect(behavior.getCellSelection()).toBeUndefined();
   });
 
   it("returns the cell indices for a text selection inside a cell", async ({
@@ -80,14 +78,14 @@ describe("TableHandlesExtension.getCellSelection", () => {
         ]),
       ],
     });
-    const handles = editor.getExtension(TableHandlesExtension)!;
+    const behavior = editor.getExtension(TableBehaviorExtension)!;
     editor.transact((tr) => {
       const pos = textPosition(tr.doc, "Cell 4") + 1;
       tr.setSelection(TextSelection.create(tr.doc, pos));
     });
 
-    expect(handles.getCellSelection()?.from).toEqual({ row: 1, col: 1 });
-    expect(handles.getCellSelection()?.to).toEqual({ row: 1, col: 1 });
+    expect(behavior.getCellSelection()?.from).toEqual({ row: 1, col: 1 });
+    expect(behavior.getCellSelection()?.to).toEqual({ row: 1, col: 1 });
   });
 });
 
