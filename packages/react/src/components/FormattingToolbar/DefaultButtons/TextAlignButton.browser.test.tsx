@@ -5,7 +5,7 @@ import { assert, describe, expect } from "vite-plus/test";
 import { FormattingToolbar } from "../FormattingToolbar.js";
 import { TextAlignButton } from "./TextAlignButton.js";
 import { viewProps } from "./defaultButton.test.fixture.js";
-import { TableHandlesExtension } from "@blocknote/core/extensions";
+import { TableBehaviorExtension } from "@blocknote/core/extensions";
 
 function AlignmentControls() {
   return (
@@ -138,15 +138,15 @@ describe("TextAlignButton", () => {
       await userEvent.keyboard("X");
       expect(rootNode.querySelectorAll("td p")[0].textContent).toBe("First");
       expect(rootNode.querySelectorAll("td p")[1].textContent).toContain("X");
-      const tables = editor.getExtension(TableHandlesExtension)!;
+      const tables = editor.getExtension(TableBehaviorExtension)!;
       await end.click();
-      editor.exec((state, dispatch) => {
-        dispatch?.(
-          tables.setCellSelection(state, { row: 0, col: 0 }, { row: 0, col: 1 })
-            .tr,
-        );
-        return true;
-      });
+      expect(
+        tables.setCellSelection({
+          id: editor.document[0].id,
+          anchor: { row: 0, col: 0 },
+          head: { row: 0, col: 1 },
+        }),
+      ).toBe(true);
       await expect.element(start).toHaveAttribute("aria-pressed", "false");
       await expect.element(end).toHaveAttribute("aria-pressed", "false");
       await start.click();

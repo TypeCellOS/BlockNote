@@ -9,16 +9,8 @@ export const TableHandle = forwardRef<
   HTMLButtonElement,
   ComponentProps["TableHandle"]["Root"]
 >((props, ref) => {
-  const {
-    className,
-    children,
-    draggable,
-    onDragStart,
-    onDragEnd,
-    style,
-    label,
-    ...rest
-  } = props;
+  const { className, children, draggable, onDragStart, style, label, ...rest } =
+    props;
 
   // false, because rest props can be added by shadcn when button is used as a trigger
   // assertEmpty in this case is only used at typescript level, not runtime level
@@ -34,7 +26,6 @@ export const TableHandle = forwardRef<
       aria-label={label}
       draggable={draggable}
       onDragStart={onDragStart}
-      onDragEnd={onDragEnd}
       style={style}
       {...rest}
     >

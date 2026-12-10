@@ -837,6 +837,31 @@ export const examples = {
         readme:
           "By default, BlockNote's floating components (formatting toolbar, slash menu, table handles, etc.) mount next to the editor, inside its `bn-container` (or inside whatever you render `BlockNoteViewEditor` into). The `portalElements` prop on `BlockNoteView` lets you change that: globally via `default`, or per component by key. The menus and popovers a floating component opens follow it wherever it mounts.\n\nThis example renders two editors side-by-side, both wrapped in a small `overflow: hidden` container. The left editor uses the default, so the slash menu is clipped by the editor's bounds. The right editor passes `portalElements={{ default: document.body }}` so the floating components escape the wrapper and render fully.\n\n```tsx\n<BlockNoteView editor={editor} portalElements={{ default: document.body }} />\n```\n\n**Relevant Docs:**\n\n- [UI Components](/docs/react/components)\n- [Mobile Formatting Toolbar](/docs/react/components/formatting-toolbar#mobile-formatting-toolbar)",
       },
+      {
+        projectSlug: "table-reordering-visualization",
+        fullSlug: "ui-components/table-reordering-visualization",
+        pathFromRoot:
+          "examples/03-ui-components/21-table-reordering-visualization",
+        config: {
+          playground: true,
+          docs: false,
+          author: "must",
+          tags: [
+            "Intermediate",
+            "UI Components",
+            "Tables",
+            "Drag & Drop",
+            "Appearance & Styling",
+          ],
+        },
+        title: "Table Reordering Visualization",
+        group: {
+          pathFromRoot: "examples/03-ui-components",
+          slug: "ui-components",
+        },
+        readme:
+          "BlockNote highlights the rows or columns being moved, marks the drop edge, and shows a preview as you drag. This example uses a Microsoft Loop-inspired palette to style the table and those cues in light and dark mode.\n\n> **Try me out!** Hover a cell and drag one of its handles to rearrange the project plan.\n\nThe `.bn-table-drag-preview` wrapper contains the snapshot. Its table picks up the same palette as the editor. Set `--bn-table-drag-source-color` and `--bn-table-drag-source-outline` to style the source highlight, and `--bn-table-drop-cursor-color` to style the drop marker.\n\n**Relevant Docs:**\n\n- [Tables](/docs/features/blocks/tables)\n- [Overriding CSS](/docs/react/styling-theming/overriding-css)",
+      },
     ],
   },
   theming: {

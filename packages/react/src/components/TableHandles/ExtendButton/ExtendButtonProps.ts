@@ -1,4 +1,4 @@
 export type ExtendButtonProps = {
+  resizing?: boolean;
   orientation: "addOrRemoveRows" | "addOrRemoveColumns";
-  hideOtherElements: (hide: boolean) => void;
 };

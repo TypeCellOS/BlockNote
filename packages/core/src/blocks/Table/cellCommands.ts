@@ -9,7 +9,10 @@ import {
   TableMap,
 } from "prosemirror-tables";
 import type { TableCellProps } from "../../schema/index.js";
-import { isTableCellNode } from "../defaultBlockTypeGuards.js";
+import {
+  isTableCellNode,
+  isTableCellSelection,
+} from "../defaultBlockTypeGuards.js";
 import {
   getCellOffset,
   getGrid,
@@ -24,6 +27,64 @@ export type MergeTarget = {
   anchor: RelativeCellIndices;
   head: RelativeCellIndices;
 };
+
+export function setCellSelection(
+  tr: Transaction,
+  { id, anchor, head }: MergeTarget,
+) {
+  const grid = resolveGrid(tr.doc, id);
+  if (!grid) {
+    return false;
+  }
+  const start = getCellOffset(tr.doc, grid, anchor);
+  const end = getCellOffset(tr.doc, grid, head);
+  if (start === undefined || end === undefined) {
+    return false;
+  }
+  tr.setSelection(
+    CellSelection.create(
+      tr.doc,
+      grid.tableStart + start,
+      grid.tableStart + end,
+    ),
+  );
+  return true;
+}
+
+/** Returns the physical cell coordinates covered by the current selection. */
+export function getCellSelection(tr: Transaction) {
+  let $fromCell = tr.selection.$from;
+  let $toCell = tr.selection.$to;
+  if (isTableCellSelection(tr.selection)) {
+    for (const range of tr.selection.ranges) {
+      $fromCell = $fromCell.min(range.$from);
+      $toCell = $toCell.max(range.$to);
+    }
+  } else {
+    // A simple table paragraph is a direct child of the cell.
+    if (
+      !$fromCell.depth ||
+      !$toCell.depth ||
+      !isTableCellNode($fromCell.node(-1)) ||
+      !isTableCellNode($toCell.node(-1))
+    ) {
+      return undefined;
+    }
+    $fromCell = tr.doc.resolve($fromCell.before());
+    $toCell = tr.doc.resolve($toCell.before());
+  }
+
+  const tableDepth = $fromCell.depth - 2;
+  const from = { row: $fromCell.index(tableDepth), col: $fromCell.index(-1) };
+  const to = { row: $toCell.index(tableDepth), col: $toCell.index(-1) };
+  const cells: RelativeCellIndices[] = [];
+  for (let row = from.row; row <= to.row; row++) {
+    for (let col = from.col; col <= to.col; col++) {
+      cells.push({ row, col });
+    }
+  }
+  return { from, to, cells };
+}
 
 function getSplitTarget(tr: Transaction, input?: CellTarget) {
   if (input) {
@@ -179,15 +240,11 @@ export function isCellSelectionAligned(
 export function setCellTextAlignment(
   tr: Transaction,
   alignment: TableCellProps["textAlignment"],
-  simpleOnly = false,
 ): boolean {
   const { selection } = tr;
   if (selection instanceof CellSelection) {
     const target = getSelectedCellRectangle(selection);
-    if (
-      !target ||
-      (simpleOnly && target.grid.table.type.name === "blockTable")
-    ) {
+    if (!target) {
       return false;
     }
     target.selection.forEachCell((cell, pos) => {
