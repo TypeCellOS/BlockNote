@@ -2,7 +2,6 @@ import { CellSelection, TableMap } from "prosemirror-tables";
 import { expect } from "vite-plus/test";
 
 import type { BlockNoteEditor } from "../../editor/BlockNoteEditor.js";
-import { TableHandlesExtension } from "../../extensions/TableHandles/TableHandles.js";
 import type {
   DefaultInlineContentSchema,
   DefaultStyleSchema,
@@ -43,7 +42,7 @@ function mergeAll(editor: BlockNoteEditor) {
       CellSelection.create(tr.doc, positions[0], positions.at(-1)),
     ),
   );
-  expect(editor.getExtension(TableHandlesExtension)!.mergeCells()).toBe(true);
+  expect(editor.getExtension(TableBehaviorExtension)!.mergeCells()).toBe(true);
 }
 
 function tableContent(editor: BlockNoteEditor) {
@@ -156,7 +155,7 @@ it("splits a merged table back into the original grid without extra columns", as
   const editor = await createEditor(rectangularTable);
   mergeAll(editor);
   expect(tableContent(editor).rows[1].cells).toEqual([]);
-  expect(editor.getExtension(TableHandlesExtension)!.splitCell()).toBe(true);
+  expect(editor.getExtension(TableBehaviorExtension)!.splitCell()).toBe(true);
   expect(tableContent(editor).rows.map((row) => row.cells.length)).toEqual([
     3, 3,
   ]);

@@ -501,6 +501,292 @@ it("uses the hovered physical cell for simple-table column handles", async ({
   ]);
 });
 
+it.for(["before", "after"] as const)(
+  "inserts a body row %s after the table moves, keeping headers and widths",
+  async (side, { setupEditor }) => {
+    const columnWidths = [240, 240];
+    const { editor } = await setupEditor({
+      schema,
+      tables: { headers: true },
+      initialContent: [
+        {
+          id: "simple",
+          type: "table",
+          content: {
+            type: "tableContent",
+            headerRows: 1,
+            columnWidths,
+            rows: [
+              { cells: ["Plan", "Progress"] },
+              { cells: ["Launch", "Ready"] },
+            ],
+          },
+        },
+      ],
+    });
+    const behavior = editor.getExtension(TableBehaviorExtension)!;
+    const before = editor.getBlock("simple");
+    assert(before?.type === "table");
+    const [header, body] = before.content.rows;
+    editor.insertBlocks([{ content: "Inserted" }], "simple", "before");
+
+    behavior.insertAtHandle({
+      id: "simple",
+      axis: "row",
+      targetCell: { row: 1, col: 0 },
+      side,
+    });
+
+    const after = editor.getBlock("simple");
+    assert(after?.type === "table");
+    const emptyRow = {
+      cells: Array(2).fill(
+        expect.objectContaining({ type: "tableCell", content: [] }),
+      ),
+    };
+    expect(after.content).toMatchObject({
+      headerRows: 1,
+      columnWidths,
+      rows:
+        side === "before" ? [header, emptyRow, body] : [header, body, emptyRow],
+    });
+  },
+);
+
+it("adds outside and deletes the spans anchored by rich cells", async ({
+  setupEditor,
+}) => {
+  const { editor } = await setupEditor({
+    schema,
+    initialContent: [
+      {
+        id: "rich",
+        type: "blockTable",
+        content: {
+          type: "blockTableContent",
+          rows: [
+            {
+              cells: [
+                {
+                  type: "blockTableCell",
+                  props: { rowspan: 2 },
+                  content: [{ id: "keep-rich", content: "Keep" }],
+                },
+                { type: "blockTableCell" },
+                { type: "blockTableCell" },
+              ],
+            },
+            {
+              cells: [
+                {
+                  type: "blockTableCell",
+                  props: { colspan: 2 },
+                  content: [{ id: "remove-rich", content: "Remove" }],
+                },
+              ],
+            },
+          ],
+        },
+      },
+    ],
+  });
+  const behavior = editor.getExtension(TableBehaviorExtension)!;
+  const column = {
+    id: "rich",
+    axis: "column",
+    targetCell: { row: 1, col: 0 },
+  } as const;
+  const row = {
+    id: "rich",
+    axis: "row",
+    targetCell: { row: 0, col: 0 },
+  } as const;
+  function rows() {
+    const table = editor.getBlock("rich");
+    assert(table?.type === "blockTable");
+    return table.content.rows;
+  }
+  function expectInsertedParagraph(row: number, column: number) {
+    const { content } = rows()[row].cells[column];
+    expect(content).toMatchObject([
+      { id: expect.stringMatching(/.+/), type: "paragraph", content: [] },
+    ]);
+    expect(editor.getBlock(content[0].id)).toEqual(content[0]);
+  }
+
+  behavior.insertAtHandle({ ...column, side: "after" });
+  expect(rows()[1].cells[0].props.colspan).toBe(2);
+  expectInsertedParagraph(1, 1);
+  expect(behavior.deleteAtHandle(column)).toBe(true);
+  expect(editor.getBlock("remove-rich")).toBeUndefined();
+  expect(editor.getBlock("keep-rich")?.content).toEqual([
+    { type: "text", text: "Keep", styles: {} },
+  ]);
+  expect(rows()[0].cells).toHaveLength(2);
+
+  behavior.insertAtHandle({ ...row, side: "after" });
+  expect(rows().map(({ cells }) => cells.length)).toEqual([2, 1, 2]);
+  expectInsertedParagraph(2, 0);
+  expect(behavior.deleteAtHandle(row)).toBe(true);
+  expect(rows()).toHaveLength(1);
+  expect(editor.getBlock("keep-rich")).toBeUndefined();
+});
+
+it("inserts and deletes columns across the full span of a simple cell", async ({
+  setupEditor,
+}) => {
+  const { editor } = await setupEditor({
+    schema,
+    initialContent: [
+      {
+        id: "simple",
+        type: "table",
+        content: {
+          type: "tableContent",
+          rows: [
+            { cells: ["A", "B", "C", "D"] },
+            {
+              cells: [
+                { type: "tableCell", content: ["E"] },
+                { type: "tableCell", props: { colspan: 2 }, content: ["F"] },
+                { type: "tableCell", content: ["G"] },
+              ],
+            },
+          ],
+        },
+      },
+    ],
+  });
+  const behavior = editor.getExtension(TableBehaviorExtension)!;
+  const target = {
+    id: "simple",
+    axis: "column",
+    targetCell: { row: 1, col: 1 },
+  } as const;
+  function rows() {
+    const table = editor.getBlock("simple");
+    assert(table?.type === "table");
+    return table.content.rows;
+  }
+  const [
+    {
+      cells: [a, b, c, d],
+    },
+    {
+      cells: [e, , g],
+    },
+  ] = rows();
+  const empty = expect.objectContaining({ type: "tableCell", content: [] });
+
+  behavior.insertAtHandle({ ...target, side: "after" });
+  expect(rows()[0].cells).toEqual([a, b, c, empty, d]);
+  expect(behavior.deleteAtHandle(target)).toBe(true);
+  expect(rows()[0].cells).toEqual([a, empty, d]);
+  expect(rows()[1].cells).toEqual([e, empty, g]);
+});
+
+it("uses the current rich table inside a transaction and ignores a removed target", async ({
+  setupEditor,
+}) => {
+  const { editor } = await setupEditor({
+    schema,
+    initialContent: [
+      {
+        id: "rich",
+        type: "blockTable",
+        content: {
+          type: "blockTableContent",
+          rows: [
+            {
+              cells: [
+                {
+                  type: "blockTableCell",
+                  content: [{ id: "nested", content: "Original" }],
+                },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        id: "other",
+        type: "table",
+        content: { type: "tableContent", rows: [{ cells: ["Keep"] }] },
+      },
+    ],
+  });
+  const behavior = editor.getExtension(TableBehaviorExtension)!;
+  const target = {
+    id: "rich",
+    axis: "row",
+    targetCell: { row: 0, col: 0 },
+  } as const;
+  const column = { ...target, axis: "column" } as const;
+  const other = editor.getBlock("other");
+  expect(behavior.deleteAtHandle(target)).toBe(false);
+  expect(behavior.deleteAtHandle(column)).toBe(false);
+
+  editor.transact(() => {
+    editor.insertBlocks([{ content: "Before" }], "rich", "before");
+    editor.updateBlock("nested", { content: "Updated" });
+    behavior.insertAtHandle({ ...target, side: "after" });
+  });
+  const rich = editor.getBlock("rich");
+  assert(rich?.type === "blockTable");
+  expect(rich.content.rows).toHaveLength(2);
+  expect(rich.content.rows[0].cells[0].content[0]).toMatchObject({
+    id: "nested",
+    content: [{ text: "Updated" }],
+  });
+
+  editor.transact(() => {
+    editor.removeBlocks(["rich"]);
+    behavior.insertAtHandle({ ...column, side: "after" });
+    expect(behavior.deleteAtHandle(target)).toBe(false);
+  });
+  expect(editor.getBlock("rich")).toBeUndefined();
+  expect(editor.getBlock("other")).toEqual(other);
+});
+
+it.for(["read-only", "editing lock"] as const)(
+  "leaves a rich table unchanged when editing is disabled by %s",
+  async (mode, { setupEditor }) => {
+    const { editor } = await setupEditor({
+      schema,
+      initialContent: [
+        {
+          id: "rich",
+          type: "blockTable",
+          content: {
+            type: "blockTableContent",
+            rows: [
+              { cells: [{ type: "blockTableCell" }] },
+              { cells: [{ type: "blockTableCell" }] },
+            ],
+          },
+        },
+      ],
+    });
+    const behavior = editor.getExtension(TableBehaviorExtension)!;
+    const target = {
+      id: "rich",
+      axis: "row",
+      targetCell: { row: 0, col: 0 },
+    } as const;
+    const before = editor.document;
+    const release =
+      mode === "editing lock" ? editor.acquireEditingLock() : undefined;
+    if (!release) {
+      editor.isEditable = false;
+    }
+
+    behavior.insertAtHandle({ ...target, side: "after" });
+    expect(behavior.deleteAtHandle(target)).toBe(false);
+    expect(editor.document).toEqual(before);
+    release?.();
+  },
+);
+
 it.for(["table", "blockTable"] as const)(
   "composes column deletions in the %s and removes it when no columns remain",
   async (type, { setupEditor }) => {
