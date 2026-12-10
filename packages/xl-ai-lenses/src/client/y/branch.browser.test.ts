@@ -1,4 +1,5 @@
-import { describe, expect } from "vite-plus/test";
+import { SuggestionsExtension } from "@blocknote/core/y";
+import { describe, expect, vi } from "vite-plus/test";
 
 import { rowsOf, selectText, tableOf, textsOf } from "../../testUtil.js";
 import {
@@ -145,6 +146,57 @@ describe("YjsDocumentAgentExtension", () => {
       "Text of the user.",
       "Second paragraph.",
     ]);
+  });
+
+  it("ends the review that a failed first write opened: the editor is editable, and an edit of the user goes into the main document", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const documents = await yjsDocuments();
+    const { editor, agent, chat, mainTexts } = await yjsReviewerOn(
+      { setupEditor, onTestFinished },
+      {
+        ...documents,
+        agentChanges: {
+          ...documents.agentChanges,
+          write: () => Promise.reject(new Error("The write did not arrive")),
+        },
+      },
+      [edit("Title", "New title", "A clearer title."), textAnswer("Done.")],
+    );
+
+    await agent.send(chat, { text: "Change the title." });
+
+    expect(agent.store.state).toEqual({ status: "idle" });
+    expect(editor.isEditable).toBe(true);
+    editor.updateBlock("p1", { content: "Text of the user." });
+    expect(mainTexts()).toEqual([
+      "Title",
+      "Text of the user.",
+      "Second paragraph.",
+    ]);
+  });
+
+  it("stays read-only if the end of the review throws: an edit of the user never becomes a change of the review", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const { editor, agent, chat } = await setup(
+      { setupEditor, onTestFinished },
+      twoChanges(),
+    );
+    await reviewAfterRun({ agent, chat });
+    const suggestions = editor.getExtension(SuggestionsExtension);
+    if (suggestions === undefined) {
+      throw new Error("The editor has no suggestions extension");
+    }
+    vi.spyOn(suggestions, "disableSuggestions").mockImplementationOnce(() => {
+      throw new Error("A fault at the end of the review");
+    });
+
+    expect(() => agent.rejectAll()).toThrow("A fault at the end of the review");
+
+    expect(editor.isEditable).toBe(false);
   });
 
   it("accepts one area: only its change goes into the main document, and the other area stays", async ({

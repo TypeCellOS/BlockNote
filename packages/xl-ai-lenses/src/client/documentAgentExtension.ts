@@ -256,12 +256,18 @@ function reviewSession(
     store.setState({ status: "reviewing", areas: branch.areas() });
   }
 
-  /** Ends the review: the editor is not locked, and the branch has no open change. */
+  /**
+   * Ends the review: the branch has no open change, and the editor is not
+   * locked. The lock goes last: if the branch or a listener of the state
+   * throws, the editor stays read-only. It is never editable while it shows
+   * the changes of the agent: an edit of the user would become a change of
+   * the review.
+   */
   function close() {
+    branch.endReview();
     review?.();
     review = undefined;
     publish();
-    branch.endReview();
   }
 
   return {
@@ -315,17 +321,22 @@ function reviewTarget(
         review = session.open();
       }
       let changed = false;
-      const output = await branch.target.step((document) => {
-        const result = first ?? run(document);
-        changed = result.change !== undefined;
-        return result;
-      }, toolCallId);
-      // A decision of the user during the step can end the review: then the
-      // branch has nothing to show.
-      if (changed && session.current() === review) {
-        afterAgentChange();
+      try {
+        return await branch.target.step((document) => {
+          const result = first ?? run(document);
+          changed = result.change !== undefined;
+          return result;
+        }, toolCallId);
+      } finally {
+        // Also after a step that failed: the review shows what the branch
+        // has, or it ends if the branch has no change. Thus a failed step
+        // that opened the review does not leave a locked editor with no
+        // review. A decision of the user during the step can end the
+        // review: then the branch has nothing to show.
+        if ((changed || first !== undefined) && session.current() === review) {
+          afterAgentChange();
+        }
       }
-      return output;
     },
   };
 }
