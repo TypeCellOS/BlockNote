@@ -17,18 +17,6 @@ import * as Y from "@y/y";
 // reject keeps the entry of a rejected change: its content is gone, thus no
 // area asks for its reason.
 
-/** The root type of the suggestion document with the reasons of the agent. */
-const REASONS = "documentAgentReasons";
-
-/** The reason of one tool call, as an attribute of the reasons of the branch. */
-type ReasonEntry = {
-  reason: string;
-  /** The items that the change of the tool call inserted (`Y.encodeIdSet`). */
-  inserts: Uint8Array;
-  /** The items that the change of the tool call deleted (`Y.encodeIdSet`). */
-  deletes: Uint8Array;
-};
-
 /**
  * The update of a write of the agent with its reason: `updateV2` (format
  * V2), and the entry of the tool call `toolCallId` in the reasons of the
@@ -119,6 +107,18 @@ export function agentReasons(suggestionDoc: Y.Doc): (id: Y.ID) => string[] {
       .filter(({ inserts, deletes }) => inserts.hasId(id) || deletes.hasId(id))
       .map(({ reason }) => reason);
 }
+
+/** The root type of the suggestion document with the reasons of the agent. */
+const REASONS = "documentAgentReasons";
+
+/** The reason of one tool call, as an attribute of the reasons of the branch. */
+type ReasonEntry = {
+  reason: string;
+  /** The items that the change of the tool call inserted (`Y.encodeIdSet`). */
+  inserts: Uint8Array;
+  /** The items that the change of the tool call deleted (`Y.encodeIdSet`). */
+  deletes: Uint8Array;
+};
 
 /** The entry of a tool call. Throws for a different value: only `withReason` writes the entries. */
 function entryOf(value: unknown): ReasonEntry {

@@ -67,15 +67,21 @@ describe("createSuggestionTarget", () => {
 
     expect(writes).toHaveLength(1);
     expect(texts()).toEqual(["Title", "First paragraph.", "Second paragraph."]);
-    // The written update has the reason of the tool call.
+    // The written update has the reason of the tool call for its content
+    // (the entry of the reason is in the update too, without a reason).
     const replica = new Y.Doc({ isSuggestionDoc: true });
     Y.applyUpdateV2(replica, Y.encodeStateAsUpdateV2(suggestionDoc));
     Y.applyUpdateV2(replica, writes[0]);
+    const reasonsOf = agentReasons(replica);
     const { inserts } = Y.createContentIdsFromUpdateV2(writes[0]);
-    const [[client, ranges]] = [...inserts.clients];
-    expect(
-      agentReasons(replica)(Y.createID(client, ranges.getIds()[0].clock)),
-    ).toEqual(["A clearer title."]);
+    const reasons = [...inserts.clients].flatMap(([client, ranges]) =>
+      ranges
+        .getIds()
+        .flatMap(({ clock }: { clock: number }) =>
+          reasonsOf(Y.createID(client, clock)),
+        ),
+    );
+    expect(new Set(reasons)).toEqual(new Set(["A clearer title."]));
   });
 
   it("runs two tool calls that come at the same time one after the other: the second reads the change of the first, also if the write waits", async () => {
