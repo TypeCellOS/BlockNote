@@ -1,6 +1,11 @@
 /* KaTeX's stylesheet: the editor shows each formula with KaTeX's HTML output. */
 @import "katex/dist/katex.min.css";
 
+.bn-block-content > .bn-inline-content:has([data-inline-content-type="math"]) {
+  /* Let the flex item shrink even when the editor's default styles are off. */
+  min-width: 0;
+}
+
 .bn-inline-content-section[data-inline-content-type="math"]
   .bn-preview-with-source-popup {
   max-width: 100%;
