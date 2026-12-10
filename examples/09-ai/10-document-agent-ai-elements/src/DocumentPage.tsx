@@ -81,11 +81,14 @@ export function DocumentPage(props: {
     [editor],
   );
 
-  // `bn-shadcn`: the playground applies the base styles of Tailwind only in
-  // this class. An app with Tailwind applies them to the whole page.
+  // The page scrolls the document, as a page with an editor does. The
+  // review panel and the chat stay in view (`sticky`), each with the height
+  // of the window. `bn-shadcn`: the playground applies the base styles of
+  // Tailwind only in this class. An app with Tailwind applies them to the
+  // whole page.
   return (
-    <div className={`grid h-screen gap-4 p-4 ${COLUMNS}`}>
-      <div className="flex min-h-0 flex-col gap-3">
+    <div className={`grid items-start gap-4 p-4 ${COLUMNS}`}>
+      <div className="flex flex-col gap-3">
         <div className="bn-shadcn flex flex-wrap items-center gap-2">
           {/* Not during a run: a new load of the page ends the run. */}
           <ModeControls disabled={running} />
@@ -108,37 +111,35 @@ export function DocumentPage(props: {
             New document
           </Button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <BlockNoteView
-            editor={editor}
-            formattingToolbar={false}
-            slashMenu={false}
-          >
-            <FormattingToolbarController
-              formattingToolbar={FormattingToolbarWithAI}
-            />
-            <SuggestionMenuController
-              triggerCharacter="/"
-              getItems={getSlashItems}
-            />
-            {/* The menu sends its requests through the chat of the agent:
-                the chat shows them too. */}
-            <AIMenuController chat={chat} />
-            {/* The review panel needs the context of the editor: it is in the
-                view, and `RenderInPortalElement` shows it in its column. */}
-            {reviewElement && (
-              <RenderInPortalElement target={reviewElement}>
-                <ReviewPanel />
-              </RenderInPortalElement>
-            )}
-          </BlockNoteView>
-        </div>
+        <BlockNoteView
+          editor={editor}
+          formattingToolbar={false}
+          slashMenu={false}
+        >
+          <FormattingToolbarController
+            formattingToolbar={FormattingToolbarWithAI}
+          />
+          <SuggestionMenuController
+            triggerCharacter="/"
+            getItems={getSlashItems}
+          />
+          {/* The menu sends its requests through the chat of the agent:
+              the chat shows them too. */}
+          <AIMenuController chat={chat} />
+          {/* The review panel needs the context of the editor: it is in the
+              view, and `RenderInPortalElement` shows it in its column. */}
+          {reviewElement && (
+            <RenderInPortalElement target={reviewElement}>
+              <ReviewPanel />
+            </RenderInPortalElement>
+          )}
+        </BlockNoteView>
       </div>
       {/* The direct mode has no review: no column for the review panel. */}
       {!DIRECT && (
-        <div ref={setReviewElement} className="min-h-0 overflow-y-auto" />
+        <div ref={setReviewElement} className={`overflow-y-auto ${IN_VIEW}`} />
       )}
-      <div className="bn-shadcn min-h-0">
+      <div className={`bn-shadcn ${IN_VIEW}`}>
         <AgentChat
           chat={chat}
           // `agent.send` reads the document for the agent, and adds the
@@ -160,6 +161,9 @@ export function DocumentPage(props: {
     </div>
   );
 }
+
+/** A column that stays in view while the page scrolls: the height of the window, less the padding of the page. */
+const IN_VIEW = "sticky top-4 h-[calc(100vh-2rem)]";
 
 /**
  * The columns of the page: the document on the left and the chat on the
