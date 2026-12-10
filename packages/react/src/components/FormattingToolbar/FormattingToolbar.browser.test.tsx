@@ -236,6 +236,29 @@ describe("FormattingToolbar", () => {
         .toHaveFocus();
     });
 
+    it("Escape returns focus from a toolbar control to the toolbar", async ({
+      setupEditor,
+      selectText,
+      pressKey,
+      page,
+    }) => {
+      const { editor } = await setupEditor({
+        props: {
+          sideMenu: false,
+          portalElements: { formattingToolbar: document.body },
+        },
+        initialContent: [{ type: "paragraph", content: "Select me" }],
+      });
+      editor.focus();
+      selectText(editor, "Select me");
+      const toolbar = page.getByRole("toolbar");
+      await expect.element(toolbar).toBeVisible();
+      toolbar.getByRole("button").first().element().focus();
+
+      await pressKey("Escape");
+      await expect.element(toolbar).toHaveFocus();
+    });
+
     it("tabs forward through the default controls for Parent and wraps", async ({
       setupEditor,
       selectText,

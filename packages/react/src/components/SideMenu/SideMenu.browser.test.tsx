@@ -117,6 +117,27 @@ describe("SideMenu", () => {
         .toHaveFocus();
     });
 
+    it("Escape returns focus from a side menu control to the side menu", async ({
+      setupEditor,
+      page,
+      pressKey,
+    }) => {
+      const { rootNode } = await setupEditor({
+        props: { sideMenu: false },
+        children: (
+          <SideMenu>
+            <button>Custom action</button>
+          </SideMenu>
+        ),
+      });
+      page.getByRole("button", { name: "Custom action" }).element().focus();
+
+      await pressKey("Escape");
+      expect(document.activeElement).toBe(
+        rootNode.querySelector(".bn-side-menu"),
+      );
+    });
+
     it.for(["forward", "backward"] as const)(
       "tabs %s through both controls and wraps",
       async (direction, { setupEditor, page, pressKey, readAriaSnapshot }) => {

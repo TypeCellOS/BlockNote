@@ -71,7 +71,7 @@ function domOrder(a: HTMLElement, b: HTMLElement) {
   return order & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
 }
 
-export function cycleFocus(
+export function handleFocusNavigation(
   event: KeyboardEvent<HTMLElement>,
   editor: Pick<
     BlockNoteEditor,
@@ -79,15 +79,36 @@ export function cycleFocus(
   >,
 ) {
   const target = event.target;
-  if (event.key !== "F6" || !isDOMElement(target)) {
+  if ((event.key !== "F6" && event.key !== "Escape") || !isDOMElement(target)) {
     return;
   }
   const view = event.currentTarget;
-  if (![view, ...editor.portalElements].some((root) => inRoot(target, root))) {
+  const owner = [view, ...editor.portalElements].find((root) =>
+    inRoot(target, root),
+  );
+  if (!owner) {
     return;
   }
 
   const pmView = editor.headless ? undefined : editor.prosemirrorView;
+  const container = target.closest<HTMLElement>("[data-focus-container]");
+  if (event.key === "Escape") {
+    if (!container || !owner.contains(container) || target === pmView?.dom) {
+      return;
+    }
+    const next = target === container ? pmView?.dom : container;
+    if (!next) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    if (pmView && next === pmView.dom) {
+      pmView.focus();
+    } else {
+      next.focus({ preventScroll: true });
+    }
+    return;
+  }
   if (pmView) {
     // Hover can mount new controls and register portal roots.
     flushSync(() => hoverSelection(pmView));
@@ -114,7 +135,7 @@ export function cycleFocus(
 
   const next = nextStop(
     Array.from(stops).sort(domOrder),
-    target.closest("[data-focus-container]"),
+    container,
     event.shiftKey,
   );
   if (next) {

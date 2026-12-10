@@ -12,7 +12,7 @@ import {
   type DefaultStyleSchema,
   type PropSchema,
 } from "@blocknote/core";
-import { describe, expect } from "vite-plus/test";
+import { describe, expect, vi } from "vite-plus/test";
 import { page, server } from "vite-plus/test/browser";
 import "@blocknote/core/fonts/inter.css";
 import { resizeViewportForTest } from "../../../../tests/src/commands/browser/screenshotFull.js";
@@ -526,6 +526,31 @@ if (!screenReader) {
 
   describe("keyboard", () => {
     // TODO: Cover F6 order across nested blocks and portalled UI after the test overhaul.
+
+    it("Escape returns focus from a focus container to the editor and restores its selection", async ({
+      setupEditor,
+      selectText,
+      pressKey,
+    }) => {
+      const { editor } = await setupEditor({
+        props: { formattingToolbar: false, sideMenu: false },
+        initialContent: [{ type: "paragraph", content: "Select me" }],
+        children: <button data-focus-container="">Custom action</button>,
+      });
+      editor.focus();
+      selectText(editor, "Select me");
+      page.getByRole("button", { name: "Custom action" }).element().focus();
+      const handleKeyDown = vi.fn(() => true);
+      editor.prosemirrorView.setProps({ handleKeyDown });
+
+      await pressKey("Escape");
+      await expect.element(page.getByRole("textbox")).toHaveFocus();
+      expect(editor.getSelectedText()).toBe("Select me");
+      expect(handleKeyDown).not.toHaveBeenCalled();
+
+      await pressKey("Escape");
+      expect(handleKeyDown).toHaveBeenCalledOnce();
+    });
 
     // At the start of this paragraph, the first ArrowUp leaves the caret in
     // place and the second reaches the heading (Chromium, Firefox, and WebKit).

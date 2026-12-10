@@ -17,7 +17,7 @@ import {
   removeBlockNoteCSSVariables,
   Theme,
 } from "./BlockNoteTheme.js";
-import { cycleFocus } from "./focusContainers.js";
+import { handleFocusNavigation } from "./focusContainers.js";
 import { components } from "./components.js";
 
 export const BlockNoteView = <
@@ -103,7 +103,7 @@ export const BlockNoteView = <
         onKeyDownCapture={(event) => {
           onKeyDownCapture?.(event);
           if (!event.defaultPrevented) {
-            cycleFocus(event, editor);
+            handleFocusNavigation(event, editor);
           }
         }}
         ref={applyThemeVariables}
