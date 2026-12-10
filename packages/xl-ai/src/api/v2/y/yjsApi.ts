@@ -358,6 +358,6 @@ function hasBlocks(fragment: Y.Node): boolean {
 function contentIdsOf(ydoc: Y.Doc): Y.ContentIds {
   return {
     inserts: Y.createInsertSetFromStructStore(ydoc.store, false),
-    deletes: Y.createDeleteSetFromStructStore(ydoc.store),
+    deletes: Y.snapshot(ydoc).ds,
   };
 }

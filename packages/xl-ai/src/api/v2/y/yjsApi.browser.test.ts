@@ -1966,7 +1966,7 @@ describe("computeYDocOperations and applyYDocOperations", () => {
         text: replaceOnce(read().text, "Alpha", "A"),
       }),
     );
-    const deletedBefore = Y.createDeleteSetFromStructStore(ydoc.store);
+    const deletedBefore = Y.snapshot(ydoc).ds;
     const { operations } = valid(
       computeYDocOperations(editor, fragment, {
         format: markdownFormat,
