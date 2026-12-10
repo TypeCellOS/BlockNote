@@ -1,2 +1,16 @@
 /* KaTeX's stylesheet: the editor shows each formula with KaTeX's HTML output. */
 @import "katex/dist/katex.min.css";
+
+.bn-inline-content-section[data-inline-content-type="math"]
+  .bn-preview-with-source-popup {
+  max-width: 100%;
+}
+
+.bn-inline-content-section[data-inline-content-type="math"]
+  .bn-preview-container:has(.katex) {
+  /* Keep the formula's baseline aligned with the surrounding text. */
+  display: inline-flex;
+  max-width: 100%;
+  overflow: auto;
+  white-space: nowrap;
+}
