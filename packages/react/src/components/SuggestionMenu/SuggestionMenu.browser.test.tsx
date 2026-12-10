@@ -37,9 +37,15 @@ describe("SuggestionMenu", () => {
       const options = ["First First description", "Second", "Third"].map(
         (name) => page.getByRole("option", { name, exact: true }),
       );
-      const backgrounds = options.map(
-        (option) => getComputedStyle(option.element()).backgroundColor,
-      );
+      for (const option of options) {
+        await expect
+          .element(option)
+          .not.toHaveAttribute("aria-selected", "true");
+        expect(option.element().matches(":hover")).toBe(false);
+      }
+      const unselectedBackground = getComputedStyle(
+        options[0].element(),
+      ).backgroundColor;
       for (const selectedIndex of [0, 1, 2, undefined]) {
         rerender({
           children: (
@@ -57,17 +63,14 @@ describe("SuggestionMenu", () => {
               .toHaveAttribute("aria-selected", "true");
             await expect
               .poll(() => getComputedStyle(option.element()).backgroundColor)
-              .not.toBe(backgrounds[index]);
-            expect(getComputedStyle(option.element()).backgroundColor).not.toBe(
-              "rgba(0, 0, 0, 0)",
-            );
+              .not.toBe(unselectedBackground);
           } else {
             await expect
               .element(option)
               .not.toHaveAttribute("aria-selected", "true");
             await expect
               .poll(() => getComputedStyle(option.element()).backgroundColor)
-              .toBe(backgrounds[index]);
+              .toBe(unselectedBackground);
           }
         }
       }
