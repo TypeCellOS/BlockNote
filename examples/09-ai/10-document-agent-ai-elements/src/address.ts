@@ -24,13 +24,23 @@ export function writeAddressPart(name: "doc" | "chat", id: string): void {
 }
 
 /**
- * Loads the page again without these parts of the address: the load makes
- * a new document or a new chat. The back button shows the page before.
+ * Loads the page again with a different address: the parts in `remove` go,
+ * then the parts in `set` get their values. A load without a document or a
+ * chat in its address makes a new one. The back button shows the page
+ * before.
  */
-export function loadWithout(...names: ("doc" | "chat")[]): void {
+export function loadAddress(change: {
+  remove: ("display" | "doc" | "chat")[];
+  set?: { mode?: string; display?: string };
+}): void {
   const parts = new URLSearchParams(window.location.search);
-  for (const name of names) {
+  for (const name of change.remove) {
     parts.delete(name);
+  }
+  for (const [name, value] of Object.entries(change.set ?? {})) {
+    if (value !== undefined) {
+      parts.set(name, value);
+    }
   }
   window.location.search = parts.toString();
 }

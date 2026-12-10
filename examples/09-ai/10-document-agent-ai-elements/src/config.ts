@@ -46,7 +46,7 @@ function modeOf(value: string | undefined): Mode {
  * decision. Else the editor shows the net difference of the document and
  * the changes.
  */
-const DISPLAY =
+export const DISPLAY =
   addressPart("display") === "marked-view" ? "marked-view" : "net-difference";
 
 /** The document agent extension of the review mode and of the direct mode. */

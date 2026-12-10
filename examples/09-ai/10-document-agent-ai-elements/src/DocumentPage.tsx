@@ -22,7 +22,7 @@ import {
 } from "@blocknote/xl-ai-lenses/react";
 import { useMemo, useState } from "react";
 
-import { loadWithout } from "./address.js";
+import { loadAddress } from "./address.js";
 import { AgentChat, isRunning } from "./AgentChat.js";
 import { type AgentMessage, createAgentChat } from "./chat.js";
 import type { SavedChat } from "./chatStore.js";
@@ -30,6 +30,7 @@ import { Button } from "./components/ui/button.js";
 import { BASE_URL, MODE } from "./config.js";
 import { createEditor, type PageDocument } from "./editor.js";
 import { ModelSelect } from "./ModelSelect.js";
+import { ModeSelect } from "./ModeSelect.js";
 
 // The page of one load: the editor with the document agent, its review
 // panel, and the chat with the agent.
@@ -88,12 +89,13 @@ export function DocumentPage(props: {
       <div className="flex min-h-0 flex-col gap-3">
         <div className="bn-shadcn flex flex-wrap items-center gap-2">
           {/* Not during a run: a new load of the page ends the run. */}
+          <ModeSelect disabled={running} />
           <Button
             type="button"
             variant="outline"
             size="sm"
             disabled={running}
-            onClick={() => loadWithout("chat")}
+            onClick={() => loadAddress({ remove: ["chat"] })}
           >
             New chat
           </Button>
@@ -102,7 +104,7 @@ export function DocumentPage(props: {
             variant="outline"
             size="sm"
             disabled={running}
-            onClick={() => loadWithout("doc", "chat")}
+            onClick={() => loadAddress({ remove: ["doc", "chat"] })}
           >
             New document
           </Button>
