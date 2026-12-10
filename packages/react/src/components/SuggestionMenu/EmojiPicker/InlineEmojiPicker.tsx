@@ -238,7 +238,11 @@ function InlineEmojiPickerContent(props: {
 
       if (scrollPending) {
         scrollPending = false;
-        btn.scrollIntoView({ block: "nearest", behavior: "instant" });
+        btn.scrollIntoView({
+          block: "nearest",
+          inline: "nearest",
+          behavior: "instant",
+        });
       }
       btn.id = getSuggestionMenuItemId(selectedIndexValue)!;
       setActiveDescendant(btn.id);
@@ -403,7 +407,7 @@ export function InlineEmojiPicker(props: {
       key={locale}
       ref={rootRef}
       id="bn-suggestion-menu"
-      className="bn-frimousse-picker"
+      className="bn-frimousse-picker bn-inline-emoji-picker"
       locale={locale}
       columns={EMOJI_PICKER_COLUMNS}
       resolveEmojiData={resolveEmojiData}
