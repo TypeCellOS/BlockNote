@@ -63,16 +63,17 @@
     "@blocknote/xl-typst-compiler": "workspace:^"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "^4.1.14",
+    "@tailwindcss/vite": "^4.3.5",
     "@types/node": "22.13.13",
     "@types/react": "^19.2.3",
     "@types/react-dom": "^19.2.3",
-    "@vitejs/plugin-react": "^6.0.1",
+    "@vitejs/plugin-react": "^6.3.1",
     "rimraf": "^5.0.10",
     "rollup-plugin-webpack-stats": "^0.2.6",
-    "tailwindcss": "^4.1.14",
+    "tailwindcss": "^4.3.5",
     "tw-animate-css": "^1.4.0",
-    "vite-plugin-inspect": "12.0.0-beta.1",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
+    "vite-plugin-inspect": "12.1.0",
     "vite-plus": "catalog:"
   }
 }

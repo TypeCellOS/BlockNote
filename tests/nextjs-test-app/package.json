@@ -16,7 +16,7 @@
     "yjs": "13.6.33"
   },
   "devDependencies": {
-    "@types/node": "25.9.5",
+    "@types/node": "25.9.12",
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
     "typescript": "7.0.2"

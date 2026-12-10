@@ -25,13 +25,13 @@
     "@shikijs/engine-javascript": "^4.4.3",
     "@shikijs/langs-precompiled": "^4.4.3",
     "@shikijs/themes": "^4.4.3",
-    "@tailwindcss/vite": "^4.1.14",
+    "@tailwindcss/vite": "^4.3.5",
     "@tiptap/pm": "^3.31.4",
     "@types/node": "^20.19.22",
     "@types/react": "^19.2.3",
     "@types/react-dom": "^19.2.3",
-    "@vitest/browser-playwright": "5.0.5",
-    "@vitest/ui": "5.0.5",
+    "@vitest/browser-playwright": "5.1.2",
+    "@vitest/ui": "5.1.2",
     "@y/protocols": "^1.0.6-rc.1",
     "@y/y": "^14.0.0-rc.26",
     "@zip.js/zip.js": "^2.8.8",
@@ -43,8 +43,8 @@
     "react-fast-compare": "^3.2.3",
     "rimraf": "^5.0.10",
     "vite-plus": "catalog:",
-    "vitest-browser-react": "^2.2.0",
-    "xml-formatter": "^3.6.7"
+    "vitest-browser-react": "^2.3.0",
+    "xml-formatter": "^3.7.1"
   },
   "dependencies": {
     "@blocknote/xl-typst-compiler": "workspace:^",

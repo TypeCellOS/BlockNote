@@ -24,7 +24,7 @@
     "react-dom": "^19.2.5",
     "rimraf": "^5.0.10",
     "tinyglobby": "0.2.12",
-    "tsx": "^4.20.6",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite-plus": "catalog:"
   },

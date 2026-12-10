@@ -3,12 +3,12 @@
   "type": "module",
   "devDependencies": {
     "bumpp": "^11.1.0",
-    "changelogen": "^0.6.1",
+    "changelogen": "^0.6.2",
     "eslint-plugin-import": "^2.32.0",
-    "knip": "^6.48.0",
-    "postcss": "8.5.33",
+    "knip": "^6.53.0",
+    "postcss": "8.5.34",
     "postcss-value-parser": "4.2.0",
-    "serve": "14.2.6",
+    "serve": "14.2.8",
     "typescript": "^7.0.2",
     "vite-plus": "catalog:"
   },
