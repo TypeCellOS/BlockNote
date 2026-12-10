@@ -1,6 +1,7 @@
 import { Chat } from "@ai-sdk/react";
 import type { markdownToolDefinitions } from "@blocknote/xl-ai-lenses";
 import {
+  type DocumentAgent,
   type DocumentAgentDataTypes,
   messagesToSend,
 } from "@blocknote/xl-ai-lenses/client";
@@ -16,7 +17,6 @@ import {
 
 import type { SavedChat } from "./chatStore.js";
 import { BASE_URL } from "./config.js";
-import type { DocumentAgent } from "./editor.js";
 import { chosenModel } from "./ModelSelect.js";
 
 // The chat of the page with the agent, and the transport of its requests

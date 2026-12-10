@@ -4,81 +4,85 @@ import "@blocknote/shadcn/style.css";
 import "@blocknote/xl-ai-lenses/style.css";
 import { type ReactNode, useEffect, useState } from "react";
 
+import { addressPart, writeAddressPart } from "./address.js";
 import type { AgentMessage } from "./chat.js";
 import { openChatOfAddress, type SavedChat } from "./chatStore.js";
-import { CHATS_URL, DOCUMENT_URL } from "./config.js";
+import {
+  BASE_URL,
+  CHATS_URL,
+  documentUrlOf,
+  MODE,
+  YHUB_URL,
+  YJS_USER,
+} from "./config.js";
 import { DocumentPage } from "./DocumentPage.js";
-import { loadDocument, type StoredDocument } from "./documentStore.js";
+import { loadDocument } from "./documentStore.js";
+import type { PageDocument } from "./editor.js";
+import { initialContent } from "./initialContent.js";
 import "./styles.css";
+import { openYhubDocuments } from "./yhub.js";
 
 /** The state of the load of the document and of the chat. */
-type DocumentLoad =
+type PageLoad =
   | { status: "loading" }
   | {
       status: "loaded";
-      stored: StoredDocument | undefined;
+      document: PageDocument;
       chat: SavedChat<AgentMessage>;
     }
-  | { status: "network-error" };
+  | { status: "network-error" }
+  | { status: "no-yhub-url" };
 
 /**
  * The document agent with the shadcn skin of BlockNote: the AI menu and the
  * review panel of `@blocknote/xl-ai-lenses/react`, and a chat after the
  * patterns of AI Elements (`AgentChat.tsx`).
  *
- * The app loads the document with its proposal, and the chat of the
- * address, then shows the page with them. The editor needs the document
- * and the proposal before it is made, and the `Chat` needs its messages.
- * The two loads are apart: the review belongs to the document, and the
- * chat to the user. A different chat in the address changes only the chat.
+ * The app loads the document and the chat of the address, then shows the
+ * page with them. The editor needs its document before it is made, and the
+ * `Chat` needs its messages. The two loads are apart: the review belongs
+ * to the document, and the chat to the user. A different document or chat
+ * is a new load of the page (see `address.ts`).
  */
 export default function App() {
-  const [load, setLoad] = useState<DocumentLoad>({ status: "loading" });
+  const [load, setLoad] = useState<PageLoad>({ status: "loading" });
 
   useEffect(() => {
-    /** False after a newer load started: its result is not for the page. */
+    /** False after the cleanup: the result of this load is not for the page. */
     let current = true;
+    /** The document of this load: the cleanup closes it. */
+    let loaded: PageDocument | undefined;
     async function loadPage() {
-      const [stored, opened] = await Promise.all([
-        loadDocument(DOCUMENT_URL),
+      const [document, opened] = await Promise.all([
+        loadPageDocument(),
         openChatOfAddress<AgentMessage>(CHATS_URL),
       ]);
+      if (document.error === undefined) {
+        loaded = document.document;
+      }
       if (!current) {
+        closeDocument(loaded);
         return;
       }
-      if (stored.error !== undefined || opened.error !== undefined) {
+      if (document.error !== undefined) {
+        setLoad({ status: document.error });
+        return;
+      }
+      if (opened.error !== undefined) {
         setLoad({ status: "network-error" });
         return;
       }
       setLoad({
         status: "loaded",
-        stored: stored.document,
+        document: document.document,
         chat: opened.chat,
       });
     }
     void loadPage();
     return () => {
       current = false;
+      closeDocument(loaded);
     };
-  }, []);
-
-  // A different chat in the address: "New chat", the back button of the
-  // browser, or an address that the user typed. The page shows that chat
-  // with the same editor: the document and its open changes stay.
-  useEffect(() => {
-    async function showChatOfAddress() {
-      const opened = await openChatOfAddress<AgentMessage>(CHATS_URL);
-      if (opened.error !== undefined) {
-        setLoad({ status: "network-error" });
-        return;
-      }
-      setLoad((shown) =>
-        shown.status === "loaded" ? { ...shown, chat: opened.chat } : shown,
-      );
-    }
-    const onHashChange = () => void showChatOfAddress();
-    window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
 
   switch (load.status) {
@@ -87,14 +91,89 @@ export default function App() {
     case "network-error":
       return (
         <PageNotice role="alert">
-          The document or the chat did not load: the server does not answer, or
-          the browser is offline. Load the page again.
+          The document or the chat did not load: a server does not answer (the
+          BlockNote AI server, or YHub in the Yjs mode), or the browser is
+          offline. Load the page again.
+        </PageNotice>
+      );
+    case "no-yhub-url":
+      return (
+        <PageNotice role="alert">
+          The Yjs mode needs the address of a YHub API in the environment
+          variable VITE_BLOCKNOTE_YHUB_URL (see the README of the example).
         </PageNotice>
       );
     case "loaded":
-      return <DocumentPage loaded={load.stored} savedChat={load.chat} />;
+      return <DocumentPage document={load.document} savedChat={load.chat} />;
     default:
       throw new UnreachableCaseError(load);
+  }
+}
+
+/**
+ * The document of the address, for the mode of the page: a document of the
+ * AI server with its proposal, or the documents of YHub. `network-error`:
+ * a server did not answer. `no-yhub-url`: the Yjs mode has no YHub.
+ */
+async function loadPageDocument(): Promise<
+  | { error?: undefined; document: PageDocument }
+  | { error: "network-error" }
+  | { error: "no-yhub-url" }
+> {
+  const documentId = documentIdOfAddress();
+  switch (MODE) {
+    case "review":
+    case "direct": {
+      const url = documentUrlOf(documentId);
+      const loaded = await loadDocument(url);
+      if (loaded.error !== undefined) {
+        return loaded;
+      }
+      return { document: { store: "ai-server", url, stored: loaded.document } };
+    }
+    case "yjs": {
+      if (YHUB_URL === undefined) {
+        return { error: "no-yhub-url" };
+      }
+      const opened = await openYhubDocuments({
+        yhubUrl: YHUB_URL,
+        serverUrl: BASE_URL,
+        documentId,
+        userId: YJS_USER.id,
+        initialContent,
+      });
+      if (opened.error !== undefined) {
+        return { error: "network-error" };
+      }
+      return { document: { store: "yhub", documents: opened.documents } };
+    }
+    default:
+      throw new UnreachableCaseError(MODE);
+  }
+}
+
+/**
+ * The ID of the document of the address. A page without a document in its
+ * address gets a new document, and the address then names it.
+ */
+function documentIdOfAddress(): string {
+  // AGENT-REVIEW (low): The page does not check `?doc=` (the YHub route
+  // does): the URL parser removes `..`, thus `?doc=../other-org/x` opens a
+  // document of a different organization. No new right with the dev
+  // authentication of YHub.
+  const id = addressPart("doc");
+  if (id !== undefined) {
+    return id;
+  }
+  const created = crypto.randomUUID();
+  writeAddressPart("doc", created);
+  return created;
+}
+
+/** Closes the connections of a document of YHub. A document of the AI server has none. */
+function closeDocument(document: PageDocument | undefined): void {
+  if (document?.store === "yhub") {
+    document.documents.destroy();
   }
 }
 

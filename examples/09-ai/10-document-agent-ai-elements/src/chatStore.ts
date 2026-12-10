@@ -1,12 +1,13 @@
 import type { UIMessage } from "ai";
 
+import { addressPart, writeAddressPart } from "./address.js";
 import { fetchAnswer } from "./fetchAnswer.js";
 
 // The chat of a page of the example. A chat is private, and it is apart
 // from the document and its open changes: the chat route of the BlockNote
 // AI server saves its messages by the ID of the chat (the persistence
 // recipe of the AI SDK). The server makes the ID of a new chat, and the
-// address of the page names the chat (`#chat=<ID>`): a reload, and a
+// address of the page names the chat (`?chat=<ID>`): a reload, and a
 // different tab with the same address, show the same chat. A page without
 // a chat in its address starts a new chat.
 
@@ -30,7 +31,7 @@ export async function openChatOfAddress<Message extends UIMessage>(
 ): Promise<
   { error?: undefined; chat: SavedChat<Message> } | { error: "network-error" }
 > {
-  const id = chatOfAddress();
+  const id = addressPart("chat");
   if (id !== undefined) {
     const loaded = await loadChatMessages<Message>(chatsUrl, id);
     if (loaded.error === "network-error") {
@@ -44,48 +45,8 @@ export async function openChatOfAddress<Message extends UIMessage>(
   if (created.error !== undefined) {
     return created;
   }
-  // No new entry in the history of the browser: the address before had no
-  // chat, or a chat that is gone.
-  window.history.replaceState(window.history.state, "", hashOf(created.id));
+  writeAddressPart("chat", created.id);
   return { chat: { id: created.id, messages: [] } };
-}
-
-/**
- * Starts a new chat: the server makes it, and the address names it, as a
- * new entry in the history of the browser. The page then shows the chat of
- * the address (the `hashchange` event), and the back button shows the chat
- * before. The open changes of the document do not change: they belong to
- * the document.
- */
-export async function startNewChat(
-  chatsUrl: string,
-): Promise<{ error?: undefined } | { error: "network-error" }> {
-  const created = await createChat(chatsUrl);
-  if (created.error !== undefined) {
-    return created;
-  }
-  window.location.hash = hashOf(created.id);
-  return {};
-}
-
-/**
- * Removes the chat from the address, with no new entry in the history of
- * the browser: the next load of the page starts a new chat.
- */
-export function removeChatFromAddress(): void {
-  const { pathname, search } = window.location;
-  window.history.replaceState(window.history.state, "", pathname + search);
-}
-
-/** The ID of the chat in the address of the page (`#chat=<ID>`), if it has one. */
-function chatOfAddress(): string | undefined {
-  const hash = new URLSearchParams(window.location.hash.slice(1));
-  return hash.get("chat") ?? undefined;
-}
-
-/** The part of the address that names a chat. */
-function hashOf(chatId: string): string {
-  return `#${new URLSearchParams({ chat: chatId }).toString()}`;
 }
 
 /** A new chat with an ID of the server, or `network-error`. */

@@ -1,28 +1,74 @@
-import { BlockNoteEditor } from "@blocknote/core";
+import { BlockNoteEditor, UnreachableCaseError } from "@blocknote/core";
 import { en } from "@blocknote/core/locales";
+import { withCollaboration } from "@blocknote/core/y";
 import { markdownToolkitImplementation } from "@blocknote/xl-ai-lenses";
+import type { DocumentAgent } from "@blocknote/xl-ai-lenses/client";
 import { en as aiEn } from "@blocknote/xl-ai-lenses/locales";
 import { AIMenuExtension } from "@blocknote/xl-ai-lenses/react";
+import {
+  agentSuggestionClassName,
+  YjsDocumentAgentExtension,
+} from "@blocknote/xl-ai-lenses/y";
 
-import { AgentExtension, DIRECT, DOCUMENT_URL } from "./config.js";
+import { AgentExtension, MODE, YJS_USER } from "./config.js";
 import { createDocumentSaver, type StoredDocument } from "./documentStore.js";
 import { initialContent } from "./initialContent.js";
+import type { YhubDocuments } from "./yhub.js";
 
-// The editor of the page with the document agent extension, and the saves
-// of its document and of its open changes.
+// The editor of the page with the document agent extension, for each kind
+// of document: a document of the AI server with its proposal (the review
+// mode and the direct mode), or the documents of YHub (the Yjs mode).
+
+/** The document of the page, as the load gives it to the editor. */
+export type PageDocument =
+  | {
+      /** A document of the AI server (see `documentStore.ts`). */
+      store: "ai-server";
+      /** The address of the document on the server. */
+      url: string;
+      /** The saved document with its proposal, or `undefined` for a new document. */
+      stored: StoredDocument | undefined;
+    }
+  | {
+      /** The documents of YHub (see `yhub.ts`). */
+      store: "yhub";
+      documents: YhubDocuments;
+    };
+
+/** The editor of the page, and its document agent extension. */
+export type PageEditor = {
+  editor: BlockNoteEditor<any, any, any>;
+  agent: DocumentAgent;
+};
 
 /**
- * Makes the editor of the page, with the document that the server has (see
- * `documentStore.ts`): the saved document is the first content of the
- * editor, and the extension gets the saved proposal as its initial
- * proposal. The extension continues a kept review itself. The page saves
- * the two as one value after each change: an edit of the user after a
- * delay.
+ * Makes the editor of the page for its document. The extension continues a
+ * kept review itself.
  */
-export function createEditor(loaded: StoredDocument | undefined) {
+export function createEditor(document: PageDocument): PageEditor {
+  switch (document.store) {
+    case "ai-server":
+      return createServerDocumentEditor(document.url, document.stored);
+    case "yhub":
+      return createYhubEditor(document.documents);
+    default:
+      throw new UnreachableCaseError(document);
+  }
+}
+
+/**
+ * Makes the editor on a document of the AI server: the saved document is
+ * the first content of the editor, and the extension gets the saved
+ * proposal as its initial proposal. The page saves the two as one value
+ * after each change: an edit of the user after a delay.
+ */
+function createServerDocumentEditor(
+  url: string,
+  loaded: StoredDocument | undefined,
+): PageEditor {
   /** The newest proposal: the extension gives it to the page after each entry. */
   let proposal = loaded?.proposal;
-  const saver = createDocumentSaver(DOCUMENT_URL);
+  const save = createDocumentSaver(url);
 
   const editor = BlockNoteEditor.create({
     // The saved document has the IDs of its blocks, and the saved proposal
@@ -44,12 +90,12 @@ export function createEditor(loaded: StoredDocument | undefined) {
           proposal = next;
           return keepDocument();
         },
-        acceptAtOnce: DIRECT,
+        acceptAtOnce: MODE === "direct",
       }),
       AIMenuExtension(),
     ],
   });
-  const agent = agentOf(editor);
+  const agent = agentOf(editor.getExtension(AgentExtension));
 
   /** The save of an edit of the user that waits for the end of the delay. */
   let delayedSave: ReturnType<typeof setTimeout> | undefined;
@@ -59,7 +105,7 @@ export function createEditor(loaded: StoredDocument | undefined) {
    * promise ends when the save ended.
    */
   async function keepDocument(): Promise<void> {
-    await saver.save({
+    await save({
       // Not `editor.document`: during a review that document has the
       // suggestions of the agent.
       // TODO YED: discuss with Nick
@@ -86,18 +132,51 @@ export function createEditor(loaded: StoredDocument | undefined) {
     }
   });
 
-  return { editor, saver };
+  return { editor, agent };
 }
 
 /** The time with no new edit of the user before the page saves the document. */
 const SAVE_DELAY_MS = 500;
 
-/** The document agent extension of the editor of the page. */
-export type DocumentAgent = ReturnType<typeof agentOf>;
+/**
+ * Makes the editor on the documents of YHub. YHub keeps the document and
+ * the suggestions of the agent, thus the page saves nothing.
+ */
+function createYhubEditor(documents: YhubDocuments): PageEditor {
+  const editor = BlockNoteEditor.create(
+    withCollaboration({
+      dictionary: { ...en, ai: aiEn },
+      extensions: [
+        YjsDocumentAgentExtension({
+          // The same toolkit as in the other modes.
+          toolkit: markdownToolkitImplementation,
+          fragment: documents.fragment,
+          suggestionDoc: documents.suggestionDoc,
+          agentChanges: documents.agentChanges,
+        }),
+        AIMenuExtension(),
+      ],
+      collaboration: {
+        fragment: documents.fragment,
+        suggestionDoc: documents.suggestionDoc,
+        renderer: documents.renderer,
+        provider: documents.provider,
+        user: YJS_USER,
+        getAttributionMarkClassName: agentSuggestionClassName,
+      },
+    }),
+  );
+  return {
+    editor,
+    agent: agentOf(editor.getExtension(YjsDocumentAgentExtension)),
+  };
+}
 
-/** The document agent extension of the editor of the page. */
-export function agentOf(editor: BlockNoteEditor<any, any, any>) {
-  const agent = editor.getExtension(AgentExtension);
+/**
+ * The document agent extension of the editor. Throws if the editor does not
+ * have it: a fault of the page.
+ */
+function agentOf<Agent>(agent: Agent | undefined): Agent {
   if (agent === undefined) {
     throw new Error("The editor does not have the document agent extension");
   }

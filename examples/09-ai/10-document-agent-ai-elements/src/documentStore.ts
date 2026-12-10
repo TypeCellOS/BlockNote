@@ -3,11 +3,11 @@ import type { KeptProposal } from "@blocknote/xl-ai-lenses";
 
 import { fetchAnswer } from "./fetchAnswer.js";
 
-// The document of the example on the BlockNote AI server, with its branch:
-// the proposal with the open changes of the agent. The last save wins: the
-// example has one writer of the document at a time, and two pages that save
-// at the same time overwrite each other. The chat is not here: a chat is
-// private, and the review belongs to the document.
+// A document of the review mode or of the direct mode on the BlockNote AI
+// server, with its branch: the proposal with the open changes of the agent.
+// The last save wins: the example has one writer of the document at a time,
+// and two pages that save at the same time overwrite each other. The chat
+// is not here: a chat is private, and the review belongs to the document.
 
 /**
  * What the page saves, as one value: the document, and the proposal of
@@ -59,10 +59,13 @@ export async function loadDocument(
  * thus the next save also sends that change. An answer that the page does
  * not expect is a fault of the server: the save then throws, and each
  * later save too.
+ *
+ * Returns the function that saves a value. Its promise gives true when the
+ * server has the value, and false if the save did not arrive.
  */
-export function createDocumentSaver(url: string) {
-  /** True after `saveLast`: the saver takes no value after that one. */
-  let closed = false;
+export function createDocumentSaver(
+  url: string,
+): (value: StoredDocument) => Promise<boolean> {
   /** The last save. The next save starts after it ended. */
   let last: Promise<boolean> = Promise.resolve(true);
 
@@ -84,30 +87,8 @@ export function createDocumentSaver(url: string) {
     return true;
   }
 
-  /** Sends the value after the save before it. */
-  function enqueue(value: StoredDocument): Promise<boolean> {
+  return function save(value: StoredDocument): Promise<boolean> {
     last = last.then(() => put(value));
     return last;
-  }
-
-  return {
-    /**
-     * Saves the value. The promise gives true when the server has the
-     * value, and false if the save did not arrive, or after `saveLast`.
-     */
-    async save(value: StoredDocument): Promise<boolean> {
-      return !closed && enqueue(value);
-    },
-    /**
-     * Saves the value as the last value of this page, for a page that then
-     * loads again: a change of the editor during the save cannot replace
-     * it. If the save does not arrive, the page saves again as before.
-     */
-    async saveLast(value: StoredDocument): Promise<boolean> {
-      closed = true;
-      const saved = await enqueue(value);
-      closed = saved;
-      return saved;
-    },
   };
 }

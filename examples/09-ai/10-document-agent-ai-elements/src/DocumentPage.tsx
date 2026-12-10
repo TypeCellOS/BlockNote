@@ -22,57 +22,40 @@ import {
 } from "@blocknote/xl-ai-lenses/react";
 import { useMemo, useState } from "react";
 
+import { loadWithout } from "./address.js";
 import { AgentChat, isRunning } from "./AgentChat.js";
 import { type AgentMessage, createAgentChat } from "./chat.js";
-import {
-  removeChatFromAddress,
-  type SavedChat,
-  startNewChat,
-} from "./chatStore.js";
+import type { SavedChat } from "./chatStore.js";
 import { Button } from "./components/ui/button.js";
-import { AgentExtension, BASE_URL, CHATS_URL, DIRECT } from "./config.js";
-import {
-  type createDocumentSaver,
-  type StoredDocument,
-} from "./documentStore.js";
-import { createEditor } from "./editor.js";
-import { initialContent } from "./initialContent.js";
+import { BASE_URL, MODE } from "./config.js";
+import { createEditor, type PageDocument } from "./editor.js";
 import { ModelSelect } from "./ModelSelect.js";
 
 // The page of one load: the editor with the document agent, its review
 // panel, and the chat with the agent.
 
 /**
- * The editor and the chat of one load. In the review mode, the changes of
- * the agent show as suggestions: the editor is read-only from the first
- * change of the agent until the user decided on each change, and a new
- * request during the review continues the same changes. In the direct mode,
- * each change goes into the document at once. The server has the document
- * with its open changes: a reload of the page keeps them, and each person
- * who opens the example gets them. The server has the chat apart, by its
- * ID, and the address of the page names it: a reload keeps it.
+ * The editor and the chat of one load. In the review mode and in the Yjs
+ * mode, the changes of the agent show as suggestions: the editor is
+ * read-only from the first change of the agent until the user decided on
+ * each change, and a new request during the review continues the same
+ * changes. In the direct mode, each change goes into the document at once.
+ * A server keeps the document with its open changes (the AI server, or
+ * YHub in the Yjs mode): a reload of the page keeps them, and each tab with
+ * the same address gets them. The AI server keeps the chat apart, by its
+ * ID.
  */
 export function DocumentPage(props: {
-  /** The document that the server has, or `undefined` if it has none. */
-  loaded: StoredDocument | undefined;
-  /**
-   * The chat of the address, with the messages that the server has. A
-   * different chat gives a new `Chat`, with the same editor.
-   */
+  /** The document of the address. */
+  document: PageDocument;
+  /** The chat of the address, with the messages that the server has. */
   savedChat: SavedChat<AgentMessage>;
 }) {
-  // One editor and one saver for the page: the page makes them one time.
-  // In development, the strict mode of React makes a second pair that it
-  // never shows: that pair saves nothing.
-  const [{ editor, saver }] = useState(() => createEditor(props.loaded));
-  /** True if the last click on "New chat" did not reach the server. */
-  const [newChatFailed, setNewChatFailed] = useState(false);
-  const agent = useExtension(AgentExtension, { editor });
-  const { savedChat } = props;
-  const chat = useMemo(
-    () => createAgentChat(agent, savedChat),
-    [agent, savedChat],
-  );
+  // One editor and one chat for the page: the page makes them one time. In
+  // development, the strict mode of React makes a second editor that it
+  // never shows: that editor saves nothing.
+  const [{ editor, agent }] = useState(() => createEditor(props.document));
+  const [chat] = useState(() => createAgentChat(agent, props.savedChat));
   const running = isRunning(useChat({ chat }).status);
   /** The element of the page for the review panel, next to the editor. */
   const [reviewElement, setReviewElement] = useState<HTMLElement | null>(null);
@@ -104,36 +87,24 @@ export function DocumentPage(props: {
     <div className={`grid h-screen gap-4 p-4 ${COLUMNS}`}>
       <div className="flex min-h-0 flex-col gap-3">
         <div className="bn-shadcn flex flex-wrap items-center gap-2">
+          {/* Not during a run: a new load of the page ends the run. */}
           <Button
             type="button"
             variant="outline"
             size="sm"
             disabled={running}
-            onClick={async () => {
-              // The page then shows the new chat with the same editor (see
-              // `App`).
-              const started = await startNewChat(CHATS_URL);
-              setNewChatFailed(started.error !== undefined);
-            }}
+            onClick={() => loadWithout("chat")}
           >
             New chat
           </Button>
-          {newChatFailed && (
-            <p role="alert" className="text-destructive text-sm">
-              The new chat did not start: the server does not answer, or the
-              browser is offline.
-            </p>
-          )}
           <Button
             type="button"
             variant="outline"
             size="sm"
-            // Not during a run: the next change of the run saves the document
-            // again.
             disabled={running}
-            onClick={() => void startAgain(saver)}
+            onClick={() => loadWithout("doc", "chat")}
           >
-            Start again with the first document
+            New document
           </Button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">
@@ -163,7 +134,7 @@ export function DocumentPage(props: {
         </div>
       </div>
       {/* The direct mode has no review: no column for the review panel. */}
-      {!DIRECT && (
+      {MODE !== "direct" && (
         <div ref={setReviewElement} className="min-h-0 overflow-y-auto" />
       )}
       <div className="bn-shadcn min-h-0">
@@ -191,30 +162,15 @@ export function DocumentPage(props: {
 
 /**
  * The columns of the page: the document on the left and the chat on the
- * right. In the review mode, the review panel is between them, next to the
+ * right. With a review, the review panel is between them, next to the
  * document, as the comments sidebar. The review column has the width of a
  * card of the shadcn skin (300px) and the padding of the review panel
  * (2 x 4px).
  */
-const COLUMNS = DIRECT
-  ? "grid-cols-[minmax(0,2fr)_minmax(260px,1fr)]"
-  : "grid-cols-[minmax(0,2fr)_308px_minmax(260px,1fr)]";
-
-/**
- * Saves the first document of the example with no proposal, starts a new
- * chat, and loads the page again: no review, and no message. If the save
- * does not arrive, nothing changes.
- */
-async function startAgain(saver: ReturnType<typeof createDocumentSaver>) {
-  // The last value of this page: a change of the editor during the save
-  // must not replace the first document.
-  const saved = await saver.saveLast({ document: initialContent });
-  if (!saved) {
-    return;
-  }
-  removeChatFromAddress();
-  window.location.reload();
-}
+const COLUMNS =
+  MODE === "direct"
+    ? "grid-cols-[minmax(0,2fr)_minmax(260px,1fr)]"
+    : "grid-cols-[minmax(0,2fr)_308px_minmax(260px,1fr)]";
 
 /** The formatting toolbar with the button that opens the AI menu. */
 function FormattingToolbarWithAI() {
