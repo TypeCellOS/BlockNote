@@ -1,6 +1,7 @@
 import { callOrReturn, Extension, getExtensionField } from "@tiptap/core";
 import { type EditorState, TextSelection } from "prosemirror-state";
 import {
+  cellAround,
   columnResizing,
   findTable,
   goToNextCell,
@@ -46,6 +47,39 @@ export const TableExtension = Extension.create({
 
   addKeyboardShortcuts() {
     return {
+      "Shift-ArrowDown": () => {
+        const { state, view } = this.editor;
+        const { selection } = state;
+        if (!(selection instanceof TextSelection) || selection.empty) {
+          return false;
+        }
+
+        const { $anchor, $head } = selection;
+        const $cell = cellAround($head);
+        // Finish selecting the last visual line before tableEditing switches
+        // to a rectangular cell selection.
+        if (
+          !$cell ||
+          !$anchor.sameParent($head) ||
+          $anchor.pos >= $head.pos ||
+          $head.parent.type.name !== "tableParagraph" ||
+          $head.indexAfter($cell.depth + 1) !== $cell.nodeAfter?.childCount ||
+          $head.parentOffset === $head.parent.content.size ||
+          !nextCell($cell, "vert", 1) ||
+          !view.endOfTextblock("down")
+        ) {
+          return false;
+        }
+
+        view.dispatch(
+          state.tr
+            .setSelection(
+              TextSelection.create(state.doc, $anchor.pos, $head.end()),
+            )
+            .scrollIntoView(),
+        );
+        return true;
+      },
       // Moves the selection to the cell below.
       Enter: () => {
         if (!isInSimpleTable(this.editor.state)) {
