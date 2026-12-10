@@ -386,9 +386,6 @@ SideMenuController offsets its position to keep it centered on the line. */
 }
 
 .bn-inline-emoji-picker {
-  box-sizing: border-box;
-  /* Nine 32px cells, 6px padding on either side, and two 1px borders. */
-  width: 302px;
   min-width: 0;
   max-width: inherit;
 }
@@ -404,7 +401,8 @@ SideMenuController offsets its position to keep it centered on the line. */
 
 .bn-inline-emoji-picker [frimousse-list] [frimousse-emoji] {
   /* Keep columns aligned even when a category ends with a partial row. */
-  flex: 0 0 min(32px, 100% / var(--frimousse-list-columns));
+  flex: none;
+  max-width: calc(100% / var(--frimousse-list-columns));
 }
 
 .bn-frimousse-picker [frimousse-emoji]:hover,

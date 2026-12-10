@@ -238,11 +238,7 @@ function InlineEmojiPickerContent(props: {
 
       if (scrollPending) {
         scrollPending = false;
-        btn.scrollIntoView({
-          block: "nearest",
-          inline: "nearest",
-          behavior: "instant",
-        });
+        btn.scrollIntoView({ block: "nearest", behavior: "instant" });
       }
       btn.id = getSuggestionMenuItemId(selectedIndexValue)!;
       setActiveDescendant(btn.id);
