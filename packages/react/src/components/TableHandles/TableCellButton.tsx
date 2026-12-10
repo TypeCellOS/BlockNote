@@ -5,7 +5,8 @@ import { MdArrowDropDown } from "react-icons/md";
 import { useComponentsContext } from "../../editor/ComponentsContext.js";
 import { usePortalElement } from "../../editor/PortalElementOverride.js";
 import { useBlockNoteEditor } from "../../hooks/useBlockNoteEditor.js";
-import { useExtension, useExtensionState } from "../../hooks/useExtension.js";
+import { useExtensionState } from "../../hooks/useExtension.js";
+import { useTableMenu } from "./hooks/useTableMenu.js";
 import { TableCellButtonProps } from "./TableCellButtonProps.js";
 import { TableCellMenu } from "./TableCellMenu/TableCellMenu.js";
 
@@ -21,17 +22,12 @@ export const TableCellButton = (
 
   const editor = useBlockNoteEditor();
 
-  const tableHandles = useExtension(TableHandlesExtension, { editor });
   const state = useExtensionState(TableHandlesExtension, { editor });
+  const onOpenChange = useTableMenu("cell");
 
   const Component = props.tableCellMenu || TableCellMenu;
 
-  if (
-    !editor.isEditable ||
-    !state?.show ||
-    state.rowIndex === undefined ||
-    state.colIndex === undefined
-  ) {
+  if (!editor.isEditable || !state || state.kind === "resize" || !state.cell) {
     return null;
   }
 
@@ -46,16 +42,7 @@ export const TableCellButton = (
 
   return (
     <Components.Generic.Menu.Root
-      onOpenChange={(open: boolean) => {
-        if (open) {
-          tableHandles.freezeHandles();
-          props.hideOtherElements(true);
-        } else {
-          tableHandles.unfreezeHandles();
-          props.hideOtherElements(false);
-          editor.focus();
-        }
-      }}
+      onOpenChange={onOpenChange}
       position={"right"}
       portalElement={portalElement}
     >

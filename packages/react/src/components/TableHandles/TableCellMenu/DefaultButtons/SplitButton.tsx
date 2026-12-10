@@ -1,28 +1,14 @@
-import {
-  TableBehaviorExtension,
-  TableHandlesExtension,
-} from "@blocknote/core/extensions";
-
 import { useComponentsContext } from "../../../../editor/ComponentsContext.js";
 import { useBlockNoteEditor } from "../../../../hooks/useBlockNoteEditor.js";
 import { useEditorState } from "../../../../hooks/useEditorState.js";
-import { useExtensionState } from "../../../../hooks/useExtension.js";
 import { useDictionary } from "../../../../i18n/dictionary.js";
+import { useTableMenuTarget } from "../../hooks/useTableMenuTarget.js";
 
 export function SplitButton() {
   const Components = useComponentsContext()!;
   const dict = useDictionary();
   const editor = useBlockNoteEditor();
-  const behavior = editor.getExtension(TableBehaviorExtension);
-  const state = useExtensionState(TableHandlesExtension, { editor });
-
-  const target =
-    state?.show && state.rowIndex !== undefined && state.colIndex !== undefined
-      ? {
-          id: state.blockId,
-          targetCell: { row: state.rowIndex, col: state.colIndex },
-        }
-      : undefined;
+  const { behavior, target, getCurrentTarget } = useTableMenuTarget("cell");
   const canSplit = useEditorState({
     editor,
     selector: ({ editor }) =>
@@ -38,8 +24,9 @@ export function SplitButton() {
   return (
     <Components.Generic.Menu.Item
       onClick={() => {
-        if (editor.isEditable && editor.settings.tables.splitCells) {
-          behavior?.splitCell(target);
+        const current = getCurrentTarget();
+        if (current && editor.settings.tables.splitCells) {
+          behavior?.splitCell(current);
         }
       }}
     >
