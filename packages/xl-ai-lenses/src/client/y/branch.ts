@@ -101,18 +101,23 @@ function yjsBranch(
     // enters the review when the suggestion document gets changes (resume in
     // `onDocumentChange` when `hasChanges()`; about 20 lines), and say the
     // limit: one writer for each document during a review.
+    // A review shows the suggestion document ("view suggestions" of core),
+    // but the editor stays in its editing mode, not in the suggestion mode:
+    // an edit of the editor goes into the main document, and it never
+    // becomes a suggestion of the user. The changes of the agent come into
+    // the suggestion document as updates, thus they stay suggestions.
     startReview() {
-      suggestions().enableSuggestions();
+      suggestions().viewSuggestions();
     },
     resumeReview() {
       // The binding gives the editor its document only when the view mounts:
-      // before it, the suggestion mode cannot start (the extension asks again
-      // at the mount). The suggestion document of an earlier session of the
+      // before it, the view of the suggestions cannot start (the extension
+      // asks again at the mount). The suggestion document of an earlier session of the
       // editor fits the main document: Yjs keeps the two together.
       if (editor.headless || !hasChanges()) {
         return false;
       }
-      suggestions().enableSuggestions();
+      suggestions().viewSuggestions();
       return true;
     },
     selection: () =>

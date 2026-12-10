@@ -148,6 +148,31 @@ describe("YjsDocumentAgentExtension", () => {
     ]);
   });
 
+  it("takes an edit of the editor during a review into the main document: it never becomes a suggestion", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const { editor, agent, chat, mainTexts, suggestionTexts } = await setup(
+      { setupEditor, onTestFinished },
+      twoChanges(),
+    );
+    const { areas } = await reviewAfterRun({ agent, chat });
+
+    editor.updateBlock("p1", { content: "Text of the user." });
+
+    expect(mainTexts()).toEqual([
+      "Title",
+      "Text of the user.",
+      "Second paragraph.",
+    ]);
+    expect(suggestionTexts()).toEqual([
+      "New title",
+      "Text of the user.",
+      "Second text.",
+    ]);
+    expect(agent.store.state).toEqual({ status: "reviewing", areas });
+  });
+
   it("ends the review that a failed first write opened: the editor is editable, and an edit of the user goes into the main document", async ({
     setupEditor,
     onTestFinished,
