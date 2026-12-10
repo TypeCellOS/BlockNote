@@ -1,15 +1,15 @@
 import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect } from "vite-plus/test";
 
-import { testDocument, textsOf } from "../testUtil.js";
+import { markdownToolkitImplementation } from "../markdown/index.js";
+import { createBaseTarget, testDocument, textsOf } from "../testUtil.js";
 import {
   markdownAgentChat,
   resultsOf,
   textAnswer,
   titleEdit,
 } from "../testUtilChat.js";
-import { createBaseTarget } from "./baseTarget.js";
-import { hashText } from "./hash.js";
+import { hashText } from "../tools/index.js";
 import { sendMessageWithDocument } from "./sendMessageWithDocument.js";
 
 // The read that the editor makes for the agent when the user sends a
@@ -42,9 +42,14 @@ describe("sendMessageWithDocument", () => {
     });
     const chat = markdownAgentChat(editor, model);
 
-    await sendMessageWithDocument(chat, createBaseTarget(editor), {
-      text: "Give the document a new title.",
-    });
+    await sendMessageWithDocument(
+      chat,
+      { text: "Give the document a new title." },
+      {
+        toolkit: markdownToolkitImplementation,
+        target: createBaseTarget(editor),
+      },
+    );
 
     // One message for the request: the read is a data part of it.
     expect(chat.messages.map((message) => message.role)).toEqual([
@@ -56,7 +61,7 @@ describe("sendMessageWithDocument", () => {
       {
         type: "data-document",
         data: {
-          markdown: TEST_MARKDOWN,
+          source: TEST_MARKDOWN,
           documentHash: hashText(TEST_MARKDOWN),
         },
       },
@@ -99,15 +104,22 @@ describe("sendMessageWithDocument", () => {
         ],
       }),
     );
-    const target = createBaseTarget(editor);
-    await sendMessageWithDocument(chat, target, {
-      text: "Give the document a new title.",
-    });
+    const sending = {
+      toolkit: markdownToolkitImplementation,
+      target: createBaseTarget(editor),
+    };
+    await sendMessageWithDocument(
+      chat,
+      { text: "Give the document a new title." },
+      sending,
+    );
 
     // The agent knows its own change: the document is the text that it has.
-    await sendMessageWithDocument(chat, target, {
-      text: "How many blocks has it?",
-    });
+    await sendMessageWithDocument(
+      chat,
+      { text: "How many blocks has it?" },
+      sending,
+    );
 
     expect(chat.messages.map((message) => message.role)).toEqual([
       "user",
@@ -135,15 +147,22 @@ describe("sendMessageWithDocument", () => {
       ],
     });
     const chat = markdownAgentChat(editor, model);
-    const target = createBaseTarget(editor);
-    await sendMessageWithDocument(chat, target, {
-      text: "Give the document a new title.",
-    });
+    const sending = {
+      toolkit: markdownToolkitImplementation,
+      target: createBaseTarget(editor),
+    };
+    await sendMessageWithDocument(
+      chat,
+      { text: "Give the document a new title." },
+      sending,
+    );
     editor.updateBlock("p2", { content: "A user changed this." });
 
-    await sendMessageWithDocument(chat, target, {
-      text: "Change the title again.",
-    });
+    await sendMessageWithDocument(
+      chat,
+      { text: "Change the title again." },
+      sending,
+    );
 
     expect(partTypes(chat.messages[2])).toEqual(["text", "data-document"]);
     expect(partTypes(chat.messages[3])).toEqual(["tool-editText", "text"]);

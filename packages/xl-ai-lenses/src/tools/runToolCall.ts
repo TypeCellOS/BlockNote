@@ -10,8 +10,6 @@ import type { ToolImplementations, ToolTarget } from "./tool.js";
  * `call` has the fields of a tool call of the AI SDK. `messages` are the
  * messages of the chat of the run (see `ToolImplementation`).
  * `runChatToolCall` calls this function for a tool call of a chat.
- *
- * @internal
  */
 export function runToolCall<
   Definitions extends ToolSet,

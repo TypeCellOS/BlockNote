@@ -1,8 +1,8 @@
 import type { ToolUIPart } from "ai";
 import { describe, expect } from "vite-plus/test";
 
+import { markdownToolDefinitions } from "../markdown/definitions/index.js";
 import { CHANGES_DOCUMENT, isDocumentChange } from "./documentChange.js";
-import { markdownToolDefinitions } from "./markdownTools.js";
 
 /** A call of a tool while the model writes its input, with the metadata of the tool. */
 function call(toolMetadata: ToolUIPart["toolMetadata"]): ToolUIPart {

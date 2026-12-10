@@ -17,9 +17,12 @@ import {
   toolCallsAnswer,
   transportOf,
 } from "../testUtilChat.js";
-import { markdownTools } from "../tools/markdownTools.js";
+import { sendMessageWithDocument } from "../client/sendMessageWithDocument.js";
+import {
+  markdownToolImplementations,
+  markdownToolkitImplementation,
+} from "../markdown/index.js";
 import { createProposalTarget } from "./target.js";
-import { sendMessageWithDocument } from "../tools/sendMessageWithDocument.js";
 
 // A run of the agent on a proposal, with the parts of an app (see
 // `testUtilChat.ts`): the tool calls change the proposal document, and the
@@ -53,9 +56,16 @@ function proposalChat(
       proposal = withEntry(proposal, entry);
     },
   });
-  const chat = appChat(target, transportOf(model), { tools: markdownTools });
+  const chat = appChat(target, transportOf(model), {
+    tools: markdownToolImplementations,
+  });
   return {
-    send: (text: string) => sendMessageWithDocument(chat, target, { text }),
+    send: (text: string) =>
+      sendMessageWithDocument(
+        chat,
+        { text },
+        { toolkit: markdownToolkitImplementation, target },
+      ),
     proposal: () => proposal,
     /** The texts of the blocks of the proposal document, from a replay. */
     texts: () =>

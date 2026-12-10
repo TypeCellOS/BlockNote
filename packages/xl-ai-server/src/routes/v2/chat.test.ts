@@ -283,7 +283,7 @@ describe("the chat route of the document agent", () => {
     const parts = [
       {
         type: "data-selection",
-        data: { type: "cursor", markdown: "One two.", textBefore: "One" },
+        data: { type: "cursor", source: "One two.", textBefore: "One" },
       },
       { type: "text", text: "Make it shorter." },
     ];

@@ -39,10 +39,10 @@
       "import": "./dist/react.js",
       "default": "./dist/react.js"
     },
-    "./route": {
-      "types": "./types/src/route.d.ts",
-      "import": "./dist/route.js",
-      "default": "./dist/route.js"
+    "./server": {
+      "types": "./types/src/server.d.ts",
+      "import": "./dist/server.js",
+      "default": "./dist/server.js"
     },
     "./style.css": {
       "import": "./dist/style.css",

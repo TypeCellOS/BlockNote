@@ -316,7 +316,7 @@ function decision(
  * (`DocumentAgentAreaMark`).
  */
 export const DocumentAgentExtension = createDocumentAgentExtension<
-  (ProposalOptions & DocumentAgentOptions) | undefined
+  ProposalOptions & DocumentAgentOptions
 >((editor, options) => proposalBranch(editor, options, netDifferenceDisplay));
 
 /**
@@ -329,5 +329,5 @@ export const DocumentAgentExtension = createDocumentAgentExtension<
  * One of the two displays goes away in a later version.
  */
 export const MarkedViewDocumentAgentExtension = createDocumentAgentExtension<
-  (ProposalOptions & DocumentAgentOptions) | undefined
+  ProposalOptions & DocumentAgentOptions
 >((editor, options) => proposalBranch(editor, options, markedViewDisplay));

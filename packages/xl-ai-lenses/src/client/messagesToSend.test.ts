@@ -14,7 +14,7 @@ function user(id: string): UIMessage {
       { type: "text", text: id },
       {
         type: "data-document",
-        data: { markdown: "# Title", documentHash: "hash" },
+        data: { source: "# Title", documentHash: "hash" },
       },
     ],
   };

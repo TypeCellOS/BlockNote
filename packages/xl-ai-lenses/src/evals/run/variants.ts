@@ -1,3 +1,5 @@
+import type { ToolSet } from "ai";
+
 import { type EvalToolkit, markdownEvalToolkit } from "./toolkit.js";
 
 // A variant is one row of a report: a toolkit with a model. An eval run
@@ -16,7 +18,7 @@ import { type EvalToolkit, markdownEvalToolkit } from "./toolkit.js";
 // test runner gives the browser only the names with that start.
 
 export type Variant = {
-  toolkit: EvalToolkit;
+  toolkit: EvalToolkit<ToolSet>;
   /**
    * The model of the gateway with its upstream provider, for example
    * `anthropic/claude-haiku-5.5@anthropic` (see `models.ts`).
@@ -25,10 +27,10 @@ export type Variant = {
 };
 
 /** The toolkits that a run can name. */
-const toolkits: readonly EvalToolkit[] = [markdownEvalToolkit];
+const toolkits: readonly EvalToolkit<ToolSet>[] = [markdownEvalToolkit];
 
 /** The toolkit with this name, if there is one. */
-export function toolkitNamed(name: string): EvalToolkit | undefined {
+export function toolkitNamed(name: string): EvalToolkit<ToolSet> | undefined {
   return toolkits.find((toolkit) => toolkit.name === name);
 }
 

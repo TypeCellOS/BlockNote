@@ -4,7 +4,7 @@ import type {
   TargetWarning,
 } from "@blocknote/xl-ai/text-lens";
 
-import type { ToolNote } from "../definitions/index.js";
+import type { ToolNote } from "./definitions/index.js";
 
 /**
  * The notes for the warnings of the lens for one write. `before` and

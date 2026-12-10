@@ -1,6 +1,7 @@
 import { BlockNoteEditor } from "@blocknote/core";
 import { describe, expect } from "vite-plus/test";
 
+import { markdownToolkitImplementation } from "../../markdown/index.js";
 import { testDocument, textsOf } from "../../testUtil.js";
 import { documentAgentOf, evalEditorOptions } from "./evalChat.js";
 import { createEvalReview } from "./evalReview.js";
@@ -12,7 +13,9 @@ import { toolCall } from "./testUtil.js";
 
 /** An editor of a case with the test document, its review, and a tool call of the agent. */
 function reviewOfTestDocument() {
-  const editor = BlockNoteEditor.create(evalEditorOptions(testDocument));
+  const editor = BlockNoteEditor.create(
+    evalEditorOptions(testDocument, markdownToolkitImplementation),
+  );
   const agent = documentAgentOf(editor);
   return {
     editor,

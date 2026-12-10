@@ -3,12 +3,10 @@ import type { InferToolInput, InferToolOutput, UIMessage } from "ai";
 import { describe, expect } from "vite-plus/test";
 
 import type { SetupEditor } from "../../../../tests/src/commands/browser/setupEditor.js";
-import type { markdownToolDefinitions } from "../definitions/index.js";
-import { testDocument, textsOf, valid } from "../testUtil.js";
-import { createBaseTarget } from "./baseTarget.js";
-import { hashText } from "./hash.js";
-import { markdownTools, seenIn } from "./markdownTools.js";
-import { runToolCall } from "./runToolCall.js";
+import { createBaseTarget, testDocument, textsOf, valid } from "../testUtil.js";
+import { hashText, runToolCall } from "../tools/index.js";
+import type { markdownToolDefinitions } from "./definitions/index.js";
+import { markdownToolImplementations } from "./markdownTools.js";
 
 // Browser tests: the markdown conversions of BlockNote need a DOM.
 
@@ -60,7 +58,7 @@ function startRun(editor: BlockNoteEditor<any, any, any>, log: Log = []) {
   ) {
     const toolCallId = `call-${log.length + 1}`;
     const output = await runToolCall(
-      markdownTools,
+      markdownToolImplementations,
       target,
       { toolName, input, toolCallId },
       messagesOf(log),
@@ -158,7 +156,7 @@ describe("readDocument", () => {
     const { read } = await setup(setupEditor);
 
     expect(await read()).toEqual({
-      markdown: "# Title\n\nFirst paragraph.\n\nSecond paragraph.\n",
+      source: "# Title\n\nFirst paragraph.\n\nSecond paragraph.\n",
       documentHash: hashText(
         "# Title\n\nFirst paragraph.\n\nSecond paragraph.\n",
       ),
@@ -233,7 +231,7 @@ describe("writeDocument", () => {
     setupEditor,
   }) => {
     const { editor, read, write } = await setup(setupEditor);
-    const { markdown } = await read();
+    const { source: markdown } = await read();
     const before = editor.document;
 
     const output = await write({ markdown, reason: "" });
@@ -259,7 +257,7 @@ describe("writeDocument", () => {
     // The output shows the agent the document as it is now.
     expect(output).toEqual({
       error: "document-changed",
-      markdown: "# Title\n\nFirst paragraph.\n\nA user changed this.\n",
+      source: "# Title\n\nFirst paragraph.\n\nA user changed this.\n",
       documentHash: hashText(
         "# Title\n\nFirst paragraph.\n\nA user changed this.\n",
       ),
@@ -289,12 +287,12 @@ describe("writeDocument", () => {
     await read();
     editor.updateBlock("p2", { content: "A user changed this." });
     const refused = await write({ markdown: "# A new title\n", reason: "" });
-    if (!("markdown" in refused)) {
+    if (!("source" in refused)) {
       throw new Error("The write was not refused");
     }
 
     const output = await write({
-      markdown: refused.markdown.replace("# Title", "# A new title"),
+      markdown: refused.source.replace("# Title", "# A new title"),
       reason: "",
     });
 
@@ -317,7 +315,7 @@ describe("writeDocument", () => {
         toolName: "readDocument",
         input: {},
         output: {
-          markdown: "# Title\n\nFirst paragraph.\n\nSecond paragraph.\n",
+          source: "# Title\n\nFirst paragraph.\n\nSecond paragraph.\n",
           documentHash: hashText(
             "# Title\n\nFirst paragraph.\n\nSecond paragraph.\n",
           ),
@@ -368,7 +366,7 @@ describe("writeDocument", () => {
           {
             type: "data-document",
             data: {
-              markdown: TEST_MARKDOWN,
+              source: TEST_MARKDOWN,
               documentHash: hashText(TEST_MARKDOWN),
             },
           },
@@ -376,7 +374,7 @@ describe("writeDocument", () => {
       },
     ];
 
-    const result = markdownTools.writeDocument(
+    const result = markdownToolImplementations.writeDocument(
       editor,
       {
         markdown: "# A new title\n\nFirst paragraph.\n\nSecond paragraph.\n",
@@ -400,7 +398,7 @@ describe("writeDocument", () => {
         props: { name: "report.pdf", url: "https://example.com/report.pdf" },
       },
     ]);
-    const { markdown } = await read();
+    const { source: markdown } = await read();
 
     // Markdown shows a file block without a caption as a link in a
     // paragraph. A change of the link text makes the block a paragraph.
@@ -497,7 +495,7 @@ describe("editText", () => {
     setupEditor,
   }) => {
     const { editor, read, edit } = await setup(setupEditor, tableDocument);
-    const { markdown } = await read();
+    const { source: markdown } = await read();
 
     // A model often gives the text of a line without its line break. An
     // empty line in the place of the row would end the table.
@@ -524,7 +522,7 @@ describe("editText", () => {
     setupEditor,
   }) => {
     const table = await setup(setupEditor, tableDocument);
-    const { markdown } = await table.read();
+    const { source: markdown } = await table.read();
     await table.edit({
       old: lineWith(markdown, "Business"),
       new: "",
@@ -619,7 +617,7 @@ describe("editText", () => {
     // The output shows the agent the document as it is now.
     expect(output).toEqual({
       error: "document-changed",
-      markdown: "# Title\n\nFirst paragraph.\n\nA user changed this.\n",
+      source: "# Title\n\nFirst paragraph.\n\nA user changed this.\n",
       documentHash: hashText(
         "# Title\n\nFirst paragraph.\n\nA user changed this.\n",
       ),
@@ -654,7 +652,7 @@ describe("editText", () => {
 
     expect(output).toEqual({
       error: "document-changed",
-      markdown: TEST_MARKDOWN,
+      source: TEST_MARKDOWN,
       documentHash: hashText(TEST_MARKDOWN),
     });
   });
@@ -710,7 +708,7 @@ describe("replaceRange", () => {
     setupEditor,
   }) => {
     const { editor, read, replace } = await setup(setupEditor, tableDocument);
-    const { markdown } = await read();
+    const { source: markdown } = await read();
     const last = lineWith(markdown, "Team");
 
     // The range is from the start of the row "Free" to the end of the row
@@ -755,7 +753,7 @@ describe("replaceRange", () => {
     setupEditor,
   }) => {
     const { editor, read, replace } = await setup(setupEditor, tableDocument);
-    const { markdown } = await read();
+    const { source: markdown } = await read();
     const free = lineWith(markdown, "Free");
     const team = lineWith(markdown, "Team");
 
@@ -861,7 +859,7 @@ describe("replaceRange", () => {
 
     expect(output).toEqual({
       error: "document-changed",
-      markdown:
+      source:
         "# A user changed this.\n\nFirst paragraph.\n\nSecond paragraph.\n",
       documentHash: hashText(
         "# A user changed this.\n\nFirst paragraph.\n\nSecond paragraph.\n",
@@ -895,7 +893,7 @@ describe("the implementation of a tool", () => {
     const { editor } = await setup(setupEditor);
     const before = editor.document;
 
-    const result = markdownTools.writeDocument(
+    const result = markdownToolImplementations.writeDocument(
       editor,
       {
         markdown: "# Title\n\nFirst paragraph, changed.\n\nSecond paragraph.\n",
@@ -907,7 +905,7 @@ describe("the implementation of a tool", () => {
           toolName: "readDocument",
           input: {},
           output: {
-            markdown: "# Title\n\nFirst paragraph.\n\nSecond paragraph.\n",
+            source: "# Title\n\nFirst paragraph.\n\nSecond paragraph.\n",
             documentHash: hashText(
               "# Title\n\nFirst paragraph.\n\nSecond paragraph.\n",
             ),
@@ -940,155 +938,5 @@ describe("the implementation of a tool", () => {
 
     expect(output).toMatchObject({ changed: true });
     expect(textsOf(editor.document)).toEqual(["Title", "One.", "Two."]);
-  });
-});
-
-describe("the base as the target", () => {
-  it("applies the change of a tool call as one transaction: one undo reverts it", async ({
-    setupEditor,
-  }) => {
-    // The undo of an editor needs its view.
-    const { editor } = await setupEditor({
-      mountType: "dom",
-      initialContent: testDocument,
-      trailingBlock: false,
-    });
-    const { read, write } = startRun(editor);
-    await read();
-    // A change with more than one operation.
-    await write({ markdown: "# Title\n\nOne.\n", reason: "" });
-    expect(textsOf(editor.document)).toEqual(["Title", "One."]);
-
-    editor.undo();
-
-    expect(textsOf(editor.document)).toEqual([
-      "Title",
-      "First paragraph.",
-      "Second paragraph.",
-    ]);
-  });
-});
-
-describe("seenIn", () => {
-  it("gives the hash of the last part that shows the agent the document: the read of the editor, or a tool call", () => {
-    const messages: UIMessage[] = [
-      {
-        id: "request",
-        role: "user",
-        parts: [
-          { type: "text", text: "Give the document a new title." },
-          {
-            type: "data-document",
-            data: { markdown: "# Title\n", documentHash: "read" },
-          },
-        ],
-      },
-      {
-        id: "answer",
-        role: "assistant",
-        parts: [
-          {
-            type: "tool-editText",
-            toolCallId: "call-1",
-            state: "output-available",
-            input: { old: "Title", new: "A title", reason: "" },
-            output: { changed: true, notes: [], documentHash: "edit" },
-          },
-          { type: "text", text: "Done." },
-        ],
-      },
-    ];
-
-    expect(seenIn(messages)).toBe("edit");
-    expect(seenIn(messages.slice(0, 1))).toBe("read");
-  });
-
-  it("leaves out each part that shows nothing of the document", () => {
-    const messages: UIMessage[] = [
-      {
-        id: "request",
-        role: "user",
-        parts: [
-          {
-            type: "data-document",
-            data: { markdown: "# Title\n", documentHash: "read" },
-          },
-        ],
-      },
-      {
-        id: "answer",
-        role: "assistant",
-        parts: [
-          // The editor did not run this call yet.
-          {
-            type: "tool-readDocument",
-            toolCallId: "call-1",
-            state: "input-available",
-            input: {},
-          },
-          // This call failed with an exception.
-          {
-            type: "tool-writeDocument",
-            toolCallId: "call-2",
-            state: "output-error",
-            input: { markdown: "# A title\n", reason: "" },
-            errorText: "The call failed.",
-          },
-          // A failure without the document.
-          {
-            type: "tool-writeDocument",
-            toolCallId: "call-3",
-            state: "output-available",
-            input: { markdown: "# A title\n", reason: "" },
-            output: { error: "invalid-document" },
-          },
-          // A tool of the app that does not show the document.
-          {
-            type: "tool-searchWeb",
-            toolCallId: "call-4",
-            state: "output-available",
-            input: { query: "BlockNote" },
-            output: { results: [] },
-          },
-        ],
-      },
-    ];
-
-    expect(seenIn(messages)).toBe("read");
-  });
-
-  it("takes the hash of each tool output that has it, also of a tool of the app", () => {
-    const messages: UIMessage[] = [
-      {
-        id: "answer",
-        role: "assistant",
-        parts: [
-          {
-            type: "tool-readDocument",
-            toolCallId: "call-1",
-            state: "output-available",
-            input: {},
-            output: { markdown: "# Title\n", documentHash: "read" },
-          },
-          {
-            type: "tool-appTool",
-            toolCallId: "call-2",
-            state: "output-available",
-            input: {},
-            output: { documentHash: "app" },
-          },
-        ],
-      },
-    ];
-
-    expect(seenIn(messages)).toBe("app");
-  });
-
-  it("gives undefined if the agent did not see the document", () => {
-    expect(
-      seenIn([
-        { id: "request", role: "user", parts: [{ type: "text", text: "Hi." }] },
-      ]),
-    ).toBeUndefined();
   });
 });

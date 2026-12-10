@@ -3,7 +3,7 @@ import type { Entry, Proposal } from "./types.js";
 // What the log of a proposal says without a replay. This file has no code
 // of BlockNote (it imports only types): a store, or a server without an
 // editor, can use it on the kept data. It is also in the entry point
-// `./route`.
+// `./server`.
 
 /**
  * True if the proposal has changes of the agent that the user did not

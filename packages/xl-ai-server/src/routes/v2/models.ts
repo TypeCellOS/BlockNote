@@ -3,7 +3,7 @@ import { createGoogle } from "@ai-sdk/google";
 import { createGroq } from "@ai-sdk/groq";
 import { createOpenAI } from "@ai-sdk/openai";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
-import { markdownToolkit } from "@blocknote/xl-ai-lenses/route";
+import { markdownToolkitDefinition } from "@blocknote/xl-ai-lenses/server";
 import {
   createGateway,
   type LanguageModel,
@@ -382,11 +382,11 @@ function agentOf(
 ): ToolLoopAgent<never, ToolSet> {
   return new ToolLoopAgent<never, ToolSet>({
     model,
-    tools: { ...markdownToolkit.tools, ...providerTools?.tools },
+    tools: { ...markdownToolkitDefinition.tools, ...providerTools?.tools },
     instructions:
       providerTools === undefined
-        ? markdownToolkit.instructions
-        : `${markdownToolkit.instructions}\n\n${providerTools.instructions}`,
+        ? markdownToolkitDefinition.instructions
+        : `${markdownToolkitDefinition.instructions}\n\n${providerTools.instructions}`,
     maxOutputTokens: MAX_OUTPUT_TOKENS,
     ...settings,
   });

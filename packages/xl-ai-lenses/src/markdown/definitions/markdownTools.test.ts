@@ -93,9 +93,10 @@ describe("the definitions of the markdown tools", () => {
 
 describe("the result for the model", () => {
   it("is the markdown of a read, as text", async () => {
-    expect(
-      await modelResult("readDocument", { markdown: "# Title\n" }),
-    ).toEqual({ type: "text", value: "# Title\n" });
+    expect(await modelResult("readDocument", { source: "# Title\n" })).toEqual({
+      type: "text",
+      value: "# Title\n",
+    });
   });
 
   it("is one short line for a change, without the hash of the text", async () => {
@@ -142,7 +143,7 @@ describe("the result for the model", () => {
     expect(
       await modelResult("writeDocument", {
         error: "document-changed",
-        markdown: "# Title\n",
+        source: "# Title\n",
       }),
     ).toEqual({
       type: "error-text",
@@ -167,7 +168,7 @@ describe("the result for the model", () => {
   });
 
   it("is the same error for an edit on a changed document as for a write", async () => {
-    const output = { error: "document-changed", markdown: "# Title\n" };
+    const output = { error: "document-changed", source: "# Title\n" };
 
     expect(await modelResult("editText", output)).toEqual(
       await modelResult("writeDocument", output),

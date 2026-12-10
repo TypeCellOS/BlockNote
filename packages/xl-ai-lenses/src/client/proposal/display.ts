@@ -17,7 +17,7 @@ import {
 import type { Mark, Node } from "prosemirror-model";
 import { EditorState, type Transaction } from "prosemirror-state";
 
-import type { AgentSelection } from "../../tools/index.js";
+import type { AgentSelection } from "../selection.js";
 import { areaOf, SUGGESTION_MARKS } from "./areas.js";
 
 // The display of a proposal in an editor: the changes show as suggestion

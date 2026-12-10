@@ -20,6 +20,10 @@ import {
   withEntry,
 } from "../../proposal/index.js";
 import {
+  markdownToolImplementations,
+  markdownToolkitImplementation,
+} from "../../markdown/index.js";
+import {
   selectText,
   suggestionsOf,
   testDocument,
@@ -36,7 +40,7 @@ import {
 } from "../../testUtilChat.js";
 import { DocumentAgentExtension } from "../../testUtilDisplay.js";
 import { markText } from "../../testUtilMarks.js";
-import { hashText } from "../../tools/hash.js";
+import { hashText } from "../../tools/index.js";
 import {
   appStore,
   areaReasons,
@@ -48,7 +52,7 @@ import {
   threeChanges,
   typesOf,
 } from "../../testUtilReview.js";
-import { markdownTools, sendMessageWithDocument } from "../../tools/index.js";
+import { sendMessageWithDocument } from "../sendMessageWithDocument.js";
 import type { ProposalOptions } from "./branch.js";
 
 // The review of a proposal in a mounted editor: the editor has only the
@@ -77,7 +81,7 @@ async function setup(
     initialContent,
     trailingBlock: false,
     extensions: [
-      DocumentAgentExtension(),
+      DocumentAgentExtension({ toolkit: markdownToolkitImplementation }),
       ...(boundToYDoc ? [BoundToYDoc] : []),
     ],
   });
@@ -87,7 +91,7 @@ async function setup(
   }
   const model = new MockLanguageModelV4({ doStream: answers });
   const chat = appChat(agent.target, transportOf(model), {
-    tools: markdownTools,
+    tools: markdownToolImplementations,
   });
   const origin = editor.document;
   let changes = 0;
@@ -764,7 +768,7 @@ describe("DocumentAgentExtension: the reasons of an area", () => {
       ],
     });
     const second = appChat(agent.target, transportOf(model), {
-      tools: markdownTools,
+      tools: markdownToolImplementations,
     });
     await agent.send(second, { text: "Improve them again." });
 
@@ -902,7 +906,7 @@ describe("DocumentAgentExtension: two chats on one proposal", () => {
           ],
         }),
       ),
-      { tools: markdownTools },
+      { tools: markdownToolImplementations },
     );
     await agent.send(chat, { text: "Improve the title." });
     await agent.send(other, { text: "Make the end shorter." });
@@ -1173,7 +1177,12 @@ async function reviewerWithStore(
     mountType: "dom",
     initialContent,
     trailingBlock: false,
-    extensions: [DocumentAgentExtension(options)],
+    extensions: [
+      DocumentAgentExtension({
+        ...options,
+        toolkit: markdownToolkitImplementation,
+      }),
+    ],
   });
   return reviewerOf(editor, answers);
 }
@@ -1285,8 +1294,14 @@ describe("a review of a kept proposal", () => {
       },
     });
     const model = new MockLanguageModelV4({ doStream: threeChanges() });
-    const chat = appChat(target, transportOf(model), { tools: markdownTools });
-    await sendMessageWithDocument(chat, target, { text: "Improve the text." });
+    const chat = appChat(target, transportOf(model), {
+      tools: markdownToolImplementations,
+    });
+    await sendMessageWithDocument(
+      chat,
+      { text: "Improve the text." },
+      { toolkit: markdownToolkitImplementation, target },
+    );
     // The server knows that the document has open changes, with no editor.
     expect(hasOpenChanges(proposal)).toBe(true);
 
@@ -1717,7 +1732,12 @@ describe("a new start number of a numbered list", () => {
       mountType: "dom",
       initialContent,
       trailingBlock: false,
-      extensions: [DocumentAgentExtension(options)],
+      extensions: [
+        DocumentAgentExtension({
+          ...options,
+          toolkit: markdownToolkitImplementation,
+        }),
+      ],
     });
     return reviewerOf(editor, answers);
   }
@@ -2276,7 +2296,9 @@ describe("the reasons of a swap of two blocks", () => {
       mountType: "dom",
       initialContent: paragraphs,
       trailingBlock: false,
-      extensions: [DocumentAgentExtension()],
+      extensions: [
+        DocumentAgentExtension({ toolkit: markdownToolkitImplementation }),
+      ],
     });
     return reviewerOf(editor, answers);
   }
@@ -2400,7 +2422,9 @@ describe("the reasons of a text change in a block that the display shows as move
         content: text,
       })),
       trailingBlock: false,
-      extensions: [DocumentAgentExtension()],
+      extensions: [
+        DocumentAgentExtension({ toolkit: markdownToolkitImplementation }),
+      ],
     });
     const [t0, t1, t2, t3, t4, t5] = texts;
     const review = reviewerOf(editor, [

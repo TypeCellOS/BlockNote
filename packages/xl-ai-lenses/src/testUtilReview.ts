@@ -1,6 +1,7 @@
 import type { Block, BlockNoteEditor, PartialBlock } from "@blocknote/core";
 import { MockLanguageModelV4 } from "ai/test";
 
+import type { DocumentAgentOptions } from "./client/documentAgentExtension.js";
 import {
   DocumentAgentExtension,
   MarkedViewDocumentAgentExtension,
@@ -15,7 +16,10 @@ import {
   toolCallsAnswer,
   transportOf,
 } from "./testUtilChat.js";
-import { markdownTools } from "./tools/index.js";
+import {
+  markdownToolImplementations,
+  markdownToolkitImplementation,
+} from "./markdown/index.js";
 
 // Helpers for the tests of a review of a proposal in a mounted editor. A
 // test makes the editor with its `setupEditor` fixture, with one of the two
@@ -32,7 +36,8 @@ export function appStore(kept?: KeptProposal) {
   let current = kept;
   /** The type of the last entry of each saved proposal. */
   const saves: string[] = [];
-  const options: ProposalOptions = {
+  const options: ProposalOptions & DocumentAgentOptions = {
+    toolkit: markdownToolkitImplementation,
     initialProposal: storedCopy(kept),
     saveProposal(next) {
       current = next;
@@ -71,7 +76,7 @@ export function reviewerOf(
   }
   const model = new MockLanguageModelV4({ doStream: answers });
   const chat = appChat(agent.target, transportOf(model), {
-    tools: markdownTools,
+    tools: markdownToolImplementations,
   });
   return { editor, agent, chat, model };
 }

@@ -4,8 +4,6 @@
  *
  * The hash is not for security. The method is cyrb53, a public-domain
  * 53-bit string hash.
- *
- * @internal
  */
 export function hashText(text: string): string {
   let h1 = 0xdeadbeef;

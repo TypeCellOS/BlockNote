@@ -1,19 +1,20 @@
 import { tool } from "ai";
 import * as z from "zod/mini";
 
-import { CHANGES_DOCUMENT } from "./documentChange.js";
+import { CHANGES_DOCUMENT, documentRead } from "../../definitions/index.js";
 
 // The markdown tools, as tools of the AI SDK without `execute`: the editor
-// runs each tool call (see `tools/markdownTools.ts`), not the chat route.
+// runs each tool call (see `markdown/markdownTools.ts`), not the chat route.
 //
 // The contract of an output. Each tool gives outputs of these forms. The
 // code that reads an output knows only these forms, not the tools: the
 // result for the model (`appliedResult` and `failureResult` below), and what
-// the agent knows of the document (`seenIn` in `tools/markdownTools.ts`).
+// the agent knows of the document (`seenIn` in `tools/seen.ts`).
 //
-// - `markdown`: the full markdown of the document at the end of the tool
-//   call. The model gets it. The output of a read has it, and so does the
-//   failure `document-changed`.
+// - `source`: the full markdown of the document at the end of the tool
+//   call. The model gets it. The output of a read has it (`documentRead`,
+//   the same form for each toolkit), and so does the failure
+//   `document-changed`.
 // - `documentHash`: a hash of the markdown of the document at the end of
 //   the tool call: the agent knows this document now. Each output that
 //   shows the document to the agent or changes it has it: the output of a
@@ -65,25 +66,14 @@ const applied = z.object({
 });
 
 /**
- * The output of a read: the markdown of the document, and its hash (see
- * the contract above). The read that the editor adds to a request has the
- * same form (see `documentAgentDataSchemas`).
- *
- * @internal
- */
-export const documentRead = z.object({
-  markdown: z.string(),
-  documentHash: z.string(),
-});
-
-/**
- * The document does not have the text that the agent saw. `markdown` is the
- * document as it is now: with this output, the agent saw it, and it needs no
- * new read. Each tool call that changes the document can have this failure.
+ * The document does not have the text that the agent saw. `source` is the
+ * markdown of the document as it is now: with this output, the agent saw
+ * it, and it needs no new read. Each tool call that changes the document
+ * can have this failure.
  */
 const documentChanged = z.object({
   error: z.literal("document-changed"),
-  markdown: z.string(),
+  source: z.string(),
   documentHash: z.string(),
 });
 
@@ -119,7 +109,7 @@ export const markdownToolDefinitions = {
     // results as text or as JSON" in `evals/EXPERIMENTS.md`): on seven
     // models, the JSON read gave no gain (-0.1 points), and on Haiku it had
     // 10 % more input tokens.
-    toModelOutput: ({ output }) => ({ type: "text", value: output.markdown }),
+    toModelOutput: ({ output }) => ({ type: "text", value: output.source }),
   }),
 
   writeDocument: tool({
@@ -145,7 +135,7 @@ export const markdownToolDefinitions = {
       }
       switch (output.error) {
         case "document-changed":
-          return failureResult(DOCUMENT_CHANGED_TEXT, output.markdown);
+          return failureResult(DOCUMENT_CHANGED_TEXT, output.source);
         case "invalid-document":
           return failureResult(INVALID_DOCUMENT_TEXT);
       }
@@ -182,7 +172,7 @@ export const markdownToolDefinitions = {
       }
       switch (output.error) {
         case "document-changed":
-          return failureResult(DOCUMENT_CHANGED_TEXT, output.markdown);
+          return failureResult(DOCUMENT_CHANGED_TEXT, output.source);
         case "invalid-document":
           return failureResult(INVALID_DOCUMENT_TEXT);
         case "not-found":
@@ -246,7 +236,7 @@ export const markdownToolDefinitions = {
         return appliedResult(output);
       }
       if (output.error === "document-changed") {
-        return failureResult(DOCUMENT_CHANGED_TEXT, output.markdown);
+        return failureResult(DOCUMENT_CHANGED_TEXT, output.source);
       }
       if (output.error === "invalid-document") {
         return failureResult(INVALID_DOCUMENT_TEXT);

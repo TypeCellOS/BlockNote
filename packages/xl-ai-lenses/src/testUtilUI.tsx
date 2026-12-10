@@ -30,7 +30,10 @@ import {
 } from "./testUtilChat.js";
 import { DocumentAgentExtension } from "./testUtilDisplay.js";
 import { edit } from "./testUtilReview.js";
-import { markdownTools } from "./tools/index.js";
+import {
+  markdownToolImplementations,
+  markdownToolkitImplementation,
+} from "./markdown/index.js";
 
 // Helpers for the tests of the UI of the document agent in a React app:
 // the AI menu in the view of an editor, with the button of the formatting
@@ -51,7 +54,10 @@ export type ModelAnswers = NonNullable<
 export function aiEditorOptions() {
   return {
     dictionary: { ...en, ai: locales.en },
-    extensions: [DocumentAgentExtension(), AIMenuExtension()],
+    extensions: [
+      DocumentAgentExtension({ toolkit: markdownToolkitImplementation }),
+      AIMenuExtension(),
+    ],
   };
 }
 
@@ -84,7 +90,7 @@ export async function setupMenu(
     const chat =
       chats.get(editor) ??
       appChat(agentOf(editor).target, transportOf(model), {
-        tools: markdownTools,
+        tools: markdownToolImplementations,
       });
     chats.set(editor, chat);
     return chat;
@@ -147,7 +153,7 @@ export async function setupReviewPanel(
   });
   const agent = agentOf(editor);
   const chat = appChat(agent.target, transportOf(model), {
-    tools: markdownTools,
+    tools: markdownToolImplementations,
   });
   /** Sends a request: its run makes the changes that the panel reviews. */
   async function review(text = "Change the document.") {

@@ -14,7 +14,7 @@ import {
   Checks,
   type Scenario,
 } from "../scenario/scenario.js";
-import { markdownTools } from "../../tools/index.js";
+import { markdownToolkitImplementation } from "../../markdown/index.js";
 import { evalEditorOptions } from "./evalChat.js";
 import { runScenario } from "./runScenario.js";
 import { measuredTransport, noStop } from "./testUtil.js";
@@ -78,7 +78,9 @@ describe("runScenario", () => {
   it("runs the request of a case, and gives the result of its check and what the agent did", async ({
     setupEditor,
   }) => {
-    const { editor } = await setupEditor(evalEditorOptions(testDocument));
+    const { editor } = await setupEditor(
+      evalEditorOptions(testDocument, markdownToolkitImplementation),
+    );
     const model = new MockLanguageModelV4({
       doStream: [titleEdit("Title", "A new title"), textAnswer("Done.")],
     });
@@ -87,7 +89,6 @@ describe("runScenario", () => {
       titleCase,
       editor,
       measuredTransport(markdownAgent(model)),
-      markdownTools,
       noStop,
     );
 
@@ -117,7 +118,9 @@ describe("runScenario", () => {
   it("sends each follow-up in the same chat, and a question changes nothing", async ({
     setupEditor,
   }) => {
-    const { editor } = await setupEditor(evalEditorOptions(testDocument));
+    const { editor } = await setupEditor(
+      evalEditorOptions(testDocument, markdownToolkitImplementation),
+    );
     const model = new MockLanguageModelV4({
       doStream: [
         titleEdit("Title", "A new title"),
@@ -130,7 +133,6 @@ describe("runScenario", () => {
       { ...titleCase, followUps: [{ prompt: "How many blocks has it?" }] },
       editor,
       measuredTransport(markdownAgent(model)),
-      markdownTools,
       noStop,
     );
 
@@ -150,7 +152,9 @@ describe("runScenario", () => {
   it("lets a second writer change the document after the decisions before a follow-up, and the agent gets the new document", async ({
     setupEditor,
   }) => {
-    const { editor } = await setupEditor(evalEditorOptions(testDocument));
+    const { editor } = await setupEditor(
+      evalEditorOptions(testDocument, markdownToolkitImplementation),
+    );
     const model = new MockLanguageModelV4({
       doStream: [
         titleEdit("Title", "A new title"),
@@ -174,7 +178,6 @@ describe("runScenario", () => {
       },
       editor,
       measuredTransport(markdownAgent(model)),
-      markdownTools,
       noStop,
     );
 
@@ -198,7 +201,9 @@ describe("runScenario", () => {
   it("fails a case with a change of a second writer during a review: the editor is read-only then", async ({
     setupEditor,
   }) => {
-    const { editor } = await setupEditor(evalEditorOptions(testDocument));
+    const { editor } = await setupEditor(
+      evalEditorOptions(testDocument, markdownToolkitImplementation),
+    );
     const model = new MockLanguageModelV4({
       doStream: [titleEdit("Title", "A new title"), textAnswer("Done.")],
     });
@@ -216,7 +221,6 @@ describe("runScenario", () => {
       },
       editor,
       measuredTransport(markdownAgent(model)),
-      markdownTools,
       noStop,
     );
 
@@ -228,7 +232,9 @@ describe("runScenario", () => {
   it("makes the decisions of the user before a follow-up: the request has the text of the user and the read, and no decision", async ({
     setupEditor,
   }) => {
-    const { editor } = await setupEditor(evalEditorOptions(testDocument));
+    const { editor } = await setupEditor(
+      evalEditorOptions(testDocument, markdownToolkitImplementation),
+    );
     const model = modelWithTwoChangesAndAnAnswer();
     let context: CheckContext | undefined;
 
@@ -243,7 +249,6 @@ describe("runScenario", () => {
       },
       editor,
       measuredTransport(markdownAgent(model)),
-      markdownTools,
       noStop,
     );
 
@@ -272,7 +277,9 @@ describe("runScenario", () => {
   it("gives the expected failure of a tool call, and the case fails if the check fails", async ({
     setupEditor,
   }) => {
-    const { editor } = await setupEditor(evalEditorOptions(testDocument));
+    const { editor } = await setupEditor(
+      evalEditorOptions(testDocument, markdownToolkitImplementation),
+    );
     // The agent names a text that the document does not have, and stops.
     const model = new MockLanguageModelV4({
       doStream: [
@@ -285,7 +292,6 @@ describe("runScenario", () => {
       titleCase,
       editor,
       measuredTransport(markdownAgent(model)),
-      markdownTools,
       noStop,
     );
 
@@ -300,7 +306,9 @@ describe("runScenario", () => {
   it("stops at a request that does not complete, and the case fails", async ({
     setupEditor,
   }) => {
-    const { editor } = await setupEditor(evalEditorOptions(testDocument));
+    const { editor } = await setupEditor(
+      evalEditorOptions(testDocument, markdownToolkitImplementation),
+    );
     const model = new MockLanguageModelV4({
       doStream: async () => {
         throw new Error("The provider refused the request.");
@@ -318,7 +326,6 @@ describe("runScenario", () => {
       lenient,
       editor,
       measuredTransport(markdownAgent(model)),
-      markdownTools,
       noStop,
     );
 

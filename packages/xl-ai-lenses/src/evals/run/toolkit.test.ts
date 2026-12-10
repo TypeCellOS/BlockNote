@@ -1,6 +1,8 @@
+import type { ToolSet } from "ai";
 import { describe, expect } from "vite-plus/test";
 
-import { markdownTools } from "../../tools/index.js";
+import { markdownToolkitDefinition } from "../../markdown/definitions/index.js";
+import { markdownToolkitImplementation } from "../../markdown/index.js";
 import { Checks, type Scenario } from "../scenario/scenario.js";
 import { type EvalToolkit, limitOf } from "./toolkit.js";
 
@@ -14,11 +16,10 @@ const plainCase: Scenario = {
   check: () => new Checks().result(),
 };
 
-const toolkit: EvalToolkit = {
+const toolkit: EvalToolkit<ToolSet> = {
   name: "a toolkit",
-  tools: {},
-  instructions: "",
-  implementations: markdownTools,
+  definition: markdownToolkitDefinition,
+  implementation: markdownToolkitImplementation,
   cannot: ["alignment"],
 };
 

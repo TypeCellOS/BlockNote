@@ -20,4 +20,6 @@ export {
 export type { DocumentAgentDataTypes } from "../definitions/index.js";
 // For a component that gives its chat to `send`: the chat type that the
 // compiler requires.
-export type { DocumentAgentChat } from "../tools/index.js";
+export type { DocumentAgentChat } from "./documentAgentChat.js";
+// For the transport of a chat whose server keeps the chat.
+export { messagesToSend } from "./messagesToSend.js";

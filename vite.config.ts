@@ -334,15 +334,15 @@ export default defineConfig({
       },
       {
         // The part of the document agent that the chat route of a server
-        // loads (the entry point `./route`). It has no code of an editor:
-        // it imports no BlockNote package, and no file of the package
-        // outside this part. This rule replaces the import rule of the
-        // block above for these files.
+        // loads (the entry point `./server`): the definitions, also those of
+        // each toolkit. It has no code of an editor: it imports no BlockNote
+        // package, and no file of the package outside this part. This rule
+        // replaces the import rule of the block above for these files.
         files: [
           "packages/xl-ai-lenses/src/definitions/**/*.ts",
-          "packages/xl-ai-lenses/src/toolkit/**/*.ts",
+          "packages/xl-ai-lenses/src/*/definitions/**/*.ts",
           "packages/xl-ai-lenses/src/proposal/log.ts",
-          "packages/xl-ai-lenses/src/route.ts",
+          "packages/xl-ai-lenses/src/server.ts",
         ],
         rules: {
           "no-restricted-imports": [
@@ -360,12 +360,12 @@ export default defineConfig({
                     "../**",
                     "./index.js",
                     "!./definitions/index.js",
-                    "!../definitions/index.js",
-                    "!./toolkit/index.js",
+                    "!./*/definitions/index.js",
+                    "!../../definitions/index.js",
                     "!./proposal/log.js",
                   ],
                   message:
-                    "A chat route loads this file: it imports only the files of the folders `definitions` and `toolkit`, and `proposal/log.js`.",
+                    "A chat route loads this file: it imports only the files of the folders `definitions` (also of a toolkit), and `proposal/log.js`.",
                 },
                 {
                   group: ["**/*.test", "**/*.test.*"],

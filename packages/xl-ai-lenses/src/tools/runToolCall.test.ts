@@ -7,7 +7,7 @@ import {
 import { describe, expect } from "vite-plus/test";
 import * as z from "zod/mini";
 
-import { createBaseTarget } from "./baseTarget.js";
+import { createBaseTarget } from "../testUtil.js";
 import { runToolCall } from "./runToolCall.js";
 import type { ToolImplementations, ToolTarget } from "./tool.js";
 

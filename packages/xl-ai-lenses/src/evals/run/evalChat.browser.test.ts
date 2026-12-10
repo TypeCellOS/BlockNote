@@ -10,7 +10,7 @@ import {
   titleEdit,
   transportOf,
 } from "../../testUtilChat.js";
-import { markdownTools } from "../../tools/index.js";
+import { markdownToolkitImplementation } from "../../markdown/index.js";
 import { createEvalChat, evalEditorOptions } from "./evalChat.js";
 import { createEvalReview } from "./evalReview.js";
 import { measuredTransport, noStop } from "./testUtil.js";
@@ -24,14 +24,15 @@ describe("createEvalChat", () => {
   it("sends a request as an app does it, and gives its messages and its measurements", async ({
     setupEditor,
   }) => {
-    const { editor } = await setupEditor(evalEditorOptions(testDocument));
+    const { editor } = await setupEditor(
+      evalEditorOptions(testDocument, markdownToolkitImplementation),
+    );
     const model = new MockLanguageModelV4({
       doStream: [titleEdit("Title", "A new title"), textAnswer("Done.")],
     });
     const evalChat = createEvalChat(
       editor,
       measuredTransport(markdownAgent(model)),
-      markdownTools,
     );
 
     const request = await evalChat.send("Give it a new title.", noStop);
@@ -74,7 +75,9 @@ describe("createEvalChat", () => {
   it("takes the cost and the attempts of a model call from the response of a gateway", async ({
     setupEditor,
   }) => {
-    const { editor } = await setupEditor(evalEditorOptions(testDocument));
+    const { editor } = await setupEditor(
+      evalEditorOptions(testDocument, markdownToolkitImplementation),
+    );
     // An answer as the Vercel AI Gateway gives it: the metadata of the
     // response has the cost as a text, and the routing.
     const model = new MockLanguageModelV4({
@@ -111,7 +114,6 @@ describe("createEvalChat", () => {
     const evalChat = createEvalChat(
       editor,
       measuredTransport(markdownAgent(model)),
-      markdownTools,
     );
 
     const request = await evalChat.send("How many blocks has it?", noStop);
@@ -124,7 +126,9 @@ describe("createEvalChat", () => {
   it("gives each request only its own messages and measurements", async ({
     setupEditor,
   }) => {
-    const { editor } = await setupEditor(evalEditorOptions(testDocument));
+    const { editor } = await setupEditor(
+      evalEditorOptions(testDocument, markdownToolkitImplementation),
+    );
     const model = new MockLanguageModelV4({
       doStream: [
         titleEdit("Title", "A new title"),
@@ -135,7 +139,6 @@ describe("createEvalChat", () => {
     const evalChat = createEvalChat(
       editor,
       measuredTransport(markdownAgent(model)),
-      markdownTools,
     );
     await evalChat.send("Give it a new title.", noStop);
 
@@ -156,7 +159,9 @@ describe("createEvalChat", () => {
   it("gives the error of a request whose model call fails", async ({
     setupEditor,
   }) => {
-    const { editor } = await setupEditor(evalEditorOptions(testDocument));
+    const { editor } = await setupEditor(
+      evalEditorOptions(testDocument, markdownToolkitImplementation),
+    );
     const model = new MockLanguageModelV4({
       doStream: async () => {
         throw new Error("The provider refused the request.");
@@ -165,7 +170,6 @@ describe("createEvalChat", () => {
     const evalChat = createEvalChat(
       editor,
       measuredTransport(markdownAgent(model)),
-      markdownTools,
     );
 
     const request = await evalChat.send("Give it a new title.", noStop);
@@ -180,14 +184,15 @@ describe("createEvalChat", () => {
   it("gives the error of a request whose model call fails in the middle of its answer", async ({
     setupEditor,
   }) => {
-    const { editor } = await setupEditor(evalEditorOptions(testDocument));
+    const { editor } = await setupEditor(
+      evalEditorOptions(testDocument, markdownToolkitImplementation),
+    );
     const model = new MockLanguageModelV4({
       doStream: [brokenAnswer("The provider stopped the answer.")],
     });
     const evalChat = createEvalChat(
       editor,
       measuredTransport(markdownAgent(model)),
-      markdownTools,
     );
 
     const request = await evalChat.send("Give it a new title.", noStop);
@@ -205,14 +210,15 @@ describe("createEvalChat", () => {
   it("gives `truncated` for a request with an answer that the limit of the output tokens cut off", async ({
     setupEditor,
   }) => {
-    const { editor } = await setupEditor(evalEditorOptions(testDocument));
+    const { editor } = await setupEditor(
+      evalEditorOptions(testDocument, markdownToolkitImplementation),
+    );
     const model = new MockLanguageModelV4({
       doStream: [cutOffAnswer("The new title is")],
     });
     const evalChat = createEvalChat(
       editor,
       measuredTransport(markdownAgent(model)),
-      markdownTools,
     );
 
     const request = await evalChat.send("Give it a new title.", noStop);
@@ -221,7 +227,9 @@ describe("createEvalChat", () => {
   });
 
   it("stops a request at the signal of the caller", async ({ setupEditor }) => {
-    const { editor } = await setupEditor(evalEditorOptions(testDocument));
+    const { editor } = await setupEditor(
+      evalEditorOptions(testDocument, markdownToolkitImplementation),
+    );
     // A model that gives no answer. As a provider does, it ends its stream
     // with an error when the request stops.
     const model = new MockLanguageModelV4({
@@ -238,7 +246,6 @@ describe("createEvalChat", () => {
     const evalChat = createEvalChat(
       editor,
       measuredTransport(markdownAgent(model)),
-      markdownTools,
     );
     const caller = new AbortController();
 
@@ -252,10 +259,12 @@ describe("createEvalChat", () => {
   it("throws if the stream of the transport has no measurements", async ({
     setupEditor,
   }) => {
-    const { editor } = await setupEditor(evalEditorOptions(testDocument));
+    const { editor } = await setupEditor(
+      evalEditorOptions(testDocument, markdownToolkitImplementation),
+    );
     const model = new MockLanguageModelV4({ doStream: [textAnswer("Done.")] });
     const transport = transportOf(model);
-    const evalChat = createEvalChat(editor, transport, markdownTools);
+    const evalChat = createEvalChat(editor, transport);
 
     await expect(evalChat.send("Give it a new title.", noStop)).rejects.toThrow(
       "no measurement of a model call",

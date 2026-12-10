@@ -14,7 +14,6 @@ import {
 } from "node:http";
 
 import {
-  convertDocumentAgentDataPart,
   type DocumentAgentDataTypes,
   documentAgentDataSchemas,
 } from "../../definitions/index.js";
@@ -29,11 +28,12 @@ import { toolkitNamed } from "./variants.js";
 // browser and
 // runs the tools, as in an app.
 //
-// The route makes the steps of a chat route (see `markdownToolkit`), as the
-// route of the demo AI server (`packages/xl-ai-server`). The differences are
-// for the evals: a request names its variant (the toolkit and the model of the
-// agent, see `chatUrl`), the stream has the measurements of each model
-// call, and an error has its real text.
+// The route makes the steps of a chat route (see
+// `markdownToolkitDefinition`), as the route of the demo AI server
+// (`packages/xl-ai-server`). The differences are for the evals: a request
+// names its variant (the toolkit and the model of the agent, see
+// `chatUrl`), the stream has the measurements of each model call, and an
+// error has its real text.
 
 /**
  * Starts the backend on the port of the evals. Returns the function that
@@ -52,8 +52,8 @@ export async function startEvalBackend(): Promise<() => Promise<void>> {
     const agent = new ToolLoopAgent({
       model: lookup.model,
       providerOptions: lookup.providerOptions,
-      tools: toolkit.tools,
-      instructions: toolkit.instructions,
+      tools: toolkit.definition.tools,
+      instructions: toolkit.definition.instructions,
       // A write of the full document needs sufficient output tokens for the
       // document.
       maxOutputTokens: 16000,
@@ -67,10 +67,10 @@ export async function startEvalBackend(): Promise<() => Promise<void>> {
     // The model call stops when the eval stops the request.
     const stopped = new AbortController();
     response.on("close", () => stopped.abort());
-    // The steps of a chat route (see `markdownToolkit`), as in the route of
-    // the demo AI server: the check of the messages, then the messages for
-    // the model, then the stream of the agent. The eval chat sends only
-    // valid messages: a refusal is a defect of the eval code.
+    // The steps of a chat route (see `markdownToolkitDefinition`), as in the
+    // route of the demo AI server: the check of the messages, then the
+    // messages for the model, then the stream of the agent. The eval chat
+    // sends only valid messages: a refusal is a defect of the eval code.
     const validated = await safeValidateUIMessages<
       UIMessage<unknown, DocumentAgentDataTypes>
     >({ messages, tools: agent.tools, dataSchemas: documentAgentDataSchemas });
@@ -82,7 +82,7 @@ export async function startEvalBackend(): Promise<() => Promise<void>> {
     >(validated.data, {
       tools: agent.tools,
       ignoreIncompleteToolCalls: true,
-      convertDataPart: convertDocumentAgentDataPart,
+      convertDataPart: toolkit.definition.convertDataPart,
     });
     const result = await agent.stream({ prompt, abortSignal: stopped.signal });
     await pipeUIMessageStreamToResponse({

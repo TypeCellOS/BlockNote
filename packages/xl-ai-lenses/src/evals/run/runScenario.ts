@@ -1,9 +1,7 @@
 import type { Block, BlockNoteEditor } from "@blocknote/core";
 import { type ChatTransport, getStaticToolName } from "ai";
 
-import { markdownToolDefinitions } from "../../definitions/index.js";
 import { type AgentMessage, toolCallsWithOutput } from "../../testUtilChat.js";
-import type { ToolImplementations } from "../../tools/index.js";
 import type { CheckResult, Scenario } from "../scenario/scenario.js";
 import { createEvalChat, type MeasuredRequest } from "./evalChat.js";
 import { createEvalReview } from "./evalReview.js";
@@ -47,17 +45,15 @@ export type ScenarioRun = {
 /**
  * Runs the case on the editor, which has the document of the case and the
  * document agent extension (see `evalEditorOptions`). `transport` is the
- * connection to the agent, and `tools` are the implementations of the
- * tools of the toolkit (see `createEvalChat`). `signal` stops the run.
+ * connection to the agent (see `createEvalChat`). `signal` stops the run.
  */
 export async function runScenario(
   scenario: Scenario,
   editor: BlockNoteEditor<any, any, any>,
   transport: ChatTransport<AgentMessage>,
-  tools: ToolImplementations<typeof markdownToolDefinitions>,
   signal: AbortSignal,
 ): Promise<ScenarioRun> {
-  const evalChat = createEvalChat(editor, transport, tools);
+  const evalChat = createEvalChat(editor, transport);
   const review = createEvalReview(editor);
   const before = editor.document;
   const asked: NonNullable<Scenario["followUps"]> = [

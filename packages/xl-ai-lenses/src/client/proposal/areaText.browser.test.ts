@@ -1,6 +1,7 @@
 import { describe, expect } from "vite-plus/test";
 
 import type { SetupEditor } from "../../../../../tests/src/commands/browser/setupEditor.js";
+import { markdownToolkitImplementation } from "../../markdown/index.js";
 import { testDocument } from "../../testUtil.js";
 import { textAnswer } from "../../testUtilChat.js";
 import { DocumentAgentExtension } from "../../testUtilDisplay.js";
@@ -20,7 +21,9 @@ async function textsAfter(
     mountType: "dom",
     initialContent: testDocument,
     trailingBlock: false,
-    extensions: [DocumentAgentExtension()],
+    extensions: [
+      DocumentAgentExtension({ toolkit: markdownToolkitImplementation }),
+    ],
   });
   const { agent, chat } = reviewerOf(editor, answers);
   await agent.send(chat, { text: "Change the document." });

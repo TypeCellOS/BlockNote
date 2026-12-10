@@ -1,6 +1,7 @@
 import type { Block, ExtensionFactoryInstance } from "@blocknote/core";
 
-import type { AgentSelection, ToolTarget } from "../tools/index.js";
+import type { ToolTarget } from "../tools/index.js";
+import type { AgentSelection } from "./selection.js";
 
 // The seam of the modes of the document agent in an editor: the extension
 // (`documentAgentExtension.ts`) takes a branch, and each mode has its own

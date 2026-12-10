@@ -16,9 +16,10 @@ rest of the document, how long did it take, and what did it cost.
 
 ## A toolkit and its limits
 
-A toolkit is the tools and the instructions of an agent, for example
-`markdownToolkit` of the package. An eval runs the cases on a toolkit
-(`run/toolkit.ts`). Different toolkits can run the same cases. The model is
+A toolkit is a toolkit of the package: its definition (what the model
+gets, for example `markdownToolkitDefinition`) and its implementation (what
+the editor runs, for example `markdownToolkitImplementation`). An eval runs
+the cases on a toolkit (`run/toolkit.ts`). Different toolkits can run the same cases. The model is
 not a part of a toolkit.
 
 A toolkit can lack data of a document: the markdown tools cannot change the

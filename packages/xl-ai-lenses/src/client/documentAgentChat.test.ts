@@ -2,10 +2,8 @@ import type { Chat } from "@ai-sdk/react";
 import type { InferUITools, UIMessage } from "ai";
 import { describe, expectTypeOf } from "vite-plus/test";
 
-import type {
-  DocumentAgentDataTypes,
-  markdownToolDefinitions,
-} from "../definitions/index.js";
+import type { DocumentAgentDataTypes } from "../definitions/index.js";
+import type { markdownToolDefinitions } from "../markdown/definitions/index.js";
 import type { DocumentAgentChat } from "./documentAgentChat.js";
 
 // Type tests: the type-aware lint checks each claim, and a wrong claim is

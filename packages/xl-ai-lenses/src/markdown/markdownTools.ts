@@ -5,15 +5,11 @@ import {
   type LensBlock,
   markdownFormat,
 } from "@blocknote/xl-ai/text-lens";
-import { isToolUIPart, type UIMessage } from "ai";
+import type { UIMessage } from "ai";
 
-import {
-  isDocumentPart,
-  markdownToolDefinitions,
-} from "../definitions/index.js";
-import { hashText } from "./hash.js";
+import { hashText, seenIn, type ToolImplementations } from "../tools/index.js";
+import type { markdownToolDefinitions } from "./definitions/index.js";
 import { warningNotes } from "./notes.js";
-import type { ToolImplementations } from "./tool.js";
 
 /**
  * The implementations of the markdown tools (see `markdownToolDefinitions`):
@@ -24,15 +20,15 @@ import type { ToolImplementations } from "./tool.js";
  * strict, as the file tools of a coding agent: it applies only if the
  * document has the text that the agent saw. Else it is an expected failure,
  * and its output has the current text. What the agent saw is in the
- * messages of the run (see {@link seenIn}).
+ * messages of the run (see `seenIn`).
  */
-export const markdownTools: ToolImplementations<
+export const markdownToolImplementations: ToolImplementations<
   typeof markdownToolDefinitions
 > = {
   /** Reads the document as markdown. After this call, the agent saw this text. */
   readDocument(editor) {
-    const markdown = getDocumentText(editor, markdownFormat);
-    return { output: { markdown, documentHash: hashText(markdown) } };
+    const source = getDocumentText(editor, markdownFormat);
+    return { output: { source, documentHash: hashText(source) } };
   },
 
   /**
@@ -99,64 +95,6 @@ export const markdownTools: ToolImplementations<
 };
 
 /**
- * What the agent of a run knows of the document, from the messages of the
- * run: a hash of the markdown that the agent has, or `undefined` if the
- * agent did not see the document in this run. A change of another writer is
- * not in it until the agent sees the document again.
- *
- * The agent sees the document in the output of a tool call, and in the
- * read that the editor adds to a request (`isDocumentPart`). The function
- * knows no tool: it reads the field `documentHash` of each tool output (see
- * the contract of an output in `definitions/markdownTools.ts`). Thus a tool
- * of the app can give it too. A wrong hash is safe: the editor then sends a
- * new read, and a change of the agent fails with `document-changed`, which
- * shows the agent the current text.
- *
- * @internal
- */
-export function seenIn(messages: readonly UIMessage[]): string | undefined {
-  const parts = messages.flatMap((message) => message.parts);
-  for (let index = parts.length - 1; index >= 0; index--) {
-    const seen = seenInPart(parts[index]);
-    if (seen !== undefined) {
-      return seen;
-    }
-  }
-  return undefined;
-}
-
-/**
- * What one part of a message shows the agent of the document: the hash of
- * the markdown, or `undefined` if the part shows nothing of the document.
- */
-function seenInPart(part: UIMessage["parts"][number]): string | undefined {
-  if (isDocumentPart(part)) {
-    // The editor gave the agent the document with the request.
-    return part.data.documentHash;
-  }
-  if (
-    isToolUIPart(part) &&
-    part.state === "output-available" &&
-    hasDocumentHash(part.output)
-  ) {
-    return part.output.documentHash;
-  }
-  // A different part, a call that has no output, or a failure without the
-  // document: the part tells nothing of the document.
-  return undefined;
-}
-
-/** True for a tool output with the field `documentHash` of the contract. */
-function hasDocumentHash(output: unknown): output is { documentHash: string } {
-  return (
-    typeof output === "object" &&
-    output !== null &&
-    "documentHash" in output &&
-    typeof output.documentHash === "string"
-  );
-}
-
-/**
  * The check of each tool call that changes the document: the document must
  * have the text that the agent saw. Returns the markdown of the document
  * (`current`), or the failure, which shows the agent the current text.
@@ -169,11 +107,11 @@ function seenDocument(
   messages: readonly UIMessage[],
 ):
   | { error?: undefined; current: string }
-  | { error: "document-changed"; markdown: string; documentHash: string } {
+  | { error: "document-changed"; source: string; documentHash: string } {
   const current = getDocumentText(editor, markdownFormat);
   const documentHash = hashText(current);
   if (seenIn(messages) !== documentHash) {
-    return { error: "document-changed", markdown: current, documentHash };
+    return { error: "document-changed", source: current, documentHash };
   }
   return { current };
 }

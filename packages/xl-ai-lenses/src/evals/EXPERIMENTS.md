@@ -17,7 +17,7 @@ those files.
 
 **Decided on 27 November 2026.** An edit that replaces one or more full
 lines with nothing also removes one line break. The rule is in `editText`
-and `replaceRange` (`replacedRange` in `tools/markdownTools.ts`).
+and `replaceRange` (`replacedRange` in `markdown/markdownTools.ts`).
 
 **The question.** An agent removes a line with `editText`: the old text is
 the line, and the new text is empty. Some models give the line without its
@@ -82,7 +82,7 @@ were before the evals had the gateway.
 **Decided on 27 November 2026.** In `replaceRange`, `to` can be after
 `from`, or overlap the end of `from`, or be the end of `from`. The range
 always contains all of `from`. The rule is in `findRange` in
-`tools/markdownTools.ts`. The description of the tool for the model did
+`markdown/markdownTools.ts`. The description of the tool for the model did
 not change: it still asks for `to` after `from`.
 
 **The question.** Before the rule, the tool looked for `to` only after the
@@ -141,7 +141,7 @@ a pair: compare the cases with ranges with the runs before.
 
 **Decided on 27 November 2026.** The tools give their results to the model
 as text: the read as the plain markdown, and the result of a change as a
-short text (`toModelOutput` in `definitions/markdownTools.ts`).
+short text (`toModelOutput` in `markdown/definitions/markdownTools.ts`).
 
 **The question.** For a tool without `toModelOutput`, the AI SDK gives the
 output to the model as JSON. Then the read is the markdown as one JSON
@@ -426,7 +426,7 @@ run: "go ahead and remove the code etc". The removal took the decisions out
 of the package: the seam of the branches, the decisions of the proposal,
 the data parts of the decisions and of the position of the branch, and the
 display of the decisions in the examples. The rule is the last rule of the
-instructions (`toolkit/markdownToolkit.ts`). The evals do not keep the
+instructions (`markdown/definitions/markdownToolkit.ts`). The evals do not keep the
 list: an eval measures only what the package can do. The other variants
 were temporary probes of the experiment. A return to the list starts from
 its code in git (the removal of 8 December 2026).

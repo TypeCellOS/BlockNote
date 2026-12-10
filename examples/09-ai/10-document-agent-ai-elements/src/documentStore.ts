@@ -61,8 +61,6 @@ export async function loadDocument(
  * later save too.
  */
 export function createDocumentSaver(url: string) {
-  /** True if the last save did not arrive: the server does not have the newest change. */
-  let unsaved = false;
   /** True after `saveLast`: the saver takes no value after that one. */
   let closed = false;
   /** The last save. The next save starts after it ended. */
@@ -76,7 +74,6 @@ export function createDocumentSaver(url: string) {
       body: JSON.stringify(value),
     });
     if (answer.error !== undefined) {
-      unsaved = true;
       return false;
     }
     if (!answer.response.ok) {
@@ -84,7 +81,6 @@ export function createDocumentSaver(url: string) {
         `The document did not save: status ${answer.response.status}`,
       );
     }
-    unsaved = false;
     return true;
   }
 
@@ -112,10 +108,6 @@ export function createDocumentSaver(url: string) {
       const saved = await enqueue(value);
       closed = saved;
       return saved;
-    },
-    /** True if the last save did not arrive. */
-    hasUnsavedChange(): boolean {
-      return unsaved;
     },
   };
 }

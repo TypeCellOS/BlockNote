@@ -1,8 +1,8 @@
 import {
-  convertDocumentAgentDataPart,
   type DocumentAgentDataTypes,
   documentAgentDataSchemas,
-} from "@blocknote/xl-ai-lenses/route";
+  markdownToolkitDefinition,
+} from "@blocknote/xl-ai-lenses/server";
 import {
   convertToModelMessages,
   createUIMessageStreamResponse,
@@ -33,7 +33,7 @@ export const chatRoute = new Hono();
  * The editor adds data parts to a message of the user: the selection, and
  * the document if the agent does not have it. The route checks them, and
  * makes the text for the model from them, with the steps of a chat route of
- * the document agent (see `markdownToolkit` of the package).
+ * the document agent (see `markdownToolkitDefinition` of the package).
  *
  * The route saves the messages of the chat at the end of each response
  * (see `chatPersistence.ts`). A request has only a part of its chat (see
@@ -65,9 +65,10 @@ chatRoute.post("/", async (c) => {
   if (sent.error !== undefined) {
     return c.json({ error: "The messages of the request are not valid" }, 400);
   }
-  // The steps of a chat route of the document agent (see `markdownToolkit`
-  // of the package). First the check of the messages against the tools of
-  // the agent and the data parts of the editor.
+  // The steps of a chat route of the document agent (see
+  // `markdownToolkitDefinition` of the package). First the check of the
+  // messages against the tools of the agent and the data parts of the
+  // editor.
   const validated = await safeValidateUIMessages<
     UIMessage<unknown, DocumentAgentDataTypes>
   >({
@@ -92,7 +93,7 @@ chatRoute.post("/", async (c) => {
   >(validated.data, {
     tools: agent.tools,
     ignoreIncompleteToolCalls: true,
-    convertDataPart: convertDocumentAgentDataPart,
+    convertDataPart: markdownToolkitDefinition.convertDataPart,
   });
 
   // The steps of `createAgentUIStreamResponse` of the AI SDK, with these

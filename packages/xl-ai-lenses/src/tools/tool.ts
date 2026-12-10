@@ -1,6 +1,8 @@
 import type { BlockNoteEditor } from "@blocknote/core";
-import type { BlockOperation } from "@blocknote/xl-ai/text-lens";
+import type { BlockOperation, LensBlock } from "@blocknote/xl-ai/text-lens";
 import type { InferToolInput, InferToolOutput, ToolSet, UIMessage } from "ai";
+
+import type { DocumentAgentDataTypes } from "../definitions/index.js";
 
 /** The change that one tool call makes to the document. */
 export type ToolChange = {
@@ -60,8 +62,37 @@ export type ToolImplementations<Definitions extends ToolSet> = {
 };
 
 /**
- * What the tool calls of one run of an agent work on: the base (the
- * document of an editor, see `createBaseTarget`), or a branch.
+ * The implementation of a toolkit: the part that the editor runs. That is
+ * the implementations of its tools, and its format for the blocks of a
+ * selection. The other part of a toolkit is its definition: what the model
+ * gets (for example `markdownToolkitDefinition`). The document agent
+ * extension takes this part (its option `toolkit`), for example
+ * `markdownToolkitImplementation`.
+ *
+ * `Definitions` are the tool definitions of the definition of the same
+ * toolkit: the compiler checks each implementation against its definition.
+ */
+export type ToolkitImplementation<Definitions extends ToolSet> = {
+  /**
+   * The implementations of the tools. The tool `readDocument` also makes
+   * the read of the editor for a request (the part `data-document`).
+   */
+  tools: ToolImplementations<Definitions> & {
+    readDocument: ToolImplementation<
+      Record<string, never>,
+      DocumentAgentDataTypes["document"]
+    >;
+  };
+  /** The blocks in the format of the toolkit: the source of a selection (the part `data-selection`). */
+  source(
+    editor: BlockNoteEditor<any, any, any>,
+    blocks: readonly LensBlock[],
+  ): string;
+};
+
+/**
+ * What the tool calls of one run of an agent work on: the document of an
+ * editor, or a branch (for example the proposal, `createProposalTarget`).
  */
 export type ToolTarget = {
   /**

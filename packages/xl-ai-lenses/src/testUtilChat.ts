@@ -21,17 +21,21 @@ import {
   MockLanguageModelV4,
 } from "ai/test";
 
-import { markdownToolkit } from "./toolkit/index.js";
 import {
-  convertDocumentAgentDataPart,
   documentAgentDataSchemas,
   type DocumentAgentDataTypes,
-  markdownToolDefinitions,
 } from "./definitions/index.js";
-import { createBaseTarget } from "./tools/baseTarget.js";
-import { markdownTools } from "./tools/markdownTools.js";
-import { runChatToolCall } from "./tools/runChatToolCall.js";
-import type { ToolImplementations, ToolTarget } from "./tools/tool.js";
+import {
+  markdownToolDefinitions,
+  markdownToolkitDefinition,
+} from "./markdown/definitions/index.js";
+import { markdownToolImplementations } from "./markdown/index.js";
+import { createBaseTarget } from "./testUtil.js";
+import {
+  runChatToolCall,
+  type ToolImplementations,
+  type ToolTarget,
+} from "./tools/index.js";
 
 // The parts of an app for the tests of a run in a chat: a `Chat` object of
 // the AI SDK, whose tool calls run in the editor ("client-side tools"), and
@@ -46,7 +50,11 @@ import type { ToolImplementations, ToolTarget } from "./tools/tool.js";
  * agent ends at its tool calls.
  */
 export function markdownAgent(model: MockLanguageModelV4) {
-  return new ToolLoopAgent({ model, ...markdownToolkit });
+  return new ToolLoopAgent({
+    model,
+    tools: markdownToolkitDefinition.tools,
+    instructions: markdownToolkitDefinition.instructions,
+  });
 }
 
 /**
@@ -253,8 +261,9 @@ export function transportOf(model: MockLanguageModelV4) {
 // that a route uses `createAgentUIStreamResponse`; the demo route does not.
 /**
  * A transport that gives the agent the messages of each request, without a
- * network, with the steps of a chat route of an app (see `markdownToolkit`).
- * `messageMetadata` is the option of a UI message stream of the AI SDK.
+ * network, with the steps of a chat route of an app (see
+ * `markdownToolkitDefinition`). `messageMetadata` is the option of a UI
+ * message stream of the AI SDK.
  *
  * The `DirectChatTransport` of the AI SDK has no option for the data parts
  * of a request: with it, the model does not get them.
@@ -278,7 +287,7 @@ export function agentTransport<Tools extends ToolSet>(
         {
           tools: agent.tools,
           ignoreIncompleteToolCalls: true,
-          convertDataPart: convertDocumentAgentDataPart,
+          convertDataPart: markdownToolkitDefinition.convertDataPart,
         },
       );
       const result = await agent.stream({ prompt, abortSignal });
@@ -333,7 +342,7 @@ export function markdownAgentChat(
   messages?: AgentMessage[],
 ) {
   return appChat(createBaseTarget(editor), transportOf(model), {
-    tools: markdownTools,
+    tools: markdownToolImplementations,
     messages,
   });
 }
@@ -416,7 +425,10 @@ export function toolErrorTexts(call: ModelCall): string[] {
   );
 }
 
-/** The start of the text of a read of the editor for the model (see `convertDocumentAgentDataPart`). */
+/**
+ * The start of the text of a read of the editor for the model (see
+ * `convertDataPart` of `markdownToolkitDefinition`).
+ */
 const READ_START =
   "Called the readDocument tool with the following input: {}\nResult of calling the readDocument tool:\n";
 

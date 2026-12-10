@@ -16,7 +16,10 @@ import type { ToolImplementations, ToolTarget } from "./tool.js";
  * ```ts
  * const chat: Chat<Message> = new Chat<Message>({
  *   onToolCall: async ({ toolCall }) => {
- *     await runChatToolCall(chat, toolCall, { tools: markdownTools, target });
+ *     await runChatToolCall(chat, toolCall, {
+ *       tools: markdownToolImplementations,
+ *       target,
+ *     });
  *   },
  * });
  * ```

@@ -130,7 +130,7 @@ describe("evals", () => {
               `${toolkit.name}, ${model}`,
               async ({ setupEditor }) => {
                 const { editor } = await setupEditor(
-                  evalEditorOptions(scenario.document),
+                  evalEditorOptions(scenario.document, toolkit.implementation),
                 );
                 const result = await runScenario(
                   asked,
@@ -138,7 +138,6 @@ describe("evals", () => {
                   new DefaultChatTransport<AgentMessage>({
                     api: chatUrl(toolkit.name, model),
                   }),
-                  toolkit.implementations,
                   AbortSignal.timeout(limitMs),
                 );
                 await record({

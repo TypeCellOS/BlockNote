@@ -2,7 +2,8 @@ import type { UseChatHelpers } from "@ai-sdk/react";
 import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect } from "vite-plus/test";
 
-import { testDocument, textsOf } from "../testUtil.js";
+import { markdownToolImplementations } from "../markdown/index.js";
+import { createBaseTarget, testDocument, textsOf } from "../testUtil.js";
 import {
   markdownAgentChat,
   type AgentMessage,
@@ -12,8 +13,6 @@ import {
   toolCallsAnswer,
   toolResultTexts,
 } from "../testUtilChat.js";
-import { createBaseTarget } from "./baseTarget.js";
-import { markdownTools } from "./markdownTools.js";
 import { runChatToolCall } from "./runChatToolCall.js";
 
 // A run of the agent in an editor, with the parts of an app (see
@@ -218,7 +217,7 @@ describe("runChatToolCall", () => {
     const before = editor.document;
     const chat = markdownAgentChat(editor, new MockLanguageModelV4());
     const options = {
-      tools: markdownTools,
+      tools: markdownToolImplementations,
       target: createBaseTarget(editor),
     };
 
@@ -259,7 +258,7 @@ describe("runChatToolCall", () => {
         // @ts-expect-error The value of the hook is not a `Chat` object.
         chat,
         { toolName: "readDocument", input: {}, toolCallId: "call-1" },
-        { tools: markdownTools, target },
+        { tools: markdownToolImplementations, target },
       );
     }
 

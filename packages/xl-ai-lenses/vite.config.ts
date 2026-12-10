@@ -54,7 +54,7 @@ export default defineConfig(
             client: path.resolve(__dirname, "src/client/index.ts"),
             locales: path.resolve(__dirname, "src/locales.ts"),
             react: path.resolve(__dirname, "src/react/index.ts"),
-            route: path.resolve(__dirname, "src/route.ts"),
+            server: path.resolve(__dirname, "src/server.ts"),
           },
           name: "blocknote-xl-ai-lenses",
           cssFileName: "style",

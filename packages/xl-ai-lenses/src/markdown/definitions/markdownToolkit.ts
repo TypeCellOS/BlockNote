@@ -1,4 +1,6 @@
-import { markdownToolDefinitions } from "../definitions/index.js";
+import type { ToolkitDefinition } from "../../definitions/index.js";
+import { convertMarkdownDataPart } from "./dataPartText.js";
+import { markdownToolDefinitions } from "./markdownTools.js";
 
 // The guide for the markdown tools as one set: which tool for which change,
 // and how to read a result. A tool does not name a different tool (an app
@@ -33,23 +35,25 @@ Rules for the document:
 - The user can reject your changes. If a change of yours from an earlier request is not in the document that you read now, the user rejected it: do not make it again, unless the user asks for it explicitly.`;
 
 /**
- * The markdown toolkit: the default set of tools, and the instructions that
- * guide a model through that set. The fields have the names of the options
- * of the AI SDK, thus an agent of an app can take them as they are:
- * `new ToolLoopAgent({ model, ...markdownToolkit })`.
+ * The definition of the markdown toolkit: what the model gets. That is the
+ * definitions of the markdown tools, the instructions that guide a model
+ * through that set, and the texts of the data parts of a request. The
+ * editor runs the implementation of the same toolkit
+ * (`markdownToolkitImplementation`).
  *
- * A chat route gives that agent the messages of a request with three steps
- * of the AI SDK. The chat route of the BlockNote AI server
- * (`routes/v2/chat.ts`) does them:
+ * A chat route gives an agent the tools and the instructions
+ * (`new ToolLoopAgent({ model, tools, instructions })`), and gives that
+ * agent the messages of a request with three steps of the AI SDK. The chat
+ * route of the BlockNote AI server (`routes/v2/chat.ts`) does them:
  *
  * 1. It checks the messages against the tools of the agent and the data
  *    parts of the editor: `safeValidateUIMessages({ messages, tools,
  *    dataSchemas: documentAgentDataSchemas })`. Messages that are not
  *    valid are a wrong request (400).
  * 2. It makes the messages for the model with `convertToModelMessages`,
- *    with `convertDataPart: convertDocumentAgentDataPart`. Without it, the
- *    agent does not know the selection of the user, and does not get the
- *    read of the editor.
+ *    with the `convertDataPart` of this toolkit. Without it, the agent
+ *    does not know the selection of the user, and does not get the read of
+ *    the editor.
  * 3. In the same call, `ignoreIncompleteToolCalls: true`. The editor runs
  *    the tool calls, and a page that stopped or closed in the middle of a
  *    run leaves a call without an output. The AI SDK refuses a request
@@ -57,14 +61,15 @@ Rules for the document:
  *
  * An app with data parts of its own gives its schemas and its converter
  * together with these (see `documentAgentDataSchemas` and
- * `convertDocumentAgentDataPart`).
+ * `ToolkitDefinition`).
  *
  * The instructions are one section, about the document and its tools. An
  * app with more tools adds the tools to its own tools, and the section to
  * its own instructions. An app that gives the agent only a part of these
  * tools writes its own instructions: the section names each tool.
  */
-export const markdownToolkit = {
+export const markdownToolkitDefinition = {
   tools: markdownToolDefinitions,
   instructions: MARKDOWN_TOOLKIT_INSTRUCTIONS,
-};
+  convertDataPart: convertMarkdownDataPart,
+} satisfies ToolkitDefinition<typeof markdownToolDefinitions>;

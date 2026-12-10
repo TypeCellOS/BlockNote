@@ -1,16 +1,23 @@
+import { Chat } from "@ai-sdk/react";
 import type { Block, BlockNoteEditor } from "@blocknote/core";
 import {
   createAgentUIStreamResponse,
   DefaultChatTransport,
   isToolUIPart,
+  lastAssistantMessageIsCompleteWithToolCalls,
   type UIMessage,
 } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect } from "vite-plus/test";
 
 import type { SetupEditor } from "../../../../tests/src/commands/browser/setupEditor.js";
+import {
+  markdownToolImplementations,
+  markdownToolkitImplementation,
+} from "../markdown/index.js";
 import { createProposal, createProposalEditor } from "../proposal/index.js";
 import {
+  createBaseTarget,
   operationsForTexts,
   selectText,
   testDocument,
@@ -32,18 +39,14 @@ import {
   transportOf,
   unfinishedToolCallAnswer,
 } from "../testUtilChat.js";
-import {
-  type AgentSelection,
-  createBaseTarget,
-  markdownTools,
-  type ToolTarget,
-} from "../tools/index.js";
+import type { ToolTarget } from "../tools/index.js";
 import type { BranchDefinition, ReviewArea } from "./branch.js";
 import {
   createDocumentAgentExtension,
   type DocumentAgentOptions,
   type DocumentAgentState,
 } from "./documentAgentExtension.js";
+import type { AgentSelection } from "./selection.js";
 
 // The review of the changes of the agent in an editor, with a branch for
 // the tests: a copy of the document in an editor without a view.
@@ -226,14 +229,16 @@ async function setup(
   } = {},
 ) {
   const record: BranchRecord = { calls: [], kept };
-  const TestAgent = createDocumentAgentExtension<
-    DocumentAgentOptions | undefined
-  >(testBranch(record, readOnly));
+  const TestAgent = createDocumentAgentExtension<DocumentAgentOptions>(
+    testBranch(record, readOnly),
+  );
   const { editor } = await setupEditor({
     mountType: "dom",
     initialContent: testDocument,
     trailingBlock: false,
-    extensions: [TestAgent({ acceptAtOnce })],
+    extensions: [
+      TestAgent({ acceptAtOnce, toolkit: markdownToolkitImplementation }),
+    ],
   });
   const agent = editor.getExtension(TestAgent);
   if (agent === undefined) {
@@ -241,7 +246,7 @@ async function setup(
   }
   const model = new MockLanguageModelV4({ doStream: answers });
   const chat = appChat(agent.target, transportOf(model), {
-    tools: markdownTools,
+    tools: markdownToolImplementations,
   });
   /** The status and the editable state of the editor at each change of the state. */
   const states: [string, boolean][] = [];
@@ -266,6 +271,33 @@ function twoChanges() {
 }
 
 describe("createDocumentAgentExtension", () => {
+  it("runs each tool call of a chat with `runToolCall`, as in the `onToolCall` of an app: the change goes into the branch", async ({
+    setupEditor,
+  }) => {
+    const { editor, agent, record } = await setup(setupEditor, []);
+    const model = new MockLanguageModelV4({ doStream: titleChange() });
+    const chat: Chat<AgentMessage> = new Chat<AgentMessage>({
+      transport: transportOf(model),
+      sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls,
+      onToolCall: async ({ toolCall }) => {
+        await agent.runToolCall(chat, toolCall);
+      },
+    });
+
+    await agent.send(chat, { text: "Change the title." });
+
+    expect(textsOf(record.copy?.document ?? [])[0]).toBe("New title");
+    expect(textsOf(editor.document)[0]).toBe("Title");
+    // A tool of the app is not a tool of the toolkit: the app runs it.
+    expect(
+      await agent.runToolCall(chat, {
+        toolName: "toolOfTheApp",
+        input: {},
+        toolCallId: "call-of-the-app",
+      }),
+    ).toBe(false);
+  });
+
   it("runs the tool calls of a request on the branch: the document of the editor does not change", async ({
     setupEditor,
   }) => {
@@ -881,7 +913,9 @@ describe("createDocumentAgentExtension", () => {
           });
         },
       });
-      const chat = appChat(agent.target, transport, { tools: markdownTools });
+      const chat = appChat(agent.target, transport, {
+        tools: markdownToolImplementations,
+      });
       await agent.send(chat, { text: "Change the title." });
       expect(chat.status).toBe("error");
 

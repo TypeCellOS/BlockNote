@@ -1,6 +1,7 @@
 import { BlockNoteEditor } from "@blocknote/core";
 import type { Agent, ToolSet } from "ai";
 
+import { markdownToolkitImplementation } from "../../markdown/index.js";
 import { operationsTo } from "../../proposal/index.js";
 import { agentTransport } from "../../testUtilChat.js";
 import type { ToolTarget } from "../../tools/index.js";
@@ -43,7 +44,9 @@ export async function checkWithReview(
   scenario: Scenario,
   agent: readonly Pick<Step, "agent" | "answer">[],
 ): Promise<CheckResult> {
-  const editor = BlockNoteEditor.create(evalEditorOptions(scenario.document));
+  const editor = BlockNoteEditor.create(
+    evalEditorOptions(scenario.document, markdownToolkitImplementation),
+  );
   const { target } = documentAgentOf(editor);
   const review = createEvalReview(editor);
   const before = editor.document;

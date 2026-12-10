@@ -1,6 +1,7 @@
 import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect } from "vite-plus/test";
 
+import { markdownToolImplementations } from "../markdown/index.js";
 import { testDocument, textsOf } from "../testUtil.js";
 import {
   markdownAgentChat,
@@ -11,7 +12,6 @@ import {
   toolErrorTexts,
   transportOf,
 } from "../testUtilChat.js";
-import { markdownTools } from "./markdownTools.js";
 import type { ToolTarget } from "./tool.js";
 
 // A tool call can go wrong in four layers. Each layer has its own handler,
@@ -132,7 +132,9 @@ describe("a tool call that goes wrong", () => {
     const model = new MockLanguageModelV4({
       doStream: [titleEdit("Title", "A new title"), textAnswer("Done.")],
     });
-    const chat = appChat(target, transportOf(model), { tools: markdownTools });
+    const chat = appChat(target, transportOf(model), {
+      tools: markdownToolImplementations,
+    });
 
     await chat.sendMessage({ text: "Give the document a new title." });
 

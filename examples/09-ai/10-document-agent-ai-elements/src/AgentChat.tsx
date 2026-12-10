@@ -304,7 +304,7 @@ function ChatMessage(props: { message: RequestMessage; running: boolean }) {
             // The read of the editor: the document that the agent got.
             return (
               <ContextPart key={index} title="The document">
-                {group.part.data.markdown}
+                {group.part.data.source}
               </ContextPart>
             );
           }
@@ -377,7 +377,7 @@ function selectionOf(selection: DocumentAgentDataTypes["selection"]): {
   if (selection.type === "text") {
     return { title: "Your selection", text: selection.text };
   }
-  return { title: "The block of your cursor", text: selection.markdown };
+  return { title: "The block of your cursor", text: selection.source };
 }
 
 /** A text part: a text of the user or of the agent. */

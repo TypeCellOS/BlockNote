@@ -1,32 +1,41 @@
+import { Chat } from "@ai-sdk/react";
 import type { BlockNoteEditor, PartialBlock } from "@blocknote/core";
-import type { ChatTransport } from "ai";
+import {
+  type ChatTransport,
+  lastAssistantMessageIsCompleteWithToolCalls,
+  type ToolSet,
+} from "ai";
 
 import { DocumentAgentExtension } from "../../client/index.js";
-import type { markdownToolDefinitions } from "../../definitions/index.js";
-import { type AgentMessage, appChat } from "../../testUtilChat.js";
-import type { ToolImplementations, ToolTarget } from "../../tools/index.js";
+import type { AgentMessage } from "../../testUtilChat.js";
+import type { ToolkitImplementation } from "../../tools/index.js";
 import { type ModelCall, modelCallsOf } from "./modelCalls.js";
 
 // The chat of the evals: the chat of an app, with a measurement of each
 // request of the user. An eval runs the agent with the same parts as an app
-// (see `App.tsx` of the example "document agent"), so that it measures what
+// (see `chat.ts` and `editor.ts` of the example
+// `10-document-agent-ai-elements`), so that it measures what
 // a user gets: the document agent extension of the package in the editor
-// of the case, in the review mode, and a chat whose tool calls run on the
-// target of the extension.
+// of the case, in the review mode, and a chat whose tool calls the
+// extension runs (`runToolCall`).
 
 /**
  * The options of the editor of a case, for the `setupEditor` fixture of
  * the tests: the document of the case, and the document agent extension
- * with the options that an app gives it by default (the review mode).
+ * with the part of the toolkit that the editor runs, in the review mode
+ * (an app gives no more options).
  */
-export function evalEditorOptions(document: PartialBlock<any, any, any>[]) {
+export function evalEditorOptions(
+  document: PartialBlock<any, any, any>[],
+  toolkit: ToolkitImplementation<ToolSet>,
+) {
   return {
     mountType: false as const,
     // The cases are for the default schema of BlockNote.
     initialContent: document as PartialBlock[],
     // The expected documents have no empty block at the end.
     trailingBlock: false,
-    extensions: [DocumentAgentExtension()],
+    extensions: [DocumentAgentExtension({ toolkit })],
   };
 }
 
@@ -75,28 +84,27 @@ export type MeasuredRequest = {
  * Makes the chat of an app for the document agent extension of the editor
  * (see `evalEditorOptions`). `transport` is the connection to the agent:
  * its stream must have the measurements of the model calls (the option
- * `messageMetadata: modelCallMetadata`). `tools` are the implementations of
- * the tools of the toolkit.
+ * `messageMetadata: modelCallMetadata`).
  */
 export function createEvalChat(
   editor: BlockNoteEditor<any, any, any>,
   transport: ChatTransport<AgentMessage>,
-  tools: ToolImplementations<typeof markdownToolDefinitions>,
 ) {
   const agent = documentAgentOf(editor);
-  // The target of the extension, with a clock around each step.
   let toolMs = 0;
-  const target: ToolTarget = {
-    async step(run, toolCallId) {
+  const chat: Chat<AgentMessage> = new Chat<AgentMessage>({
+    transport,
+    sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls,
+    // The extension runs each tool call, with a clock around it.
+    onToolCall: async ({ toolCall }) => {
       const startedAt = performance.now();
       try {
-        return await agent.target.step(run, toolCallId);
+        await agent.runToolCall(chat, toolCall);
       } finally {
         toolMs += performance.now() - startedAt;
       }
     },
-  };
-  const chat = appChat(target, transport, { tools });
+  });
 
   /**
    * Sends one request of the user (its text) as an app does it, and

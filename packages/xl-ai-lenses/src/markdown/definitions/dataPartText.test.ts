@@ -1,29 +1,21 @@
-import {
-  convertToModelMessages,
-  safeValidateUIMessages,
-  type UIMessage,
-} from "ai";
+import { convertToModelMessages, type UIMessage } from "ai";
 import { describe, expect } from "vite-plus/test";
 
-import {
-  convertDocumentAgentDataPart,
-  isDocumentPart,
-  type DocumentAgentDataTypes,
-  documentAgentDataSchemas,
-} from "./requestData.js";
+import type { DocumentAgentDataTypes } from "../../definitions/index.js";
+import { convertMarkdownDataPart } from "./dataPartText.js";
 
 type RequestParts = UIMessage<unknown, DocumentAgentDataTypes>["parts"];
 
 /**
  * The texts that the model gets for a message of the user with these
- * parts: what the AI SDK makes of the message with `convertDocumentAgentDataPart`, as
+ * parts: what the AI SDK makes of the message with `convertMarkdownDataPart`, as
  * in a chat route.
  */
 async function modelTexts(parts: RequestParts): Promise<string[]> {
   const [request] = await convertToModelMessages<
     UIMessage<unknown, DocumentAgentDataTypes>
   >([{ role: "user", parts }], {
-    convertDataPart: convertDocumentAgentDataPart,
+    convertDataPart: convertMarkdownDataPart,
   });
   if (request.role !== "user" || typeof request.content === "string") {
     throw new Error("The messages have no message of the user with parts");
@@ -33,16 +25,7 @@ async function modelTexts(parts: RequestParts): Promise<string[]> {
   );
 }
 
-/** True if the AI SDK accepts a message of the user with these parts (see `documentAgentDataSchemas`). */
-async function isValid(parts: unknown[]): Promise<boolean> {
-  const validated = await safeValidateUIMessages({
-    messages: [{ id: "m1", role: "user", parts }],
-    dataSchemas: documentAgentDataSchemas,
-  });
-  return validated.success;
-}
-
-describe("convertDocumentAgentDataPart", () => {
+describe("convertMarkdownDataPart", () => {
   it("gives the model a selected text with the markdown of its blocks, each in quotes", async () => {
     const texts = await modelTexts([
       {
@@ -50,7 +33,7 @@ describe("convertDocumentAgentDataPart", () => {
         data: {
           type: "text",
           text: "Title\nOn",
-          markdown: "# Title\n\nOne two.",
+          source: "# Title\n\nOne two.",
         },
       },
     ]);
@@ -68,7 +51,7 @@ describe("convertDocumentAgentDataPart", () => {
     const texts = await modelTexts([
       {
         type: "data-selection",
-        data: { type: "cursor", markdown: "One two.", textBefore: "One" },
+        data: { type: "cursor", source: "One two.", textBefore: "One" },
       },
     ]);
 
@@ -86,7 +69,7 @@ describe("convertDocumentAgentDataPart", () => {
       { type: "text", text: "Make it shorter." },
       {
         type: "data-document",
-        data: { markdown: "# Title\n\nOne two.\n", documentHash: "a hash" },
+        data: { source: "# Title\n\nOne two.\n", documentHash: "a hash" },
       },
     ]);
 
@@ -100,7 +83,7 @@ describe("convertDocumentAgentDataPart", () => {
     const texts = await modelTexts([
       {
         type: "data-selection",
-        data: { type: "cursor", markdown: "One two.", textBefore: "" },
+        data: { type: "cursor", source: "One two.", textBefore: "" },
       },
       { type: "text", text: "Make it shorter." },
     ]);
@@ -120,20 +103,20 @@ describe("convertDocumentAgentDataPart", () => {
       { type: "data-progress", data: { percent: 50 } },
       {
         type: "data-document",
-        data: { markdown: "# Title\n", documentHash: "a hash" },
+        data: { source: "# Title\n", documentHash: "a hash" },
       },
     ];
 
     const [request] = await convertToModelMessages<AppMessage>(
       [{ role: "user", parts }],
       {
-        // The form in the doc of `convertDocumentAgentDataPart`.
+        // The form in the doc of `convertMarkdownDataPart`.
         convertDataPart: (part) => {
           switch (part.type) {
             case "data-progress":
               return { type: "text", text: `Progress: ${part.data.percent} %` };
             default:
-              return convertDocumentAgentDataPart(part);
+              return convertMarkdownDataPart(part);
           }
         },
       },
@@ -146,64 +129,5 @@ describe("convertDocumentAgentDataPart", () => {
         text: "Called the readDocument tool with the following input: {}\nResult of calling the readDocument tool:\n# Title\n",
       },
     ]);
-  });
-});
-
-describe("documentAgentDataSchemas", () => {
-  it("accept each data part of a request", async () => {
-    expect(
-      await isValid([
-        {
-          type: "data-selection",
-          data: { type: "text", text: "One", markdown: "One two." },
-        },
-        { type: "text", text: "Make it shorter." },
-        {
-          type: "data-document",
-          data: { markdown: "One two.", documentHash: "a hash" },
-        },
-      ]),
-    ).toBe(true);
-  });
-
-  it("refuse a data part with wrong data, and a data part with a different name", async () => {
-    const wrong = [
-      // A selection without its fields, and with a field of a wrong type.
-      { type: "data-selection", data: { type: "text" } },
-      {
-        type: "data-selection",
-        data: { type: "cursor", markdown: "One.", textBefore: 1 },
-      },
-      // A read without its markdown.
-      { type: "data-document", data: {} },
-      // A data part of the app.
-      { type: "data-of-the-app", data: {} },
-    ];
-
-    for (const part of wrong) {
-      expect(await isValid([part]), JSON.stringify(part)).toBe(false);
-    }
-  });
-});
-
-describe("isDocumentPart", () => {
-  it("is true for the read of the editor, and false for each other part", () => {
-    expect(
-      isDocumentPart({
-        type: "data-document",
-        data: { markdown: "One two.", documentHash: "a hash" },
-      }),
-    ).toBe(true);
-    expect(isDocumentPart({ type: "text", text: "One two." })).toBe(false);
-    expect(
-      isDocumentPart({
-        type: "data-selection",
-        data: { type: "cursor", markdown: "One two.", textBefore: "" },
-      }),
-    ).toBe(false);
-  });
-
-  it("throws for a read that is not valid", () => {
-    expect(() => isDocumentPart({ type: "data-document", data: {} })).toThrow();
   });
 });

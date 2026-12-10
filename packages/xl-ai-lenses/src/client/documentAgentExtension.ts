@@ -5,16 +5,20 @@ import {
   createStore,
   type ExtensionOptions,
 } from "@blocknote/core";
-import type { UIMessage } from "ai";
+import type { AbstractChat, ToolSet, UIMessage } from "ai";
 
 import {
-  type DocumentAgentChat,
-  type RequestPart,
-  selectionPart,
-  sendMessageWithDocument,
+  runChatToolCall,
+  type ToolkitImplementation,
   type ToolTarget,
 } from "../tools/index.js";
 import type { BranchDefinition, ReviewArea } from "./branch.js";
+import type { DocumentAgentChat } from "./documentAgentChat.js";
+import { selectionPart } from "./selection.js";
+import {
+  type RequestPart,
+  sendMessageWithDocument,
+} from "./sendMessageWithDocument.js";
 
 // The document agent in an editor: the review of the changes of the agent.
 // The app has the chat of the agent (a `Chat` of the AI SDK). The extension
@@ -55,6 +59,13 @@ export type AgentRequest = {
 /** The options of the extension itself, next to the options of its branch. */
 export type DocumentAgentOptions = {
   /**
+   * The implementation of the toolkit of the agent: the part that the editor
+   * runs, for example `markdownToolkitImplementation`. The model of the chat
+   * must get the definition of the same toolkit (for example
+   * `markdownToolkitDefinition`).
+   */
+  toolkit: ToolkitImplementation<ToolSet>;
+  /**
    * True: each change of the agent goes into the document at once. After
    * each tool call that changed the branch, the extension accepts all
    * changes: no change stays open, the editor shows no suggestion, and the
@@ -77,10 +88,10 @@ export type DecisionResult = { error?: undefined } | { error: "outdated" };
  * gets the editor of the extension, and the options that the app gave to
  * the extension: the options of the branch, and `DocumentAgentOptions`.
  *
- * An app gives the `target` of the extension to `runChatToolCall` in the
- * `onToolCall` of its chat. Each request of its chat can then change the
- * branch: a request of `send`, and also a direct call of the chat (for
- * example `chat.regenerate()`).
+ * An app calls `runToolCall` of the extension in the `onToolCall` of its
+ * chat. Each request of its chat can then change the branch: a request of
+ * `send`, and also a direct call of the chat (for example
+ * `chat.regenerate()`).
  *
  * The extension continues the review that the branch kept from an earlier
  * session of the editor (for example before a reload of the page), when the
@@ -90,7 +101,7 @@ export type DecisionResult = { error?: undefined } | { error: "outdated" };
  * @internal
  */
 export function createDocumentAgentExtension<
-  Options extends DocumentAgentOptions | undefined = undefined,
+  Options extends DocumentAgentOptions,
 >(
   createBranch: (
     editor: BlockNoteEditor<any, any, any>,
@@ -109,7 +120,7 @@ export function createDocumentAgentExtension<
      * can draw: no suggestion shows.
      */
     function afterAgentChange() {
-      if (options?.acceptAtOnce === true) {
+      if (options.acceptAtOnce === true) {
         branch.acceptAll();
         session.close();
         return;
@@ -136,6 +147,22 @@ export function createDocumentAgentExtension<
       store,
       target,
       /**
+       * Runs one tool call of the chat in the editor, on `target`, and gives
+       * its output to the chat (see `runChatToolCall`). Call it in the
+       * `onToolCall` of the chat. Returns false, and does nothing, if the
+       * tool call is not a call of a tool of the toolkit: the app runs its
+       * other tools.
+       */
+      runToolCall<Message extends UIMessage>(
+        chat: AbstractChat<Message>,
+        toolCall: Parameters<typeof runChatToolCall>[1],
+      ): Promise<boolean> {
+        return runChatToolCall(chat, toolCall, {
+          tools: options.toolkit.tools,
+          target,
+        });
+      },
+      /**
        * Sends a request of the user to the agent, with the current document
        * (see `sendMessageWithDocument`), and returns at the end of its last
        * model call: the chat sends the next request itself when each tool
@@ -147,7 +174,7 @@ export function createDocumentAgentExtension<
        * message (see `DocumentAgentDataTypes`). Thus the message type of the
        * chat must have these data types (the compiler checks it, see
        * `DocumentAgentChat`), and the chat route must give the model their
-       * text (`convertDocumentAgentDataPart`, see `markdownToolkit`).
+       * text (`convertDataPart` of the definition of the toolkit).
        */
       async send<Message extends UIMessage>(
         chat: DocumentAgentChat<Message>,
@@ -155,10 +182,15 @@ export function createDocumentAgentExtension<
       ): Promise<void> {
         const parts: RequestPart[] = [{ type: "text", text: request.text }];
         if (request.useSelection === true) {
-          // YED: TODO: this depends on the format, should be format-agnestic
-          parts.unshift(selectionPart(editor, branch.selection()));
+          parts.unshift(
+            selectionPart(options.toolkit, editor, branch.selection()),
+          );
         }
-        await sendMessageWithDocument(chat, target, { parts });
+        await sendMessageWithDocument(
+          chat,
+          { parts },
+          { toolkit: options.toolkit, target },
+        );
       },
       ...reviewDecisions(branch, session, store),
       /**
