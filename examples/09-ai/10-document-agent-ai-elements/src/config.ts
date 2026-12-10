@@ -16,31 +16,29 @@ export const BASE_URL =
 export const YHUB_URL: string | undefined = getEnv("BLOCKNOTE_YHUB_URL");
 
 /**
- * The modes of the example. The three modes have the same page.
+ * The modes of the example: where the open changes of the agent are. The
+ * two modes have the same page.
  *
- * - `review`: the changes of the agent are suggestions in a proposal, that
- *   the user accepts or rejects. The AI server keeps the document with its
- *   proposal.
- * - `direct`: each change of the agent goes into the document at once (the
- *   option `acceptAtOnce` of the extension).
+ * - `proposal`: the changes of the agent are a proposal, that the AI server
+ *   keeps with the document.
  * - `yjs`: the document is a document of Yjs 14 in YHub, and the changes
- *   of the agent are suggestions in its suggestion document.
+ *   of the agent are in its suggestion document.
  */
-export type Mode = "review" | "direct" | "yjs";
+export type Mode = "proposal" | "yjs";
 
-/** The mode of the example, from the address (`?mode=`). */
-export const MODE = modeOf(addressPart("mode"));
-
-/** The mode of a value of the address. An address without a mode has the review mode. */
-function modeOf(value: string | undefined): Mode {
-  if (value === "direct" || value === "yjs") {
-    return value;
-  }
-  return "review";
-}
+/** The mode of the example, from the address (`?mode=yjs`). Else the proposal mode. */
+export const MODE: Mode = addressPart("mode") === "yjs" ? "yjs" : "proposal";
 
 /**
- * The display of the suggestions of the review mode, from the address.
+ * True with `?direct=true`: each change of the agent goes into the
+ * document at once (the option `acceptAtOnce` of the extension), in each
+ * mode. Else the changes are suggestions that the user accepts or rejects:
+ * the review.
+ */
+export const DIRECT = addressPart("direct") === "true";
+
+/**
+ * The display of the suggestions of the proposal mode, from the address.
  * With `?display=marked-view`, the editor shows the marked view
  * (experimental): a suggestion stays from the tool call that made it to a
  * decision. Else the editor shows the net difference of the document and
@@ -49,22 +47,25 @@ function modeOf(value: string | undefined): Mode {
 export const DISPLAY =
   addressPart("display") === "marked-view" ? "marked-view" : "net-difference";
 
-/** The document agent extension of the review mode and of the direct mode. */
+/** The document agent extension of the proposal mode. */
 export const AgentExtension =
   DISPLAY === "marked-view"
     ? MarkedViewDocumentAgentExtension
     : DocumentAgentExtension;
 
 /**
- * The address of a document of the review mode or of the direct mode on
- * the AI server. Each mode has its own documents, and the display is in the
- * ID of the review mode too: a review that was kept with one display
- * cannot continue with the other, and the direct mode never opens a review.
+ * The ID of a document in its store (the AI server or YHub). Each mode has
+ * its own documents, and so have the direct mode and each display: a
+ * review that was kept with one display cannot continue with the other,
+ * and the direct mode would accept each kept change at once.
  */
-export function documentUrlOf(documentId: string): string {
-  const space = MODE === "direct" ? "direct" : DISPLAY;
-  return `${BASE_URL}/v2/document-agent/documents/${space}-${documentId}`;
+export function storedDocumentId(documentId: string): string {
+  const space = DIRECT ? "direct" : DISPLAY;
+  return `${MODE}-${space}-${documentId}`;
 }
+
+/** The documents of the proposal mode on the AI server (see `documentStore.ts`). */
+export const DOCUMENTS_URL = `${BASE_URL}/v2/document-agent/documents`;
 
 /** The chats on the server (see `chatStore.ts`). */
 export const CHATS_URL = `${BASE_URL}/v2/document-agent/chats`;

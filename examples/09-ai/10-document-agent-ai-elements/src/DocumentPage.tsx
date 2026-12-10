@@ -27,22 +27,21 @@ import { AgentChat, isRunning } from "./AgentChat.js";
 import { type AgentMessage, createAgentChat } from "./chat.js";
 import type { SavedChat } from "./chatStore.js";
 import { Button } from "./components/ui/button.js";
-import { BASE_URL, MODE } from "./config.js";
+import { BASE_URL, DIRECT } from "./config.js";
 import { createEditor, type PageDocument } from "./editor.js";
 import { ModelSelect } from "./ModelSelect.js";
-import { ModeSelect } from "./ModeSelect.js";
+import { ModeControls } from "./ModeControls.js";
 
 // The page of one load: the editor with the document agent, its review
 // panel, and the chat with the agent.
 
 /**
- * The editor and the chat of one load. In the review mode and in the Yjs
- * mode, the changes of the agent show as suggestions: the editor is
- * read-only from the first change of the agent until the user decided on
- * each change, and a new request during the review continues the same
- * changes. In the direct mode, each change goes into the document at once.
- * A server keeps the document with its open changes (the AI server, or
- * YHub in the Yjs mode): a reload of the page keeps them, and each tab with
+ * The editor and the chat of one load. The changes of the agent show as
+ * suggestions: the editor is read-only from the first change of the agent
+ * until the user decided on each change, and a new request during the
+ * review continues the same changes. In the direct mode, each change goes
+ * into the document at once. A server keeps the document with its open
+ * changes (the AI server in the proposal mode, or YHub in the Yjs mode): a reload of the page keeps them, and each tab with
  * the same address gets them. The AI server keeps the chat apart, by its
  * ID.
  */
@@ -89,7 +88,7 @@ export function DocumentPage(props: {
       <div className="flex min-h-0 flex-col gap-3">
         <div className="bn-shadcn flex flex-wrap items-center gap-2">
           {/* Not during a run: a new load of the page ends the run. */}
-          <ModeSelect disabled={running} />
+          <ModeControls disabled={running} />
           <Button
             type="button"
             variant="outline"
@@ -136,7 +135,7 @@ export function DocumentPage(props: {
         </div>
       </div>
       {/* The direct mode has no review: no column for the review panel. */}
-      {MODE !== "direct" && (
+      {!DIRECT && (
         <div ref={setReviewElement} className="min-h-0 overflow-y-auto" />
       )}
       <div className="bn-shadcn min-h-0">
@@ -169,10 +168,9 @@ export function DocumentPage(props: {
  * card of the shadcn skin (300px) and the padding of the review panel
  * (2 x 4px).
  */
-const COLUMNS =
-  MODE === "direct"
-    ? "grid-cols-[minmax(0,2fr)_minmax(260px,1fr)]"
-    : "grid-cols-[minmax(0,2fr)_308px_minmax(260px,1fr)]";
+const COLUMNS = DIRECT
+  ? "grid-cols-[minmax(0,2fr)_minmax(260px,1fr)]"
+  : "grid-cols-[minmax(0,2fr)_308px_minmax(260px,1fr)]";
 
 /** The formatting toolbar with the button that opens the AI menu. */
 function FormattingToolbarWithAI() {

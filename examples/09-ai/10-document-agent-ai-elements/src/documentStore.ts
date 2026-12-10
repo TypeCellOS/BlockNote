@@ -3,11 +3,11 @@ import type { KeptProposal } from "@blocknote/xl-ai-lenses";
 
 import { fetchAnswer } from "./fetchAnswer.js";
 
-// A document of the review mode or of the direct mode on the BlockNote AI
-// server, with its branch: the proposal with the open changes of the agent.
-// The last save wins: the example has one writer of the document at a time,
-// and two pages that save at the same time overwrite each other. The chat
-// is not here: a chat is private, and the review belongs to the document.
+// A document of the proposal mode on the BlockNote AI server, with its
+// branch: the proposal with the open changes of the agent. The last save
+// wins: the example has one writer of the document at a time, and two pages
+// that save at the same time overwrite each other. The chat is not here: a
+// chat is private, and the review belongs to the document.
 
 /**
  * What the page saves, as one value: the document, and the proposal of

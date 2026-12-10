@@ -10,14 +10,14 @@ import {
   YjsDocumentAgentExtension,
 } from "@blocknote/xl-ai-lenses/y";
 
-import { AgentExtension, MODE, YJS_USER } from "./config.js";
+import { AgentExtension, DIRECT, YJS_USER } from "./config.js";
 import { createDocumentSaver, type StoredDocument } from "./documentStore.js";
 import { initialContent } from "./initialContent.js";
 import type { YhubDocuments } from "./yhub.js";
 
 // The editor of the page with the document agent extension, for each kind
-// of document: a document of the AI server with its proposal (the review
-// mode and the direct mode), or the documents of YHub (the Yjs mode).
+// of document: a document of the AI server with its proposal (the proposal
+// mode), or the documents of YHub (the Yjs mode).
 
 /** The document of the page, as the load gives it to the editor. */
 export type PageDocument =
@@ -90,7 +90,7 @@ function createServerDocumentEditor(
           proposal = next;
           return keepDocument();
         },
-        acceptAtOnce: MODE === "direct",
+        acceptAtOnce: DIRECT,
       }),
       AIMenuExtension(),
     ],
@@ -153,6 +153,7 @@ function createYhubEditor(documents: YhubDocuments): PageEditor {
           fragment: documents.fragment,
           suggestionDoc: documents.suggestionDoc,
           agentChanges: documents.agentChanges,
+          acceptAtOnce: DIRECT,
         }),
         AIMenuExtension(),
       ],

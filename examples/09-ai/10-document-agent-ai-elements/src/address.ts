@@ -1,11 +1,12 @@
 // The address of the page names what the page shows: the mode, the display,
-// the document and the chat (`?mode=yjs&doc=<ID>&chat=<ID>`). A different
+// the direct mode, the document and the chat
+// (`?mode=yjs&direct=true&doc=<ID>&chat=<ID>`). A different
 // document or chat is a new load of the page: the page has no code that
 // changes its document or its chat while it runs, and the back button of
 // the browser works with no code of the page.
 
 /** The parts of the address that the page reads. */
-type AddressPart = "mode" | "display" | "doc" | "chat";
+type AddressPart = "mode" | "display" | "direct" | "doc" | "chat";
 
 /** The value of a part of the address of the page, if it has one. */
 export function addressPart(name: AddressPart): string | undefined {
@@ -30,8 +31,8 @@ export function writeAddressPart(name: "doc" | "chat", id: string): void {
  * before.
  */
 export function loadAddress(change: {
-  remove: ("display" | "doc" | "chat")[];
-  set?: { mode?: string; display?: string };
+  remove: ("display" | "direct" | "doc" | "chat")[];
+  set?: { mode?: string; display?: string; direct?: string };
 }): void {
   const parts = new URLSearchParams(window.location.search);
   for (const name of change.remove) {

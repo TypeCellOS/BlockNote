@@ -10,8 +10,9 @@ import { openChatOfAddress, type SavedChat } from "./chatStore.js";
 import {
   BASE_URL,
   CHATS_URL,
-  documentUrlOf,
+  DOCUMENTS_URL,
   MODE,
+  storedDocumentId,
   YHUB_URL,
   YJS_USER,
 } from "./config.js";
@@ -120,11 +121,10 @@ async function loadPageDocument(): Promise<
   | { error: "network-error" }
   | { error: "no-yhub-url" }
 > {
-  const documentId = documentIdOfAddress();
+  const documentId = storedDocumentId(documentIdOfAddress());
   switch (MODE) {
-    case "review":
-    case "direct": {
-      const url = documentUrlOf(documentId);
+    case "proposal": {
+      const url = `${DOCUMENTS_URL}/${documentId}`;
       const loaded = await loadDocument(url);
       if (loaded.error !== undefined) {
         return loaded;
