@@ -8,9 +8,21 @@ import {
   useExtensionState,
 } from "../../../hooks/useExtension.js";
 
-export function useTableMenuTarget<T extends "row" | "column" | "cell">(
-  axis: T,
-) {
+type TableMenuAxis = "row" | "column" | "cell";
+type TableHandles = ReturnType<ReturnType<typeof TableHandlesExtension>>;
+type TableMenuTarget<Axis extends TableMenuAxis> = Omit<
+  NonNullable<ReturnType<TableHandles["getMenuTarget"]>>,
+  "axis"
+> & { axis: Axis };
+
+export function useTableMenuTarget<Axis extends TableMenuAxis>(
+  axis: Axis,
+): {
+  behavior: ReturnType<ReturnType<typeof TableBehaviorExtension>> | undefined;
+  handles: TableHandles;
+  target: TableMenuTarget<Axis> | undefined;
+  getCurrentTarget(this: void): TableMenuTarget<Axis> | undefined;
+} {
   const editor = useBlockNoteEditor();
   const handles = useExtension(TableHandlesExtension);
   const behavior = editor.getExtension(TableBehaviorExtension);
