@@ -1485,6 +1485,10 @@ export class BlockNoteEditor<
          * Returns the blocks that were inserted, updated, or deleted by the change that occurred.
          */
         getChanges(): BlocksChanged<BSchema, ISchema, SSchema>;
+        /** The original transaction for this change. */
+        readonly tr: Transaction;
+        /** Transactions appended by plugins, in the order they were applied. */
+        readonly appendedTransactions: readonly Transaction[];
       },
     ) => void,
     /**
