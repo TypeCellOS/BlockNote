@@ -366,7 +366,7 @@ export const TableHandlesExtension = createExtension(({ editor }) => {
     },
 
     /** Keeps the handles attached to their current cell while a menu is open. */
-    openMenu(menu: HandleMenu) {
+    openMenu(menu: HandleMenu): symbol | undefined {
       const state = store.state;
       if (state?.kind !== "hover" || !state.cell || !canUseHover()) {
         return;
