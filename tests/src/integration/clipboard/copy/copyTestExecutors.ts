@@ -24,11 +24,9 @@ export const testCopyHTML = async <
   initTestEditor(editor, testCase.document, testCase.getCopySelection);
 
   const { externalHTML, markdown } = copyToClipboard(editor);
-  const templateStart = '<template data-blocknote-clipboard="true">';
-  const templateEnd = "</template>";
-  expect(externalHTML.startsWith(templateStart)).toBe(true);
-  expect(externalHTML.endsWith(templateEnd)).toBe(true);
-  const html = externalHTML.slice(templateStart.length, -templateEnd.length);
+  const marker = '<template data-blocknote-clipboard="true"></template>';
+  expect(externalHTML.startsWith(marker)).toBe(true);
+  const html = externalHTML.slice(marker.length);
 
   await expect(
     prettify(normalizeHTMLStyleAttribute(html), { tag_wrap: true }),

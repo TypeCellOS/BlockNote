@@ -215,7 +215,7 @@ describe("isMarkdown", () => {
     it("rejects BlockNote clipboard HTML containing Markdown-like text", () => {
       expect(
         isMarkdown(
-          '<template data-blocknote-clipboard="true">**Literal text**</template>',
+          '<template data-blocknote-clipboard="true"></template>**Literal text**',
         ),
       ).toBe(false);
     });

@@ -26,9 +26,9 @@ describe("clipboard paste", () => {
     const copied = captureEditorClipboard(source);
     const clipboard = new DataTransfer();
     const html = copied.getData("text/html");
-    expect(html.startsWith('<template data-blocknote-clipboard="true">')).toBe(
-      true,
-    );
+    expect(
+      html.startsWith('<template data-blocknote-clipboard="true"></template>'),
+    ).toBe(true);
     clipboard.setData("text/html", html);
     clipboard.setData("text/plain", copied.getData("text/plain"));
     expect(clipboard.getData("text/plain")).toContain(
@@ -57,7 +57,7 @@ describe("clipboard paste", () => {
     const clipboard = new DataTransfer();
     clipboard.setData(
       "text/plain",
-      '<template data-blocknote-clipboard="true"><p><u>HTML</u></p></template>',
+      '<template data-blocknote-clipboard="true"></template><p><u>HTML</u></p>',
     );
 
     dispatchClipboardEvent(editor.domElement!, "paste", clipboard);
@@ -70,7 +70,7 @@ describe("clipboard paste", () => {
   it.for([
     {
       name: "prefers marked HTML even without other BlockNote attributes",
-      html: '<template data-blocknote-clipboard="true"><p><u>HTML</u></p></template>',
+      html: '<template data-blocknote-clipboard="true"></template><p><u>HTML</u></p>',
       content: [{ type: "text", text: "HTML", styles: { underline: true } }],
     },
     {
