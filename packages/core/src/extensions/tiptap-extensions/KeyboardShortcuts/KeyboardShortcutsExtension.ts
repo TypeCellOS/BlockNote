@@ -42,8 +42,6 @@ import {
 } from "../../../api/getBlockInfoFromPos.js";
 import { BlockNoteEditor } from "../../../editor/BlockNoteEditor.js";
 import { hasInputRule } from "../../../editor/inputRules.js";
-import { FilePanelExtension } from "../../FilePanel/FilePanel.js";
-import { FormattingToolbarExtension } from "../../FormattingToolbar/FormattingToolbar.js";
 import { LiveAnnouncerExtension } from "../../LiveAnnouncer/LiveAnnouncer.js";
 import { MultipleNodeSelection } from "../../SideMenu/MultipleNodeSelection.js";
 
@@ -102,7 +100,6 @@ function deleteBlockAndAppendContent(
 
 export const KeyboardShortcutsExtension = Extension.create<{
   editor: BlockNoteEditor<any, any, any>;
-  tabBehavior: "prefer-navigate-ui" | "prefer-indent";
   selectAllBehavior: "block-first" | "document";
 }>({
   priority: 50,
@@ -1109,29 +1106,19 @@ export const KeyboardShortcutsExtension = Extension.create<{
       ]);
     };
 
-    const options = this.options;
     function handleTab(shift: boolean) {
-      const { editor, tabBehavior } = options;
-      if (
-        tabBehavior !== "prefer-indent" &&
-        (editor.getExtension(FormattingToolbarExtension)?.store.state ||
-          editor.getExtension(FilePanelExtension)?.store.state !== undefined)
-      ) {
-        // Let the browser navigate into and out of an open toolbar.
-        return false;
-      }
-      const previousDoc = editor.prosemirrorState.doc;
-      const moved = shift ? unnestBlock(editor) : nestBlock(editor);
-      const state = editor.prosemirrorState;
+      const previousDoc = bnEditor.prosemirrorState.doc;
+      const moved = shift ? unnestBlock(bnEditor) : nestBlock(bnEditor);
+      const state = bnEditor.prosemirrorState;
       // Commands can return true even when onBeforeChange rejects the change.
       if (moved && state.doc !== previousDoc) {
         // The indent is only visible, so tell screen readers about it too
         // (#2812).
-        const { block_nesting } = editor.dictionary;
+        const { block_nesting } = bnEditor.dictionary;
         // Whole-block selections start outside the block's own container.
         const { block } = getBlockInfoNearPos(state, state.selection.from);
         const level = nestingLevel(state.doc.resolve(block.beforePos + 1));
-        editor
+        bnEditor
           .getExtension(LiveAnnouncerExtension)
           ?.announce(
             shift

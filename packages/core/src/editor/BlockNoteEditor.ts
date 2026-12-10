@@ -282,14 +282,6 @@ export interface BlockNoteEditorOptions<
   selectAllBehavior?: "block-first" | "document";
 
   /**
-   * Determines behavior when pressing Tab (or Shift-Tab) while multiple blocks are selected and a toolbar is open.
-   * - `"prefer-navigate-ui"`: Changes focus to the toolbar. User must press Escape to close toolbar before indenting blocks. Better for keyboard accessibility.
-   * - `"prefer-indent"`: Always indents selected blocks, regardless of toolbar state. Keyboard navigation of toolbars not possible.
-   * @default "prefer-navigate-ui"
-   */
-  tabBehavior?: "prefer-navigate-ui" | "prefer-indent";
-
-  /**
    * Allows enabling / disabling features of tables.
    *
    * See [Tables](https://www.blocknotejs.org/docs/editor-basics/document-structure#tables) for more info.
