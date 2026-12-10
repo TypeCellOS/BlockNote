@@ -139,15 +139,19 @@ export function updateYDoc(
 
 /**
  * Writes operations to the fragment of a Y.Doc, and returns the Yjs update
- * of the write, as a V2 update: `applyOperations`, for a Y.Doc.
+ * of the write, as a V2 update: `applyOperations`, for a Y.Doc. The update
+ * has only the changes of this write (the update of its transaction), also
+ * for an app that reads the deleted content of the update (for example to
+ * give it an author).
  *
  * The operations must be for the current document of the fragment, as
  * `computeYDocOperations` gives them. Else the function throws before the
  * Y.Doc changes (see `applyOperations`).
  *
- * The write is one Yjs transaction. Yjs cannot revert a transaction: if Yjs
- * throws in it, a part of the write can stay (see the README, "Pipeline",
- * step 8).
+ * The write is one Yjs transaction of its own: the function throws if the
+ * caller is in a transaction of the Y.Doc. Yjs cannot revert a
+ * transaction: if Yjs throws in it, a part of the write can stay (see the
+ * README, "Pipeline", step 8).
  */
 export function applyYDocOperations(
   editor: BlockNoteEditor<any, any, any>,
@@ -155,11 +159,27 @@ export function applyYDocOperations(
   operations: readonly BlockOperation[],
 ): Uint8Array {
   const ydoc = docOf(fragment);
-  const before = Y.encodeStateVector(ydoc);
-  applyTransactionToYjsFragment(editor.pmSchema, fragment, (tr) =>
-    applyOperations(tr, operations),
-  );
-  return Y.encodeStateAsUpdateV2(ydoc, before);
+  if (ydoc._transaction !== null) {
+    throw new Error(
+      "applyYDocOperations writes in a transaction of its own: call it outside a transaction of the Y.Doc",
+    );
+  }
+  // The update of the transaction, as Yjs gives it to a provider. A
+  // difference of state vectors would also have each earlier deletion of
+  // the Y.Doc: Yjs writes the whole delete set into such an update.
+  const updates: Uint8Array<ArrayBuffer>[] = [];
+  function keep(update: Uint8Array<ArrayBuffer>) {
+    updates.push(update);
+  }
+  ydoc.on("updateV2", keep);
+  try {
+    applyTransactionToYjsFragment(editor.pmSchema, fragment, (tr) =>
+      applyOperations(tr, operations),
+    );
+  } finally {
+    ydoc.off("updateV2", keep);
+  }
+  return Y.mergeUpdatesV2(updates);
 }
 
 /**

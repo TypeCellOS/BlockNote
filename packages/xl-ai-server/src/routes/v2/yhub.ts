@@ -30,7 +30,10 @@ type AgentChange = {
   document: string;
   /** The branch of the document that is the suggestion document. */
   branch: string;
-  /** The Yjs update (format V1) of the change, in base64. */
+  /**
+   * The Yjs update of the change, in base64, as YHub takes it: format V1.
+   * For a V2 update, YHub answers 200 and drops the change.
+   */
   update: string;
   /** The reason of the tool call. */
   reason: string;

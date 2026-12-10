@@ -14,7 +14,7 @@ function documents() {
   const main = new Y.Doc();
   main.get("text").insert(0, "Hello world");
   const suggestionDoc = new Y.Doc({ isSuggestionDoc: true });
-  Y.applyUpdate(suggestionDoc, Y.encodeStateAsUpdate(main));
+  Y.applyUpdateV2(suggestionDoc, Y.encodeStateAsUpdateV2(main));
   const local = localAgentChanges(suggestionDoc, Y.createContentMap(), "agent");
   return { suggestionDoc, local };
 }
@@ -25,9 +25,9 @@ function documents() {
  */
 function agentUpdate(suggestionDoc: Y.Doc): Uint8Array {
   const copy = new Y.Doc({ isSuggestionDoc: true });
-  Y.applyUpdate(copy, Y.encodeStateAsUpdate(suggestionDoc));
+  Y.applyUpdateV2(copy, Y.encodeStateAsUpdateV2(suggestionDoc));
   const updates: Uint8Array[] = [];
-  copy.on("update", (update: Uint8Array) => {
+  copy.on("updateV2", (update: Uint8Array) => {
     updates.push(update);
   });
   copy.transact(() => {
@@ -40,7 +40,7 @@ function agentUpdate(suggestionDoc: Y.Doc): Uint8Array {
 
 /** The ID of the first inserted item and of the first deleted item of an update. */
 function idsOf(update: Uint8Array) {
-  const { inserts, deletes } = Y.createContentIdsFromUpdate(update);
+  const { inserts, deletes } = Y.createContentIdsFromUpdateV2(update);
   function first(set: typeof inserts) {
     return [...set.clients].flatMap(([client, ranges]) =>
       ranges
@@ -56,7 +56,7 @@ describe("localAgentChanges", () => {
     const { suggestionDoc, local } = documents();
     const update = agentUpdate(suggestionDoc);
 
-    await local.write({ update, reason: "Shorter." });
+    await local.write({ updateV2: update, reason: "Shorter." });
 
     expect(suggestionDoc.get("text").toString()).toBe("Hi world");
     const { inserted, deleted } = idsOf(update);
@@ -68,7 +68,7 @@ describe("localAgentChanges", () => {
     const { suggestionDoc, local } = documents();
     const update = agentUpdate(suggestionDoc);
 
-    await local.write({ update, reason: "" });
+    await local.write({ updateV2: update, reason: "" });
 
     const { inserted } = idsOf(update);
     expect(local.reasonsOf(inserted)).toEqual([]);
@@ -80,7 +80,7 @@ describe("localAgentChanges", () => {
     const main = new Y.Doc();
     main.get("text").insert(0, "Hello world");
     const suggestionDoc = new Y.Doc({ isSuggestionDoc: true });
-    Y.applyUpdate(suggestionDoc, Y.encodeStateAsUpdate(main));
+    Y.applyUpdateV2(suggestionDoc, Y.encodeStateAsUpdateV2(main));
     const attributions = Y.createContentMap();
     const renderer = Y.createDiffRenderer(main, suggestionDoc, {
       attributions,
@@ -89,7 +89,7 @@ describe("localAgentChanges", () => {
     const local = localAgentChanges(suggestionDoc, attributions, "agent");
 
     await local.write({
-      update: agentUpdate(suggestionDoc),
+      updateV2: agentUpdate(suggestionDoc),
       reason: "Shorter.",
     });
 

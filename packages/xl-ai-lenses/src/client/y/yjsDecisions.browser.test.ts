@@ -45,7 +45,7 @@ async function setup({ setupEditor, onTestFinished }: Fixtures) {
   const seed = BlockNoteEditor.create();
   const main = blocksToYDoc(seed, testDocument, FRAGMENT);
   const suggestion = new Y.Doc({ isSuggestionDoc: true });
-  Y.applyUpdate(suggestion, Y.encodeStateAsUpdate(main));
+  Y.applyUpdateV2(suggestion, Y.encodeStateAsUpdateV2(main));
   const attributions = attributeLocalChanges(suggestion, "agent");
   const renderer = Y.createDiffRenderer(main, suggestion, { attributions });
   onTestFinished(() => {

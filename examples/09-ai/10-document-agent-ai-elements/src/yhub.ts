@@ -110,9 +110,9 @@ export async function openYhubDocuments(
 
   if (main.get(FRAGMENT).length === 0) {
     const seed = BlockNoteEditor.create();
-    Y.applyUpdate(
+    Y.applyUpdateV2(
       main,
-      Y.encodeStateAsUpdate(
+      Y.encodeStateAsUpdateV2(
         blocksToYDoc(seed, options.initialContent, FRAGMENT),
       ),
     );
@@ -123,7 +123,7 @@ export async function openYhubDocuments(
   // the main document come into the branch through the renderer. YHub
   // records this user as the author of the copied content in the branch;
   // the renderer does not show it as a suggestion.
-  Y.applyUpdate(suggestionDoc, Y.encodeStateAsUpdate(main));
+  Y.applyUpdateV2(suggestionDoc, Y.encodeStateAsUpdateV2(main));
 
   const renderer = Y.createDiffRenderer(main, suggestionDoc, {
     attributions,
@@ -178,7 +178,7 @@ export function yhubAgentChanges(
 ): AgentChanges {
   const { attributions } = documents;
   return {
-    async write({ update, reason }) {
+    async write({ updateV2, reason }) {
       const response = await fetch(
         `${options.serverUrl}/v2/document-agent/yhub/changes`,
         {
@@ -187,7 +187,9 @@ export function yhubAgentChanges(
           body: JSON.stringify({
             document: options.documentId,
             branch: BRANCH,
-            update: update.toBase64(),
+            // The REST API of YHub takes a V1 update: for a V2 update it
+            // answers 200 and drops the change (measured with YHub).
+            update: Y.convertUpdateFormatV2ToV1(updateV2).toBase64(),
             reason,
             promptBy: options.userId,
           }),
@@ -216,9 +218,9 @@ export function yhubAgentChanges(
       // The WebSocket also brings the change, before or after this. With
       // the provider as the origin, the provider does not send the change
       // to YHub again.
-      Y.applyUpdate(
+      Y.applyUpdateV2(
         documents.suggestionDoc,
-        update,
+        updateV2,
         documents.suggestionProvider,
       );
     },

@@ -30,7 +30,7 @@ function documents(onTestFinished: (fn: () => void) => void) {
   const main = new Y.Doc();
   main.get("t").insert(0, "Hello world");
   const suggestionDoc = new Y.Doc({ isSuggestionDoc: true });
-  Y.applyUpdate(suggestionDoc, Y.encodeStateAsUpdate(main));
+  Y.applyUpdateV2(suggestionDoc, Y.encodeStateAsUpdateV2(main));
   const attributions = Y.createContentMap();
   const renderer = Y.createDiffRenderer(main, suggestionDoc, { attributions });
   const suggestionProvider = new WebsocketProvider(
@@ -54,9 +54,9 @@ function documents(onTestFinished: (fn: () => void) => void) {
  */
 function agentUpdate(suggestionDoc: Y.Doc) {
   const copy = new Y.Doc({ isSuggestionDoc: true });
-  Y.applyUpdate(copy, Y.encodeStateAsUpdate(suggestionDoc));
+  Y.applyUpdateV2(copy, Y.encodeStateAsUpdateV2(suggestionDoc));
   const updates: Uint8Array[] = [];
-  copy.on("update", (update: Uint8Array) => {
+  copy.on("updateV2", (update: Uint8Array) => {
     updates.push(update);
   });
   copy.transact(() => {
@@ -166,7 +166,7 @@ function rendered(tab: ReturnType<typeof documents>) {
 
 /** The IDs of the inserted and of the deleted content of an update. */
 function idsOf(update: Uint8Array) {
-  const { inserts, deletes } = Y.createContentIdsFromUpdate(update);
+  const { inserts, deletes } = Y.createContentIdsFromUpdateV2(update);
   const first = (set: typeof inserts) =>
     [...set.clients].flatMap(([client, ranges]) =>
       ranges
@@ -185,7 +185,7 @@ describe("yhubAgentChanges", () => {
     const update = agentUpdate(tab.suggestionDoc);
 
     await yhubAgentChanges(options, tab).write({
-      update,
+      updateV2: update,
       reason: "Shorter, with a comma.",
     });
 
@@ -193,7 +193,8 @@ describe("yhubAgentChanges", () => {
       {
         document: "doc-1",
         branch: "agent-suggestions",
-        update: update.toBase64(),
+        // The route forwards the update to YHub, which takes V1.
+        update: Y.convertUpdateFormatV2ToV1(update).toBase64(),
         reason: "Shorter, with a comma.",
         promptBy: "user-1",
       },
@@ -209,7 +210,7 @@ describe("yhubAgentChanges", () => {
     const update = agentUpdate(tab.suggestionDoc);
     const changes = yhubAgentChanges(options, tab);
 
-    await changes.write({ update, reason: "Shorter." });
+    await changes.write({ updateV2: update, reason: "Shorter." });
 
     const { inserted, deleted } = idsOf(update);
     expect(changes.reasonsOf(inserted)).toEqual(["Shorter."]);
@@ -223,7 +224,7 @@ describe("yhubAgentChanges", () => {
       fakeServer(tab, { deliver });
 
       await yhubAgentChanges(options, tab).write({
-        update: agentUpdate(tab.suggestionDoc),
+        updateV2: agentUpdate(tab.suggestionDoc),
         reason: "Shorter.",
       });
 
@@ -256,7 +257,7 @@ describe("yhubAgentChanges", () => {
 
     await expect(
       yhubAgentChanges(options, tab).write({
-        update: agentUpdate(tab.suggestionDoc),
+        updateV2: agentUpdate(tab.suggestionDoc),
         reason: "Shorter.",
       }),
     ).rejects.toThrow("The AI server did not write the change: status 502");
@@ -275,9 +276,10 @@ describe("followAttributions", () => {
     const update = agentUpdate(tab.suggestionDoc);
 
     // The run of a different tab: YHub records the change, and its
-    // WebSocket gives the change to this tab.
-    record(update, "Shorter.", "user-2");
-    Y.applyUpdate(tab.suggestionDoc, update, tab.suggestionProvider);
+    // WebSocket gives the change to this tab. YHub has it as a V1 update.
+    const fromYhub = Y.convertUpdateFormatV2ToV1(update);
+    record(fromYhub, "Shorter.", "user-2");
+    Y.applyUpdate(tab.suggestionDoc, fromYhub, tab.suggestionProvider);
     await vi.waitFor(() => {
       expect(JSON.stringify(rendered(tab))).toContain(
         '"insert":["document-agent"]',

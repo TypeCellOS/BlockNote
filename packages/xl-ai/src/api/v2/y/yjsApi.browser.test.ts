@@ -1955,6 +1955,33 @@ describe("computeYDocOperations and applyYDocOperations", () => {
     );
   });
 
+  it("gives an update with only the deletions of the write, not the deletions of earlier writes", async ({
+    setupEditor,
+  }) => {
+    const { editor, ydoc, read } = await setup(setupEditor, threeParagraphs);
+    const fragment = ydoc.get("prosemirror");
+    const earlier = valid(
+      computeYDocOperations(editor, fragment, {
+        format: markdownFormat,
+        text: replaceOnce(read().text, "Alpha", "A"),
+      }),
+    );
+    applyYDocOperations(editor, fragment, earlier.operations);
+    const deletedBefore = Y.createDeleteSetFromStructStore(ydoc.store);
+    const { operations } = valid(
+      computeYDocOperations(editor, fragment, {
+        format: markdownFormat,
+        text: replaceOnce(read().text, "Beta", "B"),
+      }),
+    );
+
+    const updateV2 = applyYDocOperations(editor, fragment, operations);
+
+    const { deletes } = Y.createContentIdsFromUpdateV2(updateV2);
+    expect(deletes.isEmpty()).toBe(false);
+    expect(Y.intersectSets(deletes, deletedBefore).isEmpty()).toBe(true);
+  });
+
   it("computes the operations of a merge without a change of the Y.Doc, and writes them", async ({
     setupEditor,
   }) => {

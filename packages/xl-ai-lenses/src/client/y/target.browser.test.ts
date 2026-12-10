@@ -22,7 +22,7 @@ function documents() {
   const editor = BlockNoteEditor.create();
   const main = blocksToYDoc(editor, testDocument, FRAGMENT);
   const suggestionDoc = new Y.Doc({ isSuggestionDoc: true });
-  Y.applyUpdate(suggestionDoc, Y.encodeStateAsUpdate(main));
+  Y.applyUpdateV2(suggestionDoc, Y.encodeStateAsUpdateV2(main));
   const local = localAgentChanges(suggestionDoc, Y.createContentMap(), "agent");
   const texts = () =>
     textsOf(yfragmentToBlocks(editor, suggestionDoc.get(FRAGMENT)));

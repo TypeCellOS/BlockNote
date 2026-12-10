@@ -40,10 +40,10 @@ export function createSuggestionTarget(
       return result.output;
     }
     const { operations, reason } = result.change;
-    const update = updateOf(editor, fragment, operations);
-    if (update !== undefined) {
-      await agentChanges.write({ update, reason });
-    }
+    await agentChanges.write({
+      updateV2: updateOf(editor, fragment, operations),
+      reason,
+    });
     working.transact((tr) => applyOperations(tr, operations));
     return result.output(working);
   }
@@ -72,34 +72,27 @@ export function createSuggestionTarget(
 // but this function copies the full suggestion Y.Doc for each tool call to get
 // the update. Not a finding of speed (no measurement): correct the claim.
 /**
- * The change of `operations` as a Yjs update on the state of the document
- * of `fragment`, or `undefined` if the operations change nothing. A copy of
- * the document makes the change: the document itself does not change.
+ * The change of `operations` as a Yjs update (format V2) on the state of
+ * the document of `fragment`. A copy of the document makes the change: the
+ * document itself does not change.
  */
 function updateOf(
   editor: BlockNoteEditor<any, any, any>,
   fragment: Y.Node,
   operations: BlockOperation[],
-): Uint8Array | undefined {
+): Uint8Array {
   const doc = fragment.doc;
   if (doc === null) {
     throw new Error("The fragment of the suggestion document has no Y.Doc");
   }
   const copy = new Y.Doc({ isSuggestionDoc: doc.isSuggestionDoc, gc: doc.gc });
   try {
-    Y.applyUpdate(copy, Y.encodeStateAsUpdate(doc));
-    let update: Uint8Array | undefined;
-    copy.on("update", (change: Uint8Array) => {
-      update = change;
-    });
-    copy.transact(() => {
-      applyYDocOperations(
-        editor,
-        findTypeInOtherYdoc(fragment, copy),
-        operations,
-      );
-    });
-    return update;
+    Y.applyUpdateV2(copy, Y.encodeStateAsUpdateV2(doc));
+    return applyYDocOperations(
+      editor,
+      findTypeInOtherYdoc(fragment, copy),
+      operations,
+    );
   } finally {
     copy.destroy();
   }

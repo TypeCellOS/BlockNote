@@ -12,12 +12,12 @@ export type AgentChanges = {
   /**
    * Writes the change of one tool call into the suggestion document of the
    * editor, as a change of the agent with the reason of the tool call.
-   * `update` is a Yjs update (format V1) on the state of that suggestion
+   * `updateV2` is a Yjs update (format V2) on the state of that suggestion
    * document. The promise ends when the suggestion document has the change
    * and the attributions of the renderer have its author: the renderer
    * reads the attributions of a change when the change comes in.
    */
-  write(change: { update: Uint8Array; reason: string }): Promise<void>;
+  write(change: { updateV2: Uint8Array; reason: string }): Promise<void>;
   /**
    * The reasons of the agent for the insert and for the delete of the item
    * `id` of the suggestion document.
@@ -49,12 +49,12 @@ export function localAgentChanges(
   agentUserId: string,
 ): AgentChanges {
   return {
-    async write({ update, reason }) {
+    async write({ updateV2, reason }) {
       const reasons =
         reason === ""
           ? []
           : [Y.createContentAttribute(reasonAttribute, reason)];
-      const { inserts, deletes } = Y.createContentIdsFromUpdate(update);
+      const { inserts, deletes } = Y.createContentIdsFromUpdateV2(updateV2);
       // Before the update: the renderer reads the attributions of a change
       // when the change comes in.
       Y.insertIntoIdMap(
@@ -71,7 +71,7 @@ export function localAgentChanges(
           ...reasons,
         ]),
       );
-      Y.applyUpdate(suggestionDoc, update);
+      Y.applyUpdateV2(suggestionDoc, updateV2);
     },
     reasonsOf(id) {
       return [attributions.inserts, attributions.deletes].flatMap((map) =>

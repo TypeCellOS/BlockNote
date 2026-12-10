@@ -60,7 +60,7 @@ export type YjsDocuments = {
 export function yjsDocumentsOf(blocks: PartialBlock[]): YjsDocuments {
   const main = blocksToYDoc(BlockNoteEditor.create(), blocks, FRAGMENT);
   const suggestionDoc = new Y.Doc({ isSuggestionDoc: true });
-  Y.applyUpdate(suggestionDoc, Y.encodeStateAsUpdate(main));
+  Y.applyUpdateV2(suggestionDoc, Y.encodeStateAsUpdateV2(main));
   const attributions = Y.createContentMap();
   const agentChanges = localAgentChanges(suggestionDoc, attributions, "agent");
   return { main, suggestionDoc, attributions, agentChanges };
@@ -144,9 +144,9 @@ export async function tabToolCall(
  */
 function loadedAgain(before: YjsDocuments): YjsDocuments {
   const main = new Y.Doc();
-  Y.applyUpdate(main, Y.encodeStateAsUpdate(before.main));
+  Y.applyUpdateV2(main, Y.encodeStateAsUpdateV2(before.main));
   const suggestionDoc = new Y.Doc({ isSuggestionDoc: true });
-  Y.applyUpdate(suggestionDoc, Y.encodeStateAsUpdate(before.suggestionDoc));
+  Y.applyUpdateV2(suggestionDoc, Y.encodeStateAsUpdateV2(before.suggestionDoc));
   const { attributions } = before;
   const agentChanges = localAgentChanges(suggestionDoc, attributions, "agent");
   return { main, suggestionDoc, attributions, agentChanges };
@@ -258,9 +258,9 @@ function relay(one: Y.Doc, other: Y.Doc, deliver: (apply: () => void) => void) {
     [one, other],
     [other, one],
   ] as const) {
-    from.on("update", (update: Uint8Array, updateOrigin: unknown) => {
+    from.on("updateV2", (update: Uint8Array, updateOrigin: unknown) => {
       if (updateOrigin !== origin) {
-        deliver(() => Y.applyUpdate(to, update, origin));
+        deliver(() => Y.applyUpdateV2(to, update, origin));
       }
     });
   }
