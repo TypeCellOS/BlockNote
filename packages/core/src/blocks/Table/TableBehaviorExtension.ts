@@ -3,9 +3,11 @@ import type { Transaction } from "prosemirror-state";
 import { createExtension } from "../../editor/BlockNoteExtension.js";
 import type { TableCellProps } from "../../schema/index.js";
 import {
+  getCellSelection,
   getMergeDirection,
   isCellSelectionAligned,
   mergeTableCells,
+  setCellSelection,
   setCellTextAlignment,
   splitTableCell,
   type MergeTarget,
@@ -95,6 +97,15 @@ function deleteAtIndex(
 /** Runs table operations against the current editor document. */
 export const TableBehaviorExtension = createExtension(({ editor }) => ({
   key: "table-behavior",
+
+  getCellSelection() {
+    return editor.transact(getCellSelection);
+  },
+
+  /** Select a range specified by physical cells in the given table. */
+  setCellSelection(input: MergeTarget): boolean {
+    return editor.transact((tr) => setCellSelection(tr, input));
+  },
 
   canSplitCell(input: CellTarget): boolean {
     return editor.transact(({ doc }) => {
@@ -222,8 +233,11 @@ export const TableBehaviorExtension = createExtension(({ editor }) => ({
     });
   },
 
-  /** Insert outside the hovered cell's full span. */
+  /** Insert outside the target cell's full span. */
   insertAtHandle(input: RowOrColumnTarget & { side: Side }): void {
+    if (!editor.isEditable) {
+      return;
+    }
     editor.transact((tr) => {
       const cell = resolveTargetCell(tr.doc, input);
       const { axis, side } = input;
@@ -238,8 +252,11 @@ export const TableBehaviorExtension = createExtension(({ editor }) => ({
     });
   },
 
-  /** Delete the hovered cell's full span, keeping at least one row and column. */
+  /** Delete the target cell's full span, keeping at least one row and column. */
   deleteAtHandle(input: RowOrColumnTarget): boolean {
+    if (!editor.isEditable) {
+      return false;
+    }
     return editor.transact((tr) => {
       const cell = resolveTargetCell(tr.doc, input);
       if (!cell) {
