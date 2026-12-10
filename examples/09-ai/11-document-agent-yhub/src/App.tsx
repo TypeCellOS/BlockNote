@@ -16,8 +16,8 @@ import {
   useExtension,
 } from "@blocknote/react";
 import {
-  markdownToolkitImplementation,
   type markdownToolDefinitions,
+  markdownToolkitImplementation,
 } from "@blocknote/xl-ai-lenses";
 import type {
   DocumentAgent,
@@ -229,11 +229,11 @@ export default function App() {
       </p>
     );
   }
-  return <AgentEditor {...opened} />;
+  return <DocumentPage {...opened} />;
 }
 
 /** The editor on the documents of YHub, with the AI menu and the review panel. */
-function AgentEditor(props: Opened) {
+function DocumentPage(props: Opened) {
   const { documents, chatId } = props;
   const editor = useCreateBlockNote(
     withCollaboration({
@@ -241,8 +241,9 @@ function AgentEditor(props: Opened) {
       dictionary: { ...en, ai: aiEn },
       extensions: [
         YjsDocumentAgentExtension({
-          // The part of the toolkit that the editor runs. The chat route
-          // gives the model the definitions of the same toolkit.
+          // The implementation of the toolkit: the part that the editor
+          // runs. The chat route gives the model the definition of the same
+          // toolkit (`markdownToolkitDefinition`).
           toolkit: markdownToolkitImplementation,
           fragment: documents.fragment,
           suggestionDoc: documents.suggestionDoc,

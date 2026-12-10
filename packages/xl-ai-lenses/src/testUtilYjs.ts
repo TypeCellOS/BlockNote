@@ -25,7 +25,10 @@ import {
 } from "./client/y/index.js";
 import { testDocument, textsOf, valid } from "./testUtil.js";
 import { appChat, type textAnswer, transportOf } from "./testUtilChat.js";
-import { markdownToolkitImplementation, markdownToolImplementations } from "./markdown/index.js";
+import {
+  markdownToolImplementations,
+  markdownToolkitImplementation,
+} from "./markdown/index.js";
 
 // The Yjs 14 mode in a test: the documents of an app, and an editor with
 // the extension of the mode.
