@@ -1955,6 +1955,74 @@ describe("computeYDocOperations and applyYDocOperations", () => {
     );
   });
 
+  it("gives an update with only the deletions of the write, not the deletions of earlier writes", async ({
+    setupEditor,
+  }) => {
+    const { editor, ydoc, read } = await setup(setupEditor, threeParagraphs);
+    const fragment = ydoc.get("prosemirror");
+    valid(
+      updateYDoc(editor, fragment, {
+        format: markdownFormat,
+        text: replaceOnce(read().text, "Alpha", "A"),
+      }),
+    );
+    const deletedBefore = Y.createDeleteSetFromStructStore(ydoc.store);
+    const { operations } = valid(
+      computeYDocOperations(editor, fragment, {
+        format: markdownFormat,
+        text: replaceOnce(read().text, "Beta", "B"),
+      }),
+    );
+
+    const updateV2 = applyYDocOperations(editor, fragment, operations);
+
+    const { deletes } = Y.createContentIdsFromUpdateV2(updateV2);
+    expect(deletes.isEmpty()).toBe(false);
+    expect(Y.intersectSets(deletes, deletedBefore).isEmpty()).toBe(true);
+  });
+
+  it("gives an update without the content of another client that waits in the Y.Doc", async ({
+    setupEditor,
+  }) => {
+    const { editor, ydoc, read } = await setup(setupEditor, threeParagraphs);
+    const fragment = ydoc.get("prosemirror");
+    // Another replica writes two times. The Y.Doc gets only the second
+    // update: Yjs keeps it until the first update arrives (a pending update).
+    const other = ownedYDoc(new Y.Doc());
+    Y.applyUpdateV2(other, Y.encodeStateAsUpdateV2(ydoc));
+    const updatesOfOther: Uint8Array[] = [];
+    other.on("updateV2", (update: Uint8Array) => updatesOfOther.push(update));
+    const otherFragment = other.get("prosemirror");
+    for (const [from, to] of [
+      ["Gamma", "Gamma one"],
+      ["Gamma one", "Gamma one two"],
+    ]) {
+      valid(
+        updateYDoc(editor, otherFragment, {
+          format: markdownFormat,
+          text: replaceOnce(
+            getYDocText(editor, otherFragment, markdownFormat),
+            from,
+            to,
+          ),
+        }),
+      );
+    }
+    Y.applyUpdateV2(ydoc, updatesOfOther[1]);
+    expect(ydoc.store.pendingStructs).not.toBeNull();
+    const { operations } = valid(
+      computeYDocOperations(editor, fragment, {
+        format: markdownFormat,
+        text: replaceOnce(read().text, "Alpha", "Alpha, changed"),
+      }),
+    );
+
+    const updateV2 = applyYDocOperations(editor, fragment, operations);
+
+    const { inserts } = Y.createContentIdsFromUpdateV2(updateV2);
+    expect([...inserts.clients.keys()]).toEqual([ydoc.clientID]);
+  });
+
   it("computes the operations of a merge without a change of the Y.Doc, and writes them", async ({
     setupEditor,
   }) => {

@@ -139,7 +139,8 @@ export function updateYDoc(
 
 /**
  * Writes operations to the fragment of a Y.Doc, and returns the Yjs update
- * of the write, as a V2 update: `applyOperations`, for a Y.Doc.
+ * of the write, as a V2 update: `applyOperations`, for a Y.Doc. The update
+ * has only the inserts and the deletions of this write.
  *
  * The operations must be for the current document of the fragment, as
  * `computeYDocOperations` gives them. Else the function throws before the
@@ -155,11 +156,22 @@ export function applyYDocOperations(
   operations: readonly BlockOperation[],
 ): Uint8Array {
   const ydoc = docOf(fragment);
-  const before = Y.encodeStateVector(ydoc);
+  const stateVector = Y.encodeStateVector(ydoc);
+  const before = contentIdsOf(ydoc);
   applyTransactionToYjsFragment(editor.pmSchema, fragment, (tr) =>
     applyOperations(tr, operations),
   );
-  return Y.encodeStateAsUpdateV2(ydoc, before);
+  const after = contentIdsOf(ydoc);
+  // An update from a state vector also has all deletions of the Y.Doc (a
+  // state vector has no deletions), and the pending updates of other clients.
+  // The intersection keeps only the content of this write.
+  return Y.intersectUpdateWithContentIdsV2(
+    Y.encodeStateAsUpdateV2(ydoc, stateVector),
+    {
+      inserts: Y.diffIdSet(after.inserts, before.inserts),
+      deletes: Y.diffIdSet(after.deletes, before.deletes),
+    },
+  );
 }
 
 /**
@@ -340,4 +352,12 @@ function hasBlocks(fragment: Y.Node): boolean {
   const rootGroup: unknown =
     fragment.length === 0 ? undefined : fragment.get(0);
   return rootGroup instanceof Y.Node && rootGroup.length > 0;
+}
+
+/** The IDs of all content of a Y.Doc: its inserts and its deletions. */
+function contentIdsOf(ydoc: Y.Doc): Y.ContentIds {
+  return {
+    inserts: Y.createInsertSetFromStructStore(ydoc.store, false),
+    deletes: Y.createDeleteSetFromStructStore(ydoc.store),
+  };
 }
