@@ -66,6 +66,35 @@ describe("SideMenu", () => {
   });
 
   describe("keyboard", () => {
+    it("F6 reveals and focuses the hidden side menu for a selected image", async ({
+      setupEditor,
+      pressKey,
+    }) => {
+      const { editor, rootNode } = await setupEditor({
+        props: { formattingToolbar: false },
+        initialContent: [
+          { id: "intro", type: "paragraph", content: "Intro" },
+          { id: "photo", type: "image", props: { url: "/image.svg" } },
+          { type: "paragraph", content: "After" },
+        ],
+      });
+      editor.setTextCursorPosition("intro", "end");
+      editor.focus();
+      await pressKey("ArrowDown");
+      expect(editor.getTextCursorPosition().block.id).toBe("photo");
+      const selection = editor.prosemirrorState.selection;
+      expect(rootNode.querySelector(".bn-side-menu")).toBeNull();
+
+      await pressKey("F6");
+      expect(editor.getExtension(SideMenuExtension)?.store.state?.blockId).toBe(
+        "photo",
+      );
+      expect(document.activeElement).toBe(
+        rootNode.querySelector(".bn-side-menu"),
+      );
+      expect(editor.prosemirrorState.selection.eq(selection)).toBe(true);
+    });
+
     it("F6 reveals and focuses the side menu at the head of a backward selection", async ({
       setupEditor,
       pressKey,

@@ -29,18 +29,25 @@ function nextStop(
 }
 
 function hoverSelection(view: BlockNoteEditor["prosemirrorView"]) {
-  const { $head } = view.state.selection;
-  if (!$head.parent.inlineContent) {
+  const { $head, from, empty } = view.state.selection;
+  const atText = $head.parent.inlineContent;
+  if (!atText && empty) {
     return;
   }
-  const { node } = view.domAtPos($head.pos);
-  const target = isDOMElement(node) ? node : node.parentElement;
-  const { left, top, bottom } = view.coordsAtPos($head.pos);
-  target?.dispatchEvent(
+  // A selected block such as an image has a rendered node but no text caret.
+  const node = atText ? view.domAtPos($head.pos).node : view.nodeDOM(from);
+  const target = isDOMElement(node) ? node : node?.parentElement;
+  if (!target) {
+    return;
+  }
+  const { left, right, top, bottom } = atText
+    ? view.coordsAtPos($head.pos)
+    : target.getBoundingClientRect();
+  target.dispatchEvent(
     new MouseEvent("mousemove", {
       bubbles: true,
       composed: true,
-      clientX: left,
+      clientX: (left + right) / 2,
       clientY: (top + bottom) / 2,
     }),
   );
