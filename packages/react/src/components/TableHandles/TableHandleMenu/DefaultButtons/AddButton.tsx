@@ -1,11 +1,6 @@
-import { TableHandlesExtension } from "@blocknote/core/extensions";
-
 import { useComponentsContext } from "../../../../editor/ComponentsContext.js";
 import { useDictionary } from "../../../../i18n/dictionary.js";
-import {
-  useExtension,
-  useExtensionState,
-} from "../../../../hooks/useExtension.js";
+import { useTableMenuTarget } from "../../hooks/useTableMenuTarget.js";
 
 export const AddButton = (
   props:
@@ -15,20 +10,30 @@ export const AddButton = (
   const Components = useComponentsContext()!;
   const dict = useDictionary();
 
-  const tableHandles = useExtension(TableHandlesExtension);
-  const index = useExtensionState(TableHandlesExtension, {
-    selector: (state) =>
-      props.orientation === "column" ? state?.colIndex : state?.rowIndex,
-  });
-
-  if (tableHandles === undefined || index === undefined) {
+  const action = useTableMenuTarget(props.orientation);
+  if (!action.behavior || !action.target) {
     return null;
   }
 
   return (
     <Components.Generic.Menu.Item
       onClick={() => {
-        tableHandles.addRowOrColumn(index, props);
+        const target = action.getCurrentTarget();
+        if (!target) {
+          return;
+        }
+        const direction = action.handles.getTableDirection(target.id);
+        if (!direction) {
+          return;
+        }
+        const before =
+          props.orientation === "row"
+            ? props.side === "above"
+            : (props.side === "left") !== (direction === "rtl");
+        action.behavior?.insertAtHandle({
+          ...target,
+          side: before ? "before" : "after",
+        });
       }}
     >
       {dict.table_handle[`add_${props.side}_menuitem`]}

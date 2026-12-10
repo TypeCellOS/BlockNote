@@ -7,13 +7,14 @@ import {
   StyleSchema,
 } from "@blocknote/core";
 import { TableHandlesExtension } from "@blocknote/core/extensions";
-import { FC, useCallback, useMemo, useState } from "react";
+import { FC, useCallback, useMemo } from "react";
 
 import { autoUpdate, offset, ReferenceElement, size } from "@floating-ui/react";
 import { useBlockNoteEditor } from "../../hooks/useBlockNoteEditor.js";
 import { useEditorDirection } from "../../hooks/useEditorDirection.js";
 import { tableHandleSide } from "./hooks/tableHandlePlacement.js";
 import { useExtensionState } from "../../hooks/useExtension.js";
+import { useTableReorderState } from "./hooks/useTableReorderState.js";
 import { PortalElementOverride } from "../../editor/PortalElementOverride.js";
 import { FloatingUIOptions } from "../Popovers/FloatingUIOptions.js";
 import {
@@ -44,21 +45,27 @@ export const TableHandlesController = <
   const editor = useBlockNoteEditor<BlockSchema, I, S>();
   const direction = useEditorDirection();
 
-  const [onlyShownElement, setOnlyShownElement] = useState<
-    | "rowTableHandle"
-    | "columnTableHandle"
-    | "tableCellHandle"
-    | "extendRowsButton"
-    | "extendColumnsButton"
-    | undefined
-  >();
-
   const state = useExtensionState(TableHandlesExtension);
-
-  // A table can disappear while a menu is open without firing onOpenChange.
-  if (onlyShownElement && (!state?.show || !editor.isEditable)) {
-    setOnlyShownElement(undefined);
-  }
+  const drag = useTableReorderState();
+  const onlyHandle =
+    drag?.axis ?? (state?.kind === "menu" ? state.activeMenu : undefined);
+  const resizeAxis = state?.kind === "resize" ? state.axis : undefined;
+  const blockId = drag?.blockId ?? state?.blockId;
+  const cell =
+    drag?.anchorCell ?? (state?.kind !== "resize" ? state?.cell : undefined);
+  const rowIndex = cell?.row;
+  const colIndex = cell?.col;
+  const showRow = !!cell && (!onlyHandle || onlyHandle === "row");
+  const showColumn = !!cell && (!onlyHandle || onlyHandle === "column");
+  const showCell = !!cell && (!onlyHandle || onlyHandle === "cell");
+  const showRowEdge =
+    !drag &&
+    (resizeAxis === "row" || (state?.kind === "hover" && state.edges.row));
+  const showColumnEdge =
+    !drag &&
+    (resizeAxis === "column" ||
+      (state?.kind === "hover" && state.edges.column));
+  const doc = editor.transact((tr) => tr.doc);
 
   const references = useMemo<{
     tableReference?: GenericPopoverReference;
@@ -73,12 +80,12 @@ export const TableHandlesController = <
       columnReference?: GenericPopoverReference;
     } = {};
 
-    if (state === undefined) {
+    if (blockId === undefined) {
       return {};
     }
 
     // TODO use the location API for this
-    const nodePosInfo = getNodeById(state.blockId, editor.prosemirrorState.doc);
+    const nodePosInfo = getNodeById(blockId, doc);
     if (!nodePosInfo) {
       return {};
     }
@@ -98,16 +105,12 @@ export const TableHandlesController = <
 
     references.tableReference = { element: tableElement };
 
-    if (state.rowIndex === undefined || state.colIndex === undefined) {
+    if (rowIndex === undefined || colIndex === undefined) {
       return references;
     }
 
-    const rowBeforePos = editor.prosemirrorState.doc
-      .resolve(tableBeforePos + 1)
-      .posAtIndex(state.rowIndex);
-    const cellBeforePos = editor.prosemirrorState.doc
-      .resolve(rowBeforePos + 1)
-      .posAtIndex(state.colIndex);
+    const rowBeforePos = doc.resolve(tableBeforePos + 1).posAtIndex(rowIndex);
+    const cellBeforePos = doc.resolve(rowBeforePos + 1).posAtIndex(colIndex);
 
     const cellElement = editor.prosemirrorView.nodeDOM(cellBeforePos);
     if (!(cellElement instanceof Element)) {
@@ -123,9 +126,8 @@ export const TableHandlesController = <
 
         return new DOMRect(
           tableBoundingRect.x,
-          state.draggingState &&
-            state.draggingState.draggedCellOrientation === "row"
-            ? state.draggingState.mousePos - cellBoundingRect.height / 2
+          drag?.axis === "row"
+            ? drag.mousePos - cellBoundingRect.height / 2
             : cellBoundingRect.y,
           tableBoundingRect.width,
           cellBoundingRect.height,
@@ -139,9 +141,8 @@ export const TableHandlesController = <
         const cellBoundingRect = cellElement.getBoundingClientRect();
 
         return new DOMRect(
-          state.draggingState &&
-            state.draggingState.draggedCellOrientation === "col"
-            ? state.draggingState.mousePos - cellBoundingRect.width / 2
+          drag?.axis === "column"
+            ? drag.mousePos - cellBoundingRect.width / 2
             : cellBoundingRect.x,
           tableBoundingRect.y,
           cellBoundingRect.width,
@@ -151,7 +152,7 @@ export const TableHandlesController = <
     };
 
     return references;
-  }, [editor, state]);
+  }, [editor, doc, blockId, rowIndex, colIndex, drag]);
 
   // Hides the table handles on ancestor scroll so they don't overflow
   // outside the editor's scroll container.
@@ -170,7 +171,7 @@ export const TableHandlesController = <
             initialized = true;
             return;
           }
-          editor.getExtension(TableHandlesExtension)?.hideHandlesIfNotFrozen();
+          editor.getExtension(TableHandlesExtension)?.dismissHandles();
         },
         {
           ancestorScroll: true,
@@ -194,14 +195,11 @@ export const TableHandlesController = <
     | undefined
   >(
     () =>
-      state !== undefined
+      blockId !== undefined
         ? {
             rowTableHandle: {
               useFloatingOptions: {
-                open:
-                  state.show &&
-                  state.rowIndex !== undefined &&
-                  (!onlyShownElement || onlyShownElement === "rowTableHandle"),
+                open: showRow,
                 placement: tableHandleSide(direction, "start"),
                 middleware: [offset(-10)],
                 whileElementsMounted,
@@ -217,11 +215,7 @@ export const TableHandlesController = <
             },
             columnTableHandle: {
               useFloatingOptions: {
-                open:
-                  state.show &&
-                  state.colIndex !== undefined &&
-                  (!onlyShownElement ||
-                    onlyShownElement === "columnTableHandle"),
+                open: showColumn,
                 placement: "top",
                 middleware: [offset(-12)],
                 whileElementsMounted,
@@ -237,11 +231,7 @@ export const TableHandlesController = <
             },
             tableCellHandle: {
               useFloatingOptions: {
-                open:
-                  state.show &&
-                  state.rowIndex !== undefined &&
-                  state.colIndex !== undefined &&
-                  (!onlyShownElement || onlyShownElement === "tableCellHandle"),
+                open: showCell,
                 placement: "top-end",
                 middleware: [offset({ mainAxis: -15, crossAxis: -1 })],
                 whileElementsMounted,
@@ -257,11 +247,7 @@ export const TableHandlesController = <
             },
             extendRowsButton: {
               useFloatingOptions: {
-                open:
-                  state.show &&
-                  state.showAddOrRemoveRowsButton &&
-                  (!onlyShownElement ||
-                    onlyShownElement === "extendRowsButton"),
+                open: showRowEdge,
                 placement: "bottom",
                 whileElementsMounted,
                 middleware: [
@@ -285,11 +271,7 @@ export const TableHandlesController = <
             },
             extendColumnsButton: {
               useFloatingOptions: {
-                open:
-                  state.show &&
-                  state.showAddOrRemoveColumnsButton &&
-                  (!onlyShownElement ||
-                    onlyShownElement === "extendColumnsButton"),
+                open: showColumnEdge,
                 placement: tableHandleSide(direction, "end"),
                 whileElementsMounted,
                 middleware: [
@@ -313,10 +295,19 @@ export const TableHandlesController = <
             },
           }
         : undefined,
-    [direction, onlyShownElement, state, whileElementsMounted],
+    [
+      direction,
+      whileElementsMounted,
+      blockId,
+      showRow,
+      showColumn,
+      showCell,
+      showRowEdge,
+      showColumnEdge,
+    ],
   );
 
-  if (!state || !editor.isEditable) {
+  if (blockId === undefined || !editor.isEditable) {
     return null;
   }
 
@@ -330,76 +321,41 @@ export const TableHandlesController = <
         reference={references?.rowReference}
         {...floatingUIOptions?.rowTableHandle}
       >
-        {state.show &&
-          state.rowIndex !== undefined &&
-          (!onlyShownElement || onlyShownElement === "rowTableHandle") && (
-            <TableHandleComponent
-              orientation="row"
-              hideOtherElements={(hide) =>
-                setOnlyShownElement(hide ? "rowTableHandle" : undefined)
-              }
-            />
-          )}
+        {showRow && <TableHandleComponent orientation="row" />}
       </GenericPopover>
       <GenericPopover
         reference={references?.columnReference}
         {...floatingUIOptions?.columnTableHandle}
       >
-        {state.show &&
-          state.colIndex !== undefined &&
-          (!onlyShownElement || onlyShownElement === "columnTableHandle") && (
-            <TableHandleComponent
-              orientation="column"
-              hideOtherElements={(hide) =>
-                setOnlyShownElement(hide ? "columnTableHandle" : undefined)
-              }
-            />
-          )}
+        {showColumn && <TableHandleComponent orientation="column" />}
       </GenericPopover>
       <GenericPopover
         reference={references?.cellReference}
         {...floatingUIOptions?.tableCellHandle}
       >
-        {state.show &&
-          state.rowIndex !== undefined &&
-          state.colIndex !== undefined &&
-          (!onlyShownElement || onlyShownElement === "tableCellHandle") && (
-            <TableCellHandleComponent
-              hideOtherElements={(hide) =>
-                setOnlyShownElement(hide ? "tableCellHandle" : undefined)
-              }
-            />
-          )}
+        {showCell && <TableCellHandleComponent />}
       </GenericPopover>
       <GenericPopover
         reference={references?.tableReference}
         {...floatingUIOptions?.extendRowsButton}
       >
-        {state.show &&
-          state.showAddOrRemoveRowsButton &&
-          (!onlyShownElement || onlyShownElement === "extendRowsButton") && (
-            <ExtendButtonComponent
-              orientation="addOrRemoveRows"
-              hideOtherElements={(hide) =>
-                setOnlyShownElement(hide ? "extendRowsButton" : undefined)
-              }
-            />
-          )}
+        {showRowEdge && (
+          <ExtendButtonComponent
+            orientation="addOrRemoveRows"
+            resizing={resizeAxis === "row"}
+          />
+        )}
       </GenericPopover>
       <GenericPopover
         reference={references?.tableReference}
         {...floatingUIOptions?.extendColumnsButton}
       >
-        {state.show &&
-          state.showAddOrRemoveColumnsButton &&
-          (!onlyShownElement || onlyShownElement === "extendColumnsButton") && (
-            <ExtendButtonComponent
-              orientation="addOrRemoveColumns"
-              hideOtherElements={(hide) =>
-                setOnlyShownElement(hide ? "extendColumnsButton" : undefined)
-              }
-            />
-          )}
+        {showColumnEdge && (
+          <ExtendButtonComponent
+            orientation="addOrRemoveColumns"
+            resizing={resizeAxis === "column"}
+          />
+        )}
       </GenericPopover>
     </PortalElementOverride>
   );

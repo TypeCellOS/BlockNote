@@ -14,9 +14,9 @@ export function ExtendButton(
   const Components = useComponentsContext()!;
   const editor = useBlockNoteEditor();
   const state = useExtensionState(TableHandlesExtension);
-  const { axis, resizing, onClick, onMouseDown } = useEdgeResize(props);
+  const resize = useEdgeResize(props);
 
-  if (!state?.show || !editor.isEditable) {
+  if (!state || !editor.isEditable) {
     return null;
   }
 
@@ -24,13 +24,13 @@ export function ExtendButton(
     <Components.TableHandle.ExtendButton
       className={mergeCSSClasses(
         "bn-extend-button",
-        axis === "column"
+        resize.axis === "column"
           ? "bn-extend-button-add-remove-columns"
           : "bn-extend-button-add-remove-rows",
-        resizing ? "bn-extend-button-editing" : "",
+        props.resizing ? "bn-extend-button-editing" : "",
       )}
-      onClick={onClick}
-      onMouseDown={onMouseDown}
+      onClick={resize.onClick}
+      onMouseDown={resize.onMouseDown}
     >
       {props.children || <RiAddFill size={18} data-test={"extendButton"} />}
     </Components.TableHandle.ExtendButton>
