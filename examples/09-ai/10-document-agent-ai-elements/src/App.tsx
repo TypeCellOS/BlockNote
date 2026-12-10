@@ -8,7 +8,6 @@ import { addressPart, writeAddressPart } from "./address.js";
 import type { AgentMessage } from "./chat.js";
 import { openChatOfAddress, type SavedChat } from "./chatStore.js";
 import {
-  BASE_URL,
   CHATS_URL,
   DOCUMENTS_URL,
   MODE,
@@ -137,7 +136,6 @@ async function loadPageDocument(): Promise<
       }
       const opened = await openYhubDocuments({
         yhubUrl: YHUB_URL,
-        serverUrl: BASE_URL,
         documentId,
         userId: YJS_USER.id,
         initialContent,

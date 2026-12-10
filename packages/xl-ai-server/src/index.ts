@@ -10,7 +10,6 @@ import { proxyRoute } from "./routes/proxy.js";
 import { regularRoute } from "./routes/regular.js";
 import { serverPersistenceRoute } from "./routes/serverPersistence.js";
 import { documentAgentRoute, loadModels } from "./routes/v2/index.js";
-import { yhubRoute } from "./routes/v2/yhub.js";
 
 // make sure our fetch request uses HTTP/2
 setGlobalDispatcher(
@@ -38,10 +37,6 @@ app.route("/ai/proxy", proxyRoute);
 app.route("/ai/server-persistence", serverPersistenceRoute);
 app.route("/ai/model-playground", modelPlaygroundRoute);
 app.route("/ai/v2/document-agent", documentAgentRoute);
-app.route(
-  "/ai/v2/document-agent/yhub",
-  yhubRoute(process.env.YHUB_URL),
-);
 
 const http2 = existsSync("localhost.pem");
 
