@@ -1,4 +1,5 @@
 import { BlockNoteSchema } from "@blocknote/core";
+import { TableBehaviorExtension } from "@blocknote/core/extensions";
 import { assert, expect } from "vite-plus/test";
 import type { CommandContext } from "../../../../../tests/src/commands/index.js";
 import { blockTable } from "../../../../core/src/blocks/block-table.js";
@@ -7,6 +8,62 @@ import { defaultBlockSpecs } from "../../../../core/src/blocks/defaultBlocks.js"
 const schema = BlockNoteSchema.create({
   blockSpecs: { ...defaultBlockSpecs, blockTable },
 });
+
+it.for(["Colors", "Header row"] as const)(
+  "does not redirect the %s action to a newly inserted row",
+  async (action, { setupEditor, page, positionalMouse }) => {
+    const { editor, rootNode } = await setupEditor({
+      schema,
+      tables: { headers: true, cellBackgroundColor: true },
+      initialContent: [
+        {
+          id: "rich",
+          type: "blockTable",
+          content: {
+            type: "blockTableContent",
+            rows: ["A", "B"].map((text) => ({
+              cells: [{ type: "blockTableCell", content: [{ content: text }] }],
+            })),
+          },
+        },
+      ],
+    });
+    const table = rootNode.querySelector("table")!;
+    const item = page.getByText(action, { exact: true });
+    const rowIndex = action === "Colors" ? 1 : 0;
+    await openHandleMenu(
+      rootNode,
+      table.rows[rowIndex].cells[0],
+      "row",
+      positionalMouse,
+    );
+    await expect.element(item).toBeVisible();
+    if (action === "Colors") {
+      await item.hover();
+      await expect
+        .element(page.getByText("Red", { exact: true }))
+        .toBeVisible();
+    }
+
+    const behavior = editor.getExtension(TableBehaviorExtension)!;
+    expect(behavior.insertRow({ id: "rich", rowIndex, side: "before" })).toBe(
+      true,
+    );
+    expect([...table.rows].map((row) => row.textContent)).toEqual(
+      rowIndex === 1 ? ["A", "", "B"] : ["", "A", "B"],
+    );
+    if (action === "Colors") {
+      await page.getByText("Colors", { exact: true }).hover();
+      await page.getByText("Red", { exact: true }).click();
+      const colored = table.querySelectorAll('[data-background-color="red"]');
+      expect(Array.from(colored, (cell) => cell.textContent)).toEqual(["B"]);
+    } else {
+      // The moved cell is no longer in the first row and can't toggle headers.
+      await expect.element(item).not.toBeInTheDocument();
+      expect(table.querySelector("th")).toBeNull();
+    }
+  },
+);
 
 async function openHandleMenu(
   rootNode: ParentNode,
@@ -32,6 +89,77 @@ async function openHandleMenu(
     y: handle.top + handle.height / 2,
   });
 }
+
+it.for([
+  ["ltr", "left", ["A", "", "B", "C"]],
+  ["ltr", "right", ["A", "B", "", "C"]],
+  ["rtl", "left", ["A", "B", "", "C"]],
+  ["rtl", "right", ["A", "", "B", "C"]],
+] as const)(
+  "uses the %s table's direction when inserting to the %s",
+  async ([dir, side, expected], { setupEditor, page, positionalMouse }) => {
+    const { editor, rootNode } = await setupEditor({
+      initialContent: [
+        {
+          type: "table",
+          content: {
+            type: "tableContent",
+            columnWidths: [100, 100, 100],
+            rows: [{ cells: ["A", "B", "C"] }],
+          },
+        },
+      ],
+    });
+    const table = rootNode.querySelector("table")!;
+    table.dir = dir;
+    await openHandleMenu(
+      rootNode,
+      table.rows[0].cells[1],
+      "column",
+      positionalMouse,
+    );
+    await page
+      .getByText(editor.dictionary.table_handle[`add_${side}_menuitem`], {
+        exact: true,
+      })
+      .click();
+    expect([...table.rows[0].cells].map((cell) => cell.textContent)).toEqual(
+      expected,
+    );
+  },
+);
+
+it("deletes the targeted column when table reordering is disabled", async ({
+  setupEditor,
+  page,
+  positionalMouse,
+}) => {
+  const { editor, rootNode } = await setupEditor({
+    disableExtensions: ["tableReorder"],
+    initialContent: [
+      {
+        type: "table",
+        content: { type: "tableContent", rows: [{ cells: ["A", "B", "C"] }] },
+      },
+    ],
+  });
+  const table = rootNode.querySelector("table")!;
+  await openHandleMenu(
+    rootNode,
+    table.rows[0].cells[1],
+    "column",
+    positionalMouse,
+  );
+  await page
+    .getByText(editor.dictionary.table_handle.delete_column_menuitem, {
+      exact: true,
+    })
+    .click();
+  expect([...table.rows[0].cells].map((cell) => cell.textContent)).toEqual([
+    "A",
+    "C",
+  ]);
+});
 
 it.for([
   ["table", "row"],

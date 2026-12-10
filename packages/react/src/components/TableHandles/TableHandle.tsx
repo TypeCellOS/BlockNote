@@ -1,5 +1,9 @@
 import { mergeCSSClasses } from "@blocknote/core";
-import { TableHandlesExtension } from "@blocknote/core/extensions";
+import {
+  TableBehaviorExtension,
+  TableHandlesExtension,
+  TableReorderExtension,
+} from "@blocknote/core/extensions";
 import { ReactNode } from "react";
 
 import { MdDragIndicator } from "react-icons/md";
@@ -7,6 +11,8 @@ import { useComponentsContext } from "../../editor/ComponentsContext.js";
 import { usePortalElement } from "../../editor/PortalElementOverride.js";
 import { useBlockNoteEditor } from "../../hooks/useBlockNoteEditor.js";
 import { useExtension, useExtensionState } from "../../hooks/useExtension.js";
+import { useTableMenu } from "./hooks/useTableMenu.js";
+import { useTableReorderState } from "./hooks/useTableReorderState.js";
 import { TableHandleMenu } from "./TableHandleMenu/TableHandleMenu.js";
 import { TableHandleProps } from "./TableHandleProps.js";
 
@@ -26,29 +32,33 @@ export const TableHandle = (
   const Component = props.tableHandleMenu || TableHandleMenu;
 
   const tableHandles = useExtension(TableHandlesExtension);
+  const reorder = editor.getExtension(TableReorderExtension);
   const state = useExtensionState(TableHandlesExtension);
+  const drag = useTableReorderState();
+  const isDragging = drag?.axis === props.orientation;
+  const onOpenChange = useTableMenu(props.orientation);
 
-  if (!state?.show) {
+  if ((!state || state.kind === "resize" || !state.cell) && !isDragging) {
     return null;
   }
 
-  const isDraggable = tableHandles.canReorderHoveredHandle(props.orientation);
-  const isDragging =
-    state.draggingState?.draggedCellOrientation ===
-    (props.orientation === "column" ? "col" : "row");
+  const source = state?.kind === "hover" &&
+    state.cell && {
+      id: state.blockId,
+      axis: props.orientation,
+      source: state.cell,
+    };
+  const isDraggable =
+    isDragging ||
+    (editor.isEditable &&
+      !!reorder &&
+      !!source &&
+      editor.getExtension(TableBehaviorExtension)?.canReorderHandle(source) ===
+        true);
 
   return (
     <Components.Generic.Menu.Root
-      onOpenChange={(open: boolean) => {
-        if (open) {
-          tableHandles.freezeHandles();
-          props.hideOtherElements(true);
-        } else {
-          tableHandles.unfreezeHandles();
-          props.hideOtherElements(false);
-          editor.focus();
-        }
-      }}
+      onOpenChange={onOpenChange}
       position={"right"}
       portalElement={portalElement}
     >
@@ -61,19 +71,18 @@ export const TableHandle = (
           )}
           draggable={isDraggable}
           onDragStart={(e) => {
-            const started =
-              props.orientation === "column"
-                ? tableHandles.colDragStart(e)
-                : tableHandles.rowDragStart(e);
-            if (!started) {
+            const current = tableHandles.store.state;
+            if (
+              !e.dataTransfer ||
+              !source ||
+              current?.kind !== "hover" ||
+              current.blockId !== source.id ||
+              current.cell?.row !== source.source.row ||
+              current.cell.col !== source.source.col ||
+              !reorder?.startDrag(source, e)
+            ) {
               e.preventDefault();
-              return;
             }
-            props.hideOtherElements(true);
-          }}
-          onDragEnd={() => {
-            tableHandles.dragEnd();
-            props.hideOtherElements(false);
           }}
           style={
             props.orientation === "column"

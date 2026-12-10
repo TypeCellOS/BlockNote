@@ -186,7 +186,6 @@ export type ComponentProps = {
       className?: string;
       draggable: boolean;
       onDragStart: (e: React.DragEvent) => void;
-      onDragEnd: () => void;
       style?: CSSProperties;
     } & (
       | { children: ReactNode; label?: string }

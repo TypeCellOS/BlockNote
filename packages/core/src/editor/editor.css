@@ -47,10 +47,89 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
+.bn-table-drag-source,
 .bn-table-drop-cursor {
+  position: relative;
+}
+
+.bn-table-drag-source::before,
+.bn-table-drop-cursor::before {
+  content: "";
   position: absolute;
-  z-index: 20;
-  background-color: #adf;
+  pointer-events: none;
+}
+
+.bn-table-drag-source::before {
+  inset: 0;
+  z-index: 1;
+  background-color: var(--bn-table-drag-source-color, rgb(170 221 255 / 22%));
+  outline: 1.5px dashed var(--bn-table-drag-source-outline, #adf);
+  outline-offset: -1.5px;
+}
+
+.bn-table-drop-cursor::before {
+  z-index: 2;
+  background-color: var(--bn-table-drop-cursor-color, #adf);
+}
+
+.bn-table-drop-cursor[data-drop-edge^="row-"]::before {
+  inset-inline: 0;
+  block-size: 4px;
+}
+
+.bn-table-drop-cursor[data-drop-edge^="column-"]::before {
+  inset-block: 0;
+  inline-size: 4px;
+}
+
+.bn-table-drop-cursor[data-drop-edge="row-before"]::before {
+  inset-block-start: -2px;
+}
+
+.bn-table-drop-cursor[data-drop-edge="row-after"]::before {
+  inset-block-end: -2px;
+}
+
+.bn-table-drop-cursor[data-drop-edge="column-before"]::before {
+  inset-inline-start: -2px;
+}
+
+.bn-table-drop-cursor[data-drop-edge="column-after"]::before {
+  inset-inline-end: -2px;
+}
+
+/* Keep the offscreen snapshot out of the editor's scroll clipping so Chromium
+ * can paint it for native drag capture. */
+.bn-editor.bn-table-drag-preview {
+  position: fixed;
+  top: -10000px;
+  left: 0;
+  width: max-content;
+  max-height: 75vh;
+  padding: 0;
+  background: transparent;
+  overflow: hidden;
+  pointer-events: none;
+  min-height: 0;
+}
+
+.bn-table-drag-preview > .bn-block-content {
+  padding: 8px;
+  background-color: var(--bn-editor-background, transparent);
+  border-radius: inherit;
+  /* Include the opacity in the native snapshot of the outer element. */
+  opacity: 0.75;
+}
+
+.bn-table-drag-preview > .bn-block-content > table {
+  table-layout: fixed;
+}
+
+.bn-table-drag-preview-empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
   pointer-events: none;
 }
 

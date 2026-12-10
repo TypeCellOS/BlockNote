@@ -240,15 +240,11 @@ export function isCellSelectionAligned(
 export function setCellTextAlignment(
   tr: Transaction,
   alignment: TableCellProps["textAlignment"],
-  simpleOnly = false,
 ): boolean {
   const { selection } = tr;
   if (selection instanceof CellSelection) {
     const target = getSelectedCellRectangle(selection);
-    if (
-      !target ||
-      (simpleOnly && target.grid.table.type.name === "blockTable")
-    ) {
+    if (!target) {
       return false;
     }
     target.selection.forEachCell((cell, pos) => {

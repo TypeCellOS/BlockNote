@@ -20,20 +20,64 @@ it.for(["ltr", "rtl"] as const)(
       .querySelectorAll("td")[2]
       .dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
     const rect = root.querySelector("tbody")!.getBoundingClientRect();
-    root.querySelector(".tableWrapper")!.dispatchEvent(
+    const wrapper = root.querySelector(".tableWrapper")!;
+    const { store } = editor.getExtension(TableHandlesExtension)!;
+    const clientX = direction === "rtl" ? rect.left - 5 : rect.right + 5;
+    const clientY = rect.top + rect.height / 2;
+    wrapper.dispatchEvent(
+      new MouseEvent("mousemove", { bubbles: true, clientX, clientY }),
+    );
+    const edgeState = store.state;
+    expect(edgeState).toMatchObject({
+      kind: "hover",
+      edges: { column: true },
+      cell: undefined,
+    });
+
+    wrapper.dispatchEvent(
       new MouseEvent("mousemove", {
         bubbles: true,
-        clientX: direction === "rtl" ? rect.left - 5 : rect.right + 5,
-        clientY: rect.top + rect.height / 2,
+        clientX,
+        clientY: clientY + 1,
       }),
     );
-    expect(
-      editor.getExtension(TableHandlesExtension)!.store.state,
-    ).toMatchObject({
-      show: true,
-      showAddOrRemoveColumnsButton: true,
-      rowIndex: undefined,
-      colIndex: undefined,
+    expect(store.state).toBe(edgeState);
+
+    wrapper.dispatchEvent(
+      new MouseEvent("mousemove", {
+        bubbles: true,
+        clientX: direction === "rtl" ? rect.left - 25 : rect.right + 25,
+        clientY,
+      }),
+    );
+    expect(store.state).toMatchObject({
+      kind: "hover",
+      edges: { column: false },
+    });
+
+    const inlineEnd = Math.floor(direction === "rtl" ? rect.left : rect.right);
+    wrapper.dispatchEvent(
+      new MouseEvent("mousemove", {
+        bubbles: true,
+        clientX: inlineEnd,
+        clientY,
+      }),
+    );
+    expect(store.state).toMatchObject({
+      kind: "hover",
+      edges: { column: true },
+    });
+
+    wrapper.dispatchEvent(
+      new MouseEvent("mousemove", {
+        bubbles: true,
+        clientX: inlineEnd + (direction === "rtl" ? 1 : -1),
+        clientY,
+      }),
+    );
+    expect(store.state).toMatchObject({
+      kind: "hover",
+      edges: { column: false },
     });
   },
 );
