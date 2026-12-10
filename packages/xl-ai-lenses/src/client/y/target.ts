@@ -90,27 +90,11 @@ function updateOf(
   const copy = new Y.Doc({ isSuggestionDoc: doc.isSuggestionDoc, gc: doc.gc });
   try {
     Y.applyUpdateV2(copy, Y.encodeStateAsUpdateV2(doc));
-    const before = Y.snapshot(copy);
-    applyYDocOperations(
+    return applyYDocOperations(
       editor,
       findTypeInOtherYdoc(fragment, copy),
       operations,
     );
-    // FUTURE: the return value of `applyYDocOperations`, when the lens gives
-    // only the changes of the write (2.40 of the follow-ups of the lens). Its
-    // update now has the whole delete set of the Y.Doc: a state vector holds
-    // no deletions. Thus the update keeps only the new deletions.
-    const sinceBefore = Y.encodeStateAsUpdateV2(
-      copy,
-      Y.encodeStateVector(before.sv),
-    );
-    return Y.intersectUpdateWithContentIdsV2(sinceBefore, {
-      inserts: Y.createContentIdsFromUpdateV2(sinceBefore).inserts,
-      deletes: Y.diffIdSet(
-        Y.createDeleteSetFromStructStore(copy.store),
-        before.ds,
-      ),
-    });
   } finally {
     copy.destroy();
   }
