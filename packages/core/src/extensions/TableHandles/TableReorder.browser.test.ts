@@ -1,10 +1,15 @@
 import { assert, expect } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
+import * as Y from "yjs";
 
 import { blockTable } from "../../blocks/block-table.js";
 import { BlockNoteSchema } from "../../blocks/BlockNoteSchema.js";
 import { defaultBlockSpecs } from "../../blocks/defaultBlocks.js";
+import { TableBehaviorExtension } from "../../blocks/Table/TableBehaviorExtension.js";
+import { CommentsExtension } from "../../comments/extension.js";
+import { DefaultThreadStoreAuth } from "../../comments/threadstore/DefaultThreadStoreAuth.js";
 import { createBlockSpec } from "../../schema/index.js";
+import { YjsThreadStore } from "../../yjs/comments/YjsThreadStore.js";
 import { TableHandlesExtension } from "./TableHandles.js";
 import { TableReorderExtension } from "./TableReorder.js";
 
@@ -36,6 +41,193 @@ function centerOf(cell: Element) {
     clientY: bounds.y + bounds.height / 2,
   };
 }
+
+it("#3350: rejects moves through a first-column rowspan and draws valid row drops", async ({
+  setupEditor,
+}) => {
+  const { editor } = await setupEditor({
+    mountType: "dom",
+    initialContent: [
+      {
+        id: "grid",
+        type: "table",
+        content: {
+          type: "tableContent",
+          rows: [
+            {
+              cells: [
+                { type: "tableCell", props: { rowspan: 2 }, content: ["A"] },
+                { type: "tableCell", content: ["B"] },
+                { type: "tableCell", content: ["C"] },
+              ],
+            },
+            { cells: ["D", "E"] },
+            { cells: ["F", "G", "H"] },
+            { cells: ["I", "J", "K"] },
+          ],
+        },
+      },
+    ],
+  });
+  const body = editor.domElement!.querySelector("tbody")!;
+  const reorder = editor.getExtension(TableReorderExtension)!;
+  const middleOfMerge = centerOf(body.rows[1].cells[0]);
+  expect(
+    reorder.startDrag(
+      { ...rowSource, source: { row: 1, col: 0 } },
+      middleOfMerge,
+    ),
+  ).toBeUndefined();
+  const source = { ...rowSource, source: { row: 2, col: 0 } };
+  const pointer = centerOf(body.rows[2].cells[0]);
+  const invalidDrag = reorder.startDrag(source, pointer);
+  assert(invalidDrag);
+  invalidDrag.dragOver(middleOfMerge);
+  expect(invalidDrag.getHoveredLocation()).toBeUndefined();
+  expect(invalidDrag.drop(middleOfMerge)).toBe(false);
+  expect(Array.from(body.rows, (row) => row.textContent)).toEqual([
+    "ABC",
+    "DE",
+    "FGH",
+    "IJK",
+  ]);
+
+  const drag = reorder.startDrag(source, pointer);
+  assert(drag);
+  const destination = centerOf(body.rows[3].cells[0]);
+  drag.dragOver(destination);
+  expect(body.rows[3].cells[0].getAttribute("data-drop-edge")).toBe(
+    "row-after",
+  );
+  expect(drag.drop(destination)).toBe(true);
+  expect(Array.from(body.rows, (row) => row.textContent)).toEqual([
+    "ABC",
+    "DE",
+    "IJK",
+    "FGH",
+  ]);
+});
+
+it("#3350: moves a column next to a first-row colspan", async ({
+  setupEditor,
+}) => {
+  const { editor } = await setupEditor({
+    mountType: "dom",
+    initialContent: [
+      {
+        id: "grid",
+        type: "table",
+        content: {
+          type: "tableContent",
+          rows: [
+            {
+              cells: [
+                { type: "tableCell", props: { colspan: 2 }, content: ["a"] },
+                { type: "tableCell", content: ["c"] },
+              ],
+            },
+            { cells: ["d", "e", "f"] },
+            { cells: ["g", "h", "i"] },
+          ],
+        },
+      },
+    ],
+  });
+  const body = editor.domElement!.querySelector("tbody")!;
+  const reorder = editor.getExtension(TableReorderExtension)!;
+  const source = {
+    id: "grid",
+    axis: "column",
+    source: { row: 1, col: 1 },
+  } as const;
+  expect(
+    reorder.startDrag(source, centerOf(body.rows[1].cells[1])),
+  ).toBeUndefined();
+  const drag = reorder.startDrag(
+    { ...source, source: { row: 1, col: 2 } },
+    centerOf(body.rows[1].cells[2]),
+  );
+  assert(drag);
+  const destination = centerOf(body.rows[1].cells[0]);
+  drag.dragOver(destination);
+  expect(body.rows[0].cells[0].getAttribute("data-drop-edge")).toBe(
+    "column-before",
+  );
+  expect(drag.drop(destination)).toBe(true);
+  expect(Array.from(body.rows, (row) => row.textContent)).toEqual([
+    "ca",
+    "fde",
+    "igh",
+  ]);
+});
+
+it.for(["row", "column"] as const)(
+  "#2904: preserves a comment through a %s move and insertion",
+  async (axis, { setupEditor, selectText, onTestFinished }) => {
+    const doc = new Y.Doc();
+    onTestFinished(() => doc.destroy());
+    const threadStore = new YjsThreadStore(
+      "author",
+      doc.getMap("threads"),
+      new DefaultThreadStoreAuth("author", "editor"),
+    );
+    const { editor } = await setupEditor({
+      mountType: "dom",
+      extensions: [
+        CommentsExtension({ threadStore, resolveUsers: async () => [] }),
+      ],
+      initialContent: [
+        {
+          id: "grid",
+          type: "table",
+          content: {
+            type: "tableContent",
+            rows: [
+              { cells: ["Anchor", "Bravo"] },
+              { cells: ["Charlie", "Delta"] },
+            ],
+          },
+        },
+      ],
+    });
+    selectText(editor, "Anchor");
+    await editor.getExtension(CommentsExtension)!.createThread({
+      initialComment: { body: "Review this" },
+    });
+    const body = editor.domElement!.querySelector("tbody")!;
+    const [threadId] = threadStore.getThreads().keys();
+    assert(threadId);
+    const mark = `[data-bn-thread-id="${threadId}"]`;
+    expect(body.rows[0].cells[0].querySelector(mark)?.textContent).toBe(
+      "Anchor",
+    );
+
+    const reorder = editor.getExtension(TableReorderExtension)!;
+    const drag = reorder.startDrag(
+      { ...rowSource, axis },
+      centerOf(body.rows[0].cells[0]),
+    );
+    assert(drag);
+    const [row, col] = axis === "row" ? [1, 0] : [0, 1];
+    expect(drag.drop(centerOf(body.rows[row].cells[col]))).toBe(true);
+    expect(body.rows[row].cells[col].querySelector(mark)?.textContent).toBe(
+      "Anchor",
+    );
+
+    const behavior = editor.getExtension(TableBehaviorExtension)!;
+    behavior.insertAtHandle({
+      id: "grid",
+      axis,
+      targetCell: { row: 0, col: 0 },
+      side: "before",
+    });
+    expect(
+      body.rows[row + Number(axis === "row")].cells[
+        col + Number(axis === "column")
+      ].querySelector(mark)?.textContent,
+    ).toBe("Anchor");
+  },
+);
 
 it("rejects drag starts for a rich table with only one line per axis", async ({
   setupEditor,
