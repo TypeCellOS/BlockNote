@@ -127,6 +127,66 @@ describe("ExtendButton", () => {
       },
     );
 
+    it("keeps an existing empty row when reversing a vetoed edge resize", async ({
+      setupEditor,
+      page,
+      positionalMouse,
+      onTestFinished,
+    }) => {
+      const { editor, rootNode } = await setupEditor({
+        initialContent: [
+          {
+            id: "grid",
+            type: "table",
+            content: {
+              type: "tableContent",
+              rows: [{ cells: ["A"] }, { cells: [""] }],
+            },
+          },
+        ],
+      });
+      const rows = () => rootNode.querySelectorAll('[data-id="grid"] tr');
+      const cell = rows()[1].getBoundingClientRect();
+      await positionalMouse({
+        type: "move",
+        x: cell.x + cell.width / 2,
+        y: cell.y + cell.height / 2,
+      });
+      const edge = () =>
+        rootNode.querySelector(".bn-extend-button-add-remove-rows");
+      await expect.poll(edge).not.toBeNull();
+      await expect.element(page.elementLocator(edge()!)).toBeVisible();
+      const button = edge()!.getBoundingClientRect();
+      const x = button.x + button.width / 2;
+      const y = button.y + button.height / 2;
+      const owner = "table-edge-veto";
+      onTestFinished(() => positionalMouse({ type: "cancel", owner }));
+      let vetoed = false;
+      const allowChanges = editor.onBeforeChange(({ tr }) => {
+        if (tr.docChanged) {
+          vetoed = true;
+          return false;
+        }
+        return true;
+      });
+      onTestFinished(allowChanges);
+      await positionalMouse(
+        { type: "move", x, y },
+        { type: "down", owner },
+        { type: "move", x, y: y + EMPTY_CELL_HEIGHT, owner },
+      );
+      expect(vetoed).toBe(true);
+      expect(rows()).toHaveLength(2);
+      allowChanges();
+
+      await positionalMouse(
+        { type: "move", x, y, owner },
+        { type: "up", owner },
+      );
+
+      expect(rows()).toHaveLength(2);
+    });
+
     it("keeps live changes on cancellation and checks the current rich cell content", async ({
       setupEditor,
       page,
