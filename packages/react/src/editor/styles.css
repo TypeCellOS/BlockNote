@@ -516,6 +516,18 @@ SideMenuController offsets its position to keep it centered on the line. */
   overscroll-behavior: contain;
 }
 
+/* End the scrollport above the pinned toolbar so the editor can scroll the
+   caret (including the last line) into view. 48px rounds up Mantine's 46px
+   strip: 40px buttons plus 2px padding and 1px border on each side. */
+.bn-scroll-container[data-bn-mobile-toolbar] {
+  /* A page-level minimum height (e.g. min-h-screen) would undo the inset. */
+  min-height: 0;
+  height: calc(
+    var(--bn-vv-height, 100dvh) - (48px + env(safe-area-inset-bottom, 0px)) /
+      var(--bn-vv-scale, 1)
+  );
+}
+
 /* The one exception: at the top with the keyboard closed, the overscroll must
    reach the document or the page can no longer be refreshed by pulling.
    `useVirtualKeyboard` sets the attribute in exactly that state. Not with the
