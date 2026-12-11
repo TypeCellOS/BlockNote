@@ -20,6 +20,7 @@ import {
   canColumnBeDraggedInto,
   canRowBeDraggedInto,
   cropEmptyRowsOrColumns,
+  getAbsoluteTableCells,
   getCellsAtColumnHandle,
   getCellsAtRowHandle,
   getDimensionsOfTable,
@@ -64,6 +65,8 @@ export type TableHandlesState = {
   draggingState:
     | {
         draggedCellOrientation: "row" | "col";
+        // The dragged row, or the dragged column of the table (which isn't
+        // always the hovered cell's `colIndex`, see `getHoveredColumnIndex`).
         originalIndex: number;
         mousePos: number;
       }
@@ -102,6 +105,28 @@ function unsetHiddenDragImage(rootEl: Document | ShadowRoot) {
 
 function getChildIndex(node: Element) {
   return Array.prototype.indexOf.call(node.parentElement!.childNodes, node);
+}
+
+// The hovered cell's `colIndex` is its index within its row, which isn't the
+// table column it's in when a merged cell comes before it in the row (a
+// `colspan`), or spans into the row from above (a `rowspan`). Column drags
+// move table columns, so this resolves the column the cell starts in.
+function getHoveredColumnIndex(
+  block:
+    | BlockFromConfigNoChildren<DefaultBlockSchema["table"], any, any>
+    | undefined,
+  rowIndex: number | undefined,
+  colIndex: number | undefined,
+): number | undefined {
+  if (block === undefined || rowIndex === undefined || colIndex === undefined) {
+    return undefined;
+  }
+
+  try {
+    return getAbsoluteTableCells({ row: rowIndex, col: colIndex }, block).col;
+  } catch {
+    return undefined;
+  }
 }
 
 // Finds the DOM element corresponding to the table cell that the target element
@@ -416,11 +441,15 @@ export class TableHandlesView implements PluginView {
     const oldIndex =
       this.state.draggingState.draggedCellOrientation === "row"
         ? this.state.rowIndex
-        : this.state.colIndex;
+        : getHoveredColumnIndex(
+            this.state.block,
+            this.state.rowIndex,
+            this.state.colIndex,
+          );
     const newIndex =
       this.state.draggingState.draggedCellOrientation === "row"
         ? rowIndex
-        : colIndex;
+        : getHoveredColumnIndex(this.state.block, rowIndex, colIndex);
     const dispatchDecorationsTransaction = newIndex !== oldIndex;
 
     // Checks if either the hovered cell has changed and updates the row and
@@ -508,12 +537,22 @@ export class TableHandlesView implements PluginView {
         },
       });
     } else {
+      const targetColIndex = getHoveredColumnIndex(
+        this.state.block,
+        rowIndex,
+        colIndex,
+      );
       if (
+        targetColIndex === undefined ||
         !canColumnBeDraggedInto(
           this.state.block,
           draggingState.originalIndex,
-          colIndex,
-          getCellsAtColumnHandle(this.state.block, colIndex, occupancyGrid),
+          targetColIndex,
+          getCellsAtColumnHandle(
+            this.state.block,
+            targetColIndex,
+            occupancyGrid,
+          ),
         )
       ) {
         // If the target column is invalid, don't move the column
@@ -522,11 +561,11 @@ export class TableHandlesView implements PluginView {
       const newTable = moveColumn(
         this.state.block,
         draggingState.originalIndex,
-        colIndex,
+        targetColIndex,
         occupancyGrid,
       );
       const [columnWidth] = columnWidths.splice(draggingState.originalIndex, 1);
-      columnWidths.splice(colIndex, 0, columnWidth);
+      columnWidths.splice(targetColIndex, 0, columnWidth);
       this.editor.updateBlock(this.state.block, {
         type: "table",
         content: {
@@ -701,7 +740,11 @@ export const TableHandlesExtension = createExtension(({ editor }) => {
             const newIndex =
               view.state.draggingState.draggedCellOrientation === "row"
                 ? view.state.rowIndex
-                : view.state.colIndex;
+                : getHoveredColumnIndex(
+                    view.state.block,
+                    view.state.rowIndex,
+                    view.state.colIndex,
+                  );
 
             if (newIndex === undefined) {
               return;
@@ -848,10 +891,16 @@ export const TableHandlesExtension = createExtension(({ editor }) => {
       dataTransfer: DataTransfer | null;
       clientX: number;
     }) {
+      const originalIndex = getHoveredColumnIndex(
+        view?.state?.block,
+        view?.state?.rowIndex,
+        view?.state?.colIndex,
+      );
+
       if (
         view === undefined ||
         view.state === undefined ||
-        view.state.colIndex === undefined
+        originalIndex === undefined
       ) {
         throw new Error(
           "Attempted to drag table column, but no table block was hovered prior.",
@@ -860,7 +909,7 @@ export const TableHandlesExtension = createExtension(({ editor }) => {
 
       view.state.draggingState = {
         draggedCellOrientation: "col",
-        originalIndex: view.state.colIndex,
+        originalIndex,
         mousePos: event.clientX,
       };
       view.emitUpdate();
@@ -869,8 +918,8 @@ export const TableHandlesExtension = createExtension(({ editor }) => {
         tr.setMeta(tableHandlesPluginKey, {
           draggedCellOrientation:
             view!.state!.draggingState!.draggedCellOrientation,
-          originalIndex: view!.state!.colIndex,
-          newIndex: view!.state!.colIndex,
+          originalIndex,
+          newIndex: originalIndex,
           tablePos: view!.tablePos,
         }),
       );
@@ -974,21 +1023,27 @@ export const TableHandlesExtension = createExtension(({ editor }) => {
       }
     },
 
+    /**
+     * Get all the cells in a row of the table block, including the cells that
+     * span into it from the rows above.
+     */
     getCellsAtRowHandle(
       block: BlockFromConfigNoChildren<DefaultBlockSchema["table"], any, any>,
-      relativeRowIndex: RelativeCellIndices["row"],
+      rowIndex: RelativeCellIndices["row"],
     ) {
-      return getCellsAtRowHandle(block, relativeRowIndex);
+      return getCellsAtRowHandle(block, rowIndex);
     },
 
     /**
-     * Get all the cells in a column of the table block.
+     * Get all the cells in a column of the table block, including the cells
+     * that span into it from the columns before. The index is the table's
+     * column, not a cell's index within its row.
      */
     getCellsAtColumnHandle(
       block: BlockFromConfigNoChildren<DefaultBlockSchema["table"], any, any>,
-      relativeColumnIndex: RelativeCellIndices["col"],
+      columnIndex: number,
     ) {
-      return getCellsAtColumnHandle(block, relativeColumnIndex);
+      return getCellsAtColumnHandle(block, columnIndex);
     },
 
     /**

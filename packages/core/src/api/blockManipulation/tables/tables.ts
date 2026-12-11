@@ -429,9 +429,10 @@ export function getRelativeTableCells(
 }
 
 /**
- * This will get all the cells within a relative row of a table block.
+ * This will get all the cells within a row of a table block.
  *
- * This method always starts the search for the row at the first column of the table.
+ * Every row of the table block's content is one row of the table's layout, so a relative row index is also an absolute
+ * one. The row includes the cells that span into it from the rows above.
  *
  * ```
  * // Visual representation of a table
@@ -447,48 +448,31 @@ export function getRelativeTableCells(
  *  { row: 0, col: 2, cell: "C" },
  * ]
  *
- * // getCellsAtColumnHandle(1)
+ * // getCellsAtRowHandle(1)
  * // returns [
- *  { row: 1, col: 0, cell: "F" },
- *  { row: 1, col: 1, cell: "G" },
- *  { row: 1, col: 2, cell: "H" },
+ *  { row: 0, col: 0, cell: "A" },
+ *  { row: 1, col: 0, cell: "D" },
+ *  { row: 1, col: 1, cell: "E" },
  * ]
  * ```
  *
- * As you can see, you may not be able to retrieve all nodes given a relative row index, as cells can span multiple rows.
- *
- * @returns All of the cells associated with the relative row of the table. (All cells that have the same relative row index)
+ * @returns All of the cells that occupy the row, as relative cell indices.
  */
 export function getCellsAtRowHandle(
   block: BlockFromConfigNoChildren<DefaultBlockSchema["table"], any, any>,
-  relativeRowIndex: RelativeCellIndices["row"],
+  rowIndex: RelativeCellIndices["row"],
   occupancyGrid: OccupancyGrid = getTableCellOccupancyGrid(block),
 ) {
-  if (relativeRowIndex < 0 || relativeRowIndex >= occupancyGrid.length) {
+  if (rowIndex < 0 || rowIndex >= occupancyGrid.length) {
     return [];
   }
 
-  // First need to resolve the relative row index to an absolute row index
-  let absoluteRow = 0;
-
-  // Jump through the occupied cells ${relativeCellIndices.row} times to find the absolute row position
-  for (let i = 0; i < relativeRowIndex; i++) {
-    const cell = occupancyGrid[absoluteRow]?.[0];
-
-    if (!cell) {
-      return [];
-    }
-
-    // Skip the cells that the rowspan takes up
-    absoluteRow += cell.rowspan;
-  }
-
-  // Then for each column, get the cell at the absolute row index as a relative cell index
+  // For each column, get the cell at the row as a relative cell index
   const cells = new Array(occupancyGrid[0].length)
     .fill(false)
     .map((_v, col) => {
       return getRelativeTableCells(
-        { row: absoluteRow, col },
+        { row: rowIndex, col },
         block,
         occupancyGrid,
       );
@@ -511,9 +495,10 @@ export function getCellsAtRowHandle(
 }
 
 /**
- * This will get all the cells within a relative column of a table block.
+ * This will get all the cells within a column of a table block.
  *
- * This method always starts the search for the column at the first row of the table.
+ * The column index is an absolute one: the column of the table's layout (its {@link OccupancyGrid}), which is not
+ * always the index of a cell within its row. The column includes the cells that span into it from the columns before.
  *
  * ```
  * // Visual representation of a table
@@ -531,49 +516,29 @@ export function getCellsAtRowHandle(
  *
  * // getCellsAtColumnHandle(1)
  * // returns [
- *  { row: 0, col: 1, cell: "B" },
- *  { row: 1, col: 2, cell: "E" },
- *  { row: 2, col: 2, cell: "F" },
+ *  { row: 0, col: 0, cell: "A" },
+ *  { row: 1, col: 1, cell: "D" },
+ *  { row: 2, col: 1, cell: "G" },
  * ]
  * ```
  *
- * As you can see, you may not be able to retrieve all nodes given a relative column index, as cells can span multiple columns.
- *
- * @returns All of the cells associated with the relative column of the table. (All cells that have the same relative column index)
+ * @returns All of the cells that occupy the column, as relative cell indices.
  */
 export function getCellsAtColumnHandle(
   block: BlockFromConfigNoChildren<DefaultBlockSchema["table"], any, any>,
-  relativeColumnIndex: RelativeCellIndices["col"],
+  columnIndex: AbsoluteCellIndices["col"],
   occupancyGrid: OccupancyGrid = getTableCellOccupancyGrid(block),
 ) {
-  if (
-    relativeColumnIndex < 0 ||
-    relativeColumnIndex >= occupancyGrid[0].length
-  ) {
+  if (columnIndex < 0 || columnIndex >= occupancyGrid[0].length) {
     return [];
   }
 
-  // First need to resolve the relative column index to an absolute column index
-  let absoluteCol = 0;
-
-  // Now that we've already resolved the absolute row position, we can jump through the occupied cells ${relativeCellIndices.col} times to find the absolute column position
-  for (let i = 0; i < relativeColumnIndex; i++) {
-    const cell = occupancyGrid[0]?.[absoluteCol];
-
-    if (!cell) {
-      return [];
-    }
-
-    // Skip the cells that the colspan takes up
-    absoluteCol += cell.colspan;
-  }
-
-  // Then for each row, get the cell at the absolute column index as a relative cell index
+  // For each row, get the cell at the column as a relative cell index
   const cells = new Array(occupancyGrid.length)
     .fill(false)
     .map((_v, row) => {
       return getRelativeTableCells(
-        { row, col: absoluteCol },
+        { row, col: columnIndex },
         block,
         occupancyGrid,
       );
@@ -598,32 +563,19 @@ export function getCellsAtColumnHandle(
 /**
  * This moves a column from one index to another.
  *
+ * Both indices are absolute column indices: columns of the table's layout (its {@link OccupancyGrid}), not cell
+ * indices within a row.
+ *
  * @note This is a destructive operation, it will modify the provided {@link OccupancyGrid} in place.
  */
 export function moveColumn(
   block: BlockFromConfigNoChildren<DefaultBlockSchema["table"], any, any>,
-  fromColIndex: RelativeCellIndices["col"],
-  toColIndex: RelativeCellIndices["col"],
+  fromColIndex: AbsoluteCellIndices["col"],
+  toColIndex: AbsoluteCellIndices["col"],
   occupancyGrid: OccupancyGrid = getTableCellOccupancyGrid(block),
 ): TableContent<any, any>["rows"] {
   // To move cells in a column, we need to layout the whole table
   // and then move the cells accordingly.
-  const { col: absoluteSourceCol } = getAbsoluteTableCells(
-    {
-      row: 0,
-      col: fromColIndex,
-    },
-    block,
-    occupancyGrid,
-  );
-  const { col: absoluteTargetCol } = getAbsoluteTableCells(
-    {
-      row: 0,
-      col: toColIndex,
-    },
-    block,
-    occupancyGrid,
-  );
 
   /**
    * Currently, this function assumes that the caller has already checked that the source and target columns are valid.
@@ -632,8 +584,8 @@ export function moveColumn(
    */
   occupancyGrid.forEach((row) => {
     // Move the cell to the target column
-    const [sourceCell] = row.splice(absoluteSourceCol, 1);
-    row.splice(absoluteTargetCol, 0, sourceCell);
+    const [sourceCell] = row.splice(fromColIndex, 1);
+    row.splice(toColIndex, 0, sourceCell);
   });
 
   return getTableRowsFromOccupancyGrid(occupancyGrid);
@@ -836,6 +788,8 @@ export function addRowsOrColumns(
 
 /**
  * Checks if a row can be safely dropped at the target row index without splitting merged cells.
+ *
+ * Both indices are row indices of the table (see {@link getCellsAtRowHandle}).
  */
 export function canRowBeDraggedInto(
   block: BlockFromConfigNoChildren<DefaultBlockSchema["table"], any, any>,
@@ -846,6 +800,15 @@ export function canRowBeDraggedInto(
     targetRowIndex,
   ),
 ) {
+  // A row with a cell that spans other rows can't be moved on its own
+  if (
+    getCellsAtRowHandle(block, draggingIndex).some(
+      (cell) => getRowspan(cell.cell) > 1,
+    )
+  ) {
+    return false;
+  }
+
   // If no cells have rowspans > 1, dragging is always allowed
   const hasMergedCells = targetCells.some((cell) => getRowspan(cell.cell) > 1);
   if (!hasMergedCells) {
@@ -872,27 +835,42 @@ export function canRowBeDraggedInto(
 
 /**
  * Checks if a column can be safely dropped at the target column index without splitting merged cells.
+ *
+ * Both indices are absolute column indices (see {@link getCellsAtColumnHandle}).
  */
 export function canColumnBeDraggedInto(
   block: BlockFromConfigNoChildren<DefaultBlockSchema["table"], any, any>,
-  draggingIndex: RelativeCellIndices["col"],
-  targetColumnIndex: RelativeCellIndices["col"],
+  draggingIndex: AbsoluteCellIndices["col"],
+  targetColumnIndex: AbsoluteCellIndices["col"],
   targetCells: ReturnType<
     typeof getCellsAtColumnHandle
   > = getCellsAtColumnHandle(block, targetColumnIndex),
 ) {
+  // A column with a cell that spans other columns can't be moved on its own
+  if (
+    getCellsAtColumnHandle(block, draggingIndex).some(
+      (cell) => getColspan(cell.cell) > 1,
+    )
+  ) {
+    return false;
+  }
+
   // If no cells have colspans > 1, dragging is always allowed
   const hasMergedCells = targetCells.some((cell) => getColspan(cell.cell) > 1);
   if (!hasMergedCells) {
     return true;
   }
 
+  // The cells' indices are relative to their rows, so resolve the column each one starts in
+  const getAbsolute = getRelativeToAbsoluteTableCellMapping(block);
+
   let endColumnIndex = targetColumnIndex;
   let startColumnIndex = targetColumnIndex;
   targetCells.forEach((cell) => {
     const colspan = getColspan(cell.cell);
-    endColumnIndex = Math.max(endColumnIndex, cell.col + colspan - 1);
-    startColumnIndex = Math.min(startColumnIndex, cell.col);
+    const { col } = getAbsolute(cell);
+    endColumnIndex = Math.max(endColumnIndex, col + colspan - 1);
+    startColumnIndex = Math.min(startColumnIndex, col);
   });
 
   // Check the direction of the drag
