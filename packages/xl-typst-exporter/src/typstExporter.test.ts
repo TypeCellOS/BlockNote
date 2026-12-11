@@ -3,6 +3,7 @@ import {
   createPageBreakBlockSpec,
   defaultBlockSpecs,
 } from "@blocknote/core";
+import { TableBlockSchema } from "@blocknote/core/blocks/block-table";
 import { ColumnBlock, ColumnListBlock } from "@blocknote/xl-multi-column";
 import { testDocument } from "../../../tests/src/fixtures/exporters/testDocument.js";
 import { describe, expect } from "vite-plus/test";
@@ -370,6 +371,154 @@ describe("TypstExporter", () => {
     // ...but B2 - supplied first in its row, yet in column two - must not.
     expect(typ).toContain('#"B2"');
     expect(typ).not.toContain('#strong[#"B2"]');
+  });
+
+  it("uses the same mappings, list grouping, and image assets inside a block table", async ({
+    setupEditor,
+    testResolveFileUrl,
+    compileTypstForTesting,
+  }) => {
+    const tableSchema = TableBlockSchema.create().extend({
+      blockSpecs: { pageBreak: createPageBreakBlockSpec() },
+    });
+    const { editor } = await setupEditor({
+      schema: tableSchema,
+      initialContent: [
+        {
+          type: "blockTable",
+          content: {
+            type: "blockTableContent",
+            headerRows: 1,
+            columnWidths: [240],
+            rows: [
+              {
+                cells: [
+                  {
+                    type: "blockTableCell",
+                    props: { backgroundColor: "blue", textAlignment: "right" },
+                    content: [{ type: "quote", content: "Mapped header" }],
+                  },
+                ],
+              },
+              {
+                cells: [
+                  {
+                    type: "blockTableCell",
+                    content: [
+                      {
+                        type: "numberedListItem",
+                        props: { start: 5 },
+                        content: "First item",
+                        children: [{ type: "pageBreak" }],
+                      },
+                      {
+                        type: "pageBreak",
+                        children: [
+                          { type: "numberedListItem", content: "Second item" },
+                        ],
+                      },
+                      {
+                        type: "blockTable",
+                        content: {
+                          type: "blockTableContent",
+                          rows: [
+                            {
+                              cells: [
+                                {
+                                  type: "blockTableCell",
+                                  content: [
+                                    {
+                                      type: "image",
+                                      props: {
+                                        url: "https://placehold.co/60x60.png",
+                                        caption: "Nested image",
+                                      },
+                                    },
+                                  ],
+                                },
+                              ],
+                            },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    });
+    const exporter = new TypstExporter(
+      tableSchema,
+      {
+        ...typstDefaultSchemaMappings,
+        blockMapping: {
+          ...typstDefaultSchemaMappings.blockMapping,
+          quote: (block, exporter) =>
+            `#emph[${exporter.transformInlineContent(block.content).join("")}]`,
+        },
+      },
+      { resolveFileUrl: testResolveFileUrl },
+    );
+
+    const typ = await exporter.toTypst(editor.document);
+
+    expect(typ.match(/#table\(/g)).toHaveLength(2);
+    expect(typ).toContain("columns: (180.0pt,)");
+    expect(typ).toMatch(/table\.header\(table\.cell\(fill: .*align: right\)/);
+    expect(typ).toContain('#emph[#"Mapped header"]');
+    expect(typ.match(/#enum\(/g)).toHaveLength(1);
+    expect(typ).toMatch(
+      /#enum\(\s+start: 5,[\s\S]*"First item"[\s\S]*"Second item"/,
+    );
+    expect(typ).not.toContain("#pagebreak(");
+    expect(typ).toContain('#figure(image("/assets/asset-0"');
+    const pdf = await compileTypstForTesting(typ, {
+      assets: exporter.assetFiles,
+    });
+    expect(pdf.length).toBeGreaterThan(0);
+  });
+
+  it("dispatches a custom page-break mapping inside a table cell", async ({
+    setupEditor,
+  }) => {
+    const tableSchema = TableBlockSchema.create().extend({
+      blockSpecs: { pageBreak: createPageBreakBlockSpec() },
+    });
+    const { editor } = await setupEditor({
+      schema: tableSchema,
+      initialContent: [
+        {
+          type: "blockTable",
+          content: {
+            type: "blockTableContent",
+            rows: [
+              {
+                cells: [
+                  {
+                    type: "blockTableCell",
+                    content: [{ type: "pageBreak" }],
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    });
+    const exporter = new TypstExporter(tableSchema, {
+      ...typstDefaultSchemaMappings,
+      blockMapping: {
+        ...typstDefaultSchemaMappings.blockMapping,
+        pageBreak: () => "#text[Custom divider]",
+      },
+    });
+
+    const typ = await exporter.toTypst(editor.document);
+
+    expect(typ).toContain("#text[Custom divider]");
   });
 
   it(

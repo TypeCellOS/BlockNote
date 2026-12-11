@@ -20,7 +20,10 @@ import {
 // export ships.
 // eslint-disable-next-line import/no-unresolved
 import compilerWasmUrl from "@blocknote/xl-typst-compiler/wasm?url";
-import { testDocumentWithSourceBlocks } from "../../fixtures/exporters/testDocument.js";
+import {
+  testDocumentBlockTable,
+  testDocumentWithSourceBlocks,
+} from "../../fixtures/exporters/testDocument.js";
 import { describe, expect } from "vite-plus/test";
 import { resizeViewportForTest } from "../../commands/browser/screenshotFull.js";
 import { browserName } from "../../utils/context.js";
@@ -44,6 +47,7 @@ async function compileTypstUaPdf(
     ...testDocumentWithSourceBlocks,
     invalidDiagramBlock,
     invalidMathBlock,
+    testDocumentBlockTable,
   ];
 
   const exporter = new TypstExporter(

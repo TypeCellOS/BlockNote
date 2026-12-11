@@ -1,13 +1,14 @@
 import {
   BlockFromConfigNoChildren,
   BlockMapping,
+  BlockTableContent,
   COLORS_DEFAULT,
   createPageBreakBlockConfig,
   DefaultBlockSchema,
   DefaultProps,
   PlainContent,
-  UnreachableCaseError,
 } from "@blocknote/core";
+import type { blockTable } from "@blocknote/core/blocks/block-table";
 import { multiColumnSchema } from "@blocknote/xl-multi-column";
 import { getImageDimensions } from "../../imageDimensions.js";
 import {
@@ -24,6 +25,7 @@ import {
   TableRow,
   TextRun,
 } from "docx";
+import type { DOCXExporter } from "../docxExporter.js";
 import { clampListLevel, listReference } from "../listLevels.js";
 import {
   createDOCXParagraph,
@@ -31,8 +33,10 @@ import {
   docxContent,
 } from "../mapping.js";
 import { Table } from "../util/Table.js";
+import { docxAlignment, docxPaletteColor } from "../util/styles.js";
 
 type BSchema = DefaultBlockSchema & {
+  blockTable: typeof blockTable.config;
   pageBreak: ReturnType<typeof createPageBreakBlockConfig>;
 } & typeof multiColumnSchema.blockSchema;
 
@@ -46,38 +50,15 @@ function blockPropsToStyles(
         ? undefined
         : {
             type: ShadingType.CLEAR,
-            fill: (() => {
-              const color = colors[props.backgroundColor]?.background;
-              if (!color) {
-                return undefined;
-              }
-              return color.slice(1);
-            })(),
+            fill: docxPaletteColor(colors, props.backgroundColor, "background"),
           },
     run:
       props.textColor === "default" || !props.textColor
         ? undefined
         : {
-            color: (() => {
-              const color = colors[props.textColor]?.text;
-              if (!color) {
-                return undefined;
-              }
-              return color.slice(1);
-            })(),
+            color: docxPaletteColor(colors, props.textColor, "text"),
           },
-    alignment:
-      !props.textAlignment || props.textAlignment === "left"
-        ? undefined
-        : props.textAlignment === "center"
-          ? "center"
-          : props.textAlignment === "right"
-            ? "right"
-            : props.textAlignment === "justify"
-              ? "distribute"
-              : (() => {
-                  throw new UnreachableCaseError(props.textAlignment);
-                })(),
+    alignment: docxAlignment(props.textAlignment),
   };
 }
 
@@ -103,6 +84,15 @@ const codeMapping = (
     ],
   });
 };
+
+export function mapBlockTable(
+  block: { content: BlockTableContent<any, any, any> },
+  exporter: Pick<DOCXExporter<any, any, any>, "options">,
+) {
+  return (exporter as DOCXExporter<any, any, any>).transformBlockTable(
+    block.content,
+  );
+}
 
 export const docxBlockMappingForDefaultSchema: BlockMapping<
   BSchema,
@@ -331,9 +321,8 @@ export const docxBlockMappingForDefaultSchema: BlockMapping<
       ...caption(block.props, exporter),
     ];
   },
-  table: (block, exporter) => {
-    return Table(block.content, exporter);
-  },
+  table: (block, exporter) => Table(block.content, exporter),
+  blockTable: mapBlockTable,
 };
 
 function file(

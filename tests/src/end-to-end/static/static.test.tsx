@@ -3,13 +3,17 @@ import {
   createPageBreakBlockSpec,
   defaultBlockSpecs,
 } from "@blocknote/core";
+import { blockTable } from "@blocknote/core/blocks/block-table";
 import "@blocknote/core/fonts/inter.css";
 import { BlockNoteView } from "@blocknote/mantine";
 import "@blocknote/mantine/style.css";
 import { useCreateBlockNote } from "@blocknote/react";
 import { withMultiColumn } from "@blocknote/xl-multi-column";
 import StaticApp from "@examples/02-backend/04-rendering-static-documents/src/App";
-import { testDocument } from "../../fixtures/exporters/testDocument.js";
+import {
+  testDocument,
+  testDocumentBlockTable,
+} from "../../fixtures/exporters/testDocument.js";
 import { describe, expect, onTestFinished, test } from "vite-plus/test";
 import { cleanup, render } from "vitest-browser-react";
 import { withTiptapStyleCleanup } from "../../commands/browser/tiptapFixtureStyles.js";
@@ -24,8 +28,8 @@ import {
 // The equality test below renders the *shared exporter test document*, so its
 // baseline doubles as the editor ground truth the exporter visual baselines
 // (e.g. the typst PDF pages) can be reviewed against - same document, live
-// editor rendering. The schema is the shared document's: defaults plus page
-// break and multi-column. `testDocument` deliberately carries no math /
+// editor rendering. The schema adds block table, page break, and multi-column
+// to the defaults. `testDocument` deliberately carries no math /
 // diagram blocks (those live only in `testDocumentWithSourceBlocks`), exactly
 // so editor schemas without their specs can seed it.
 function sharedDocSchema() {
@@ -33,6 +37,7 @@ function sharedDocSchema() {
     BlockNoteSchema.create({
       blockSpecs: {
         ...defaultBlockSpecs,
+        blockTable,
         pageBreak: createPageBreakBlockSpec(),
       },
     }),
@@ -43,7 +48,7 @@ function sharedDocSchema() {
 // random ones on load - but the toggle-state seeding in the test needs
 // stable ids known before the render, so they are assigned here (top-level
 // is enough: the toggles are top-level blocks).
-const doc = testDocument.map((block, index) => ({
+const doc = [...testDocument, testDocumentBlockTable].map((block, index) => ({
   ...block,
   id: block.id || `shared-doc-${index}`,
 }));
@@ -70,6 +75,13 @@ function StaticRenderApp() {
       data-color-scheme="light"
       data-mantine-color-scheme="light"
     >
+      {/* Match the space reserved by the live table handles. The static
+          markup has no interactive .tableWrapper. */}
+      <style>{`
+        .bn-editor .bn-block-content[data-content-type="blockTable"] > table {
+          margin: 9px 22px 22px 9px;
+        }
+      `}</style>
       <div
         className="ProseMirror bn-editor bn-default-styles"
         dangerouslySetInnerHTML={{

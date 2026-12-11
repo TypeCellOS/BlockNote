@@ -11,6 +11,7 @@ import {
 } from "@blocknote/core";
 import { corsProxyResolveFileUrl } from "./corsProxy.js";
 import { TYPST_CODE_THEME_BYTES, TYPST_CODE_THEME_PATH } from "./codeTheme.js";
+import { typstBlockMappingForDefaultSchema } from "./defaultSchema/blocks.js";
 import {
   CHECKBOX_MARKER_DEFS,
   checkboxMarker,
@@ -229,7 +230,26 @@ export class TypstExporter<
   public async transformBlocks(
     blocks: Block<B, I, S>[],
     nestingLevel = 0,
+    context: "document" | "tableCell" = "document",
   ): Promise<string[]> {
+    // Typst cannot break the page from inside a table cell. Unwrap stock
+    // page breaks before grouping lists so they don't split a run of items.
+    if (
+      context === "tableCell" &&
+      Object.is(
+        this.mappings.blockMapping.pageBreak,
+        typstBlockMappingForDefaultSchema.pageBreak,
+      )
+    ) {
+      function unwrapPageBreaks(blocks: Block<B, I, S>[]): Block<B, I, S>[] {
+        return blocks.flatMap((block) =>
+          block.type === "pageBreak"
+            ? unwrapPageBreaks(block.children)
+            : [block],
+        );
+      }
+      blocks = unwrapPageBreaks(blocks);
+    }
     const out: string[] = [];
     let i = 0;
     while (i < blocks.length) {
@@ -246,7 +266,9 @@ export class TypstExporter<
             : undefined;
         const items: string[] = [];
         while (i < blocks.length && LIST_KIND[blocks[i].type] === kind) {
-          items.push(await this.renderListItem(blocks[i], nestingLevel));
+          items.push(
+            await this.renderListItem(blocks[i], nestingLevel, context),
+          );
           i++;
         }
         out.push(this.wrapList(kind, items, start));
@@ -254,7 +276,11 @@ export class TypstExporter<
       }
 
       const placesChildren = this.placesChildren(b);
-      const children = await this.transformBlocks(b.children, nestingLevel + 1);
+      const children = await this.transformBlocks(
+        b.children,
+        nestingLevel + 1,
+        context,
+      );
       const self = await this.mapBlock(
         b,
         nestingLevel,
@@ -270,11 +296,13 @@ export class TypstExporter<
   private async renderListItem(
     block: Block<B, I, S>,
     nestingLevel: number,
+    context: "document" | "tableCell",
   ): Promise<string> {
     const body = await this.mapBlock(block, nestingLevel, 0, []);
     const children = await this.transformBlocks(
       block.children,
       nestingLevel + 1,
+      context,
     );
     const checked =
       block.type === "checkListItem"

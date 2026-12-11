@@ -5,7 +5,12 @@ import {
   createPageBreakBlockSpec,
   PartialBlock,
 } from "@blocknote/core";
+import {
+  blockTable,
+  TableBlockSchema,
+} from "@blocknote/core/blocks/block-table";
 import { de } from "@blocknote/core/locales";
+import { nestedTable } from "../../../../tests/src/fixtures/exporters/nestedTable.js";
 import { testDocument } from "../../../../tests/src/fixtures/exporters/testDocument.js";
 import {
   BlobReader,
@@ -61,6 +66,158 @@ function getZIPEntryContent(entries: Entry[], fileName: string) {
 }
 
 describe("exporter", () => {
+  it("packs native rich cells with independent list runs across overlapping exports", async ({
+    onTestFinished,
+    setupEditor,
+  }) => {
+    const mixedSchema = schema.extend({ blockSpecs: { blockTable } });
+    const { editor } = await setupEditor({
+      schema: mixedSchema,
+      initialContent: [
+        nestedTable(
+          {
+            type: "numberedListItem",
+            props: { start: 7 },
+            content: "Nested rich",
+          },
+          {
+            cells: [
+              {
+                type: "blockTableCell",
+                content: [{ type: "paragraph", content: "Row heading" }],
+              },
+              { type: "blockTableCell" },
+              { type: "blockTableCell" },
+            ],
+          },
+        ),
+        { type: "numberedListItem", content: "Outside" },
+      ],
+    });
+    const exporter = new DOCXExporter(mixedSchema, {
+      ...docxDefaultSchemaMappings,
+      blockMapping: {
+        ...docxDefaultSchemaMappings.blockMapping,
+        quote: (block, exporter) =>
+          new Paragraph({
+            children: [
+              new TextRun("Mapped: "),
+              ...exporter.transformInlineContent(block.content),
+            ],
+          }),
+      },
+    });
+    const blocks = editor.document;
+    const [blob, overlappingBlob] = await Promise.all([
+      exporter.toBlob(blocks, xmlOnlyOptions),
+      exporter.toBlob(blocks.slice(-1), xmlOnlyOptions),
+    ]);
+    const zip = new ZipReader(new BlobReader(blob));
+    onTestFinished(() => zip.close());
+    const entries = await zip.getEntries();
+    const xml = await getZIPEntryContent(entries, "word/document.xml");
+
+    expect(xml).toContain(
+      '<w:gridCol w:w="1350"/><w:gridCol w:w="1800"/><w:gridCol w:w="1800"/>',
+    );
+    expect(xml).toContain("<w:tblHeader/>");
+    expect(xml).toMatch(
+      /<w:tcPr><w:tcW w:type="dxa" w:w="3150"\/><w:gridSpan w:val="2"\/><w:vMerge w:val="restart"\/><w:shd[^>]*w:fill="[^"]+"/,
+    );
+    expect(xml).toMatch(
+      /<w:tr><w:tc><w:tcPr>[^]*?<w:vMerge w:val="continue"\/>[^]*?<\/w:tc><w:tc>[^]*?>One<\/w:t>/,
+    );
+    const paragraphs = [...xml.matchAll(/<w:p>.*?<\/w:p>/g)].map(([p]) => p);
+    const heading = paragraphs.find((p) => p.includes(">Heading</w:t>"));
+    expect(heading).toContain('<w:jc w:val="center"/>');
+    expect(heading).toContain("<w:b/>");
+    expect(heading).toContain("<w:color ");
+    expect(paragraphs.find((p) => p.includes(">Row heading</w:t>"))).toContain(
+      "<w:b/>",
+    );
+    expect(paragraphs.find((p) => p.includes(">Custom quote</w:t>"))).toContain(
+      ">Mapped: </w:t>",
+    );
+    expect(xml.match(/<w:gridCol w:w="1500"\/>/g)).toHaveLength(2);
+    expect(xml).toMatch(/Nested rich<\/w:t>[^]*?<\/w:tbl><w:p\/><\/w:tc>/);
+    expect(
+      renderListNumbers(
+        xml,
+        await getZIPEntryContent(entries, "word/numbering.xml"),
+      ),
+    ).toEqual(["5. Five", "6. Six", "1. One", "7. Nested rich", "1. Outside"]);
+    const overlappingZip = new ZipReader(new BlobReader(overlappingBlob));
+    onTestFinished(() => overlappingZip.close());
+    const overlappingEntries = await overlappingZip.getEntries();
+    expect(
+      renderListNumbers(
+        await getZIPEntryContent(overlappingEntries, "word/document.xml"),
+        await getZIPEntryContent(overlappingEntries, "word/numbering.xml"),
+      ),
+    ).toEqual(["1. Outside"]);
+  });
+
+  it("supports replacing or delegating to the stock rich table mapping", async ({
+    onTestFinished,
+    setupEditor,
+  }) => {
+    const mixedSchema = schema.extend({ blockSpecs: { blockTable } });
+    const { editor } = await setupEditor({
+      schema: mixedSchema,
+      initialContent: [
+        nestedTable({
+          type: "numberedListItem",
+          props: { start: 9 },
+          content: "Nested rich",
+        }),
+      ],
+    });
+    const stockMapping = docxDefaultSchemaMappings.blockMapping.blockTable;
+    if (typeof stockMapping !== "function") {
+      throw new Error("Expected a stock DOCX blockTable mapping function");
+    }
+
+    const replacement = new DOCXExporter(mixedSchema, {
+      ...docxDefaultSchemaMappings,
+      blockMapping: {
+        ...docxDefaultSchemaMappings.blockMapping,
+        blockTable: () => new Paragraph("Replacement table"),
+      },
+    });
+    const blob = await replacement.toBlob(editor.document, xmlOnlyOptions);
+    const zip = new ZipReader(new BlobReader(blob));
+    onTestFinished(() => zip.close());
+    const xml = await getZIPEntryContent(
+      await zip.getEntries(),
+      "word/document.xml",
+    );
+    expect(xml).toContain("Replacement table");
+    expect(xml).not.toContain("<w:tbl>");
+
+    const delegating = new DOCXExporter(mixedSchema, {
+      ...docxDefaultSchemaMappings,
+      blockMapping: {
+        ...docxDefaultSchemaMappings.blockMapping,
+        blockTable: (...args) => stockMapping(...args),
+      },
+    });
+    const delegatedBlob = await delegating.toBlob(
+      editor.document,
+      xmlOnlyOptions,
+    );
+    const delegatedZip = new ZipReader(new BlobReader(delegatedBlob));
+    onTestFinished(() => delegatedZip.close());
+    const entries = await delegatedZip.getEntries();
+    const delegatedXml = await getZIPEntryContent(entries, "word/document.xml");
+    expect(
+      renderListNumbers(
+        delegatedXml,
+        await getZIPEntryContent(entries, "word/numbering.xml"),
+      ),
+    ).toEqual(["5. Five", "6. Six", "1. One", "9. Nested rich"]);
+    expect(delegatedXml.match(/<w:gridCol w:w="1500"\/>/g)).toHaveLength(2);
+  });
+
   it(
     "should export a document",
     { timeout: 10000 },
@@ -130,6 +287,54 @@ describe("exporter", () => {
       Array.from(xml.matchAll(/<w:gridCol w:w="([^"]+)"\/>/g), ([, w]) => w),
     ).toEqual(["1200", "1800", "1800", "1800", "1800", "0", "1800", "1567"]);
     expect(xml).toContain('<w:gridSpan w:val="8"/>');
+  });
+
+  it("uses fallback widths for unspecified, zero, and overflowing rich-table tracks", async ({
+    onTestFinished,
+    partialBlocksToBlocksForTesting,
+  }) => {
+    const schema = TableBlockSchema.create();
+    const [table] = partialBlocksToBlocksForTesting(schema, [
+      {
+        type: "blockTable",
+        content: {
+          type: "blockTableContent",
+          rows: [
+            {
+              cells: [
+                {
+                  type: "blockTableCell",
+                  props: { colspan: 4 },
+                },
+              ],
+            },
+          ],
+        },
+      },
+    ]);
+    if (table.type !== "blockTable") {
+      throw new Error("expected a block table");
+    }
+    // Exported blocks can come from storage without editor width normalization.
+    table.content.columnWidths = [80, 0, undefined, Number.MAX_VALUE];
+
+    const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings);
+    const blob = await exporter.toBlob([table], xmlOnlyOptions);
+    const zip = new ZipReader(new BlobReader(blob));
+    onTestFinished(() => zip.close());
+    const xml = await getZIPEntryContent(
+      await zip.getEntries(),
+      "word/document.xml",
+    );
+    expect(
+      Array.from(
+        xml.matchAll(/<w:gridCol w:w="([^"]+)"\/>/g),
+        ([, width]) => width,
+      ),
+    ).toEqual(["1200", "1800", "1800", "1800"]);
+    expect(xml).toContain(
+      '<w:tcW w:type="dxa" w:w="6600"/><w:gridSpan w:val="4"/>',
+    );
   });
 
   it("should resolve distinct and repeated images to their original bytes in drawing order", async ({
