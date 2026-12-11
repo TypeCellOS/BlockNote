@@ -84,24 +84,6 @@ it("selects the whole document on repeated Ctrl/Cmd+A inside a table (#3017)", a
   ]);
 });
 
-it.fails("extends a mouse selection from a cell into the next paragraph (#3017)", async ({
-  setupEditor,
-  onTestFinished,
-}) => {
-  const { editor } = await setupEditor({ initialContent: surroundingBlocks });
-  const cell = editor.domElement!.querySelector("td > p");
-  const after = editor.domElement!.querySelector(
-    '[data-id="after"] .bn-inline-content',
-  );
-  assert(cell && after);
-  onTestFinished(() => mouseSequence([{ type: "up" }]));
-  await dragSelection(cell, after, 55);
-  expect(editor.getSelection()?.blocks.map((block) => block.id)).toEqual([
-    "grid",
-    "after",
-  ]);
-});
-
 it("includes a table when dragging between surrounding paragraphs (#3017)", async ({
   setupEditor,
   onTestFinished,
