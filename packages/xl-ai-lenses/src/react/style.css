@@ -59,39 +59,32 @@
    mode keeps the colors of its author: Yjs gives a format change only its
    authors.
    The rules of core read the colors of a mark from `--user-color-light` and
-   `--user-color-dark`. The wrapper of a mark sets them for the author; for
-   a mark of the agent, its content span sets them, and the wrapped content
-   inherits them. */
+   `--user-color-dark` on the wrapper of the mark. In the Yjs 14 mode, the
+   wrapper has the colors of the author in its `style`: `!important` lets
+   the colors of the agent win over them. */
 
 /* The changes but deletions: a light blue tint and blue text. */
-.bn-root
-  :not(del)[data-attribution-source="ai"]
-  > :is(.bn-suggestion-mark, .bn-suggestion-node) {
-  --user-color-light: rgb(209 229 249);
-  --user-color-dark: rgb(20 95 170);
+.bn-root :not(del)[data-attribution-source="ai"] {
+  --user-color-light: rgb(209 229 249) !important;
+  --user-color-dark: rgb(20 95 170) !important;
 }
 
 /* On a dark surface, core colors the text with `--user-color-light`: in
    dark mode, and in the `pre` of a code block, which is dark in both
    themes. */
-.dark.bn-root
-  :not(del)[data-attribution-source="ai"]
-  > :is(.bn-suggestion-mark, .bn-suggestion-node),
+.dark.bn-root :not(del)[data-attribution-source="ai"],
 .bn-root
   [data-content-type="codeBlock"]
   > pre
-  :not(del)[data-attribution-source="ai"]
-  > .bn-suggestion-mark {
-  --user-color-light: rgb(125 180 240);
+  :not(del)[data-attribution-source="ai"] {
+  --user-color-light: rgb(125 180 240) !important;
 }
 
 /* Deletions: faded text, struck through by core, in the two themes. A
    deleted block without text shows as a light card. */
-.bn-root
-  del[data-attribution-source="ai"]
-  > :is(.bn-suggestion-mark, .bn-suggestion-node) {
-  --user-color-light: rgb(200 190 175 / 0.45);
-  --user-color-dark: rgb(100 90 75 / 0.3);
+.bn-root del[data-attribution-source="ai"] {
+  --user-color-light: rgb(200 190 175 / 0.45) !important;
+  --user-color-dark: rgb(100 90 75 / 0.3) !important;
 }
 
 /* A line under inserted text. */
