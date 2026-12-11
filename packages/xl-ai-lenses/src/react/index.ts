@@ -18,6 +18,7 @@ export {
   PromptSuggestionMenu,
   type PromptSuggestionMenuProps,
 } from "./components/AIMenu/index.js";
+export { agentAuthorLabel } from "./components/AttributionTooltip/index.js";
 export { AIToolbarButton } from "./components/FormattingToolbar/index.js";
 export { ReviewPanel } from "./components/ReviewPanel/index.js";
 export { getAISlashMenuItems } from "./components/SuggestionMenu/index.js";

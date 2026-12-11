@@ -47,7 +47,7 @@ describe("localAgentChanges", () => {
     expect(suggestionDoc.get("text").toString()).toBe("Hi world");
   });
 
-  it("gives the renderer the agent as the author of the change", async ({
+  it("gives the renderer the author of the change, with the agent as its source", async ({
     onTestFinished,
   }) => {
     const main = new Y.Doc();
@@ -69,9 +69,13 @@ describe("localAgentChanges", () => {
         {
           type: "insert",
           insert: "Hello",
-          attribution: { delete: ["agent"] },
+          attribution: { delete: ["agent"], "delete:source": "ai" },
         },
-        { type: "insert", insert: "Hi", attribution: { insert: ["agent"] } },
+        {
+          type: "insert",
+          insert: "Hi",
+          attribution: { insert: ["agent"], "insert:source": "ai" },
+        },
         { type: "insert", insert: " world" },
       ],
     });

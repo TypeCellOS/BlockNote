@@ -2,6 +2,7 @@
 // editor. The files of this folder are the same for each mode: the editor
 // extension takes a branch (`BranchDefinition`, internal). The code of a mode
 // is in its own folder: `proposal/` has the proposal in an editor.
+export { AGENT_ATTRIBUTIONS } from "./agentAttributions.js";
 export { DocumentAgentAreaMark } from "./areaMark.js";
 export type { ReviewArea } from "./branch.js";
 export type {

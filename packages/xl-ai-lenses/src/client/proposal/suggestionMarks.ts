@@ -1,22 +1,31 @@
 import {
   BLOCK_LEVEL_SUGGESTION_GROUP,
   createExtension,
+  createSuggestionMarkDOM,
   NON_FORMATTING_MARK_GROUP,
+  type SuggestionMarkKind,
 } from "@blocknote/core";
 import { Mark } from "@tiptap/core";
-import type { MarkSpec } from "prosemirror-model";
+import type { Mark as PMMark, MarkSpec } from "prosemirror-model";
+
+import { AGENT_ATTRIBUTIONS } from "../agentAttributions.js";
 
 // The three marks that show a suggestion: `insertion`, `deletion` and
 // `modification`. They are the marks of
 // `@handlewithcare/prosemirror-suggest-changes`, as Tiptap marks, so that
 // BlockNote can use them.
 //
-// A copy of `AttributionMarksExtension` of `@blocknote/xl-ai`
-// (`src/prosemirror/AttributionMarks.ts`). Decided by the user on 27
-// November 2026: the document agent does not depend on the AI extension of
-// `xl-ai` for its display. The marks of the two copies have the same names,
-// thus an editor must not have the two extensions. Put a change of one copy
-// into the other copy too.
+// The schema of the marks is a copy of `AttributionMarksExtension` of
+// `@blocknote/xl-ai` (`src/prosemirror/AttributionMarks.ts`). Decided by the
+// user on 27 November 2026: the document agent does not depend on the AI
+// extension of `xl-ai` for its display. The marks of the two copies have the
+// same names, thus an editor must not have the two extensions. Put a change
+// of the schema of one copy into the other copy too.
+//
+// The editor shows the marks with the DOM of the suggestion marks of core
+// (`createSuggestionMarkDOM`), with the custom attributions of the agent: the
+// rules of core and the colors of the agent (`style.css`) style them, as the
+// marks of the Yjs 14 mode. `toDOM` stays for a copy of the content.
 //
 // Each mark has two groups. `BLOCK_LEVEL_SUGGESTION_GROUP` lets the mark be
 // on a block node (see `suggestionMarks` of core): then a full block, for
@@ -36,6 +45,9 @@ const SuggestionAddMark = Mark.create({
       id: { default: null, validate: "number" },
       area: { default: null, validate: "number|null" },
     };
+  },
+  addMarkView() {
+    return agentMarkView(() => "insert");
   },
   extendMarkSchema(extension) {
     if (extension.name !== "insertion") {
@@ -75,7 +87,10 @@ const SuggestionAddMark = Mark.create({
   },
 });
 
-const SuggestionDeleteMark = Mark.create({
+const SuggestionDeleteMark = Mark.create<{
+  /** The label of a deleted block (see `createSuggestionMarkDOM` of core). */
+  deletedLabel: string | undefined;
+}>({
   name: "deletion",
   inclusive: false,
   excludes: "insertion modification deletion",
@@ -85,6 +100,9 @@ const SuggestionDeleteMark = Mark.create({
       id: { default: null, validate: "number" },
       area: { default: null, validate: "number|null" },
     };
+  },
+  addMarkView() {
+    return agentMarkView(() => "delete", this.options.deletedLabel);
   },
   extendMarkSchema(extension) {
     if (extension.name !== "deletion") {
@@ -129,6 +147,13 @@ const SuggestionModificationMark = Mark.create({
   inclusive: false,
   excludes: "deletion insertion",
   group: `${BLOCK_LEVEL_SUGGESTION_GROUP} ${NON_FORMATTING_MARK_GROUP}`,
+  addMarkView() {
+    // `attr`: a changed attribute of a node. `mark`: a changed mark, for
+    // example bold text.
+    return agentMarkView((mark) =>
+      mark.attrs["type"] === "attr" ? "attributes" : "modification",
+    );
+  },
   addAttributes() {
     return {
       id: { default: null, validate: "number" },
@@ -204,11 +229,31 @@ const SuggestionModificationMark = Mark.create({
  *
  * @internal
  */
-export const DocumentAgentSuggestionMarks = createExtension(() => ({
+export const DocumentAgentSuggestionMarks = createExtension(({ editor }) => ({
   key: "documentAgentSuggestionMarks",
   tiptapExtensions: [
     SuggestionAddMark,
-    SuggestionDeleteMark,
+    SuggestionDeleteMark.configure({
+      deletedLabel: editor.dictionary.suggestion_changes.deleted,
+    }),
     SuggestionModificationMark,
   ],
 }));
+
+/**
+ * The view of a suggestion mark in the editor: the DOM of core with the
+ * custom attributions of the agent. `kindOf` gives the kind of change of the
+ * mark.
+ */
+function agentMarkView(
+  kindOf: (mark: PMMark) => SuggestionMarkKind,
+  deletedLabel?: string,
+) {
+  return ({ mark, inline }: { mark: PMMark; inline: boolean }) =>
+    createSuggestionMarkDOM({
+      kind: kindOf(mark),
+      inline,
+      customAttributions: AGENT_ATTRIBUTIONS,
+      deletedLabel,
+    });
+}

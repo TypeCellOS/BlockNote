@@ -1,6 +1,10 @@
 import { BlockNoteEditor, type PartialBlock } from "@blocknote/core";
 import { blocksToYDoc } from "@blocknote/core/y";
-import type { AgentChanges } from "@blocknote/xl-ai-lenses/y";
+import { AGENT_ATTRIBUTIONS } from "@blocknote/xl-ai-lenses/client";
+import {
+  addAgentAttributions,
+  type AgentChanges,
+} from "@blocknote/xl-ai-lenses/y";
 import { WebsocketProvider } from "@y/websocket";
 import * as Y from "@y/y";
 
@@ -22,12 +26,6 @@ const ORG = "blocknote-document-agent";
 
 /** The branch of each document that is the suggestion document of the agent. */
 const BRANCH = "agent-suggestions";
-
-/**
- * The custom attributions of the connection of the agent: YHub records them
- * on each change of that connection, as `insert:source` and `delete:source`.
- */
-const AGENT_ATTRIBUTIONS = { source: "ai" };
 
 /** The name of the fragment of the editor in each Y.Doc. */
 const FRAGMENT = "blocknote";
@@ -105,6 +103,8 @@ export async function openYhubDocuments(
     params: {
       userid: userId,
       branch: BRANCH,
+      // YHub records them on each change of this connection, as
+      // `insert:source` and `delete:source`.
       customAttributions: Object.entries(AGENT_ATTRIBUTIONS)
         .map(([key, value]) => `${key}:${value}`)
         .join(","),
@@ -215,26 +215,8 @@ export function yhubAgentChanges(
   const { agentDoc, agentProvider } = documents;
   return {
     async write(updateV2) {
-      const { inserts, deletes } = Y.createContentIdsFromUpdateV2(updateV2);
-      const custom = Object.entries(AGENT_ATTRIBUTIONS);
-      Y.insertIntoIdMap(
-        attributions.inserts,
-        Y.createIdMapFromIdSet(inserts, [
-          Y.createContentAttribute("insert", options.userId),
-          ...custom.map(([key, value]) =>
-            Y.createContentAttribute(`insert:${key}`, value),
-          ),
-        ]),
-      );
-      Y.insertIntoIdMap(
-        attributions.deletes,
-        Y.createIdMapFromIdSet(deletes, [
-          Y.createContentAttribute("delete", options.userId),
-          ...custom.map(([key, value]) =>
-            Y.createContentAttribute(`delete:${key}`, value),
-          ),
-        ]),
-      );
+      // The attributions that YHub records for the change.
+      addAgentAttributions(attributions, updateV2, options.userId);
       // The replica of the agent must have each item that the change needs:
       // else Yjs keeps the change waiting, and a later sync applies it with
       // the provider as the origin, thus the provider never sends it. The

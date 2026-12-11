@@ -5,10 +5,7 @@ import { markdownToolkitImplementation } from "@blocknote/xl-ai-lenses";
 import type { DocumentAgent } from "@blocknote/xl-ai-lenses/client";
 import { en as aiEn } from "@blocknote/xl-ai-lenses/locales";
 import { AIMenuExtension } from "@blocknote/xl-ai-lenses/react";
-import {
-  agentSuggestionClassName,
-  YjsDocumentAgentExtension,
-} from "@blocknote/xl-ai-lenses/y";
+import { YjsDocumentAgentExtension } from "@blocknote/xl-ai-lenses/y";
 
 import { AgentExtension, DIRECT, YJS_USER } from "./config.js";
 import { createDocumentSaver, type StoredDocument } from "./documentStore.js";
@@ -163,7 +160,6 @@ function createYhubEditor(documents: YhubDocuments): PageEditor {
         renderer: documents.renderer,
         provider: documents.provider,
         user: YJS_USER,
-        getAttributionMarkClassName: agentSuggestionClassName,
       },
     }),
   );

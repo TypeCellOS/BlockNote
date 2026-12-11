@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { useComponentsContext } from "../../editor/ComponentsContext.js";
 import { useDictionary } from "../../i18n/dictionary.js";
 import { AttributionTooltipProps } from "./AttributionTooltipProps.js";
+import { defaultAuthorLabel } from "./authorLabel.js";
 import { defaultFormatChangeLabel } from "./formatChangeLabel.js";
 
 /**
@@ -29,7 +30,11 @@ export const AttributionTooltip = (props: AttributionTooltipProps) => {
     const changes = dictionary.suggestion_changes;
     const formatChangeLabel =
       props.formatChangeLabel ?? defaultFormatChangeLabel;
-    const users = props.users.join(", ");
+    const users = (props.authorLabel ?? defaultAuthorLabel)({
+      users: props.users,
+      customAttributions: props.customAttributions,
+      dictionary,
+    });
 
     if (props.modificationType === "insert") {
       return users ? changes.inserted_by(users) : changes.inserted;

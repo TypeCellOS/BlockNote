@@ -19,7 +19,6 @@ import type { DocumentAgent } from "./client/index.js";
 import { createSuggestionTarget } from "./client/y/target.js";
 import {
   type AgentChanges,
-  agentSuggestionClassName,
   localAgentChanges,
   YjsDocumentAgentExtension,
 } from "./client/y/index.js";
@@ -183,7 +182,6 @@ export function yjsEditorOptions(
       renderer,
       provider: undefined,
       user: { name: "User", color: "#000000" },
-      getAttributionMarkClassName: agentSuggestionClassName,
     },
   });
 }

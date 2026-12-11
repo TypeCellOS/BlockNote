@@ -269,4 +269,70 @@ describe("AttributionExtension user loading", () => {
       editor.getExtension(AttributionExtension)!.store.state,
     ).toMatchObject({ attributes: ["textAlignment"], users: ["alice"] });
   });
+  it("gives the custom attributions of a hovered change to the tooltip", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await createEditor(setupEditor);
+    editor.replaceBlocks(editor.document, [{ content: "hello" }]);
+    const markType = editor.pmSchema.marks["y-attributed-insert"];
+    editor.transact((tr) =>
+      tr.addMark(
+        3,
+        8,
+        markType.create({
+          userIds: ["alice"],
+          customAttributions: { source: "ai" },
+        }),
+      ),
+    );
+
+    const mark = editor.domElement!.querySelector<HTMLElement>("ins")!;
+    expect(mark.dataset["attributionSource"]).toBe("ai");
+    mark.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    expect(
+      editor.getExtension(AttributionExtension)!.store.state,
+    ).toMatchObject({
+      modificationType: "insert",
+      users: ["alice"],
+      customAttributions: { source: "ai" },
+    });
+  });
+
+  it("names the source of an attribute change only when each shown change has it", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await createEditor(setupEditor);
+    editor.replaceBlocks(editor.document, [
+      { type: "paragraph", content: "hello" },
+    ]);
+    const markType = editor.pmSchema.marks["y-attributed-attrs"];
+    function sourceOf(
+      backgroundSource: Record<string, string> | null,
+    ): string | undefined {
+      editor.transact((tr) =>
+        tr.addNodeMark(
+          2,
+          markType.create({
+            changes: {
+              textAlignment: {
+                userIds: ["alice"],
+                timestamp: null,
+                customAttributions: { source: "ai" },
+              },
+              backgroundColor: {
+                userIds: ["alice"],
+                timestamp: null,
+                customAttributions: backgroundSource,
+              },
+            },
+          }),
+        ),
+      );
+      return editor.domElement!.querySelector<HTMLElement>("[data-attributes]")!
+        .dataset["attributionSource"];
+    }
+
+    expect(sourceOf(null)).toBeUndefined();
+    expect(sourceOf({ source: "ai" })).toBe("ai");
+  });
 });

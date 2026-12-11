@@ -1,5 +1,6 @@
 import { Plugin, PluginKey, type Transaction } from "prosemirror-state";
 import { getChangedRangeWithAttrs } from "../../api/getChangedRangeWithAttrs.js";
+import { customAttributionsOfElement } from "../../pm-nodes/suggestionMarks.js";
 import {
   createExtension,
   createStore,
@@ -100,6 +101,12 @@ export type AttributionTooltipState = AttributionChange & {
    * when the change has no named author, e.g. in a version diff.
    */
   users: string[];
+  /**
+   * The custom attributions of the change, by name, for example
+   * `{ source: "ai" }` (see `mapAttributionToMark`). Empty when the change
+   * has none.
+   */
+  customAttributions: Record<string, string>;
   /**
    * Class name from the `getAttributionMarkClassName` callback (override path).
    * When present, the tooltip applies this and skips the inline `color`.
@@ -219,7 +226,8 @@ export const AttributionExtension = createExtension(
         const attributionIdentity = (wrapper: HTMLElement) => {
           const ids = parseUserIds(wrapper.dataset["userIds"]);
           const format = parseFormatKeys(wrapper.dataset["format"]);
-          return `${wrapper.tagName}:${wrapper.dataset["attributes"] ?? ""}:${format.join(",")}:${ids.join(",")}`;
+          const custom = JSON.stringify(customAttributionsOfElement(wrapper));
+          return `${wrapper.tagName}:${wrapper.dataset["attributes"] ?? ""}:${format.join(",")}:${ids.join(",")}:${custom}`;
         };
 
         // Build the tooltip state from a wrapper's `data-*` attributes. A
@@ -263,6 +271,7 @@ export const AttributionExtension = createExtension(
             ...change,
             contentType,
             users: usersLabelArray(anchor.dataset["userIds"]),
+            customAttributions: customAttributionsOfElement(anchor),
             className: resolveAttributionMarkClassName(
               getAttributionMarkClassName?.({ contentType, modificationType }),
               "tooltip",

@@ -1,5 +1,7 @@
 import * as Y from "@y/y";
 
+import { AGENT_ATTRIBUTIONS } from "../agentAttributions.js";
+
 /**
  * The changes of the agent in the suggestion document: how the change of a
  * tool call gets into the suggestion document, with the agent as its
@@ -23,33 +25,51 @@ export type AgentChanges = {
 /**
  * The changes of the agent for an app that keeps the attributions of the
  * suggestion document itself: each change goes into the suggestion document
- * of the editor, and its author `agentUserId` goes into `attributions`. Give the same attributions to the renderer of the
- * suggestion document. The provider of the app syncs the suggestion
- * document, and the app saves and syncs the attributions.
+ * of the editor, and its attributions go into `attributions`: the author
+ * `authorId`, with the agent as the source (see `addAgentAttributions`).
+ * Give the same attributions to the renderer of the suggestion document.
+ * The provider of the app syncs the suggestion document, and the app saves
+ * and syncs the attributions.
  */
 export function localAgentChanges(
   suggestionDoc: Y.Doc,
   attributions: Y.ContentMap,
-  agentUserId: string,
+  authorId: string,
 ): AgentChanges {
   return {
     async write(updateV2) {
-      const { inserts, deletes } = Y.createContentIdsFromUpdateV2(updateV2);
       // Before the update: the renderer reads the attributions of a change
       // when the change comes in.
-      Y.insertIntoIdMap(
-        attributions.inserts,
-        Y.createIdMapFromIdSet(inserts, [
-          Y.createContentAttribute("insert", agentUserId),
-        ]),
-      );
-      Y.insertIntoIdMap(
-        attributions.deletes,
-        Y.createIdMapFromIdSet(deletes, [
-          Y.createContentAttribute("delete", agentUserId),
-        ]),
-      );
+      addAgentAttributions(attributions, updateV2, authorId);
       Y.applyUpdateV2(suggestionDoc, updateV2);
     },
   };
+}
+
+/**
+ * Adds the attributions of a change of the agent to `attributions`: the
+ * author `authorId`, and the custom attributions of the agent
+ * (`AGENT_ATTRIBUTIONS`) as a store keeps them: `insert:source`,
+ * `delete:source`. `updateV2` is the change, a Yjs update (format V2).
+ */
+export function addAgentAttributions(
+  attributions: Y.ContentMap,
+  updateV2: Uint8Array,
+  authorId: string,
+): void {
+  const { inserts, deletes } = Y.createContentIdsFromUpdateV2(updateV2);
+  for (const [kind, ids, map] of [
+    ["insert", inserts, attributions.inserts],
+    ["delete", deletes, attributions.deletes],
+  ] as const) {
+    Y.insertIntoIdMap(
+      map,
+      Y.createIdMapFromIdSet(ids, [
+        Y.createContentAttribute(kind, authorId),
+        ...Object.entries(AGENT_ATTRIBUTIONS).map(([name, value]) =>
+          Y.createContentAttribute(`${kind}:${name}`, value),
+        ),
+      ]),
+    );
+  }
 }

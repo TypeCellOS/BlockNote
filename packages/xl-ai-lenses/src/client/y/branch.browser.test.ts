@@ -74,7 +74,7 @@ describe("YjsDocumentAgentExtension", () => {
     expect(editor.isEditable).toBe(false);
   });
 
-  it("shows the changes with the classes of the agent look, and with the user of the agent", async ({
+  it("shows the changes with the marks of core, with the author and the agent as the source", async ({
     setupEditor,
     onTestFinished,
   }) => {
@@ -85,11 +85,15 @@ describe("YjsDocumentAgentExtension", () => {
 
     await reviewAfterRun(run);
 
-    const root = editor.domElement;
-    expect(root?.querySelector(".bn-ai-suggestion-insert")).not.toBeNull();
-    expect(root?.querySelector(".bn-ai-suggestion-delete")).not.toBeNull();
-    expect(root?.querySelector(".bn-suggestion-mark")).toBeNull();
-    expect(root?.querySelector("ins")?.dataset["userIds"]).toBe('["agent"]');
+    // The style of the package colors the marks with
+    // `data-attribution-source="ai"`.
+    const root = editor.domElement!;
+    for (const wrapper of ["ins", "del"]) {
+      const mark = root.querySelector<HTMLElement>(wrapper)!;
+      expect(mark.dataset["userIds"]).toBe('["agent"]');
+      expect(mark.dataset["attributionSource"]).toBe("ai");
+      expect(mark.firstElementChild!.classList).toContain("bn-suggestion-mark");
+    }
   });
 
   it("accepts all: the main document gets the changes, and the review ends", async ({

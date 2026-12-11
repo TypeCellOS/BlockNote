@@ -19,6 +19,7 @@ import type {
 import { CollaborationOptions } from "./index.js";
 import { ForkYDocExtension } from "./ForkYDoc.js";
 import { LoadingExtension } from "../../extensions/Loading/Loading.js";
+import type { CustomAttributions } from "../../pm-nodes/suggestionMarks.js";
 
 /**
  * Maps a Y attribution to BlockNote's `y-attributed-*` mark attrs.
@@ -61,6 +62,15 @@ function isInitialBlockNoteDoc<
       content.length === 0)
   );
 }
+/**
+ * Maps the attribution of a change to the `y-attributed-*` marks. Each mark
+ * keeps the authors of its change and the custom attributions of the
+ * store: the attributions besides the authors and the times. A store keeps a
+ * custom attribution of a change as `<kind>:<name>`, for example
+ * `insert:source` (YHub: the `customAttributions` of a connection), thus an
+ * insertion keeps the `insert:` ones and a deletion the `delete:` ones. Yjs
+ * gives a format change only its authors.
+ */
 export const mapAttributionToMark = (
   format: Record<string, unknown> | null,
   attribution: {
@@ -70,16 +80,26 @@ export const mapAttributionToMark = (
     insertAt?: number;
     deleteAt?: number;
     formatAt?: number;
+    /** The custom attributions, for example `insert:source`. */
+    [name: string]: unknown;
   },
 ): Record<string, unknown> => {
   const out: Record<string, unknown> = { ...format };
 
+  // Each mark value has all the attributes of its mark: y-prosemirror
+  // compares it with the attributes of the mark in the editor.
   if (attribution.insert) {
-    out["y-attributed-insert"] = { userIds: attribution.insert };
+    out["y-attributed-insert"] = {
+      userIds: attribution.insert,
+      customAttributions: customAttributionsOf(attribution, "insert"),
+    };
   }
 
   if (attribution.delete) {
-    out["y-attributed-delete"] = { userIds: attribution.delete };
+    out["y-attributed-delete"] = {
+      userIds: attribution.delete,
+      customAttributions: customAttributionsOf(attribution, "delete"),
+    };
   }
 
   if (attribution.format) {
@@ -87,8 +107,42 @@ export const mapAttributionToMark = (
     out["y-attributed-format"] = { userIds, format: attribution.format };
   }
 
+  // A changed attribute of a node: y-prosemirror uses this value for the
+  // attribute in the `changes` of `y-attributed-attrs`. It is the value of
+  // y-prosemirror (`defaultMapAttrAttribution`), with the custom
+  // attributions if the change has them.
+  const attributeChange = attribution.insert ? "insert" : "delete";
+  const attributeUserIds = attribution[attributeChange];
+  if (attributeUserIds) {
+    const customAttributions = customAttributionsOf(
+      attribution,
+      attributeChange,
+    );
+    out["y-attributed-attrs"] = {
+      userIds: [...attributeUserIds],
+      timestamp: attribution[`${attributeChange}At`] ?? null,
+      ...(customAttributions !== null && { customAttributions }),
+    };
+  }
+
   return out;
 };
+
+/**
+ * The custom attributions of the insertion or of the deletion of a change:
+ * its attributions `<kind>:<name>`, by name. `null` for none, the default of
+ * the attribute of the mark.
+ */
+function customAttributionsOf(
+  attribution: Record<string, unknown>,
+  kind: "insert" | "delete",
+): CustomAttributions | null {
+  const prefix = `${kind}:`;
+  const entries = Object.entries(attribution)
+    .filter(([name]) => name.startsWith(prefix))
+    .map(([name, value]) => [name.slice(prefix.length), value] as const);
+  return entries.length === 0 ? null : Object.fromEntries(entries);
+}
 
 export const YSyncExtension = createExtension(
   ({

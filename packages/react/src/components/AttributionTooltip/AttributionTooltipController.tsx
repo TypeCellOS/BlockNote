@@ -11,6 +11,7 @@ import { FloatingUIOptions } from "../Popovers/FloatingUIOptions.js";
 import { GenericPopover } from "../Popovers/GenericPopover.js";
 import { AttributionTooltip } from "./AttributionTooltip.js";
 import { AttributionTooltipProps } from "./AttributionTooltipProps.js";
+import { AuthorLabel } from "./authorLabel.js";
 import { FormatChangeLabel } from "./formatChangeLabel.js";
 
 function getReferenceElement(wrapper: Element): Element {
@@ -23,10 +24,10 @@ function getReferenceElement(wrapper: Element): Element {
 
 function getTooltipProps(
   state: AttributionTooltipState,
-  formatChangeLabel: FormatChangeLabel | undefined,
+  labels: Pick<AttributionTooltipProps, "authorLabel" | "formatChangeLabel">,
 ): AttributionTooltipProps {
   const { anchor: _anchor, reference: _reference, ...tooltipState } = state;
-  return { ...tooltipState, formatChangeLabel };
+  return { ...tooltipState, ...labels };
 }
 
 /**
@@ -39,6 +40,11 @@ function getTooltipProps(
  */
 export const AttributionTooltipController = (props: {
   attributionTooltip?: FC<AttributionTooltipProps>;
+  /**
+   * Turns the authors of a change into their tooltip label (e.g. `"Alice"`).
+   * Forwarded to the tooltip component, which falls back to the usernames.
+   */
+  authorLabel?: AuthorLabel;
   /**
    * Turns a modification mark's changed formats into its tooltip label (e.g.
    * `"Bold, Italic"`). Forwarded to the tooltip component, which falls back to
@@ -99,7 +105,10 @@ export const AttributionTooltipController = (props: {
   // The raw change context is handed to the component as-is; composing it into
   // display text (and localizing it) is the component's job.
   const tooltipProps: AttributionTooltipProps | undefined = state
-    ? getTooltipProps(state, props.formatChangeLabel)
+    ? getTooltipProps(state, {
+        authorLabel: props.authorLabel,
+        formatChangeLabel: props.formatChangeLabel,
+      })
     : undefined;
 
   return (

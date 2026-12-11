@@ -4,6 +4,7 @@ import {
   ShowSelectionExtension,
 } from "@blocknote/core/extensions";
 import {
+  AttributionTooltipController,
   FormattingToolbar,
   FormattingToolbarController,
   getDefaultReactSlashMenuItems,
@@ -15,6 +16,7 @@ import {
 } from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/shadcn";
 import {
+  agentAuthorLabel,
   AIMenuController,
   AIToolbarButton,
   getAISlashMenuItems,
@@ -115,6 +117,7 @@ export function DocumentPage(props: {
           editor={editor}
           formattingToolbar={false}
           slashMenu={false}
+          attributionTooltip={false}
         >
           <FormattingToolbarController
             formattingToolbar={FormattingToolbarWithAI}
@@ -123,6 +126,11 @@ export function DocumentPage(props: {
             triggerCharacter="/"
             getItems={getSlashItems}
           />
+          {/* The Yjs mode shows the authors of a change when the pointer is
+              on it, with the AI as the source of a change of the agent. */}
+          {props.document.store === "yhub" && (
+            <AttributionTooltipController authorLabel={agentAuthorLabel} />
+          )}
           {/* The menu sends its requests through the chat of the agent:
               the chat shows them too. */}
           <AIMenuController chat={chat} />

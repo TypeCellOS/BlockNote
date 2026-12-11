@@ -47,8 +47,7 @@ export type YjsOptions = {
  * a place, which is one area of the review.
  *
  * The editor is read-only during the review: an edit of a user inside a
- * suggestion of the agent can give wrong text (found in the rehearsal), and
- * in a review only the agent suggests (see `look.ts`).
+ * suggestion of the agent can give wrong text (found in the rehearsal).
  */
 function yjsBranch(
   editor: BlockNoteEditor<any, any, any>,

@@ -50,216 +50,63 @@
   background-color: var(--bn-suggestion-menu-item-hover-background);
 }
 
-/* The changes that the agent suggests. Each rule is for the two modes, so
-   that they have the same look:
-   - The proposal mode: the marks of `client/proposal/suggestionMarks.ts`.
-     Only these marks have `data-id`. These selectors are a copy of the rules
-     of `@blocknote/xl-ai` (`src/style.css`): put a change of one copy into
-     the other copy too.
-   - The Yjs 14 mode: the attribution marks of core, with the classes of
-     `agentSuggestionClassName` (`client/y/look.ts`). Each `data-id`
-     selector has the classes of the same change: `bn-ai-suggestion-<type>`
-     on text, and `bn-ai-suggestion-<type>-block` around a block (as
-     `[data-inline="false"]`).
-   Core styles its marks with the colors of an author. The marks of the
-   agent have their own rules, and `.bn-root .bn-editor` makes them win over
-   the core rules (also over the rules for dark mode and hover). */
+/* The changes of the agent, in the two modes: the look of the suggestion
+   marks of core (the suggestion rules of `Block.css`), in the colors of the
+   agent. A mark of the agent has the custom attributions of the agent
+   (`data-attribution-source="ai"`, see `AGENT_ATTRIBUTIONS`): each mark of
+   the proposal mode (`client/proposal/suggestionMarks.ts`), and the mark of
+   a change of the agent in the Yjs 14 mode. A format change of the Yjs 14
+   mode keeps the colors of its author: Yjs gives a format change only its
+   authors.
+   The rules of core read the colors of a mark from `--user-color-light` and
+   `--user-color-dark`. The wrapper of a mark sets them for the author; for
+   a mark of the agent, its content span sets them, and the wrapped content
+   inherits them. */
+
+/* The changes but deletions: a light blue tint and blue text. */
 .bn-root
-  .bn-editor
-  :is(ins[data-id], .bn-ai-suggestion-insert, .bn-ai-suggestion-insert-block),
+  :not(del)[data-attribution-source="ai"]
+  > :is(.bn-suggestion-mark, .bn-suggestion-node) {
+  --user-color-light: rgb(209 229 249);
+  --user-color-dark: rgb(20 95 170);
+}
+
+/* On a dark surface, core colors the text with `--user-color-light`: in
+   dark mode, and in the `pre` of a code block, which is dark in both
+   themes. */
+.dark.bn-root
+  :not(del)[data-attribution-source="ai"]
+  > :is(.bn-suggestion-mark, .bn-suggestion-node),
 .bn-root
-  .bn-editor
-  :is(
-    [data-type="modification"][data-id],
-    .bn-ai-suggestion-format,
-    .bn-ai-suggestion-format-block,
-    .bn-ai-suggestion-attrs,
-    .bn-ai-suggestion-attrs-block
-  ) {
-  /* The tokens of a code block get the color of the mark (see `.shiki` in
-     core). */
-  --bn-suggestion-token-color: currentColor;
-  background: rgba(24, 122, 220, 0.1);
-  border-bottom: 2px solid rgba(24, 122, 220, 0.1);
+  [data-content-type="codeBlock"]
+  > pre
+  :not(del)[data-attribution-source="ai"]
+  > .bn-suggestion-mark {
+  --user-color-light: rgb(125 180 240);
+}
+
+/* Deletions: faded text, struck through by core, in the two themes. A
+   deleted block without text shows as a light card. */
+.bn-root
+  del[data-attribution-source="ai"]
+  > :is(.bn-suggestion-mark, .bn-suggestion-node) {
+  --user-color-light: rgb(200 190 175 / 0.45);
+  --user-color-dark: rgb(100 90 75 / 0.3);
+}
+
+/* A line under inserted text. */
+.bn-root ins[data-attribution-source="ai"] > .bn-suggestion-mark {
+  border-bottom: 2px solid rgb(24 122 220 / 0.1);
   border-radius: 0;
-  color: rgb(20, 95, 170);
-  text-decoration: none;
 }
 
+.dark.bn-root ins[data-attribution-source="ai"] > .bn-suggestion-mark,
 .bn-root
-  .bn-editor
-  :is(del[data-id], .bn-ai-suggestion-delete, .bn-ai-suggestion-delete-block) {
-  --bn-suggestion-token-color: currentColor;
-  color: rgba(100, 90, 75, 0.3);
-  text-decoration: line-through;
-  text-decoration-thickness: 1px;
-}
-
-/* A mark around a block has `display: contents`: it draws no line of its
-   own, so the text in the block draws it. Table cells have a `p` without
-   `.bn-inline-content`. */
-.bn-root
-  .bn-editor
-  :is(del[data-id][data-inline="false"], .bn-ai-suggestion-delete-block)
-  .bn-inline-content,
-.bn-root
-  .bn-editor
-  :is(del[data-id][data-inline="false"], .bn-ai-suggestion-delete-block)
-  :is(td, th)
-  p {
-  text-decoration: line-through;
-  text-decoration-thickness: 1px;
-}
-
-/* A block without text (an image, a file, a divider, a table, a block with a
-   preview) has nothing to color or strike, so it shows as a card, as core
-   does for the marks of Yjs. The card goes into the gutters, so the content
-   does not move. */
-.bn-root
-  .bn-editor
-  :is(
-    :is(ins, del)[data-id][data-inline="false"],
-    .bn-ai-suggestion-insert-block,
-    .bn-ai-suggestion-delete-block
-  )
-  .bn-block-content:not(
-    :has(.bn-inline-content:not(.bn-source-block-popup *))
-  ) {
-  --bn-ai-suggestion-card-inset: 6px;
-  border-radius: 6px;
-  margin-left: calc(-1 * var(--bn-ai-suggestion-card-inset));
-  padding: 3px var(--bn-ai-suggestion-card-inset);
-  width: calc(100% + 2 * var(--bn-ai-suggestion-card-inset));
-}
-
-.bn-root
-  .bn-editor
-  :is(ins[data-id][data-inline="false"], .bn-ai-suggestion-insert-block)
-  .bn-block-content:not(
-    :has(.bn-inline-content:not(.bn-source-block-popup *))
-  ),
-/* A mark around a table row or a table cell. In the Yjs 14 mode, the cells
-   of a marked row have a mark too, but only the row gets the tint. */
-.bn-root
-  .bn-editor
-  :is(
-    ins[data-id][data-inline="false"],
-    .bn-ai-suggestion-insert-block:not(.bn-ai-suggestion-insert-block > tr *)
-  )
-  > :is(tr, td, th) {
-  background: rgba(24, 122, 220, 0.1);
-  box-shadow: 0 0 0 1px rgba(24, 122, 220, 0.25);
-}
-
-.bn-root
-  .bn-editor
-  :is(del[data-id][data-inline="false"], .bn-ai-suggestion-delete-block)
-  .bn-block-content:not(:has(.bn-inline-content:not(.bn-source-block-popup *))),
-.bn-root
-  .bn-editor
-  :is(
-    del[data-id][data-inline="false"],
-    .bn-ai-suggestion-delete-block:not(.bn-ai-suggestion-delete-block > tr *)
-  )
-  > :is(tr, td, th) {
-  background: rgba(100, 90, 75, 0.08);
-  box-shadow: 0 0 0 1px rgba(100, 90, 75, 0.3);
-}
-
-/* A deleted block without text is faded, as deleted text is. The text of a
-   deleted table is already faded and struck through. */
-.bn-root
-  .bn-editor
-  :is(del[data-id][data-inline="false"], .bn-ai-suggestion-delete-block)
-  .bn-block-content:not([data-content-type="table"]):not(
-    :has(.bn-inline-content:not(.bn-source-block-popup *))
-  ) {
-  opacity: 0.4;
-}
-
-/* Lighter colors on a dark surface: in dark mode, and in the `pre` of a code
-   block, which is dark in both themes (the source popup of a block with a
-   preview is not dark). */
-.bn-root[data-color-scheme="dark"]
-  .bn-editor
-  :is(ins[data-id], .bn-ai-suggestion-insert, .bn-ai-suggestion-insert-block),
-.bn-root[data-color-scheme="dark"]
-  .bn-editor
-  :is(
-    [data-type="modification"][data-id],
-    .bn-ai-suggestion-format,
-    .bn-ai-suggestion-format-block,
-    .bn-ai-suggestion-attrs,
-    .bn-ai-suggestion-attrs-block
-  ),
-.bn-root
-  .bn-editor
   [data-content-type="codeBlock"]
   > pre
-  :is(ins[data-id], .bn-ai-suggestion-insert, .bn-ai-suggestion-insert-block),
-.bn-root
-  .bn-editor
-  [data-content-type="codeBlock"]
-  > pre
-  :is(
-    [data-type="modification"][data-id],
-    .bn-ai-suggestion-format,
-    .bn-ai-suggestion-format-block,
-    .bn-ai-suggestion-attrs,
-    .bn-ai-suggestion-attrs-block
-  ) {
-  background: rgba(24, 122, 220, 0.25);
-  border-bottom-color: rgba(24, 122, 220, 0.4);
-  color: rgb(125, 180, 240);
-}
-
-.bn-root[data-color-scheme="dark"]
-  .bn-editor
-  :is(del[data-id], .bn-ai-suggestion-delete, .bn-ai-suggestion-delete-block),
-.bn-root
-  .bn-editor
-  [data-content-type="codeBlock"]
-  > pre
-  :is(del[data-id], .bn-ai-suggestion-delete, .bn-ai-suggestion-delete-block),
-/* Core gives the text of a code block its own color, so the color of a mark
-   around the full block does not reach it. */
-.bn-root
-  .bn-editor
-  :is(del[data-id][data-inline="false"], .bn-ai-suggestion-delete-block)
-  [data-content-type="codeBlock"]
-  > pre
-  .bn-inline-content {
-  color: rgba(200, 190, 175, 0.45);
-}
-
-.bn-root[data-color-scheme="dark"]
-  .bn-editor
-  :is(ins[data-id][data-inline="false"], .bn-ai-suggestion-insert-block)
-  .bn-block-content:not(:has(.bn-inline-content:not(.bn-source-block-popup *))),
-.bn-root[data-color-scheme="dark"]
-  .bn-editor
-  :is(
-    ins[data-id][data-inline="false"],
-    .bn-ai-suggestion-insert-block:not(.bn-ai-suggestion-insert-block > tr *)
-  )
-  > :is(tr, td, th) {
-  background: rgba(24, 122, 220, 0.25);
-  box-shadow: 0 0 0 1px rgba(24, 122, 220, 0.4);
-}
-
-.bn-root[data-color-scheme="dark"]
-  .bn-editor
-  :is(del[data-id][data-inline="false"], .bn-ai-suggestion-delete-block)
-  .bn-block-content:not(:has(.bn-inline-content:not(.bn-source-block-popup *))),
-.bn-root[data-color-scheme="dark"]
-  .bn-editor
-  :is(
-    del[data-id][data-inline="false"],
-    .bn-ai-suggestion-delete-block:not(.bn-ai-suggestion-delete-block > tr *)
-  )
-  > :is(tr, td, th) {
-  background: rgba(200, 190, 175, 0.12);
-  box-shadow: 0 0 0 1px rgba(200, 190, 175, 0.45);
+  ins[data-attribution-source="ai"]
+  > .bn-suggestion-mark {
+  border-bottom-color: rgb(24 122 220 / 0.4);
 }
 
 /* The changes of one area, while its card has the pointer or the focus

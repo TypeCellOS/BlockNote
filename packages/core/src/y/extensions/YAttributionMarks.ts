@@ -6,8 +6,13 @@ import {
   type ExtensionOptions,
 } from "../../editor/BlockNoteExtension.js";
 import type { BlockNoteEditor } from "../../editor/BlockNoteEditor.js";
-import { BLOCK_LEVEL_SUGGESTION_GROUP } from "../../pm-nodes/suggestionMarks.js";
+import {
+  BLOCK_LEVEL_SUGGESTION_GROUP,
+  createSuggestionMarkDOM,
+  type CustomAttributions,
+} from "../../pm-nodes/suggestionMarks.js";
 import { NON_FORMATTING_MARK_GROUP } from "../../schema/markGroups.js";
+import { UnreachableCaseError } from "../../util/typescript.js";
 import {
   fallbackColorForUserId,
   userColorPalette,
@@ -64,10 +69,18 @@ export const resolveAttributionMarkClassName = (
       ? result
       : result[target];
 
-/** The upstream attribute mark stores authors separately for each changed property. */
+/**
+ * The upstream attribute mark stores authors separately for each changed
+ * property, with the custom attributions of the change (see
+ * `mapAttributionToMark`).
+ */
 export type AttributeChanges = Record<
   string,
-  { userIds: string[]; timestamp: number | null }
+  {
+    userIds: string[];
+    timestamp: number | null;
+    customAttributions?: CustomAttributions | null;
+  }
 >;
 
 export function getAttributeChanges(mark: PMMark): AttributeChanges {
@@ -161,32 +174,6 @@ const createAttributionMarkView =
         : format
           ? [...new Set(Object.values(format).flat())]
           : getAttributionUserIds(mark);
-    // `<ins>`/`<del>` are semantic elements. The modification mark has no
-    // dedicated element, so it renders as a `<span>` inline or a `<div>` over a
-    // block, matching its `parseDOM` rules.
-    const tag =
-      type === "insert"
-        ? "ins"
-        : type === "delete"
-          ? "del"
-          : inline
-            ? "span"
-            : "div";
-    const dom = document.createElement(tag);
-
-    Object.assign(dom.dataset, {
-      userIds: JSON.stringify(userIds),
-      inline: String(inline),
-    });
-    if (type === "attrs") {
-      dom.dataset["type"] = "attributes";
-      dom.dataset["attributes"] = JSON.stringify(changes);
-    }
-    if (type === "modification") {
-      dom.dataset["type"] = "modification";
-      dom.dataset["format"] = JSON.stringify(format);
-    }
-
     // Optional app-provided override: `y-attributed-format` is exposed as
     // `"format"`. When a class is returned it's applied to the content element
     // *instead of* the built-in `.bn-suggestion-mark` / `.bn-suggestion-node`
@@ -200,82 +187,93 @@ const createAttributionMarkView =
       }),
       "content",
     );
+    const { dom, contentDOM } = createSuggestionMarkDOM({
+      kind: type === "attrs" ? "attributes" : type,
+      inline,
+      customAttributions: shownCustomAttributions(type, mark, changes),
+      className: contentClassName,
+      deletedLabel:
+        type === "delete"
+          ? editor?.dictionary.suggestion_changes.deleted
+          : undefined,
+    });
 
-    // The wrapper is always `display: contents` so it never generates a box of
-    // its own — an inline `<ins>`/`<del>` around block/table content (e.g. a
-    // suggestion spanning table cells) would otherwise break the normal layout.
-    // Because a `display: contents` element paints nothing, the highlight is
-    // applied to the inner content span (see `.bn-suggestion-mark` in Block.css)
-    // using the `--user-color-*` custom properties, which cascade down from here.
-    // They're sourced from the author's per-user variable (populated on the
-    // editor root by `AttributionExtension`) with the deterministic palette as a
-    // fallback, so a mark is colored before the user resolves and recolors via
-    // the cascade afterward. When an override class owns the styling, no per-user
-    // color is applied at all.
-    const firstId = userIds[0];
-    const fallback = firstId
-      ? fallbackColorForUserId(firstId)
-      : userColorPalette[0];
-    if (contentClassName) {
-      dom.style.cssText = "display: contents";
-    } else {
+    Object.assign(dom.dataset, {
+      userIds: JSON.stringify(userIds),
+      inline: String(inline),
+    });
+    if (type === "attrs") {
+      dom.dataset["attributes"] = JSON.stringify(changes);
+    }
+    if (type === "modification") {
+      dom.dataset["format"] = JSON.stringify(format);
+    }
+
+    // The rules of core read the `--user-color-*` custom properties, which
+    // cascade down from the wrapper to the content span. They're sourced from
+    // the author's per-user variable (populated on the editor root by
+    // `AttributionExtension`) with the deterministic palette as a fallback, so
+    // a mark is colored before the user resolves and recolors via the cascade
+    // afterward. When an override class owns the styling, no per-user color is
+    // applied at all.
+    if (!contentClassName) {
+      const firstId = userIds[0];
+      const fallback = firstId
+        ? fallbackColorForUserId(firstId)
+        : userColorPalette[0];
       const light = firstId
         ? `var(${userColorVarNames(firstId).light}, ${fallback.light})`
         : fallback.light;
       const dark = firstId
         ? `var(${userColorVarNames(firstId).dark}, ${fallback.dark})`
         : fallback.dark;
-      dom.style.cssText =
-        "display: contents" +
-        `; --user-color-light: ${light}; --user-color-dark: ${dark}`;
+      dom.style.setProperty("--user-color-light", light);
+      dom.style.setProperty("--user-color-dark", dark);
     }
-
-    const contentDOM = document.createElement("span");
-    if (inline) {
-      // Inline content: the span is a real inline box that carries the highlight
-      // (default path) or the app-provided override class.
-      contentDOM.className =
-        contentClassName ??
-        (type === "delete"
-          ? "bn-suggestion-mark bn-suggestion-mark--delete"
-          : "bn-suggestion-mark");
-    } else {
-      // Block-level marks wrap block/table structure (e.g. <tr>/<td>/<p>). The
-      // span must be `display: contents` so it doesn't inject an inline box into
-      // the table layout (which triggers the browser's anonymous-table fixup and
-      // breaks the table). Such a span has no box to paint a background on, so
-      // the `.bn-suggestion-node` rule highlights its children (the wrapped
-      // nodes) instead. An override class is applied to the same span, so it
-      // should likewise target its children (e.g. `.my-class > *`).
-      contentDOM.style.display = "contents";
-      contentDOM.className =
-        contentClassName ??
-        (type === "delete"
-          ? "bn-suggestion-node bn-suggestion-node--delete"
-          : "bn-suggestion-node");
-      if (type === "delete") {
-        // A deleted block shows a localized "Deleted" badge via a `::before`
-        // (see Block.css). The badge text is passed down as a CSS string token
-        // in `--deleted-label` so the stylesheet stays locale-agnostic; the
-        // wrapper is `display: contents` and can't paint a pseudo-element of its
-        // own, so the rule renders the badge on the wrapped node instead, which
-        // inherits this custom property.
-        const label = editor?.dictionary.suggestion_changes.deleted;
-        if (label) {
-          contentDOM.style.setProperty(
-            "--deleted-label",
-            JSON.stringify(label),
-          );
-        }
-      }
-    }
-    dom.appendChild(contentDOM);
 
     return {
       dom,
       contentDOM,
     };
   };
+
+/**
+ * The custom attributions of the change that a mark shows (see
+ * `mapAttributionToMark`). For a change of attributes: the custom
+ * attributions that each shown attribute change has with the same value, so
+ * that a mark does not name a source that made only a part of the change. A
+ * format change has none: Yjs gives a format change only its authors.
+ */
+function shownCustomAttributions(
+  type: "insert" | "delete" | "modification" | "attrs",
+  mark: PMMark,
+  changes: AttributeChanges,
+): CustomAttributions | null {
+  switch (type) {
+    case "insert":
+    case "delete":
+      return mark.attrs["customAttributions"] ?? null;
+    case "modification":
+      return null;
+    case "attrs": {
+      const [first, ...others] = Object.values(changes).map(
+        (change) => change.customAttributions ?? {},
+      );
+      if (first === undefined) {
+        return null;
+      }
+      return Object.fromEntries(
+        Object.entries(first).filter(([name, value]) =>
+          others.every(
+            (other) => JSON.stringify(other[name]) === JSON.stringify(value),
+          ),
+        ),
+      );
+    }
+    default:
+      throw new UnreachableCaseError(type);
+  }
+}
 
 export const YAttributedInsertion = Mark.create<{
   getAttributionMarkClassName?: GetAttributionMarkClassName;
@@ -292,6 +290,8 @@ export const YAttributedInsertion = Mark.create<{
   addAttributes() {
     return {
       userIds: { default: null },
+      // The custom attributions of the change (see `mapAttributionToMark`).
+      customAttributions: { default: null },
     };
   },
   addMarkView() {
@@ -319,6 +319,8 @@ export const YAttributedDeletion = Mark.create<{
   addAttributes() {
     return {
       userIds: { default: null },
+      // The custom attributions of the change (see `mapAttributionToMark`).
+      customAttributions: { default: null },
     };
   },
   addMarkView() {

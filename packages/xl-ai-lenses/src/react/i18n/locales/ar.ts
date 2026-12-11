@@ -85,5 +85,6 @@ export const ar: typeof en = {
         ? "1 change of the AI waits for your decision."
         : `${count} changes of the AI wait for your decision.`,
     no_reason: "The AI gave no reason for this change.",
+    with_ai: (users: string) => `${users} (with AI)`,
   },
 };
