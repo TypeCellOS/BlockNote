@@ -388,6 +388,7 @@ export type ComponentProps = {
         onChange: (event: ChangeEvent<HTMLInputElement>) => void;
         autoComplete?: HTMLInputAutoCompleteAttribute;
         "aria-activedescendant"?: string;
+        "aria-label"?: string;
         ref?: ForwardedRef<HTMLInputElement>;
       };
     };

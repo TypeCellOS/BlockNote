@@ -298,6 +298,7 @@ SideMenuController offsets its position to keep it centered on the line. */
 }
 
 .bn-image-preview-scroll {
+  display: flex;
   overflow: auto;
   overscroll-behavior: contain;
   width: 100%;
@@ -305,11 +306,8 @@ SideMenuController offsets its position to keep it centered on the line. */
 }
 
 .bn-image-preview-surface {
-  display: grid;
-  place-items: center;
-  min-width: 100%;
-  min-height: 100%;
-  width: max-content;
+  flex: none;
+  margin: auto;
   padding: 0;
   border: 0;
   background: transparent;

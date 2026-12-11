@@ -1,5 +1,5 @@
 import { isNodeSelection } from "@tiptap/core";
-import { useRef, useState } from "react";
+import { type MouseEvent, useRef, useState } from "react";
 import {
   RiCloseLine,
   RiFullscreenLine,
@@ -46,9 +46,23 @@ function ImagePreviewContent(props: {
     setZoom(next);
   }
 
+  function closeOnBackgroundClick(event: MouseEvent<HTMLDivElement>) {
+    if (event.target === event.currentTarget) {
+      props.onClose();
+    }
+  }
+
   return (
-    <div className="bn-image-preview-content">
-      <div className="bn-image-preview-scroll">
+    <div
+      role="presentation"
+      className="bn-image-preview-content"
+      onClick={closeOnBackgroundClick}
+    >
+      <div
+        role="presentation"
+        className="bn-image-preview-scroll"
+        onClick={closeOnBackgroundClick}
+      >
         <button
           type="button"
           ref={surface}

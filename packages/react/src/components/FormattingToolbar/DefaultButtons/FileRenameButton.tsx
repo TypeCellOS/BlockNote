@@ -93,6 +93,9 @@ export const FileRenameButton = () => {
     return null;
   }
 
+  const placeholders = dict.formatting_toolbar.file_rename.input_placeholder;
+  const inputLabel = placeholders[block.type] || placeholders.file;
+
   return (
     <Components.Generic.Popover.Root
       open={popoverOpen}
@@ -126,20 +129,13 @@ export const FileRenameButton = () => {
         >
           <Components.Generic.Form.TextInput
             name={"file-name"}
-            label={
-              dict.formatting_toolbar.file_rename.input_placeholder[
-                block.type
-              ] || dict.formatting_toolbar.file_rename.input_placeholder["file"]
-            }
+            label={block.type === "image" ? undefined : inputLabel}
+            aria-label={block.type === "image" ? inputLabel : undefined}
             icon={<RiFontFamily aria-hidden="true" focusable="false" />}
             value={block.props.name}
             autoFocus={true}
             autoComplete="off"
-            placeholder={
-              dict.formatting_toolbar.file_rename.input_placeholder[
-                block.type
-              ] || dict.formatting_toolbar.file_rename.input_placeholder["file"]
-            }
+            placeholder={inputLabel}
             onChange={handleChange}
           />
         </Components.Generic.Form.Root>
