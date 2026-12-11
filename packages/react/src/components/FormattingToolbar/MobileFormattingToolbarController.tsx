@@ -1,4 +1,4 @@
-import { FC } from "react";
+import { FC, useCallback, useRef } from "react";
 
 import {
   PortalElementAnchor,
@@ -6,11 +6,25 @@ import {
   useRootPortalElement,
 } from "../../editor/PortalElementOverride.js";
 import { UIModeContext } from "../../editor/UIModeContext.js";
-import { useEditorFocus } from "../../hooks/useEditorFocus.js";
+import { useBlockNoteEditor } from "../../hooks/useBlockNoteEditor.js";
 import { useEditorDirection } from "../../hooks/useEditorDirection.js";
+import { useEditorFocus } from "../../hooks/useEditorFocus.js";
 import { FormattingToolbarProps } from "./FormattingToolbarProps.js";
 import { FormattingToolbar } from "./FormattingToolbar.js";
 import { useVirtualKeyboard } from "./useVirtualKeyboard.js";
+
+function findPinnedScrollContainer(editorElement: HTMLElement | undefined) {
+  const window = editorElement?.ownerDocument.defaultView;
+  let container = editorElement?.closest(".bn-scroll-container");
+  while (container) {
+    if (window?.getComputedStyle(container).position === "fixed") {
+      return container;
+    }
+    // An embedded example can disable its own wrapper and use the outer one.
+    container = container.parentElement?.closest(".bn-scroll-container");
+  }
+  return null;
+}
 
 /**
  * Mobile formatting toolbar controller.
@@ -47,7 +61,6 @@ export const MobileFormattingToolbarController = (props: {
   const keyboardOpen = useVirtualKeyboard();
   const rootPortalElement = useRootPortalElement();
   const target = props.portalElement ?? rootPortalElement;
-  const direction = useEditorDirection();
 
   // Whether the user is still interacting with this editor: content focus or
   // focus within its UI (a toolbar popover's input, portalled into
@@ -59,24 +72,50 @@ export const MobileFormattingToolbarController = (props: {
     return null;
   }
 
-  const Component = props.formattingToolbar || FormattingToolbar;
+  return (
+    <RenderInPortalElement target={target}>
+      <UIModeContext.Provider value="mobile">
+        <MobileFormattingToolbar
+          component={props.formattingToolbar ?? FormattingToolbar}
+        />
+      </UIModeContext.Provider>
+    </RenderInPortalElement>
+  );
+};
+
+function MobileFormattingToolbar({
+  component: Component,
+}: {
+  component: FC<FormattingToolbarProps>;
+}) {
+  const editor = useBlockNoteEditor();
+  const direction = useEditorDirection();
+  const scrollContainer = useRef<Element | null>(null);
+
+  const attachToolbar = useCallback(
+    (toolbar: HTMLDivElement | null) => {
+      // The toolbar is portaled, so find its scroll container from the editor.
+      scrollContainer.current?.removeAttribute("data-bn-mobile-toolbar");
+      scrollContainer.current = toolbar
+        ? findPinnedScrollContainer(editor.domElement)
+        : null;
+      scrollContainer.current?.setAttribute("data-bn-mobile-toolbar", "");
+    },
+    [editor],
+  );
 
   // The anchor is rendered next to the toolbar, not inside it: the toolbar
   // scrolls horizontally, and iOS WebKit clips positioned descendants of a
   // scroll container, so its dropdowns must not be descendants of it.
   return (
-    <RenderInPortalElement target={target}>
-      <UIModeContext.Provider value="mobile">
-        {/* The root-level portal no longer inherits the editor's direction.
-            Keep the strip and its sibling popover anchor in the same layout. */}
-        <div dir={direction}>
-          <PortalElementAnchor>
-            <div className="bn-mobile-formatting-toolbar">
-              <Component />
-            </div>
-          </PortalElementAnchor>
+    // The root-level portal no longer inherits the editor's direction.
+    // Keep the strip and its sibling popover anchor in the same layout.
+    <div dir={direction}>
+      <PortalElementAnchor>
+        <div className="bn-mobile-formatting-toolbar" ref={attachToolbar}>
+          <Component />
         </div>
-      </UIModeContext.Provider>
-    </RenderInPortalElement>
+      </PortalElementAnchor>
+    </div>
   );
-};
+}
