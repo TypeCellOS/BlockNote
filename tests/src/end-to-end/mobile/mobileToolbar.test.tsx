@@ -1,8 +1,9 @@
-import { isDOMNode } from "@blocknote/core";
+import { getNodeById, isDOMNode } from "@blocknote/core";
 import "@blocknote/core/fonts/inter.css";
 import { SideMenuExtension } from "@blocknote/core/extensions";
 import { afterEach, beforeEach, describe, expect, vi } from "vite-plus/test";
 
+import { MultipleNodeSelection } from "../../../../packages/core/src/extensions/SideMenu/MultipleNodeSelection.js";
 import { selectText } from "../../commands/node/selectText.js";
 import { page, userEvent } from "../../utils/context.js";
 import { EDITOR_SELECTOR, LINK_BUTTON_SELECTOR } from "../../utils/const.js";
@@ -61,6 +62,42 @@ afterEach(async () => {
 });
 
 describe("Mobile formatting toolbar", () => {
+  it("blurring preserves a block selection without showing a toolbar", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor({
+      initialContent: [
+        { id: "selected", type: "paragraph", content: "Selected block" },
+      ],
+    });
+    editor.focus();
+    await expect.poll(() => editor.isFocused()).toBe(true);
+    editor.transact((tr) => {
+      const { posBeforeNode, node } = getNodeById("selected", tr.doc)!;
+      tr.setSelection(
+        MultipleNodeSelection.create(
+          tr.doc,
+          posBeforeNode,
+          posBeforeNode + node.nodeSize,
+        ),
+      );
+    });
+
+    editor.domElement?.blur();
+
+    expect(editor.isFocused()).toBe(false);
+    expect(editor.getSelectionCutBlocks().blocks.map(({ id }) => id)).toEqual([
+      "selected",
+    ]);
+    await expect
+      .poll(() =>
+        document.querySelector(
+          `.bn-formatting-toolbar, ${MOBILE_TOOLBAR_SELECTOR}`,
+        ),
+      )
+      .toBeNull();
+  });
+
   // Without the publisher count in `useVirtualKeyboard`, the `--bn-vv-*`
   // properties stay on `<html>` after the last editor unmounts, pinning a
   // `bn-scroll-container` to the keyboard-open height on the next page
