@@ -111,7 +111,7 @@ describe("PDFExporter", () => {
       const result = await exporter({
         fonts: [
           new Blob(["wOFF"], { type: "font/ttf" }),
-          new Blob([read(join(fontDir, "inter/Inter_18pt-Regular.ttf"))]),
+          new Blob([readFont("inter/Inter_18pt-Regular.ttf")]),
           encoder.encode("wOF2").buffer,
           new Blob(["<html>Not found</html>"]),
         ],
@@ -130,8 +130,8 @@ describe("PDFExporter", () => {
   pdfTest(
     "accepts Blob and ArrayBuffer fonts, including byte-identical copies",
     async ({ exporter, conforming }) => {
-      const regular = read(join(fontDir, "inter/Inter_18pt-Regular.ttf"));
-      const bold = read(join(fontDir, "inter/Inter_18pt-Bold.ttf"));
+      const regular = readFont("inter/Inter_18pt-Regular.ttf");
+      const bold = readFont("inter/Inter_18pt-Bold.ttf");
       const result = await exporter({
         fonts: [new Blob([regular]), regular, bold.buffer],
       }).toPDF(conforming, { lang: "en" });
