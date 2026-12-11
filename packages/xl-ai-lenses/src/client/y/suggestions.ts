@@ -30,18 +30,11 @@ export function suggestionsOf(editor: BlockNoteEditor<any, any, any>) {
 }
 
 /**
- * One area of a document that the editor shows: its range, and the IDs of
- * the blocks that it removes and of the blocks that it adds. A change of
- * text in a block that stays has no such blocks.
+ * The range of one area of a document that the editor shows.
  *
  * @internal
  */
-export type Area = {
-  from: number;
-  to: number;
-  removedBlocks: string[];
-  newBlocks: string[];
-};
+export type Area = { from: number; to: number };
 
 /**
  * The areas of a document that the editor shows, in the sequence of the
@@ -55,16 +48,10 @@ export function areasOf(doc: Node): Area[] {
   for (const change of changesOf(doc)) {
     let area = areas.at(-1);
     if (area === undefined || area.to !== change.from) {
-      const { from, to } = change;
-      area = { from, to, removedBlocks: [], newBlocks: [] };
+      area = { from: change.from, to: change.to };
       areas.push(area);
     }
     area.to = change.to;
-    if (change.what === "block" && change.kind === "removed") {
-      area.removedBlocks.push(change.blockId);
-    } else if (change.what === "block") {
-      area.newBlocks.push(change.blockId);
-    }
   }
   return areas;
 }
@@ -95,14 +82,11 @@ export function changesOfDocument(doc: Node): ChangeOfNode {
 }
 
 /**
- * A change that the editor shows: a new or removed block with its ID, a new
- * or removed row of a table, or a text with a suggestion mark.
+ * A change that the editor shows: a new or removed block, a new or removed
+ * row of a table, or a text with a suggestion mark. A change of only a
+ * format has no kind.
  */
-type Change = { from: number; to: number } & (
-  | { what: "block"; kind: "inserted" | "removed"; blockId: string }
-  | { what: "row"; kind: "inserted" | "removed" }
-  | { what: "text"; kind: AreaChange["kind"] }
-);
+type Change = { from: number; to: number; kind: AreaChange["kind"] };
 
 /**
  * The changes of a document that the editor shows, in the sequence of the
@@ -126,20 +110,14 @@ function changesOf(doc: Node): Change[] {
   doc.descendants((node, pos) => {
     const range = { from: pos, to: pos + node.nodeSize };
     const kind = kindOf(node.marks);
-    if (kind !== undefined && node.type.isInGroup("bnBlock")) {
-      const blockId: unknown = node.attrs.id;
-      if (typeof blockId !== "string") {
-        throw new Error("A block of the document has no ID");
-      }
-      changes.push({ ...range, what: "block", kind, blockId });
-      return false;
-    }
-    if (kind !== undefined && node.type.spec.tableRole === "row") {
-      changes.push({ ...range, what: "row", kind });
+    const isBlockOrRow =
+      node.type.isInGroup("bnBlock") || node.type.spec.tableRole === "row";
+    if (kind !== undefined && isBlockOrRow) {
+      changes.push({ ...range, kind });
       return false;
     }
     if (isSuggestionText(node)) {
-      changes.push({ ...range, what: "text", kind });
+      changes.push({ ...range, kind });
     }
     return true;
   });

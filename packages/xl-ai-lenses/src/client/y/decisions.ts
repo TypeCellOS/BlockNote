@@ -1,21 +1,14 @@
 import type { BlockNoteEditor } from "@blocknote/core";
-import { yfragmentToBlocks } from "@blocknote/core/y";
-import { updateYDoc } from "@blocknote/xl-ai/text-lens/y";
-import type * as Y from "@y/y";
 
-import { blocksForAccept } from "./areaBlocks.js";
 import { type Area, areasOf, suggestionsOf } from "./suggestions.js";
 
 /**
  * The decisions of the user in the editor of a review. Each one is a
- * decision of Yjs. `fragments` are the fragments of the two documents.
+ * decision of Yjs.
  *
  * @internal
  */
-export function createDecisions(
-  editor: BlockNoteEditor<any, any, any>,
-  fragments: { main: Y.Node; suggestion: Y.Node },
-) {
+export function createDecisions(editor: BlockNoteEditor<any, any, any>) {
   return {
     /** Accepts or rejects one area (its `id`). */
     onArea(type: "accept" | "reject", area: number): void {
@@ -23,7 +16,7 @@ export function createDecisions(
       if (shown === undefined) {
         throw new Error(`The editor shows no area ${area}`);
       }
-      decideArea(editor, fragments, type, shown);
+      decideArea(editor, type, shown);
     },
     /** Accepts or rejects each change that the editor shows. */
     onAll(type: "accept" | "reject"): void {
@@ -44,7 +37,6 @@ export function createDecisions(
  */
 function decideArea(
   editor: BlockNoteEditor<any, any, any>,
-  fragments: { main: Y.Node; suggestion: Y.Node },
   type: "accept" | "reject",
   area: Area,
 ): void {
@@ -68,18 +60,13 @@ function decideArea(
     suggestions.revertSuggestion(area.from);
     return;
   }
-  if (area.newBlocks.length > 0) {
-    // A new block must not have the ID of a block that stays in the main
-    // document (see `blocksForAccept`).
-    const document = blocksForAccept(
-      yfragmentToBlocks(editor, fragments.suggestion),
-      yfragmentToBlocks(editor, fragments.main),
-      area,
-    );
-    const written = updateYDoc(editor, fragments.suggestion, { document });
-    if (written.error !== undefined) {
-      throw new Error("The blocks of a decision are not a valid document");
-    }
-  }
+  // FUTURE: Yjs shows a moved block as a removed block at its old place and
+  // a new block with the same ID at its new place: two areas. An accept of
+  // the new place while the old place is open gives the main document two
+  // blocks with one ID. Today the reject of the old place removes the block
+  // (see above). With the revertible deletions, that reject keeps the block,
+  // and the main document keeps two blocks with one ID (the test "accepts
+  // the new place of a moved block while its old place is open"). A repair
+  // then: one area for the two places of a moved block.
   suggestions.applySuggestion(area.from);
 }

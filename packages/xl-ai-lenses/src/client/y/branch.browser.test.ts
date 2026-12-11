@@ -582,12 +582,30 @@ describe("YjsDocumentAgentExtension: two tabs that decide the same area before t
     expect(mainTexts()).toEqual([...first, "New."]);
   });
 
-  // The four tests below fail: a known limit, until Yjs has revertible
+  it("accepts the new place of a moved block in the two tabs: the main document has the block one time at its new place", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const { mainTexts } = await bothDecide(
+      { setupEditor, onTestFinished },
+      rewrite("# Title\n\nSecond paragraph.\n\nFirst paragraph."),
+      (agent, areas) => agent.accept(areas[0]),
+    );
+
+    // The old place of the block is still an area.
+    expect(mainTexts()).toEqual([
+      "Title",
+      "Second paragraph.",
+      "First paragraph.",
+      "Second paragraph.",
+    ]);
+  });
+
+  // The three tests below fail: a known limit, until Yjs has revertible
   // deletions (see `decideArea` in `decisions.ts`). The reject of Yjs for
   // text and "Reject all" of Yjs insert a copy, and the reject of Yjs for a
-  // block removes the block from the main document. An accept of the new
-  // place of a moved block writes a block with a new ID. Each tab makes its
-  // own copy, and Yjs keeps the two copies. After two copies of a block, the
+  // block removes the block from the main document. Each tab makes its own
+  // copy, and Yjs keeps the two copies. After two copies of a block, the
   // main document has two blocks with one ID, and the lens throws for the
   // next tool call of the agent.
   // AGENT-REVIEW (medium): `it.fails` passes on each failure, also on a throw
@@ -622,25 +640,6 @@ describe("YjsDocumentAgentExtension: two tabs that decide the same area before t
     );
 
     expect(mainTexts()).toEqual(first);
-  });
-
-  it.fails("KNOWN: accepts the new place of a moved block in the two tabs: the main document has the block one time at its new place", async ({
-    setupEditor,
-    onTestFinished,
-  }) => {
-    const { mainTexts } = await bothDecide(
-      { setupEditor, onTestFinished },
-      rewrite("# Title\n\nSecond paragraph.\n\nFirst paragraph."),
-      (agent, areas) => agent.accept(areas[0]),
-    );
-
-    // The old place of the block is still an area.
-    expect(mainTexts()).toEqual([
-      "Title",
-      "Second paragraph.",
-      "First paragraph.",
-      "Second paragraph.",
-    ]);
   });
 
   it.fails("KNOWN: rejects removed text in the two tabs: the main document has the text one time", async ({
@@ -970,9 +969,10 @@ describe("YjsDocumentAgentExtension: a change of a block that Yjs shows as a rem
     expect(new Set(editor.document.map(({ id }) => id)).size).toBe(4);
   });
 
-  // Fails until Yjs has revertible deletions: the reject of Yjs removes
-  // the block from the main document too, also at the old place of a moved
-  // block (see `decideArea`).
+  // Fails today: the reject of Yjs removes the block from the main document
+  // too, also at the old place of a moved block (see `decideArea`). With
+  // the revertible deletions, it fails at the check of the IDs: the accept
+  // of Yjs gives the new place the ID of the old place.
   it.fails("KNOWN: accepts the new place of a moved block while its old place is open: the main document has no two blocks with one ID", async ({
     setupEditor,
     onTestFinished,

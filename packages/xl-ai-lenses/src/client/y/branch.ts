@@ -61,10 +61,7 @@ function yjsBranch(
     suggestionFragment,
     options.agentChanges,
   );
-  const decisions = createDecisions(editor, {
-    main: options.fragment,
-    suggestion: suggestionFragment,
-  });
+  const decisions = createDecisions(editor);
 
   function suggestions() {
     return suggestionsOf(editor);
