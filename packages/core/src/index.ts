@@ -1,7 +1,10 @@
 export * from "./api/blockManipulation/commands/insertBlocks/insertBlocks.js";
 export * from "./api/blockManipulation/commands/replaceBlocks/replaceBlocks.js";
 export { isLayoutNode } from "./schema/blocks/children.js";
-export { getBlockElementForNode } from "./extensions/blockDOM.js";
+export {
+  getBlockElement,
+  getBlockElementForNode,
+} from "./extensions/blockDOM.js";
 export { applyLayoutBlockAttributes } from "./schema/blocks/layoutBlockAttributes.js";
 export {
   fixLayoutBlock,
@@ -32,6 +35,8 @@ export * from "./i18n/dictionary.js";
 export * from "./schema/index.js";
 export * from "./user/index.js";
 export * from "./util/browser.js";
+export { markMediaFocusContainer } from "./util/mediaFocusContainer.js";
+export { markBlockFocusContainer } from "./util/blockFocusContainer.js";
 export * from "./util/combineByGroup.js";
 export * from "./util/expandToWords.js";
 export * from "./util/Store.js";

@@ -1,3 +1,4 @@
+import { focusContainerProps } from "../focusContainers.js";
 import { Stack as MantineStack } from "@mantine/core";
 
 import { assertEmpty } from "@blocknote/core";
@@ -14,6 +15,7 @@ export const SuggestionMenu = forwardRef<
 
   return (
     <MantineStack
+      {...focusContainerProps}
       gap={0}
       className={className}
       ref={ref}

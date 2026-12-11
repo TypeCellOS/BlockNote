@@ -17,6 +17,7 @@ import {
   removeBlockNoteCSSVariables,
   Theme,
 } from "./BlockNoteTheme.js";
+import { handleFocusNavigation } from "./focusContainers.js";
 import { components } from "./components.js";
 
 export const BlockNoteView = <
@@ -38,7 +39,7 @@ export const BlockNoteView = <
         };
   },
 ) => {
-  const { className, theme, editor, ...rest } = props;
+  const { className, theme, editor, onKeyDownCapture, ...rest } = props;
 
   const existingContext = useBlockNoteContext();
   const systemColorScheme = usePrefersColorScheme();
@@ -98,6 +99,13 @@ export const BlockNoteView = <
         theme={typeof theme === "object" ? undefined : theme}
         editor={editor}
         {...rest}
+        data-focus-cycle=""
+        onKeyDownCapture={(event) => {
+          onKeyDownCapture?.(event);
+          if (!event.defaultPrevented) {
+            handleFocusNavigation(event, editor);
+          }
+        }}
         ref={applyThemeVariables}
       />
     </ComponentsContext.Provider>

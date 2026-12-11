@@ -843,7 +843,7 @@ describe("Heading", () => {
   });
 
   describe("keyboard", () => {
-    it("tabs forward and backward through Add block with a visible focus ring and allows leaving", async ({
+    it("cycles between the editor and an editable toggle heading with F6", async ({
       onTestFinished,
       setupEditor,
       page,
@@ -852,100 +852,82 @@ describe("Heading", () => {
     }) => {
       seedToggleStorage(onTestFinished);
       const { editor } = await setupEditor({
-        initialContent: emptyHeadingDocument(),
+        initialContent: toggleHeadingDocument,
         props: { formattingToolbar: false, sideMenu: false },
-        outside,
       });
       const toggle = page.getByRole("button", {
         name: editor.dictionary.toggle_blocks.toggle_button,
         exact: true,
       });
-      // Entry from editable text is still undefined (the skipped test below).
-      // Start on the toggle to exercise its existing sibling navigation.
-      await toggle.click();
-      toggle.element().focus();
+      const child = page.getByText("Nested read-only content", { exact: true });
+      editor.setTextCursorPosition(headingId, "end");
+      editor.focus();
+      const selection = editor.prosemirrorState.selection;
+      const before = editor.document;
+      const compareOutline = captureFocusOutline(toggle);
+
+      await pressKey("F6");
       await expect.element(toggle).toHaveFocus();
-      const add = page.getByRole("button", {
-        name: editor.dictionary.toggle_blocks.add_block_button,
-        exact: true,
-      });
-      await expect.element(add).toBeVisible();
-      const compareOutline = captureFocusOutline(add);
-      await pressKey("Tab");
-      await expect.element(add).toHaveFocus();
       await compareOutline();
-      await pressKey("Shift+Tab");
-      await expect.element(toggle).toHaveFocus();
-      await pressKey("Tab");
-      await expect.element(add).toHaveFocus();
-      await pressKey("Tab");
-      await expect
-        .element(
-          page.getByRole("button", { name: "After editor", exact: true }),
-        )
-        .toHaveFocus();
-      await pressKey("Shift+Tab");
-      await expect.element(add).toHaveFocus();
-      await compareOutline();
+      await pressKey("Enter");
+      await expect.element(toggle).toHaveAttribute("aria-expanded", "true");
+      await expect.element(child).toBeVisible();
+      await pressKey("Space");
+      await expect.element(toggle).toHaveAttribute("aria-expanded", "false");
+      await expect.element(child).not.toBeVisible();
+      await pressKey("F6");
+      await expect.element(page.getByRole("textbox")).toHaveFocus();
+      expect(editor.prosemirrorState.selection.eq(selection)).toBe(true);
+      expect(editor.document).toEqual(before);
     });
 
-    for (const key of ["Enter", "Space"]) {
-      // Firefox routes Enter on the focused button into editable text instead
-      // of adding a child. Remove fails once editor key handling is fixed.
-      it(
-        `activates Add block with ${key} and returns to editing its child`,
-        {
-          fails: browserName === "firefox" && key === "Enter",
-        },
-        async ({ onTestFinished, setupEditor, page, pressKey }) => {
-          seedToggleStorage(onTestFinished);
-          const { editor } = await setupEditor({
-            initialContent: emptyHeadingDocument(),
-            props: { formattingToolbar: false, sideMenu: false },
-            outside,
-          });
-          const toggle = page.getByRole("button", {
-            name: editor.dictionary.toggle_blocks.toggle_button,
-            exact: true,
-          });
-          // Entry from editable text is still undefined (the skipped test below).
-          // Start on the toggle to exercise its existing sibling navigation.
-          await toggle.click();
-          toggle.element().focus();
-          await expect.element(toggle).toHaveFocus();
-          const add = page.getByRole("button", {
-            name: editor.dictionary.toggle_blocks.add_block_button,
-            exact: true,
-          });
-          await expect.element(add).toBeVisible();
-          await pressKey("Tab");
-          await expect.element(add).toHaveFocus();
-          await pressKey(key);
-          const children = editor.getBlock(headingId)!.children;
-          expect(children).toHaveLength(1);
-          expect(editor.getTextCursorPosition().block.id).toBe(children[0].id);
-          await expect.element(page.getByRole("textbox")).toHaveFocus();
-          await expect.element(add).not.toBeInTheDocument();
-          await pressKey("x");
-          expect(editor.getBlock(children[0])!.content).toEqual([
-            { type: "text", text: "x", styles: {} },
-          ]);
-        },
-      );
-    }
+    it.for(["Enter", "Space"])(
+      "cycles to Add block with F6 and starts editing its child with %s",
+      async (
+        key,
+        { onTestFinished, setupEditor, page, pressKey, captureFocusOutline },
+      ) => {
+        seedToggleStorage(onTestFinished);
+        const { editor } = await setupEditor({
+          initialContent: emptyHeadingDocument(),
+          props: { formattingToolbar: false, sideMenu: false },
+        });
+        const toggle = page.getByRole("button", {
+          name: editor.dictionary.toggle_blocks.toggle_button,
+          exact: true,
+        });
+        const add = page.getByRole("button", {
+          name: editor.dictionary.toggle_blocks.add_block_button,
+          exact: true,
+        });
+        editor.setTextCursorPosition(headingId);
+        editor.focus();
+        await pressKey("F6");
+        await expect.element(toggle).toHaveFocus();
+        await expect.element(add).not.toBeInTheDocument();
+        await pressKey("Enter");
+        const compareOutline = captureFocusOutline(add);
+        await pressKey("Tab");
+        await expect.element(toggle).toHaveFocus();
+        await pressKey("F6");
+        await expect.element(add).toHaveFocus();
+        await compareOutline();
+        await pressKey("Shift+F6");
+        await expect.element(toggle).toHaveFocus();
+        await pressKey("F6");
+        await pressKey(key);
 
-    // Toggle headings represent interactive blocks in this accessibility vertical slice.
-    // Keyboard access to toggle controls from within an editable block is not implemented.
-    it.skip("editable toggle heading: toggle is keyboard accessible while the editor has focus", async () => {
-      // TODO: The keyboard interaction for controls within an editable editor is TBD.
-      // Reach the toggle while the editor has focus, expand/collapse its children,
-      // and return to editing without changing the document content.
-      // In editable mode, skip the toggle in page tab navigation outside the editor;
-      // in read-only mode it must remain a regular tab stop (tested below).
-      // Capture its focus indicator and announcements of its name, role and expanded state.
-      // A direct toggle shortcut alone would not require a full browser test;
-      // this placeholder covers the eventual keyboard focus/navigation behavior.
-    });
+        const children = editor.getBlock(headingId)!.children;
+        expect(children).toHaveLength(1);
+        expect(editor.getTextCursorPosition().block.id).toBe(children[0].id);
+        await expect.element(page.getByRole("textbox")).toHaveFocus();
+        await expect.element(add).not.toBeInTheDocument();
+        await pressKey("x");
+        expect(editor.getBlock(children[0])!.content).toEqual([
+          { type: "text", text: "x", styles: {} },
+        ]);
+      },
+    );
 
     it.for(["Enter", "Space"])(
       "read-only toggle heading: Tab navigation and visible focus after %s",

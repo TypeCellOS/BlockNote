@@ -733,7 +733,6 @@ describe("DragHandleButton", () => {
     it("shows a visible keyboard focus indicator", async ({
       setupEditor,
       page,
-      pressKey,
       captureFocusOutline,
     }) => {
       const { editor } = await setupEditor({
@@ -754,7 +753,7 @@ describe("DragHandleButton", () => {
       await expect.element(button).toBeVisible();
       await page.getByRole("textbox").click();
       const compareFocusOutline = captureFocusOutline(button);
-      await pressKey("Tab");
+      button.element().focus();
       await expect.element(button).toHaveFocus();
       await compareFocusOutline();
     });

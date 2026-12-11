@@ -1,3 +1,4 @@
+import { markMediaFocusContainer } from "../../util/mediaFocusContainer.js";
 import { BlockNoteEditor } from "../../editor/BlockNoteEditor.js";
 import {
   BlockFromConfig,
@@ -79,12 +80,23 @@ export const audioRender =
     audio.contentEditable = "false";
     audio.draggable = false;
 
-    return createFileBlockWrapper(
+    const wrapper = createFileBlockWrapper(
       block,
       editor,
       { dom: audio },
       icon.firstElementChild as HTMLElement,
     );
+    if (block.props.url) {
+      if (!block.props.caption) {
+        wrapper.dom.setAttribute("role", "group");
+        wrapper.dom.setAttribute(
+          "aria-label",
+          block.props.name || editor.dictionary.slash_menu.audio.title,
+        );
+      }
+      markMediaFocusContainer(wrapper.dom);
+    }
+    return wrapper;
   };
 
 export const audioToExternalHTML =

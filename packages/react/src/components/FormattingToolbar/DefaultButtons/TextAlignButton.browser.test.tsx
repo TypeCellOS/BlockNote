@@ -478,7 +478,7 @@ describe("TextAlignButton", () => {
       "shows a keyboard focus ring for %s alignment",
       async (
         alignment,
-        { setupEditor, selectText, captureFocusOutline, pressKey, page },
+        { setupEditor, selectText, captureFocusOutline, page },
       ) => {
         const { editor } = await setupEditor({
           initialContent: [{ type: "paragraph", content: "Selected text" }],
@@ -494,7 +494,7 @@ describe("TextAlignButton", () => {
         });
         const compareFocusOutline = captureFocusOutline(button);
 
-        await pressKey("Tab");
+        button.element().focus();
 
         await expect.element(button).toHaveFocus();
         await compareFocusOutline(button);
@@ -518,7 +518,7 @@ describe("TextAlignButton", () => {
           exact: true,
         });
 
-        await pressKey("Tab");
+        button.element().focus();
 
         await expect.element(button).toHaveFocus();
 

@@ -1,5 +1,5 @@
 /* eslint-disable react/refs -- This render-phase cache commits preview errors without a stale-preview frame on popup close. */
-import { BlockNoteEditor } from "@blocknote/core";
+import { markBlockFocusContainer, BlockNoteEditor } from "@blocknote/core";
 import { MouseEvent, ReactNode, useCallback, useId, useRef } from "react";
 import { MdKeyboardReturn } from "react-icons/md";
 
@@ -217,6 +217,7 @@ export const SourceWithPreview = (
       data-open={popup.isOpen ? "true" : "false"}
     >
       <PreviewContainer
+        ref={markBlockFocusContainer}
         className="bn-preview-container"
         contentEditable={false}
         // When no source code is available, the "Add source" button should have the appropriate role.
@@ -254,6 +255,7 @@ export const SourceWithPreview = (
             inert={!popup.isOpen}
           >
             <button
+              ref={markBlockFocusContainer}
               // Prevents form submission when the editor is inside a `form`.
               type="button"
               className="bn-code-block-source-popup-ok-button"

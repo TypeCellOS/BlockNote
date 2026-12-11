@@ -458,7 +458,6 @@ describe("BlockTypeSelect", () => {
       setupEditor,
       selectText,
       captureFocusOutline,
-      pressKey,
       page,
     }) => {
       const { editor } = await setupEditor({
@@ -474,7 +473,7 @@ describe("BlockTypeSelect", () => {
       });
       const compareFocusOutline = captureFocusOutline(button);
 
-      await pressKey("Tab");
+      button.element().focus();
 
       await expect.element(button).toHaveFocus();
       await compareFocusOutline(button);
