@@ -9,7 +9,7 @@ import {
   UnreachableCaseError,
 } from "@blocknote/core";
 import { multiColumnSchema } from "@blocknote/xl-multi-column";
-import { getImageDimensions } from "../../imageDimensions.js";
+import { prepareImageMedia } from "../../imageMedia.js";
 import {
   CheckBox,
   Table as DocxTable,
@@ -302,18 +302,22 @@ export const docxBlockMappingForDefaultSchema: BlockMapping<
       return [];
     }
     const blob = await exporter.resolveFile(block.props.url);
-    const { width, height } = await getImageDimensions(blob);
+    const image = await prepareImageMedia(blob);
+    if (!image) {
+      return [
+        file(block.props, exporter.dictionary.open_file, exporter),
+        ...caption(block.props, exporter),
+      ];
+    }
+    const { media, width, height } = image;
+    const displayWidth = block.props.previewWidth || width;
 
     return [
       new Paragraph({
         ...blockPropsToStyles(block.props, exporter.options.colors),
         children: [
           new ImageRun({
-            data: await blob.arrayBuffer(),
-            // it would be nicer to set the actual data type here, but then we'd need to use a mime type / image type
-            // detector. atm passing gif does not seem to be causing issues as the "type" is mainly used by docxjs internally
-            // (i.e.: to make sure it's not svg)
-            type: "gif",
+            ...media,
             altText: block.props.caption
               ? {
                   description: block.props.caption,
@@ -322,8 +326,8 @@ export const docxBlockMappingForDefaultSchema: BlockMapping<
                 }
               : undefined,
             transformation: {
-              width: block.props.previewWidth || width,
-              height: ((block.props.previewWidth || width) / width) * height,
+              width: displayWidth,
+              height: (displayWidth / width) * height,
             },
           }),
         ],
