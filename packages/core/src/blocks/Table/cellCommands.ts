@@ -53,10 +53,11 @@ export function setCellSelection(
 
 /** Returns the physical cell coordinates covered by the current selection. */
 export function getCellSelection(tr: Transaction) {
-  let $fromCell = tr.selection.$from;
-  let $toCell = tr.selection.$to;
-  if (isTableCellSelection(tr.selection)) {
-    for (const range of tr.selection.ranges) {
+  const { selection } = tr;
+  let $fromCell = selection.$from;
+  let $toCell = selection.$to;
+  if (isTableCellSelection(selection)) {
+    for (const range of selection.ranges) {
       $fromCell = $fromCell.min(range.$from);
       $toCell = $toCell.max(range.$to);
     }
@@ -75,9 +76,19 @@ export function getCellSelection(tr: Transaction) {
   }
 
   const tableDepth = $fromCell.depth - 2;
+  if ($fromCell.start(tableDepth) !== $toCell.start($toCell.depth - 2)) {
+    return undefined;
+  }
   const from = { row: $fromCell.index(tableDepth), col: $fromCell.index(-1) };
   const to = { row: $toCell.index(tableDepth), col: $toCell.index(-1) };
   const cells: RelativeCellIndices[] = [];
+  if (isTableCellSelection(selection)) {
+    selection.forEachCell((_cell, pos) => {
+      const $cell = tr.doc.resolve(pos);
+      cells.push({ row: $cell.index(tableDepth), col: $cell.index() });
+    });
+    return { from, to, cells };
+  }
   for (let row = from.row; row <= to.row; row++) {
     for (let col = from.col; col <= to.col; col++) {
       cells.push({ row, col });

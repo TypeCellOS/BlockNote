@@ -83,7 +83,14 @@ export const TableReorderExtension = createExtension(({ editor }) => {
     event: DragPoint & Partial<Pick<DragEvent, "dataTransfer">>,
   ): TableDragHandle | undefined {
     const mounted = mountSignal;
-    if (!mounted || mounted.aborted || !editor.isEditable || active) {
+    const behavior = editor.getExtension(TableBehaviorExtension);
+    if (
+      !mounted ||
+      mounted.aborted ||
+      !editor.isEditable ||
+      active ||
+      !behavior
+    ) {
       return;
     }
     const view = editor.prosemirrorView;
@@ -160,7 +167,7 @@ export const TableReorderExtension = createExtension(({ editor }) => {
           hoveredCell = point
             ? Object.freeze({ row: point.row, col: point.col })
             : undefined;
-          editor.transact((tr) => tr.setMeta(decorationKey, true));
+          view.updateState(view.state);
         }
 
         // A miss clears the drop edge but leaves the floating handle in place.
@@ -194,7 +201,8 @@ export const TableReorderExtension = createExtension(({ editor }) => {
           if (!point || !sourceIsAvailable()) {
             return false;
           }
-          return editor.transact((tr) => {
+          const before = view.state.doc;
+          const moved = editor.transact((tr) => {
             // A synchronous abort listener may have edited the source.
             if (
               findTableNode(source.id, tr.doc)?.block.node.firstChild !==
@@ -202,13 +210,13 @@ export const TableReorderExtension = createExtension(({ editor }) => {
             ) {
               return false;
             }
-            return (
-              editor.getExtension(TableBehaviorExtension)?.moveRowsOrColumns({
-                ...source,
-                destination: { row: point.row, col: point.col },
-              }) ?? false
-            );
+            return behavior.moveRowsOrColumns({
+              ...source,
+              destination: { row: point.row, col: point.col },
+            });
           });
+          // A transaction filter can reject a move after the command adds its steps.
+          return moved && view.state.doc !== before;
         } finally {
           active = undefined;
         }
@@ -239,7 +247,8 @@ export const TableReorderExtension = createExtension(({ editor }) => {
         unsubscribe();
         image?.remove();
         if (!mounted.aborted) {
-          editor.transact((tr) => tr.setMeta(decorationKey, true));
+          // Decorations are view state; clearing them should not require an edit.
+          view.updateState(view.state);
         }
         if (!dropping) {
           active = undefined;
@@ -322,7 +331,7 @@ export const TableReorderExtension = createExtension(({ editor }) => {
         return DecorationSet.create(doc, decorations);
       },
     };
-    editor.transact((tr) => tr.setMeta(decorationKey, true));
+    view.updateState(view.state);
     if (signal.aborted) {
       return;
     }

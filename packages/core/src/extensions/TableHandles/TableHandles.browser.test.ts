@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, describe, expect, vi } from "vite-plus/test";
+import {
+  afterEach,
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  vi,
+} from "vite-plus/test";
 
 import { blockTable } from "../../blocks/block-table.js";
 import { BlockNoteSchema } from "../../blocks/BlockNoteSchema.js";
@@ -84,6 +91,121 @@ const schema = BlockNoteSchema.create({
     fakeTable: fakeTableBlock(),
     nestedEditor: nestedEditorBlock(),
   },
+});
+
+describe("table menu targets across document changes", () => {
+  function hoverCell(cell: HTMLTableCellElement) {
+    const bounds = cell.getBoundingClientRect();
+    cell.dispatchEvent(
+      new MouseEvent("mousemove", {
+        bubbles: true,
+        clientX: bounds.left + bounds.width / 2,
+        clientY: bounds.top + bounds.height / 2,
+      }),
+    );
+  }
+
+  it("keeps a simple cell's menu open when a paragraph is prepended inside it", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor({
+      mountType: "dom",
+      initialContent: [
+        {
+          id: "grid",
+          type: "table",
+          content: {
+            type: "tableContent",
+            rows: [{ cells: ["Anchor"] }],
+          },
+        },
+      ],
+    });
+    const cell = editor.domElement!.querySelector("td");
+    assert(cell);
+    hoverCell(cell);
+    const handles = editor.getExtension(TableHandlesExtension)!;
+    const menu = handles.openMenu("cell");
+    assert(menu);
+
+    editor.transact((tr) => {
+      // The block API flattens simple cells to one paragraph.
+      const { tableCell, tableParagraph } = tr.doc.type.schema.nodes;
+      tr.doc.descendants((node, pos) => {
+        if (node.type !== tableCell) {
+          return true;
+        }
+        tr.insert(
+          pos + 1,
+          tableParagraph.createChecked(
+            undefined,
+            tableCell.schema.text("Prepended"),
+          ),
+        );
+        return false;
+      });
+    });
+
+    expect(editor.domElement!.querySelector("td")?.textContent).toBe(
+      "PrependedAnchor",
+    );
+    expect(handles.getMenuTarget(menu)).toEqual({
+      id: "grid",
+      axis: "cell",
+      targetCell: { row: 0, col: 0 },
+    });
+  });
+
+  it("keeps a rich cell's menu open when a block is prepended inside it", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor({
+      schema,
+      mountType: "dom",
+      initialContent: [
+        {
+          id: "grid",
+          type: "blockTable",
+          content: {
+            type: "blockTableContent",
+            rows: [
+              {
+                cells: [
+                  {
+                    type: "blockTableCell",
+                    content: [
+                      { id: "anchor", type: "paragraph", content: "Anchor" },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    });
+    const cell = editor.domElement!.querySelector("td");
+    assert(cell);
+    hoverCell(cell);
+    const handles = editor.getExtension(TableHandlesExtension)!;
+    const menu = handles.openMenu("cell");
+    assert(menu);
+
+    editor.insertBlocks(
+      [{ type: "paragraph", content: "Prepended" }],
+      "anchor",
+      "before",
+    );
+
+    expect(editor.domElement!.querySelector("td")?.textContent).toBe(
+      "PrependedAnchor",
+    );
+    expect(handles.getMenuTarget(menu)).toEqual({
+      id: "grid",
+      axis: "cell",
+      targetCell: { row: 0, col: 0 },
+    });
+  });
 });
 
 describe("table handles mouse handling", () => {

@@ -1,10 +1,13 @@
-import { assert, expect } from "vite-plus/test";
+import { assert, describe, expect } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 import * as Y from "yjs";
 
 import { blockTable } from "../../blocks/block-table.js";
 import { BlockNoteSchema } from "../../blocks/BlockNoteSchema.js";
-import { defaultBlockSpecs } from "../../blocks/defaultBlocks.js";
+import {
+  defaultBlockSpecs,
+  type PartialBlock,
+} from "../../blocks/defaultBlocks.js";
 import { TableBehaviorExtension } from "../../blocks/Table/TableBehaviorExtension.js";
 import { CommentsExtension } from "../../comments/extension.js";
 import { DefaultThreadStoreAuth } from "../../comments/threadstore/DefaultThreadStoreAuth.js";
@@ -41,6 +44,73 @@ function centerOf(cell: Element) {
     clientY: bounds.y + bounds.height / 2,
   };
 }
+
+describe("reordering a two-row table", () => {
+  const initialContent = [
+    {
+      id: "grid",
+      type: "table",
+      content: {
+        type: "tableContent",
+        rows: [{ cells: ["A"] }, { cells: ["B"] }],
+      },
+    },
+  ] satisfies PartialBlock[];
+
+  it("does not start a drag when table behavior is disabled", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor({
+      mountType: "dom",
+      initialContent,
+      disableExtensions: ["table-behavior"],
+    });
+    expect(editor.getExtension(TableBehaviorExtension)).toBeUndefined();
+    const reorder = editor.getExtension(TableReorderExtension)!;
+    const firstCell = editor.domElement!.querySelector("td")!;
+
+    expect(reorder.startDrag(rowSource, centerOf(firstCell))).toBeUndefined();
+  });
+
+  it("reports a vetoed drop as unsuccessful and consumes the drag", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const { editor } = await setupEditor({ mountType: "dom", initialContent });
+    const reorder = editor.getExtension(TableReorderExtension)!;
+    const [first, second] = editor.domElement!.querySelectorAll("td");
+    const drag = reorder.startDrag(rowSource, centerOf(first));
+    assert(drag);
+    onTestFinished(editor.onBeforeChange(({ tr }) => !tr.docChanged));
+
+    const result = drag.drop(centerOf(second));
+
+    expect(editor.domElement!.querySelector("td")?.textContent).toBe("A");
+    expect(drag.signal.aborted).toBe(true);
+    expect(drag.drop(centerOf(second))).toBe(false);
+    expect(result).toBe(false);
+  });
+
+  it("clears both drag markers on cancellation when transactions are vetoed", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const { editor } = await setupEditor({ mountType: "dom", initialContent });
+    const reorder = editor.getExtension(TableReorderExtension)!;
+    const [first, second] = editor.domElement!.querySelectorAll("td");
+    const drag = reorder.startDrag(rowSource, centerOf(first));
+    assert(drag);
+    drag.dragOver(centerOf(second));
+    const markers = ".bn-table-drag-source, [data-drop-edge]";
+    expect(editor.domElement!.querySelectorAll(markers)).toHaveLength(2);
+    onTestFinished(editor.onBeforeChange(() => false));
+
+    drag.abort();
+
+    expect(drag.signal.aborted).toBe(true);
+    expect(editor.domElement!.querySelectorAll(markers)).toHaveLength(0);
+  });
+});
 
 it("#3350: rejects moves through a first-column rowspan and draws valid row drops", async ({
   setupEditor,
