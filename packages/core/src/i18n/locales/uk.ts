@@ -282,6 +282,12 @@ export const uk: Dictionary = {
     },
   },
   formatting_toolbar: {
+    image_preview: {
+      open: "Збільшити зображення",
+      zoom_in: "Збільшити",
+      zoom_out: "Зменшити",
+      close: "Закрити",
+    },
     bold: {
       tooltip: "Жирний",
       secondary_tooltip: "Mod+B",

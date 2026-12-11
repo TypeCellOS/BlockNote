@@ -328,6 +328,15 @@ export type ComponentProps = {
   };
   // TODO: We should try to make everything as generic as we can
   Generic: {
+    Modal: {
+      Root: {
+        fullScreen?: boolean;
+        label: string;
+        className?: string;
+        onClose: () => void;
+        children: ReactNode;
+      };
+    };
     Badge: {
       Root: {
         className?: string;
@@ -379,6 +388,7 @@ export type ComponentProps = {
         onChange: (event: ChangeEvent<HTMLInputElement>) => void;
         autoComplete?: HTMLInputAutoCompleteAttribute;
         "aria-activedescendant"?: string;
+        "aria-label"?: string;
         ref?: ForwardedRef<HTMLInputElement>;
       };
     };

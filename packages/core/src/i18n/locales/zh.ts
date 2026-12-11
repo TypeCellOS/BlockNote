@@ -299,6 +299,12 @@ export const zh: Dictionary = {
   },
 
   formatting_toolbar: {
+    image_preview: {
+      open: "放大图片",
+      zoom_in: "放大",
+      zoom_out: "缩小",
+      close: "关闭",
+    },
     bold: {
       tooltip: "加粗",
       secondary_tooltip: "Mod+B",

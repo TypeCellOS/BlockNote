@@ -284,6 +284,55 @@ SideMenuController offsets its position to keep it centered on the line. */
   width: 1px;
 }
 
+.bn-root .bn-image-preview-modal {
+  background: transparent;
+  padding: 0;
+  border: 0;
+}
+
+.bn-image-preview-content {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.bn-image-preview-scroll {
+  display: flex;
+  overflow: auto;
+  overscroll-behavior: contain;
+  width: 100%;
+  flex: 1;
+}
+
+.bn-image-preview-surface {
+  flex: none;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.bn-image-preview-surface img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+}
+
+.bn-image-preview-controls {
+  flex: none;
+  align-items: center;
+  margin: 8px;
+}
+
+.bn-image-preview-controls output {
+  min-width: 4ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
 .bn-mobile-formatting-toolbar {
   display: flex;
   justify-content: center;

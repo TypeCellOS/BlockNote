@@ -277,6 +277,12 @@ export const de: Dictionary = {
     },
   },
   formatting_toolbar: {
+    image_preview: {
+      open: "Bild vergrößern",
+      zoom_in: "Vergrößern",
+      zoom_out: "Verkleinern",
+      close: "Schließen",
+    },
     bold: {
       tooltip: "Fett",
       secondary_tooltip: "Mod+B",

@@ -22,6 +22,10 @@ import {
   DropdownMenuSubTrigger as ShadCNDropdownMenuSubTrigger,
   DropdownMenuTrigger as ShadCNDropdownMenuTrigger,
 } from "./components/ui/dropdown-menu.js";
+import {
+  Dialog as ShadCNDialog,
+  DialogContent as ShadCNDialogContent,
+} from "./components/ui/dialog.js";
 import { Input as ShadCNInput } from "./components/ui/input.js";
 import { Label as ShadCNLabel } from "./components/ui/label.js";
 import {
@@ -69,6 +73,7 @@ export const ShadCNDefaultComponents = {
     Card: ShadCNCard,
     CardContent: ShadCNCardContent,
   },
+  Dialog: { Dialog: ShadCNDialog, DialogContent: ShadCNDialogContent },
   DropdownMenu: {
     DropdownMenu: ShadCNDropdownMenu,
     DropdownMenuCheckboxItem: ShadCNDropdownMenuCheckboxItem,

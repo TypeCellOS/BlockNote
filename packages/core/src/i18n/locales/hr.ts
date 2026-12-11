@@ -271,6 +271,12 @@ export const hr: Dictionary = {
   },
 
   formatting_toolbar: {
+    image_preview: {
+      open: "Povećaj sliku",
+      zoom_in: "Povećaj",
+      zoom_out: "Smanji",
+      close: "Zatvori",
+    },
     bold: {
       tooltip: "Podebljano",
       secondary_tooltip: "Mod+B",

@@ -275,6 +275,12 @@ export const no: Dictionary = {
     },
   },
   formatting_toolbar: {
+    image_preview: {
+      open: "Forstørr bilde",
+      zoom_in: "Zoom inn",
+      zoom_out: "Zoom ut",
+      close: "Lukk",
+    },
     bold: {
       tooltip: "Fet",
       secondary_tooltip: "Mod+B",

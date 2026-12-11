@@ -90,6 +90,7 @@ const LOCAL_BROWSER_FILES = [
   "../packages/react/src/components/FormattingToolbar/DefaultButtons/BasicTextStyleButton.browser.test.tsx",
   "../packages/react/src/components/FormattingToolbar/DefaultButtons/ColorStyleButton.browser.test.tsx",
   "../packages/react/src/components/FormattingToolbar/DefaultButtons/CreateLinkButton.browser.test.tsx",
+  "../packages/react/src/components/FormattingToolbar/DefaultButtons/ImagePreviewButton.browser.test.tsx",
   "../packages/react/src/components/FormattingToolbar/DefaultButtons/TextAlignButton.browser.test.tsx",
   "../packages/react/src/components/SuggestionMenu/SuggestionMenu.browser.test.tsx",
   "../packages/react/src/components/SuggestionMenu/SuggestionMenuController.browser.test.tsx",

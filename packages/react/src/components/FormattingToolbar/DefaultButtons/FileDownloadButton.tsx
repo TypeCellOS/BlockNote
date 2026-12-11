@@ -4,7 +4,6 @@ import {
   InlineContentSchema,
   StyleSchema,
 } from "@blocknote/core";
-import { useCallback } from "react";
 import { RiDownload2Fill } from "react-icons/ri";
 
 import { useComponentsContext } from "../../../editor/ComponentsContext.js";
@@ -13,7 +12,11 @@ import { useEditorState } from "../../../hooks/useEditorState.js";
 import { useDictionary } from "../../../i18n/dictionary.js";
 import { sanitizeUrl } from "../../../util/sanitizeUrl.js";
 
-export const FileDownloadButton = () => {
+export function FileDownloadButton({
+  file,
+}: {
+  file?: { type: string; downloadUrl: string | undefined };
+} = {}) {
   const dict = useDictionary();
   const Components = useComponentsContext()!;
 
@@ -23,9 +26,12 @@ export const FileDownloadButton = () => {
     StyleSchema
   >();
 
-  const block = useEditorState({
+  const target = useEditorState({
     editor,
     selector: ({ editor }) => {
+      if (file) {
+        return { type: file.type, url: file.downloadUrl };
+      }
       const selectedBlocks = editor.getSelection()?.blocks || [
         editor.getTextCursorPosition().block,
       ];
@@ -44,43 +50,41 @@ export const FileDownloadButton = () => {
         return undefined;
       }
 
-      return block;
+      return { type: block.type, url: block.props.url };
     },
   });
 
-  const onClick = useCallback(() => {
-    if (block !== undefined) {
-      editor.focus();
-
-      if (!editor.resolveFileUrl) {
-        window.open(sanitizeUrl(block.props.url, window.location.href));
-      } else {
-        void editor
-          .resolveFileUrl(block.props.url)
-          .then((downloadUrl) =>
-            window.open(sanitizeUrl(downloadUrl, window.location.href)),
-          );
-      }
-    }
-  }, [block, editor]);
-
-  if (block === undefined) {
+  if (!target) {
     return null;
   }
 
+  function openUrl(url: string) {
+    window.open(sanitizeUrl(url, window.location.href));
+  }
+
+  const tooltips = dict.formatting_toolbar.file_download.tooltip;
+  const label = tooltips[target.type] || tooltips.file;
+  const { url } = target;
   return (
     <Components.FormattingToolbar.Button
-      className={"bn-toolbar-button"}
-      label={
-        dict.formatting_toolbar.file_download.tooltip[block.type] ||
-        dict.formatting_toolbar.file_download.tooltip["file"]
-      }
-      mainTooltip={
-        dict.formatting_toolbar.file_download.tooltip[block.type] ||
-        dict.formatting_toolbar.file_download.tooltip["file"]
-      }
+      className="bn-toolbar-button"
+      label={label}
+      mainTooltip={label}
       icon={<RiDownload2Fill />}
-      onClick={onClick}
+      isDisabled={!url}
+      onClick={() => {
+        if (!url) {
+          return;
+        }
+        if (!file) {
+          editor.focus();
+          if (editor.resolveFileUrl) {
+            void editor.resolveFileUrl(url).then(openUrl);
+            return;
+          }
+        }
+        openUrl(url);
+      }}
     />
   );
-};
+}

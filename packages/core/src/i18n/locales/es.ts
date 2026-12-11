@@ -256,6 +256,12 @@ export const es: Dictionary = {
     },
   },
   formatting_toolbar: {
+    image_preview: {
+      open: "Ampliar imagen",
+      zoom_in: "Acercar",
+      zoom_out: "Alejar",
+      close: "Cerrar",
+    },
     bold: {
       tooltip: "Negrita",
       secondary_tooltip: "Mod+B",

@@ -22,7 +22,8 @@ export const TextInput = forwardRef<
     disabled,
     onKeyDown,
     onChange,
-    autoComplete: _autoComplete,
+    autoComplete,
+    "aria-label": ariaLabel,
     "aria-activedescendant": ariaActivedescendant,
     rightSection, // TODO: add rightSection
     ...rest
@@ -62,7 +63,9 @@ export const TextInput = forwardRef<
           value={value}
           onKeyDown={onKeyDown}
           onChange={onChange}
+          autoComplete={autoComplete}
           ref={setRefs}
+          aria-label={ariaLabel}
           aria-activedescendant={ariaActivedescendant}
         />
       </div>

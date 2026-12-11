@@ -304,6 +304,12 @@ export const fr: Dictionary = {
   },
 
   formatting_toolbar: {
+    image_preview: {
+      open: "Agrandir l’image",
+      zoom_in: "Zoom avant",
+      zoom_out: "Zoom arrière",
+      close: "Fermer",
+    },
     bold: {
       tooltip: "Gras",
       secondary_tooltip: "Mod+B",
