@@ -102,6 +102,13 @@
   border-bottom-color: rgb(24 122 220 / 0.4);
 }
 
+/* The tooltip of a change of the agent: the blue of the agent. The box of
+   the tooltip has the color of the author in its `style`: `!important` lets
+   the color of the agent win over it. */
+.bn-suggestion-tooltip[data-attribution-source="ai"] {
+  background-color: rgb(20 95 170) !important;
+}
+
 /* The changes of one area, while its card has the pointer or the focus
    (see `DocumentAgentAreaMark`). */
 .bn-document-agent-marked-area {

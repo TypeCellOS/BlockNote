@@ -74,9 +74,8 @@ export type CustomAttributions = Record<string, unknown>;
  * `--user-color-light` and `--user-color-dark`: the caller sets them on `dom`,
  * or the CSS of an app sets them on `contentDOM`.
  *
- * Each custom attribution goes on `dom` as `data-attribution-<name>`, for
- * the CSS of an app, if its name has only letters, digits, `_` and `-`. A
- * string value goes as it is, a different value as JSON.
+ * The custom attributions go on `dom`, for the CSS of an app (see
+ * `customAttributionDOMAttributes`).
  *
  * `className` replaces the classes of core: then only the CSS of the app
  * styles the content. `deletedLabel` is the label of a deleted block.
@@ -101,14 +100,9 @@ export function createSuggestionMarkDOM(options: {
     dom.dataset["type"] = kind;
   }
   for (const [name, value] of Object.entries(
-    options.customAttributions ?? {},
+    customAttributionDOMAttributes(options.customAttributions),
   )) {
-    if (CUSTOM_ATTRIBUTION_NAME.test(name)) {
-      dom.setAttribute(
-        `${CUSTOM_ATTRIBUTION_PREFIX}${name}`,
-        typeof value === "string" ? value : JSON.stringify(value),
-      );
-    }
+    dom.setAttribute(name, value);
   }
 
   const deleted = kind === "delete";
@@ -146,8 +140,29 @@ export function createSuggestionMarkDOM(options: {
 }
 
 /**
+ * The DOM attributes of the custom attributions of a change, for the CSS of
+ * an app: `data-attribution-<name>` for each custom attribution whose name
+ * has only letters, digits, `_` and `-`. A string value goes as it is, a
+ * different value as JSON. The wrapper of a suggestion mark and the box of
+ * its tooltip have them.
+ */
+export function customAttributionDOMAttributes(
+  customAttributions: CustomAttributions | null | undefined,
+): Record<`data-${string}`, string> {
+  return Object.fromEntries(
+    Object.entries(customAttributions ?? {})
+      .filter(([name]) => CUSTOM_ATTRIBUTION_NAME.test(name))
+      .map(([name, value]) => [
+        `${CUSTOM_ATTRIBUTION_PREFIX}${name}`,
+        typeof value === "string" ? value : JSON.stringify(value),
+      ]),
+  );
+}
+
+/**
  * The custom attributions of a suggestion mark, from the `data-attribution-*`
- * attributes of its wrapper (see `createSuggestionMarkDOM`), as strings.
+ * attributes of its wrapper (see `customAttributionDOMAttributes`), as
+ * strings.
  */
 export function customAttributionsOfElement(
   element: Element,

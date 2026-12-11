@@ -823,11 +823,13 @@ if (!screenReader) {
 describe("attribution tooltip", () => {
   /**
    * An editor with the attribution extension and an inserted text, with the
-   * pointer on the text. `attributionTooltip` is the prop of the view.
+   * pointer on the text. `attributionTooltip` is the prop of the view, and
+   * `customAttributions` are the custom attributions of the insertion.
    */
   async function hoverInsertion(
     setupEditor: SetupEditor,
     attributionTooltip: boolean | undefined,
+    customAttributions: Record<string, string> | null = null,
   ) {
     const { editor } = await setupEditor({
       initialContent: [{ type: "paragraph", content: "hello" }],
@@ -836,7 +838,11 @@ describe("attribution tooltip", () => {
     });
     const markType = editor.pmSchema.marks["y-attributed-insert"];
     editor.transact((tr) =>
-      tr.addMark(3, 8, markType.create({ userIds: ["alice"] })),
+      tr.addMark(
+        3,
+        8,
+        markType.create({ userIds: ["alice"], customAttributions }),
+      ),
     );
     editor
       .domElement!.querySelector("ins")!
@@ -854,6 +860,20 @@ describe("attribution tooltip", () => {
     await expect
       .poll(() => document.querySelector(".bn-suggestion-tooltip"))
       .not.toBeNull();
+  });
+
+  it("puts the custom attributions of a change on its tooltip, as on its mark", async ({
+    setupEditor,
+  }) => {
+    await hoverInsertion(setupEditor, undefined, { source: "ai" });
+
+    await expect
+      .poll(() =>
+        document
+          .querySelector(".bn-suggestion-tooltip")
+          ?.getAttribute("data-attribution-source"),
+      )
+      .toBe("ai");
   });
 
   it("shows no default attribution tooltip with `attributionTooltip={false}`, for an app that shows its own", async ({

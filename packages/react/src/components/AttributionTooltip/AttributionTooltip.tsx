@@ -1,3 +1,4 @@
+import { customAttributionDOMAttributes } from "@blocknote/core";
 import { useMemo } from "react";
 
 import { useComponentsContext } from "../../editor/ComponentsContext.js";
@@ -72,6 +73,9 @@ export const AttributionTooltip = (props: AttributionTooltipProps) => {
       className={"bn-suggestion-tooltip"}
       markClassName={props.className}
       backgroundColor={props.className ? undefined : props.color}
+      // The custom attributions of the change, as on its mark: the CSS of an
+      // app can style the tooltip of one source.
+      dataAttributes={customAttributionDOMAttributes(props.customAttributions)}
     >
       {text}
     </Components.AttributionTooltip.Root>

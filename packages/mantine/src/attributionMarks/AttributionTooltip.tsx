@@ -6,8 +6,14 @@ export const AttributionTooltip = forwardRef<
   HTMLSpanElement,
   ComponentProps["AttributionTooltip"]["Root"]
 >((props, ref) => {
-  const { className, markClassName, backgroundColor, children, ...rest } =
-    props;
+  const {
+    className,
+    markClassName,
+    backgroundColor,
+    dataAttributes,
+    children,
+    ...rest
+  } = props;
 
   assertEmpty(rest);
 
@@ -15,6 +21,7 @@ export const AttributionTooltip = forwardRef<
     <span
       className={mergeCSSClasses(className || "", markClassName || "")}
       style={markClassName ? undefined : { backgroundColor }}
+      {...dataAttributes}
       ref={ref}
     >
       {children}
