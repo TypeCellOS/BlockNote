@@ -1,6 +1,7 @@
 import type { PartialBlock } from "@blocknote/core";
+import { ColorStyleButton } from "@blocknote/react";
 import App from "@examples/01-basic/testing/src/App";
-import { describe, test } from "vite-plus/test";
+import { describe, expect, test } from "vite-plus/test";
 import { render } from "vitest-browser-react";
 import { commands, page, userEvent } from "../../utils/context.js";
 import {
@@ -41,6 +42,32 @@ function headings(children?: PartialBlock[]): PartialBlock[] {
 const nestedHeadings = headings([{ type: "paragraph", content: "Paragraph" }]);
 
 describe("Check Background & Text Color Functionality", () => {
+  it("opens a tall Mantine color menu on the side with more room", async ({
+    onTestFinished,
+    setupEditor,
+  }) => {
+    const { innerWidth, innerHeight } = window;
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    await page.viewport(600, 335);
+    await setupEditor({
+      skin: "mantine",
+      props: { formattingToolbar: false },
+      children: (
+        <div style={{ position: "fixed", bottom: 45, left: 30 }}>
+          <ColorStyleButton />
+        </div>
+      ),
+    });
+
+    const trigger = await waitForSelector(COLORS_BUTTON_SELECTOR);
+    await userEvent.click(trigger);
+    const menu = await waitForSelector("[role=menu]");
+    await expect
+      .poll(() => menu.getBoundingClientRect().bottom)
+      .toBeLessThanOrEqual(trigger.getBoundingClientRect().top + 1);
+    expect(menu.scrollHeight).toBeGreaterThan(menu.clientHeight);
+  });
+
   test("Should be able to open the color picker from the formatting toolbar", async () => {
     await setupExample();
     await focusOnEditor();
