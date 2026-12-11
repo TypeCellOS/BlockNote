@@ -12,6 +12,7 @@ import {
   type DefaultStyleSchema,
   type PropSchema,
 } from "@blocknote/core";
+import { AttributionExtension } from "@blocknote/core/y";
 import { describe, expect } from "vite-plus/test";
 import { page, server } from "vite-plus/test/browser";
 import "@blocknote/core/fonts/inter.css";
@@ -818,3 +819,49 @@ if (!screenReader) {
     });
   });
 }
+
+describe("attribution tooltip", () => {
+  /**
+   * An editor with the attribution extension and an inserted text, with the
+   * pointer on the text. `attributionTooltip` is the prop of the view.
+   */
+  async function hoverInsertion(
+    setupEditor: SetupEditor,
+    attributionTooltip: boolean | undefined,
+  ) {
+    const { editor } = await setupEditor({
+      initialContent: [{ type: "paragraph", content: "hello" }],
+      extensions: [AttributionExtension()],
+      props: { attributionTooltip },
+    });
+    const markType = editor.pmSchema.marks["y-attributed-insert"];
+    editor.transact((tr) =>
+      tr.addMark(3, 8, markType.create({ userIds: ["alice"] })),
+    );
+    editor
+      .domElement!.querySelector("ins")!
+      .dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    await expect
+      .poll(() => editor.getExtension(AttributionExtension)!.store.state)
+      .toBeDefined();
+  }
+
+  it("shows the default attribution tooltip of a change", async ({
+    setupEditor,
+  }) => {
+    await hoverInsertion(setupEditor, undefined);
+
+    await expect
+      .poll(() => document.querySelector(".bn-suggestion-tooltip"))
+      .not.toBeNull();
+  });
+
+  it("shows no default attribution tooltip with `attributionTooltip={false}`, for an app that shows its own", async ({
+    setupEditor,
+  }) => {
+    await hoverInsertion(setupEditor, false);
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+
+    expect(document.querySelector(".bn-suggestion-tooltip")).toBeNull();
+  });
+});
