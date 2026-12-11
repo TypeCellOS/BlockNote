@@ -161,10 +161,10 @@ importers:
         version: 3.19.5(@types/json-schema@7.0.15)(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       '@marsidev/react-turnstile':
         specifier: ^1.4.2
         version: 1.5.0(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
@@ -414,10 +414,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -451,10 +451,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -491,10 +491,10 @@ importers:
         version: link:../../../packages/xl-multi-column
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -528,10 +528,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -565,10 +565,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -602,10 +602,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -639,10 +639,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -679,10 +679,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -719,10 +719,10 @@ importers:
         version: link:../../../packages/shadcn
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -765,10 +765,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -802,10 +802,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -839,10 +839,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -876,10 +876,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -913,10 +913,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -950,10 +950,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -987,10 +987,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -1024,10 +1024,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -1067,10 +1067,10 @@ importers:
         version: link:../../../packages/shadcn
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -1104,10 +1104,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -1141,10 +1141,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -1178,10 +1178,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -1221,10 +1221,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -1261,10 +1261,10 @@ importers:
         version: link:../../../packages/server-util
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -1298,10 +1298,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -1335,10 +1335,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -1372,10 +1372,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -1412,10 +1412,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -1452,10 +1452,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -1489,10 +1489,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -1529,10 +1529,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -1566,10 +1566,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       '@uppy/core':
         specifier: ^3.13.1
         version: 3.13.1
@@ -1636,10 +1636,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -1673,10 +1673,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       '@mui/icons-material':
         specifier: ^5.16.1
         version: 5.18.0(@mui/material@5.18.0(@emotion/react@11.14.0(@types/react@19.2.14)(react@19.2.5))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.2.14)(react@19.2.5))(@types/react@19.2.14)(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5))(@types/react@19.2.14)(react@19.2.5)
@@ -1716,10 +1716,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -1753,10 +1753,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -1790,10 +1790,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -1827,10 +1827,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -1864,10 +1864,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -1901,10 +1901,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -1938,10 +1938,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -1975,10 +1975,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -2012,10 +2012,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -2049,10 +2049,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -2086,10 +2086,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -2123,10 +2123,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -2163,10 +2163,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -2200,10 +2200,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       '@shikijs/core':
         specifier: ^4.4.3
         version: 4.4.3
@@ -2252,10 +2252,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -2289,10 +2289,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -2326,10 +2326,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -2363,10 +2363,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -2400,10 +2400,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -2452,10 +2452,10 @@ importers:
         version: link:../../../packages/xl-typst-compiler
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -2501,10 +2501,10 @@ importers:
         version: link:../../../packages/xl-multi-column
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       katex:
         specifier: ^0.18.9
         version: 0.18.9
@@ -2553,10 +2553,10 @@ importers:
         version: link:../../../packages/xl-odt-exporter
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       katex:
         specifier: ^0.18.9
         version: 0.18.9
@@ -2605,10 +2605,10 @@ importers:
         version: link:../../../packages/xl-multi-column
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       '@react-email/render':
         specifier: ^2.0.4
         version: 2.1.0(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
@@ -2645,10 +2645,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -2682,10 +2682,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -2725,10 +2725,10 @@ importers:
         version: link:../../../packages/xl-pdf-exporter
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       '@react-pdf/renderer':
         specifier: ^4.5.1
         version: 4.5.1(react@19.2.5)
@@ -2765,10 +2765,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -2805,10 +2805,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -2842,10 +2842,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -2882,10 +2882,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -2922,10 +2922,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -2962,10 +2962,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -2999,10 +2999,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -3036,10 +3036,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -3082,10 +3082,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -3125,10 +3125,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -3162,10 +3162,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -3202,10 +3202,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -3251,10 +3251,10 @@ importers:
         version: 3.2.2(react@19.2.5)
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -3291,10 +3291,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -3331,10 +3331,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -3368,10 +3368,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -3405,10 +3405,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -3442,10 +3442,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -3479,10 +3479,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -3537,10 +3537,10 @@ importers:
         version: 3.19.5(@types/json-schema@7.0.15)(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -3577,10 +3577,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       '@y-sweet/react':
         specifier: ^0.6.3
         version: 0.6.4(react@19.2.5)(yjs@13.6.33)
@@ -3617,10 +3617,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -3654,10 +3654,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       '@y-sweet/react':
         specifier: ^0.6.3
         version: 0.6.4(react@19.2.5)(yjs@13.6.33)
@@ -3694,10 +3694,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -3737,10 +3737,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       prosemirror-view:
         specifier: ^1.42.5
         version: 1.44.0
@@ -3783,10 +3783,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -3826,10 +3826,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -3866,10 +3866,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       '@y/prosemirror':
         specifier: 2.0.0-15
         version: 2.0.0-15(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.7)(prosemirror-view@1.44.0)
@@ -3912,10 +3912,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       '@y/prosemirror':
         specifier: 2.0.0-15
         version: 2.0.0-15(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.7)(prosemirror-view@1.44.0)
@@ -3970,10 +3970,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       '@y/prosemirror':
         specifier: 2.0.0-15
         version: 2.0.0-15(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.7)(prosemirror-view@1.44.0)
@@ -4022,10 +4022,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       '@y/prosemirror':
         specifier: 2.0.0-15
         version: 2.0.0-15(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.7)(prosemirror-view@1.44.0)
@@ -4080,10 +4080,10 @@ importers:
         version: link:../../../packages/xl-multi-column
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       '@y/protocols':
         specifier: ^1.0.6-rc.1
         version: 1.0.6-rc.1(@y/y@14.0.0-rc.26)
@@ -4123,10 +4123,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       '@y/prosemirror':
         specifier: 2.0.0-15
         version: 2.0.0-15(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.7)(prosemirror-view@1.44.0)
@@ -4175,10 +4175,10 @@ importers:
         version: link:../../../packages/shadcn
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -4227,10 +4227,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       '@tiptap/core':
         specifier: ^3.31.4
         version: 3.35.0(@tiptap/pm@3.35.0)
@@ -4267,10 +4267,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       '@y/prosemirror':
         specifier: 2.0.0-15
         version: 2.0.0-15(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.7)(prosemirror-view@1.44.0)
@@ -4316,10 +4316,10 @@ importers:
         version: link:../../../packages/xl-ai
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       ai:
         specifier: ^7.0.153
         version: 7.0.153(zod@4.6.7)
@@ -4359,10 +4359,10 @@ importers:
         version: link:../../../packages/xl-ai
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       ai:
         specifier: ^7.0.153
         version: 7.0.153(zod@4.6.7)
@@ -4402,10 +4402,10 @@ importers:
         version: link:../../../packages/xl-ai
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       ai:
         specifier: ^7.0.153
         version: 7.0.153(zod@4.6.7)
@@ -4448,10 +4448,10 @@ importers:
         version: link:../../../packages/xl-ai
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       ai:
         specifier: ^7.0.153
         version: 7.0.153(zod@4.6.7)
@@ -4500,10 +4500,10 @@ importers:
         version: link:../../../packages/xl-ai
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -4543,10 +4543,10 @@ importers:
         version: link:../../../packages/xl-ai
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       ai:
         specifier: ^7.0.153
         version: 7.0.153(zod@4.6.7)
@@ -4586,10 +4586,10 @@ importers:
         version: link:../../../packages/xl-ai
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       ai:
         specifier: ^7.0.153
         version: 7.0.153(zod@4.6.7)
@@ -4626,10 +4626,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -4663,10 +4663,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -4700,10 +4700,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -4737,10 +4737,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
@@ -5031,10 +5031,10 @@ importers:
         version: link:../react
       '@mantine/core':
         specifier: ^8.3.11 || ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^8.3.11 || ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
     devDependencies:
       '@types/react':
         specifier: ^19.2.3
@@ -5813,10 +5813,10 @@ importers:
         version: 3.19.5(@types/json-schema@7.0.15)(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       '@mui/icons-material':
         specifier: ^5.18.0
         version: 5.18.0(@mui/material@5.18.0(@emotion/react@11.14.0(@types/react@19.2.14)(react@19.2.5))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.2.14)(react@19.2.5))(@types/react@19.2.14)(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5))(@types/react@19.2.14)(react@19.2.5)
@@ -7210,11 +7210,23 @@ packages:
       react: 19.2.5
       react-dom: 19.2.5
 
+  '@floating-ui/react-dom@2.1.9':
+    resolution: {integrity: sha512-JDjEFGCpImxDCA7JJKviA0M9+RtmJdj0m/NVU5IMgBK+AmZouAQQ7/+2GLH0GXXY0YMw9oXPB8hKdbPYg5QLYg==}
+    peerDependencies:
+      react: '>=16.8.0'
+      react-dom: '>=16.8.0'
+
   '@floating-ui/react@0.27.19':
     resolution: {integrity: sha512-31B8h5mm8YxotlE7/AU/PhNAl8eWxAmjL/v2QOxroDNkTFLk3Uu82u63N3b6TXa4EGJeeZLVcd/9AlNlVqzeog==}
     peerDependencies:
       react: 19.2.5
       react-dom: 19.2.5
+
+  '@floating-ui/react@0.27.20':
+    resolution: {integrity: sha512-CMqMy7OaXl9W0eq1Uy7L7i2Y/anPvHmFmESd2CEw0t5YvZhcVCeo4MBevAmswRllX7Y2dEidA4ozGPunLSTQpw==}
+    peerDependencies:
+      react: '>=17.0.0'
+      react-dom: '>=17.0.0'
 
   '@floating-ui/utils@0.2.11':
     resolution: {integrity: sha512-RiB/yIh78pcIxl6lLMG0CgBXAZ2Y0eVHqMPYugu+9U0AeT6YBeiJpf7lbdJNIugFP5SIjwNRgo4DhR1Qxi26Gg==}
@@ -7610,15 +7622,15 @@ packages:
     peerDependencies:
       yjs: ^13
 
-  '@mantine/core@9.1.1':
-    resolution: {integrity: sha512-vClOZdCeZ4oLYuA/3jAOgKGQ6dXbF6ZkzpYz09Gied9nZpB7HcQeb3dcMh8UPBE4f+EM7KlYWk6dch7GoASeaA==}
+  '@mantine/core@9.8.1':
+    resolution: {integrity: sha512-+ayBTxun7MslJL6x4qaylVy6TyHu3o68+PH22gt70eJSHgy0CHYR/c2q+BYxS8WvORuc4f5mr0xFbi0vzlgHug==}
     peerDependencies:
-      '@mantine/hooks': 9.1.1
+      '@mantine/hooks': 9.8.1
       react: 19.2.5
       react-dom: 19.2.5
 
-  '@mantine/hooks@9.1.1':
-    resolution: {integrity: sha512-tTJK73nGFyy1v214TLdvBq0be7QCoc6osfbXVuJgOH3YG85lWk9Mvvor6k+w6hC6HXSqKMqLKePyiGm83xGcMg==}
+  '@mantine/hooks@9.8.1':
+    resolution: {integrity: sha512-aAbY3zcqrS/n+wbMnKBXMiF5TJ7HZ06sH455Cf4ZkWRXko9Td2FYSe9aONCzXFaW62XqaWHBICyeIsAmUds3uA==}
     peerDependencies:
       react: 19.2.5
 
@@ -14873,6 +14885,9 @@ packages:
   tabbable@6.4.0:
     resolution: {integrity: sha512-05PUHKSNE8ou2dwIxTngl4EzcnsCDZGJ/iCLtDflR/SHB/ny14rXc+qU5P4mG9JkusiV7EivzY9Mhm55AzAvCg==}
 
+  tabbable@6.5.2:
+    resolution: {integrity: sha512-XgdnB1nGU6KU4VgMnZPaZCx7M1hBrLyEiZYau2G2gq9UT0d7d4FUBlNX7vvPlm/B1vk1PjrzJBx9Lbv4fsqS9g==}
+
   tagged-tag@1.0.0:
     resolution: {integrity: sha512-yEFYrVhod+hdNyx7g5Bnkkb0G6si8HJurOoOEgC8B/O0uXLHlaey/65KRv6cuWBNhBgHKAROVpc7QyYqE5gFng==}
     engines: {node: '>=20'}
@@ -15080,6 +15095,10 @@ packages:
   type-fest@4.41.0:
     resolution: {integrity: sha512-TeTSQ6H5YHvpqVwBRcnLDCBnDOHWYu7IvGbHT6N8AOymcr9PJGjc1GTtiWZTYg0NCgYwvnYWEkVChQAr9bjfwA==}
     engines: {node: '>=16'}
+
+  type-fest@5.10.0:
+    resolution: {integrity: sha512-NoSdpq/WEiAg5sjmBkmV/hfxv6HJH4NqPNrqjtSO5CwRmpsDfaf4begxW34KdJykH/l1yHtwBWQkCRdoXO8mPA==}
+    engines: {node: '>=20'}
 
   type-fest@5.6.0:
     resolution: {integrity: sha512-8ZiHFm91orbSAe2PSAiSVBVko18pbhbiB3U9GglSzF/zCGkR+rxpHx6sEMCUm4kxY4LjDIUGgCfUMtwfZfjfUA==}
@@ -17084,6 +17103,12 @@ snapshots:
       react: 19.2.5
       react-dom: 19.2.5(react@19.2.5)
 
+  '@floating-ui/react-dom@2.1.9(react-dom@19.2.5(react@19.2.5))(react@19.2.5)':
+    dependencies:
+      '@floating-ui/dom': 1.8.0
+      react: 19.2.5
+      react-dom: 19.2.5(react@19.2.5)
+
   '@floating-ui/react@0.27.19(react-dom@19.2.5(react@19.2.5))(react@19.2.5)':
     dependencies:
       '@floating-ui/react-dom': 2.1.8(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
@@ -17091,6 +17116,14 @@ snapshots:
       react: 19.2.5
       react-dom: 19.2.5(react@19.2.5)
       tabbable: 6.4.0
+
+  '@floating-ui/react@0.27.20(react-dom@19.2.5(react@19.2.5))(react@19.2.5)':
+    dependencies:
+      '@floating-ui/react-dom': 2.1.9(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+      '@floating-ui/utils': 0.2.12
+      react: 19.2.5
+      react-dom: 19.2.5(react@19.2.5)
+      tabbable: 6.5.2
 
   '@floating-ui/utils@0.2.11': {}
 
@@ -17464,20 +17497,20 @@ snapshots:
     transitivePeerDependencies:
       - '@types/json-schema'
 
-  '@mantine/core@9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)':
+  '@mantine/core@9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)':
     dependencies:
-      '@floating-ui/react': 0.27.19(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
-      '@mantine/hooks': 9.1.1(react@19.2.5)
+      '@floating-ui/react': 0.27.20(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+      '@mantine/hooks': 9.8.1(react@19.2.5)
       clsx: 2.1.1
       react: 19.2.5
       react-dom: 19.2.5(react@19.2.5)
       react-number-format: 5.4.5(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       react-remove-scroll: 2.7.2(@types/react@19.2.14)(react@19.2.5)
-      type-fest: 5.6.0
+      type-fest: 5.10.0
     transitivePeerDependencies:
       - '@types/react'
 
-  '@mantine/hooks@9.1.1(react@19.2.5)':
+  '@mantine/hooks@9.8.1(react@19.2.5)':
     dependencies:
       react: 19.2.5
 
@@ -25195,6 +25228,8 @@ snapshots:
 
   tabbable@6.4.0: {}
 
+  tabbable@6.5.2: {}
+
   tagged-tag@1.0.0: {}
 
   tailwind-merge@3.5.0: {}
@@ -25364,6 +25399,10 @@ snapshots:
   type-fest@2.19.0: {}
 
   type-fest@4.41.0: {}
+
+  type-fest@5.10.0:
+    dependencies:
+      tagged-tag: 1.0.0
 
   type-fest@5.6.0:
     dependencies:

@@ -5,7 +5,7 @@ import {
 } from "@mantine/core";
 
 import { assertEmpty, mergeCSSClasses } from "@blocknote/core";
-import { ComponentProps } from "@blocknote/react";
+import { ComponentProps, useUIMode } from "@blocknote/react";
 import { createContext, forwardRef, useContext } from "react";
 import { EditorDirectionProvider } from "../EditorDirectionProvider.js";
 import { physicalPosition } from "../physicalPosition.js";
@@ -20,6 +20,7 @@ const SubMenuContext = createContext<
 
 export const Menu = (props: ComponentProps["Generic"]["Menu"]["Root"]) => {
   const { dir } = useDirection();
+  const isMobile = useUIMode() === "mobile";
   const {
     children,
     onOpenChange,
@@ -32,11 +33,18 @@ export const Menu = (props: ComponentProps["Generic"]["Menu"]["Root"]) => {
 
   assertEmpty(rest);
 
+  const opensAbove = isMobile && position === undefined;
+
   if (sub) {
     return (
       <MantineMenu.Sub
         transitionProps={{ duration: 250, exitDelay: 250 }}
-        middlewares={{ flip: true, shift: true, inline: false, size: true }}
+        middlewares={{
+          flip: { fallbackStrategy: "bestFit" },
+          shift: true,
+          inline: false,
+          size: true,
+        }}
         onChange={onOpenChange}
         position={physicalPosition(dir, position)}
       >
@@ -54,9 +62,19 @@ export const Menu = (props: ComponentProps["Generic"]["Menu"]["Root"]) => {
           // Do not move focus to the dropdown when requested (mobile), as it blurs
           // the editor's contentEditable and dismisses the on-screen keyboard.
           trapFocus={preventFocusOnOpen ? false : undefined}
-          middlewares={{ flip: true, shift: true, inline: false, size: true }}
+          // Size mobile menus to the space above the keyboard. For other
+          // menus, keep choosing the roomiest side when neither side fits.
+          middlewares={{
+            flip: opensAbove ? false : { fallbackStrategy: "bestFit" },
+            shift: true,
+            inline: false,
+            size: true,
+          }}
           onChange={onOpenChange}
-          position={physicalPosition(direction, position)}
+          position={physicalPosition(
+            direction,
+            opensAbove ? "top-start" : position,
+          )}
           returnFocus={false}
         >
           {children}
