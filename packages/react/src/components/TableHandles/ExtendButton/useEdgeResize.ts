@@ -10,7 +10,8 @@ import type { ExtendButtonProps } from "./ExtendButtonProps.js";
 
 export function useEdgeResize(props: ExtendButtonProps) {
   const handles = useExtension(TableHandlesExtension);
-  const behavior = useBlockNoteEditor().getExtension(TableBehaviorExtension);
+  const editor = useBlockNoteEditor();
+  const behavior = editor.getExtension(TableBehaviorExtension);
   const axis = props.orientation === "addOrRemoveColumns" ? "column" : "row";
   const active = useRef<ReturnType<typeof handles.pinEdgeResize>>(undefined);
   const press = useRef<ReturnType<typeof handles.getEdgeResize>>(undefined);
@@ -54,7 +55,14 @@ export function useEdgeResize(props: ExtendButtonProps) {
             : ((event.clientX - start) * (direction === "rtl" ? -1 : 1)) /
               EMPTY_CELL_WIDTH;
         const delta = Math.round(movement) - appliedDelta;
-        if (delta && behavior.resizeTableEdge(pin.blockId, axis, delta)) {
+        if (!delta) {
+          return;
+        }
+        const before = editor.transact(({ doc }) => doc);
+        if (
+          behavior.resizeTableEdge(pin.blockId, axis, delta) &&
+          editor.transact(({ doc }) => doc !== before)
+        ) {
           appliedDelta += delta;
         }
       },

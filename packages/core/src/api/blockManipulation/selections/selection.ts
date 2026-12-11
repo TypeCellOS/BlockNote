@@ -59,6 +59,20 @@ export function getSelection<
   const blocks: Block<BSchema, I, S>[] = [];
   // Minimum depth at which the blocks share a common ancestor.
   const sharedDepth = $startBlockBeforePos.sharedDepth($endBlockBeforePos.pos);
+  const sharedRole = $startBlockBeforePos.node(sharedDepth).type.spec.tableRole;
+  if (sharedRole === "row" || sharedRole === "table") {
+    // Rows and cells are structural wrappers. Collect the selected blocks
+    // inside them, leaving descendants attached to any block we include.
+    const start = $startBlockBeforePos.pos;
+    tr.doc.nodesBetween(start, $endBlockBeforePos.pos + 1, (node, pos) => {
+      if (pos >= start && node.type.isInGroup("bnBlock")) {
+        blocks.push(nodeToBlock(node, tr.doc));
+        return false;
+      }
+      return true;
+    });
+    return { blocks };
+  }
   const startIndex = $startBlockBeforePos.index(sharedDepth);
   const endIndex = $endBlockBeforePos.index(sharedDepth);
 
