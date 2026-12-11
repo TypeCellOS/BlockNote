@@ -91,6 +91,27 @@ describe("reordering a two-row table", () => {
     expect(result).toBe(false);
   });
 
+  it("reports a successful drop inside an editor transaction", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor({ mountType: "dom", initialContent });
+    const reorder = editor.getExtension(TableReorderExtension)!;
+    const [first, second] = editor.domElement!.querySelectorAll("td");
+    const drag = reorder.startDrag(rowSource, centerOf(first));
+    assert(drag);
+
+    const result = editor.transact(() => drag.drop(centerOf(second)));
+
+    expect(
+      Array.from(
+        editor.domElement!.querySelectorAll("td"),
+        (cell) => cell.textContent,
+      ),
+    ).toEqual(["B", "A"]);
+    expect(drag.signal.aborted).toBe(true);
+    expect(result).toBe(true);
+  });
+
   it("clears both drag markers on cancellation when transactions are vetoed", async ({
     setupEditor,
     onTestFinished,

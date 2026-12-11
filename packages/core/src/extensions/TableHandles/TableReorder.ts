@@ -26,6 +26,7 @@ export type TableDragHandle = {
   /** The current valid drop location, if any. */
   getHoveredLocation(): RelativeCellIndices | undefined;
   dragOver(location: DragPoint): void;
+  /** Returns whether the move was applied or queued in an enclosing transaction. */
   drop(location: DragPoint): boolean;
   abort(this: void): void;
 };
@@ -202,21 +203,29 @@ export const TableReorderExtension = createExtension(({ editor }) => {
             return false;
           }
           const before = view.state.doc;
-          const moved = editor.transact((tr) => {
+          const moveTransaction = editor.transact((tr) => {
             // A synchronous abort listener may have edited the source.
             if (
               findTableNode(source.id, tr.doc)?.block.node.firstChild !==
               strip.grid.table
             ) {
-              return false;
+              return;
             }
-            return behavior.moveRowsOrColumns({
+            const moved = behavior.moveRowsOrColumns({
               ...source,
               destination: { row: point.row, col: point.col },
             });
+            return moved ? tr : undefined;
           });
-          // A transaction filter can reject a move after the command adds its steps.
-          return moved && view.state.doc !== before;
+          if (!moveTransaction) {
+            return false;
+          }
+          // A standalone move may have been vetoed. A nested move is still
+          // pending if editor.transact reuses the same transaction.
+          return (
+            view.state.doc !== before ||
+            editor.transact((tr) => tr === moveTransaction)
+          );
         } finally {
           active = undefined;
         }
