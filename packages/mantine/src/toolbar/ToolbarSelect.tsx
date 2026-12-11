@@ -21,6 +21,7 @@ export const ToolbarSelect = forwardRef<
     isDisabled,
     portalElement,
     preventFocusOnOpen,
+    onTriggerClick,
     ...rest
   } = props;
 
@@ -56,6 +57,7 @@ export const ToolbarSelect = forwardRef<
             className="bn-toolbar-button"
             // How-to-test: without it, tapping the block type select focuses the button and closes the keyboard (covered by skinFocus, android, mantine: "opening the block type select keeps focus in the editor").
             onMouseDown={preventFocusOnTap}
+            onClickCapture={onTriggerClick}
             leftSection={selectedItem.icon}
             rightSection={<HiChevronDown />}
             size={"xs"}

@@ -5,6 +5,7 @@ import {
   editorHasBlockWithType,
   getDefaultBlockTypeItems,
   InlineContentSchema,
+  isAndroid,
   StyleSchema,
 } from "@blocknote/core";
 import { useMemo } from "react";
@@ -41,6 +42,31 @@ export type BlockTypeSelectItem = {
 };
 
 type SelectItems = ComponentProps["FormattingToolbar"]["Select"]["items"];
+
+function dismissAndroidFirefoxSelectionUI(
+  editorElement: HTMLElement | undefined,
+) {
+  const selection = editorElement?.ownerDocument.getSelection();
+  if (!editorElement || !selection || selection.isCollapsed) {
+    return;
+  }
+
+  const { anchorNode, anchorOffset, focusNode, focusOffset } = selection;
+  if (
+    !anchorNode ||
+    !focusNode ||
+    !editorElement.contains(anchorNode) ||
+    !editorElement.contains(focusNode)
+  ) {
+    return;
+  }
+
+  // Firefox dismisses Android's native selection menu and handles when
+  // collapseToEnd is called. Restore the range in the same task so the
+  // editor keeps its selection and focus (and the keyboard stays open).
+  selection.collapseToEnd();
+  selection.setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset);
+}
 
 const icons: Record<DefaultBlockTypeItem["key"], IconType> = {
   paragraph: RiText,
@@ -179,6 +205,11 @@ export const BlockTypeSelect = (props: { items?: BlockTypeSelectItem[] }) => {
     return null;
   }
 
+  const dismissNativeSelection =
+    uiMode === "mobile" &&
+    isAndroid() &&
+    /\bGecko\/\d/.test(navigator.userAgent);
+
   return (
     <Components.FormattingToolbar.Select
       className={"bn-toolbar-select"}
@@ -189,6 +220,11 @@ export const BlockTypeSelect = (props: { items?: BlockTypeSelectItem[] }) => {
       portalElement={portalElement}
       // How-to-test: without it, opening the block type select from the mobile toolbar moves focus into it and closes the keyboard, in every skin (covered by skinFocus, android, all skins: "opening the block type select keeps focus in the editor").
       preventFocusOnOpen={uiMode === "mobile"}
+      onTriggerClick={
+        dismissNativeSelection
+          ? () => dismissAndroidFirefoxSelectionUI(editor.domElement)
+          : undefined
+      }
     />
   );
 };
