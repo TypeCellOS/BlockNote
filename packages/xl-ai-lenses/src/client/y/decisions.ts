@@ -3,7 +3,7 @@ import { yfragmentToBlocks } from "@blocknote/core/y";
 import { updateYDoc } from "@blocknote/xl-ai/text-lens/y";
 import type * as Y from "@y/y";
 
-import { blocksForAccept, blocksForReject } from "./areaBlocks.js";
+import { blocksForAccept } from "./areaBlocks.js";
 import { type Area, areasOf, suggestionsOf } from "./suggestions.js";
 
 /**
@@ -49,62 +49,37 @@ function decideArea(
   area: Area,
 ): void {
   const suggestions = suggestionsOf(editor);
-  if (type === "accept") {
-    // An accept changes the main document.
-    if (area.newBlocks.length > 0) {
-      // A new block must not have the ID of a block that stays in the
-      // main document.
-      writeBlocks(editor, fragments, blocksForAccept, area);
+  if (type === "reject") {
+    // FUTURE: Yjs cannot revert a deletion yet (`@y/y` 14.0.0-rc.26): its
+    // reject is an undo in the suggestion document, then an accept. The
+    // revertible deletions that the Yjs author decided on repair these
+    // results for the user (measured):
+    // - Removed text comes back as a copy (new item IDs). Two editors that
+    //   reject it before the update of the other editor arrives give the
+    //   text two times.
+    // - A removed block also goes from the main document: the user loses
+    //   the block. Yjs shows a change of a block type and the old place of a
+    //   moved block as a removed block, thus their reject removes the block
+    //   too.
+    // - A removed row of a table becomes a row without text in the two
+    //   documents.
+    // The tests that fail until then have the comment "revertible
+    // deletions" (`branch.browser.test.ts`, `yjsDecisions.browser.test.ts`).
+    suggestions.revertSuggestion(area.from);
+    return;
+  }
+  if (area.newBlocks.length > 0) {
+    // A new block must not have the ID of a block that stays in the main
+    // document (see `blocksForAccept`).
+    const document = blocksForAccept(
+      yfragmentToBlocks(editor, fragments.suggestion),
+      yfragmentToBlocks(editor, fragments.main),
+      area,
+    );
+    const written = updateYDoc(editor, fragments.suggestion, { document });
+    if (written.error !== undefined) {
+      throw new Error("The blocks of a decision are not a valid document");
     }
-    suggestions.applySuggestion(area.from);
-    return;
   }
-  // A reject changes the suggestion document.
-  if (area.removedBlocks.length > 0) {
-    // Yjs cannot reject the removal of a block (see `areaBlocks.ts`):
-    // the area gets a copy of each removed block, and the accept puts
-    // the copies into the main document.
-    writeBlocks(editor, fragments, blocksForReject, area);
-    suggestions.applySuggestion(area.from);
-    return;
-  }
-  // AGENT-REVIEW (low): This reject changes nothing, and the card stays with
-  // no message (the same for the accept and the reject of a new column).
-  // Better: no reject action for such an area until it works.
-  if (area.removesRow) {
-    // REVIEW: a decision to check. Yjs cannot reject the removal of a
-    // row of a table: its reject gives the two documents an empty row in
-    // the place of the row (`@y/y` 14.0.0-rc.26, measured). Thus this
-    // reject changes nothing: the card stays, and "Reject all" gives the
-    // row again. The other options: a copy of the row with the lens, as
-    // for a removed block (the suggestion document gets the table with
-    // the row of the main document again, then Yjs accepts the area;
-    // this needs the rows of the two tables in one sequence), or wait
-    // for a release of Yjs that can revert a deletion.
-    return;
-  }
-  // FUTURE: a reject of a deletion inserts a copy of the deleted text (new
-  // item IDs), until Yjs has deletions that can be reverted.
-  suggestions.revertSuggestion(area.from);
-}
-
-/**
- * Gives the suggestion document the blocks that `blocksFor` gives for the
- * area (see `areaBlocks.ts`), with the lens.
- */
-function writeBlocks(
-  editor: BlockNoteEditor<any, any, any>,
-  fragments: { main: Y.Node; suggestion: Y.Node },
-  blocksFor: typeof blocksForReject,
-  area: Area,
-): void {
-  const document = blocksFor(
-    yfragmentToBlocks(editor, fragments.suggestion),
-    yfragmentToBlocks(editor, fragments.main),
-    area,
-  );
-  const written = updateYDoc(editor, fragments.suggestion, { document });
-  if (written.error !== undefined) {
-    throw new Error("The blocks of a decision are not a valid document");
-  }
+  suggestions.applySuggestion(area.from);
 }

@@ -31,10 +31,9 @@ export function suggestionsOf(editor: BlockNoteEditor<any, any, any>) {
 }
 
 /**
- * One area of a document that the editor shows: its range, the IDs of the
- * blocks that it removes and of the blocks that it adds, and if it removes
- * a row of a table. A change of text in a block that stays has no such
- * blocks and no such row.
+ * One area of a document that the editor shows: its range, and the IDs of
+ * the blocks that it removes and of the blocks that it adds. A change of
+ * text in a block that stays has no such blocks.
  *
  * @internal
  */
@@ -43,7 +42,6 @@ export type Area = {
   to: number;
   removedBlocks: string[];
   newBlocks: string[];
-  removesRow: boolean;
 };
 
 /**
@@ -59,7 +57,7 @@ export function areasOf(doc: Node): Area[] {
     let area = areas.at(-1);
     if (area === undefined || area.to !== change.from) {
       const { from, to } = change;
-      area = { from, to, removedBlocks: [], newBlocks: [], removesRow: false };
+      area = { from, to, removedBlocks: [], newBlocks: [] };
       areas.push(area);
     }
     area.to = change.to;
@@ -67,8 +65,6 @@ export function areasOf(doc: Node): Area[] {
       area.removedBlocks.push(change.blockId);
     } else if (change.what === "block") {
       area.newBlocks.push(change.blockId);
-    } else if (change.what === "row" && change.kind === "removed") {
-      area.removesRow = true;
     }
   }
   return areas;

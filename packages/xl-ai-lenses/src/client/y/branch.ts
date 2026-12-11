@@ -92,8 +92,9 @@ function yjsBranch(
     // that runs, or that resumed the review when it loaded, is read-only. A
     // tab of a different user that was open before the run stays idle and can
     // edit the main document; when the first user rejects a removal, that edit
-    // is lost (the reject accepts a copy, and the copy replaces the block with
-    // the edit). With removed text, the edit moves to a wrong place. Probe:
+    // is lost (the reject of Yjs removes the block from the main document,
+    // see `decideArea`). With removed text, the edit moves to a wrong place.
+    // Probe:
     // prepared-iterations/candidates/opus-review/yjs14/zzProbeIdleTab.browser.test.ts.
     // Also: an idle tab can start a run on the open changes of a different
     // tab: its first change starts a review there. Repair: an idle tab

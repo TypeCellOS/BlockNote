@@ -407,12 +407,11 @@ describe("the decisions of Yjs 14 at the position of a new block or a removed bl
     expect(mainTexts()).toEqual(["Title", "Second paragraph."]);
   });
 
-  // A defect of Yjs (`@y/y` 14.0.0-rc.26): after this reject, the main
-  // document and the suggestion document are "Title", "Second paragraph.".
-  // The reject removes the block from the main document too. Thus the Yjs
-  // 14 mode does not use this reject for a removed block (see
-  // `areaBlocks.ts`). When this test passes, Yjs can revert the removal of
-  // a block, and that code can go.
+  // Fails until Yjs has revertible deletions (`@y/y` 14.0.0-rc.26): after
+  // this reject, the main document and the suggestion document are "Title",
+  // "Second paragraph.". The reject removes the block from the main
+  // document too. The Yjs 14 mode uses this reject (see `decideArea` in
+  // `decisions.ts`).
   it.fails("KNOWN: rejects a removed block: the two documents have the block", async ({
     setupEditor,
     onTestFinished,
@@ -434,10 +433,10 @@ describe("the decisions of Yjs 14 at the position of a new block or a removed bl
     expect(suggestionTexts()).toEqual(all);
   });
 
-  // A defect of Yjs (`@y/y` 14.0.0-rc.26): after this reject, the two
-  // documents have a row without text in the place of the removed row.
-  // Thus the Yjs 14 mode has no reject for a removed row (see
-  // `decisions.ts`). When this test passes, that reject can use Yjs.
+  // Fails until Yjs has revertible deletions (`@y/y` 14.0.0-rc.26): after
+  // this reject, the two documents have a row without text in the place of
+  // the removed row. The Yjs 14 mode uses this reject (see `decideArea` in
+  // `decisions.ts`).
   it.fails("KNOWN: rejects a removed row of a table: the two documents have the row", async ({
     setupEditor,
     onTestFinished,
