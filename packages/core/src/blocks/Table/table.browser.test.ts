@@ -60,6 +60,26 @@ const richTable = {
 const initialContent = [simpleTable, richTable];
 
 it.for([
+  { end: "right", selected: ["left", "right"] },
+  { end: "wide", selected: ["left", "right", "wide"] },
+])(
+  "reports the blocks in a text selection across rich cells ending at $end",
+  async ({ end, selected }, { setupEditor }) => {
+    const { editor } = await setupEditor({
+      mountType: "dom",
+      schema,
+      initialContent: [richTable],
+    });
+
+    editor.setSelection("left", end);
+
+    expect(editor.getSelection()?.blocks.map((block) => block.id)).toEqual(
+      selected,
+    );
+  },
+);
+
+it.for([
   { key: "Backspace", block: "left", edge: "start" },
   { key: "Backspace", block: "right", edge: "start" },
   { key: "Delete", block: "left", edge: "end" },
