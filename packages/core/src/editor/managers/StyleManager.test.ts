@@ -1,7 +1,94 @@
 import { TextSelection } from "prosemirror-state";
 import { describe, expect } from "vite-plus/test";
 
+import { BlockNoteSchema } from "../../blocks/BlockNoteSchema.js";
+import { defaultStyleSpecs } from "../../blocks/defaultBlocks.js";
+import { createStyleSpec } from "../../schema/index.js";
 import type { BlockNoteEditor } from "../BlockNoteEditor.js";
+
+describe("style exclusions", () => {
+  const styleImplementation = {
+    render: () => ({ dom: document.createElement("span") }),
+  };
+
+  it("replaces a mutually exclusive style in a selection and when typing", async ({
+    setupEditor,
+  }) => {
+    const accent = createStyleSpec(
+      { type: "accent", propSchema: "boolean" },
+      { ...styleImplementation, excludes: ["muted"] },
+    );
+    const muted = createStyleSpec(
+      { type: "muted", propSchema: "boolean" },
+      { ...styleImplementation, excludes: ["accent"] },
+    );
+    const { editor } = await setupEditor({
+      schema: BlockNoteSchema.create({ styleSpecs: { accent, muted } }),
+      initialContent: [
+        {
+          id: "first",
+          type: "paragraph",
+          content: [{ type: "text", text: "First", styles: { accent: true } }],
+        },
+        { id: "second", type: "paragraph", content: "Second" },
+      ],
+    });
+
+    editor.setSelection("first", "second");
+    editor.toggleStyles({ muted: true });
+    expect(editor.getBlock("first")?.content).toEqual([
+      { type: "text", text: "First", styles: { muted: true } },
+    ]);
+
+    editor.setTextCursorPosition("first", "end");
+    editor.addStyles({ accent: true });
+    expect(editor.getActiveStyles()).toEqual({ accent: true });
+    editor.insertInlineContent("!");
+    expect(editor.getBlock("first")?.content).toEqual([
+      { type: "text", text: "First", styles: { muted: true } },
+      { type: "text", text: "!", styles: { accent: true } },
+    ]);
+  });
+
+  it("ignores an unregistered name and keeps one-way exclusions", async ({
+    setupEditor,
+  }) => {
+    const accent = createStyleSpec(
+      { type: "accent", propSchema: "boolean" },
+      { ...styleImplementation, excludes: ["muted", "bold"] },
+    );
+    const { editor } = await setupEditor({
+      schema: BlockNoteSchema.create({
+        styleSpecs: { ...defaultStyleSpecs, accent },
+      }),
+    });
+
+    editor.addStyles({ bold: true });
+    editor.addStyles({ accent: true });
+    expect(editor.getActiveStyles()).toEqual({ accent: true });
+    editor.addStyles({ bold: true });
+    expect(editor.getActiveStyles()).toEqual({ accent: true });
+  });
+
+  it("preserves style overlap and existing code exclusions when omitted", async ({
+    setupEditor,
+  }) => {
+    const accent = createStyleSpec(
+      { type: "accent", propSchema: "boolean" },
+      styleImplementation,
+    );
+    const { editor } = await setupEditor({
+      schema: BlockNoteSchema.create({
+        styleSpecs: { ...defaultStyleSpecs, accent },
+      }),
+    });
+
+    editor.addStyles({ bold: true, accent: true });
+    expect(editor.getActiveStyles()).toEqual({ bold: true, accent: true });
+    editor.addStyles({ code: true });
+    expect(editor.getActiveStyles()).toEqual({ code: true });
+  });
+});
 
 // The "last character" and "one-character link" cases fail with a lookup at
 // `from + 1`: that lands on the link's end boundary, where the non-inclusive

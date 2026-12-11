@@ -10,9 +10,12 @@ import {
   createInternalStyleSpec,
   stylePropsToAttributes,
 } from "./internal.js";
-import { StyleConfig, StyleSpec } from "./types.js";
+import { StyleConfig, StyleImplementation, StyleSpec } from "./types.js";
 
-export type CustomStyleImplementation<T extends StyleConfig> = {
+export type CustomStyleImplementation<T extends StyleConfig> = Pick<
+  StyleImplementation<T>,
+  "excludes"
+> & {
   render: (value: T["propSchema"] extends "boolean" ? undefined : string) => {
     dom: HTMLElement;
     contentDOM?: HTMLElement;
