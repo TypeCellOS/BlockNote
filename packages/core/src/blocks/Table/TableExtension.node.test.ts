@@ -32,6 +32,67 @@ function textPosition(doc: Node, text: string): number {
 }
 
 describe("TableBehaviorExtension.getCellSelection", () => {
+  it("reports both selected cells beside a rowspan", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor({
+      initialContent: [
+        {
+          id: "grid",
+          type: "table",
+          content: {
+            type: "tableContent",
+            rows: [
+              {
+                cells: [
+                  { type: "tableCell", props: { rowspan: 2 }, content: ["A"] },
+                  { type: "tableCell", content: ["B"] },
+                ],
+              },
+              { cells: ["C"] },
+            ],
+          },
+        },
+      ],
+    });
+    const behavior = editor.getExtension(TableBehaviorExtension)!;
+    expect(
+      behavior.setCellSelection({
+        id: "grid",
+        anchor: { row: 0, col: 1 },
+        head: { row: 1, col: 0 },
+      }),
+    ).toBe(true);
+
+    expect(behavior.getCellSelection()?.cells).toEqual([
+      { row: 0, col: 1 },
+      { row: 1, col: 0 },
+    ]);
+  });
+
+  it("does not report a text range spanning two tables as a single-table selection", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor({
+      initialContent: [
+        tableWithRows([["First table"]]),
+        tableWithRows([["Second table"]]),
+      ],
+    });
+    const behavior = editor.getExtension(TableBehaviorExtension)!;
+    editor.transact((tr) =>
+      tr.setSelection(
+        TextSelection.create(
+          tr.doc,
+          textPosition(tr.doc, "First table") + 1,
+          textPosition(tr.doc, "Second table") + 1,
+        ),
+      ),
+    );
+
+    expect(behavior.getCellSelection()).toBeUndefined();
+  });
+
   it("returns undefined for a gap cursor left of a leading table without crashing", async ({
     setupEditor,
   }) => {
