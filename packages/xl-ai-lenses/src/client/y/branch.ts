@@ -1,5 +1,9 @@
 import { type BlockNoteEditor, getNearestBlockPos } from "@blocknote/core";
-import { findTypeInOtherYdoc, yfragmentToBlocks } from "@blocknote/core/y";
+import {
+  findTypeInOtherYdoc,
+  yfragmentToBlocks,
+  yNodeToTransaction,
+} from "@blocknote/core/y";
 import type * as Y from "@y/y";
 
 import { DocumentAgentAreaMark } from "../areaMark.js";
@@ -11,12 +15,7 @@ import {
 import { selectionAfterChange } from "../selection.js";
 import type { AgentChanges } from "./agentChanges.js";
 import { createDecisions } from "./decisions.js";
-import {
-  areasOf,
-  changesOfDocument,
-  suggestionsOf,
-  withoutDeletedContent,
-} from "./suggestions.js";
+import { areasOf, changesOfDocument, suggestionsOf } from "./suggestions.js";
 import { reasonsInRange } from "./reasons.js";
 import { createSuggestionTarget } from "./target.js";
 
@@ -120,10 +119,13 @@ function yjsBranch(
       suggestions().viewSuggestions();
       return true;
     },
+    // The change from the document that the editor shows to the suggestion
+    // document: core renders the suggestion document without attributions
+    // and compares it with the shown document.
     selection: () =>
       selectionAfterChange(
         editor,
-        withoutDeletedContent(editor.prosemirrorState.doc),
+        yNodeToTransaction(editor.prosemirrorState.tr, suggestionFragment),
       ),
     hasChanges,
     // The renderer shows each change of the suggestion document at once.

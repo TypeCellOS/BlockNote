@@ -436,6 +436,42 @@ describe("YjsDocumentAgentExtension: the selection", () => {
       'The markdown of its blocks: "# Up"',
     ]);
   });
+
+  it("tells the agent a block of the suggestion document for a cursor in a child block that the agent removed", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const documents = yjsDocumentsOf([
+      {
+        id: "parent",
+        type: "paragraph",
+        content: "Parent.",
+        children: [{ id: "child", type: "paragraph", content: "Child." }],
+      },
+      { id: "after", type: "paragraph", content: "After." },
+    ]);
+    // The agent removed the only child block.
+    await earlierToolCall(documents, ([parent, after]) => [
+      { ...parent, children: [] },
+      after,
+    ]);
+    const { editor, agent, chat, model } = await yjsReviewerOn(
+      { setupEditor, onTestFinished },
+      documents,
+      [textAnswer("Done.")],
+    );
+    // The editor shows the removed "Child.".
+    selectText(editor, "Child", { cursorAfter: true });
+
+    await agent.send(chat, { text: "Add a line here.", useSelection: true });
+
+    // The cursor goes to the next place of the suggestion document: the
+    // start of the next block.
+    expect(lastRequestTexts(model)[0].split("\n").slice(1)).toEqual([
+      'The markdown of the block: "After."',
+      'The text of the block before the cursor: ""',
+    ]);
+  });
 });
 
 describe("YjsDocumentAgentExtension: two tabs of a shared document", () => {

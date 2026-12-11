@@ -1,12 +1,11 @@
 import type { BlockNoteEditor } from "@blocknote/core";
 import { SuggestionsExtension } from "@blocknote/core/y";
 import type { Mark, Node } from "prosemirror-model";
-import { EditorState, type Transaction } from "prosemirror-state";
 
 import type { AreaChange, ChangeOfNode } from "../areaText.js";
 
-// The suggestions of core in the editor of a review: the commands, the
-// areas that the editor shows, and the document that the agent reads.
+// The suggestions of core in the editor of a review: the commands and the
+// areas that the editor shows.
 
 /** The names of the suggestion marks of core. */
 const suggestionMarks = new Set([
@@ -93,30 +92,6 @@ export function changesOfDocument(doc: Node): ChangeOfNode {
     }
     return { area: index + 1, kind: change.kind };
   };
-}
-
-/**
- * The change from a document that the editor shows to the document that
- * the agent reads (the suggestion document): the content with a delete
- * mark goes.
- *
- * @internal
- */
-export function withoutDeletedContent(doc: Node): Transaction {
-  const tr = EditorState.create({ doc }).tr;
-  const deleted: { from: number; to: number }[] = [];
-  doc.descendants((node, pos) => {
-    if (node.marks.some((mark) => mark.type.name === "y-attributed-delete")) {
-      deleted.push({ from: pos, to: pos + node.nodeSize });
-      return false;
-    }
-    return true;
-  });
-  // From the end: a deletion does not move the positions before it.
-  for (const { from, to } of deleted.reverse()) {
-    tr.delete(from, to);
-  }
-  return tr;
 }
 
 /**
