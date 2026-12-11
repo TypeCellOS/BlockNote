@@ -324,11 +324,10 @@ export const TableHandlesExtension = createExtension(({ editor }) => {
             hideHandles();
             return;
           }
-          // Resolve the previous cell from its indices, then map its interior
-          // so inserts and attribute changes keep the menu on that cell.
+          // Map just inside the cell, staying before any newly prepended content.
           let cellStart = previousGrid.tableStart + offset + 1;
           for (const tr of [change.tr, ...change.appendedTransactions]) {
-            const mapped = tr.mapping.mapResult(cellStart, 1);
+            const mapped = tr.mapping.mapResult(cellStart, -1);
             if (mapped.deletedAcross) {
               hideHandles();
               return;
