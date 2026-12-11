@@ -271,6 +271,63 @@ for (const skin of SKINS) {
       });
     }
 
+    it("opening the block type select on Android Firefox dismisses native selection UI without losing the selection", async ({
+      setupEditor,
+    }) => {
+      // The desktop engines cannot show Android Firefox's native menu. Assert
+      // the dismissal call, then verify the real selection and formatting.
+      const userAgent = vi
+        .spyOn(navigator, "userAgent", "get")
+        .mockReturnValue(
+          "Mozilla/5.0 (Android 13; Mobile; rv:145.0) Gecko/145.0 Firefox/145.0",
+        );
+      const collapse = vi.spyOn(Selection.prototype, "collapseToEnd");
+      try {
+        const { editor, rootNode } = await setupEditor({
+          skin,
+          initialContent: [
+            { type: "paragraph", content: "First block" },
+            { type: "paragraph", content: "Second block" },
+          ],
+        });
+        selectText(editor, "Second block").collapseToEnd();
+        editor.focus();
+        await userEvent.keyboard("{Shift>}{ArrowUp}{Home}{/Shift}");
+        await page.viewport(PHONE_WIDTH, KEYBOARD_OPEN_HEIGHT);
+        const selection = document.getSelection()!;
+        const { anchorNode, anchorOffset, focusNode, focusOffset } = selection;
+        const selectedText = selection.toString();
+        expect(selectedText).toMatch(/First block\s+Second block/);
+
+        const blockTypeSelect = SURFACES[0];
+        await clickSurfaceTrigger(blockTypeSelect);
+        const heading = findItem(
+          await waitForOpenPopup(),
+          blockTypeSelect.item,
+        );
+        expect(collapse).toHaveBeenCalledTimes(1);
+        expect(selection.anchorNode).toBe(anchorNode);
+        expect(selection.anchorOffset).toBe(anchorOffset);
+        expect(selection.focusNode).toBe(focusNode);
+        expect(selection.focusOffset).toBe(focusOffset);
+        expect(document.activeElement).toBe(
+          rootNode.querySelector(EDITOR_SELECTOR),
+        );
+
+        await tapWhenSettled(heading);
+        await expect
+          .poll(() =>
+            Array.from(document.querySelectorAll(`${EDITOR_SELECTOR} h2`)).map(
+              (heading) => heading.textContent,
+            ),
+          )
+          .toEqual(["First block", "Second block"]);
+      } finally {
+        collapse.mockRestore();
+        userAgent.mockRestore();
+      }
+    });
+
     for (const surface of SURFACES) {
       // Separate from the focus assertion below so a surface that fails to
       // open at all cannot hide behind a `test.fails`.
