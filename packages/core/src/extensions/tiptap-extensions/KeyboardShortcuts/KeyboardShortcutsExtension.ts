@@ -8,6 +8,7 @@ import {
   TextSelection,
   Transaction,
 } from "prosemirror-state";
+import { cellAround, findTable, TableMap } from "prosemirror-tables";
 
 import {
   mergeBlocksCommand,
@@ -58,6 +59,40 @@ function nestingLevel($pos: ResolvedPos) {
     }
   }
   return level;
+}
+
+function selectAdjacentBlockTableCell(
+  tr: Transaction,
+  table: NonNullable<ReturnType<typeof findTable>>,
+  cellPos: number,
+  direction: -1 | 1,
+) {
+  // Spans repeat the same offset in the grid. Their first occurrence gives
+  // the traversal order and rows covered entirely by spans add no stops.
+  const offsets = [...new Set(TableMap.get(table.node).map)];
+  const index = offsets.indexOf(cellPos - table.start);
+  if (index === -1) {
+    return false;
+  }
+
+  for (
+    let next = index + direction;
+    next >= 0 && next < offsets.length;
+    next += direction
+  ) {
+    const cellPos = table.start + offsets[next];
+    const target = tr.doc.nodeAt(cellPos);
+    if (target?.firstChild?.type.name !== "blockTableCellContent") {
+      continue;
+    }
+    const selection = Selection.findFrom(tr.doc.resolve(cellPos + 2), 1);
+    if (selection && selection.to < cellPos + target.nodeSize) {
+      tr.setSelection(selection).scrollIntoView();
+      return true;
+    }
+  }
+
+  return false;
 }
 
 // Move a block across a layout block boundary, repair its former ancestors, and
@@ -1109,17 +1144,8 @@ export const KeyboardShortcutsExtension = Extension.create<{
       ]);
     };
 
-    const options = this.options;
-    function handleTab(shift: boolean) {
-      const { editor, tabBehavior } = options;
-      if (
-        tabBehavior !== "prefer-indent" &&
-        (editor.getExtension(FormattingToolbarExtension)?.store.state ||
-          editor.getExtension(FilePanelExtension)?.store.state !== undefined)
-      ) {
-        // Let the browser navigate into and out of an open toolbar.
-        return false;
-      }
+    const { editor, tabBehavior } = this.options;
+    function indentSelection(shift: boolean) {
       const previousDoc = editor.prosemirrorState.doc;
       const moved = shift ? unnestBlock(editor) : nestBlock(editor);
       const state = editor.prosemirrorState;
@@ -1140,6 +1166,44 @@ export const KeyboardShortcutsExtension = Extension.create<{
           );
       }
       return moved;
+    }
+
+    function handleTab(shift: boolean) {
+      if (
+        tabBehavior !== "prefer-indent" &&
+        (editor.getExtension(FormattingToolbarExtension)?.store.state ||
+          editor.getExtension(FilePanelExtension)?.store.state !== undefined)
+      ) {
+        // Let the browser navigate into and out of an open toolbar.
+        return false;
+      }
+      const state = editor.prosemirrorState;
+      const { selection } = state;
+      const cell = cellAround(selection.$head);
+      const table = cell && findTable(cell);
+      if (cell && table?.node.type.name === "blockTable") {
+        // Indent a single list item. Ranges across blocks still navigate the
+        // grid, since the nesting commands can move non-list blocks in a range.
+        if (
+          selection instanceof NodeSelection ||
+          (selection instanceof TextSelection &&
+            selection.$from.sameParent(selection.$to))
+        ) {
+          const block = getBlockInfoNearPos(state, selection.from);
+          if (
+            block.hasContent &&
+            editor.schema.blockSpecs[block.blockNoteType].implementation.meta
+              .listItem &&
+            indentSelection(shift)
+          ) {
+            return true;
+          }
+        }
+        return editor.transact((tr) =>
+          selectAdjacentBlockTableCell(tr, table, cell.pos, shift ? -1 : 1),
+        );
+      }
+      return indentSelection(shift);
     }
 
     return {

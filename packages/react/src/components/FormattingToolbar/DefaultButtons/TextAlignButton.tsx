@@ -5,12 +5,10 @@ import {
   DefaultProps,
   editorHasBlockWithType,
   InlineContentSchema,
-  mapTableCell,
   StyleSchema,
-  TableContent,
 } from "@blocknote/core";
-import { TableHandlesExtension } from "@blocknote/core/extensions";
-import { useCallback } from "react";
+import { TableBehaviorExtension } from "@blocknote/core/extensions";
+import { CellSelection } from "@tiptap/pm/tables";
 import type { IconType } from "../../../icons.js";
 import {
   RiAlignCenter,
@@ -22,6 +20,7 @@ import {
 import { useComponentsContext } from "../../../editor/ComponentsContext.js";
 import { useBlockNoteEditor } from "../../../hooks/useBlockNoteEditor.js";
 import { useEditorDirection } from "../../../hooks/useEditorDirection.js";
+import { useEditorEditability } from "../../../hooks/useEditorEditability.js";
 import { useEditorState } from "../../../hooks/useEditorState.js";
 import { useDictionary } from "../../../i18n/dictionary.js";
 
@@ -34,7 +33,11 @@ const icons: Record<TextAlignment, IconType> = {
   justify: RiAlignJustify,
 };
 
-export const TextAlignButton = (props: { textAlignment: TextAlignment }) => {
+export function TextAlignButton({
+  textAlignment,
+}: {
+  textAlignment: TextAlignment;
+}) {
   const Components = useComponentsContext()!;
   const dict = useDictionary();
   const direction = useEditorDirection();
@@ -44,12 +47,18 @@ export const TextAlignButton = (props: { textAlignment: TextAlignment }) => {
     InlineContentSchema,
     StyleSchema
   >();
+  const isEditable = useEditorEditability(editor);
+  const tableBehavior = editor.getExtension(TableBehaviorExtension);
 
   const state = useEditorState({
     editor,
     selector: ({ editor }) => {
-      if (!editor.isEditable) {
-        return undefined;
+      const isSelected = tableBehavior?.isCellSelectionAligned(textAlignment);
+      if (isSelected !== undefined) {
+        return { type: "cells" as const, isSelected };
+      }
+      if (editor.transact((tr) => tr.selection instanceof CellSelection)) {
+        return;
       }
 
       const selectedBlocks = editor.getSelection()?.blocks || [
@@ -64,87 +73,69 @@ export const TextAlignButton = (props: { textAlignment: TextAlignment }) => {
         ) {
           return [block.props.textAlignment];
         }
-        if (
-          selectedBlocks.length === 1 &&
-          blockHasType(block, editor, "table")
-        ) {
-          const selection = editor
-            .getExtension(TableHandlesExtension)
-            ?.getCellSelection();
-          const content = block.content as TableContent<
-            InlineContentSchema,
-            StyleSchema
-          >;
-          return (
-            selection?.cells.map(
-              ({ row, col }) =>
-                mapTableCell(content.rows[row].cells[col]).props.textAlignment,
-            ) ?? []
-          );
-        }
         return [];
       });
       return alignments.length
-        ? { alignments, blocks: selectedBlocks }
+        ? {
+            type: "blocks" as const,
+            blocks: selectedBlocks,
+            isSelected: alignments.every(
+              (alignment) => alignment === textAlignment,
+            ),
+          }
         : undefined;
     },
   });
 
-  const setTextAlignment = useCallback(
-    (textAlignment: TextAlignment) => {
-      if (state === undefined) {
-        return;
-      }
-
-      editor.focus();
-      for (const block of state.blocks) {
-        if (
-          blockHasType(block, editor, block.type, {
-            textAlignment: defaultProps.textAlignment,
-          }) &&
-          editorHasBlockWithType(editor, block.type, {
-            textAlignment: defaultProps.textAlignment,
-          })
-        ) {
-          editor.updateBlock(block, {
-            props: { textAlignment: textAlignment },
-          });
-        } else if (blockHasType(block, editor, "table")) {
-          editor
-            .getExtension(TableHandlesExtension)
-            ?.setCellTextAlignment(textAlignment);
-        }
-      }
-    },
-    [editor, state],
-  );
-
-  if (state === undefined) {
+  if (state === undefined || !isEditable) {
     return null;
   }
 
-  const Icon: IconType = icons[props.textAlignment];
+  function setTextAlignment(target: NonNullable<typeof state>) {
+    if (!editor.isEditable) {
+      return;
+    }
+    editor.focus();
+    if (target.type === "cells") {
+      tableBehavior?.setCellSelectionTextAlignment(textAlignment);
+      return;
+    }
+
+    for (const block of target.blocks) {
+      if (
+        blockHasType(block, editor, block.type, {
+          textAlignment: defaultProps.textAlignment,
+        }) &&
+        editorHasBlockWithType(editor, block.type, {
+          textAlignment: defaultProps.textAlignment,
+        })
+      ) {
+        editor.updateBlock(block, { props: { textAlignment } });
+      } else if (blockHasType(block, editor, "table")) {
+        tableBehavior?.setCellSelectionTextAlignment(textAlignment);
+      }
+    }
+  }
+
+  const Icon: IconType = icons[textAlignment];
   const labelAlignment =
-    direction === "rtl" && props.textAlignment === "left"
+    direction === "rtl" && textAlignment === "left"
       ? "right"
-      : direction === "rtl" && props.textAlignment === "right"
+      : direction === "rtl" && textAlignment === "right"
         ? "left"
-        : props.textAlignment;
+        : textAlignment;
   const tooltip = dict.formatting_toolbar[`align_${labelAlignment}`].tooltip;
   return (
     <Components.FormattingToolbar.Button
       className={"bn-toolbar-button bn-text-align-button"}
       data-test={`alignText${
-        props.textAlignment.slice(0, 1).toUpperCase() +
-        props.textAlignment.slice(1)
+        textAlignment.slice(0, 1).toUpperCase() + textAlignment.slice(1)
       }`}
-      onClick={() => setTextAlignment(props.textAlignment)}
-      isSelected={state.alignments.every(
-        (alignment) => alignment === props.textAlignment,
-      )}
+      onClick={() => setTextAlignment(state)}
+      isSelected={state.isSelected}
       label={tooltip}
       mainTooltip={tooltip}
       icon={<Icon />}
     />
   );
-};
+}

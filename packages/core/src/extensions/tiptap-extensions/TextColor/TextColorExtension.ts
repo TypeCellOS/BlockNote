@@ -7,7 +7,7 @@ export const TextColorExtension = Extension.create({
   addGlobalAttributes() {
     return [
       {
-        types: ["table", "tableCell", "tableHeader"],
+        types: ["table", "blockTable", "tableCell", "tableHeader"],
         attributes: {
           textColor: getTextColorAttribute(),
         },

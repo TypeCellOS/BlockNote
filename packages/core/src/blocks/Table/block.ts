@@ -1,9 +1,11 @@
 import { Node, mergeAttributes } from "@tiptap/core";
 import { DOMParser, Fragment, Node as PMNode, Schema } from "prosemirror-model";
-import { CellSelection, TableView } from "prosemirror-tables";
+import { CellSelection, findTable, TableView } from "prosemirror-tables";
 import { NodeView } from "prosemirror-view";
 
+import { blockToNode } from "../../api/nodeConversions/blockToNode.js";
 import { createExtension } from "../../editor/BlockNoteExtension.js";
+import { detachedDoc } from "../../util/detachedDoc.js";
 import {
   applyDataAttributes,
   BlockConfig,
@@ -14,6 +16,7 @@ import { mergeCSSClasses } from "../../util/browser.js";
 import { suggestionMarks } from "../../pm-nodes/suggestionMarks.js";
 import { createDefaultBlockDOMOutputSpec } from "../defaultBlockHelpers.js";
 import { defaultProps } from "../defaultProps.js";
+import { TableBehaviorExtension } from "./TableBehaviorExtension.js";
 import { EMPTY_CELL_WIDTH, TableExtension } from "./TableExtension.js";
 
 export const tablePropSchema = {
@@ -46,152 +49,74 @@ function parseTableSpan(
   return Math.min(value, rows.length - rows.indexOf(row));
 }
 
-const TiptapTableHeader = Node.create<{
-  HTMLAttributes: Record<string, any>;
-}>({
-  name: "tableHeader",
+function createTableCellNode(
+  name: "tableCell" | "tableHeader",
+  content: string,
+) {
+  const isHeader = name === "tableHeader";
+  const tag = isHeader ? "th" : "td";
 
-  addOptions() {
-    return {
-      HTMLAttributes: {},
-    };
-  },
+  return Node.create<{ HTMLAttributes: Record<string, unknown> }>({
+    name,
+    content,
+    tableRole: isHeader ? "header_cell" : "cell",
+    isolating: true,
 
-  /**
-   * We allow table headers and cells to have multiple tableContent nodes because
-   * when merging cells, prosemirror-tables will concat the contents of the cells naively.
-   * This would cause that content to overflow into other cells when prosemirror tries to enforce the cell structure.
-   *
-   * So, we manually fix this up when reading back in the `nodeToBlock` and only ever place a single tableContent back into the cell.
-   */
-  content: "tableContent+",
+    addOptions() {
+      return { HTMLAttributes: {} };
+    },
 
-  marks() {
-    return suggestionMarks(this.editor);
-  },
+    marks() {
+      return suggestionMarks(this.editor);
+    },
 
-  addAttributes() {
-    return {
-      colspan: {
-        default: 1,
-        parseHTML: (element) => parseTableSpan(element, "colspan"),
-      },
-      rowspan: {
-        default: 1,
-        parseHTML: (element) => parseTableSpan(element, "rowspan"),
-      },
-      colwidth: {
-        default: null,
-        parseHTML: (element) => {
-          const colwidth = element.getAttribute("colwidth");
-          const value = colwidth
-            ? colwidth
-                .split(",")
-                .slice(0, parseTableSpan(element, "colspan"))
-                .map((width) => parseInt(width, 10))
-            : null;
-
-          return value;
+    addAttributes() {
+      return {
+        colspan: {
+          default: 1,
+          parseHTML: (element) => parseTableSpan(element, "colspan"),
         },
-      },
-    };
-  },
-
-  tableRole: "header_cell",
-
-  isolating: true,
-
-  parseHTML() {
-    return [
-      {
-        tag: "th",
-        // As `th` elements can contain multiple paragraphs, we need to merge their contents
-        // into a single one so that ProseMirror can parse everything correctly.
-        getContent: (node, schema) =>
-          parseTableContent(node as HTMLElement, schema),
-      },
-    ];
-  },
-
-  renderHTML({ HTMLAttributes }) {
-    return [
-      "th",
-      mergeAttributes(this.options.HTMLAttributes, HTMLAttributes),
-      0,
-    ];
-  },
-});
-
-const TiptapTableCell = Node.create<{
-  HTMLAttributes: Record<string, any>;
-}>({
-  name: "tableCell",
-
-  addOptions() {
-    return {
-      HTMLAttributes: {},
-    };
-  },
-
-  content: "tableContent+",
-
-  marks() {
-    return suggestionMarks(this.editor);
-  },
-
-  addAttributes() {
-    return {
-      colspan: {
-        default: 1,
-        parseHTML: (element) => parseTableSpan(element, "colspan"),
-      },
-      rowspan: {
-        default: 1,
-        parseHTML: (element) => parseTableSpan(element, "rowspan"),
-      },
-      colwidth: {
-        default: null,
-        parseHTML: (element) => {
-          const colwidth = element.getAttribute("colwidth");
-          const value = colwidth
-            ? colwidth
-                .split(",")
-                .slice(0, parseTableSpan(element, "colspan"))
-                .map((width) => parseInt(width, 10))
-            : null;
-
-          return value;
+        rowspan: {
+          default: 1,
+          parseHTML: (element) => parseTableSpan(element, "rowspan"),
         },
-      },
-    };
-  },
+        colwidth: {
+          default: null,
+          parseHTML: (element) => {
+            const colwidth = element.getAttribute("colwidth");
+            return colwidth
+              ? colwidth
+                  .split(",")
+                  .slice(0, parseTableSpan(element, "colspan"))
+                  .map((width) => parseInt(width, 10))
+              : null;
+          },
+        },
+      };
+    },
 
-  tableRole: "cell",
+    parseHTML() {
+      return [
+        {
+          tag,
+          getContent: (node, schema) =>
+            parseTableContent(node as HTMLElement, schema),
+        },
+      ];
+    },
 
-  isolating: true,
+    renderHTML({ HTMLAttributes }) {
+      return [
+        tag,
+        mergeAttributes(this.options.HTMLAttributes, HTMLAttributes),
+        0,
+      ];
+    },
+  });
+}
 
-  parseHTML() {
-    return [
-      {
-        tag: "td",
-        // As `td` elements can contain multiple paragraphs, we need to merge their contents
-        // into a single one so that ProseMirror can parse everything correctly.
-        getContent: (node, schema) =>
-          parseTableContent(node as HTMLElement, schema),
-      },
-    ];
-  },
-
-  renderHTML({ HTMLAttributes }) {
-    return [
-      "td",
-      mergeAttributes(this.options.HTMLAttributes, HTMLAttributes),
-      0,
-    ];
-  },
-});
-
-const TiptapTableNode = Node.create({
+/** @internal Shared view, structure, and HTML for both table roots. */
+export const TableNode = Node.create({
   name: "table",
   content: "tableRow+",
   group: "blockContent",
@@ -202,53 +127,6 @@ const TiptapTableNode = Node.create({
   },
   isolating: true,
 
-  parseHTML() {
-    return [
-      {
-        tag: "table",
-      },
-    ];
-  },
-
-  renderHTML({ node, HTMLAttributes }) {
-    const domOutputSpec = createDefaultBlockDOMOutputSpec(
-      this.name,
-      "table",
-      {
-        ...(this.options.domAttributes?.blockContent || {}),
-        ...HTMLAttributes,
-      },
-      this.options.domAttributes?.inlineContent || {},
-    );
-
-    // Need to manually add colgroup element
-    const colGroup = document.createElement("colgroup");
-    for (const tableCell of node.children[0].children) {
-      const colWidths: null | (number | undefined)[] =
-        tableCell.attrs["colwidth"];
-
-      if (colWidths) {
-        for (const colWidth of tableCell.attrs["colwidth"]) {
-          const col = document.createElement("col");
-          if (colWidth) {
-            col.style = `width: ${colWidth}px`;
-          }
-
-          colGroup.appendChild(col);
-        }
-      } else {
-        // A cell without widths has one `<col>` for each column in its span.
-        for (let i = 0; i < tableCell.attrs["colspan"]; i++) {
-          colGroup.appendChild(document.createElement("col"));
-        }
-      }
-    }
-
-    domOutputSpec.dom.firstChild?.appendChild(colGroup);
-
-    return domOutputSpec;
-  },
-
   // This node view is needed for the `columnResizing` plugin. By default, the
   // plugin adds its own node view, which overrides how the node is rendered vs
   // `renderHTML`. This means that the wrapping `blockContent` HTML element is
@@ -257,6 +135,7 @@ const TiptapTableNode = Node.create({
   // `blockContent` element, so the DOM structure is consistent with other block
   // types.
   addNodeView() {
+    const tableType = this.name;
     return ({ node, HTMLAttributes }) => {
       class BlockNoteTableView extends TableView {
         constructor(
@@ -271,7 +150,7 @@ const TiptapTableNode = Node.create({
             "bn-block-content",
             blockContentHTMLAttributes.class,
           );
-          blockContent.setAttribute("data-content-type", "table");
+          blockContent.setAttribute("data-content-type", tableType);
           for (const [attribute, value] of Object.entries(
             blockContentHTMLAttributes,
           )) {
@@ -328,7 +207,73 @@ const TiptapTableNode = Node.create({
       }) as NodeView; // needs cast, tiptap types (wrongly) doesn't support return tableview here
     };
   },
+  parseHTML() {
+    return [
+      {
+        tag: "table",
+        priority: 60,
+        getAttrs: (element) =>
+          getOriginalTableType(element) === this.name ? null : false,
+      },
+      // If the marker has no matching rule, prefer the installed simple table.
+      { tag: "table", priority: this.name === "table" ? 51 : 50 },
+    ];
+  },
+
+  renderHTML({ node, HTMLAttributes }) {
+    const domOutputSpec = createDefaultBlockDOMOutputSpec(
+      this.name,
+      "table",
+      {
+        ...(this.options.domAttributes?.blockContent || {}),
+        ...HTMLAttributes,
+      },
+      this.options.domAttributes?.inlineContent || {},
+    );
+    domOutputSpec.contentDOM.setAttribute("data-content-type", this.name);
+
+    // Need to manually add colgroup element
+    const doc = domOutputSpec.contentDOM.ownerDocument;
+    const colGroup = doc.createElement("colgroup");
+    for (const tableCell of node.children[0].children) {
+      const colWidths: null | (number | undefined)[] =
+        tableCell.attrs["colwidth"];
+
+      if (colWidths) {
+        for (const colWidth of tableCell.attrs["colwidth"]) {
+          const col = doc.createElement("col");
+          if (colWidth) {
+            col.style = `width: ${colWidth}px`;
+          }
+
+          colGroup.appendChild(col);
+        }
+      } else {
+        // A cell without widths has one `<col>` for each column in its span.
+        for (let i = 0; i < tableCell.attrs["colspan"]; i++) {
+          colGroup.appendChild(doc.createElement("col"));
+        }
+      }
+    }
+
+    domOutputSpec.contentDOM.appendChild(colGroup);
+
+    return domOutputSpec;
+  },
 });
+
+function getOriginalTableType(table: HTMLElement | null) {
+  const wrapper = table?.parentElement?.closest(
+    ":not(table)[data-content-type]",
+  );
+  const type =
+    table?.getAttribute("data-content-type") ??
+    // A wrapper outside an enclosing table cannot mark a nested table.
+    (wrapper?.closest("table") === table?.parentElement?.closest("table")
+      ? wrapper?.getAttribute("data-content-type")
+      : undefined);
+  return type === "table" || type === "blockTable" ? type : undefined;
+}
 
 const TiptapTableParagraph = Node.create({
   name: "tableParagraph",
@@ -344,8 +289,8 @@ const TiptapTableParagraph = Node.create({
             return false;
           }
 
-          // Only parse in internal HTML.
-          if (!element.closest("[data-content-type]")) {
+          // A paragraph in a rich cell is an ordinary block.
+          if (getOriginalTableType(element.closest("table")) !== "table") {
             return false;
           }
 
@@ -408,32 +353,53 @@ const TiptapTableRow = Node.create<{
   },
 });
 
-/*
- * This will flatten a node's content to fit into a table cell's paragraph.
- */
 function parseTableContent(node: HTMLElement, schema: Schema) {
   const parser = DOMParser.fromSchema(schema);
+  const originalType = getOriginalTableType(node.closest("table"));
+  const targetType =
+    originalType && schema.nodes[originalType]
+      ? originalType
+      : schema.nodes.table
+        ? "table"
+        : "blockTable";
 
-  // This will parse the content of the table paragraph as though it were a blockGroup.
-  // Resulting in a structure like:
-  // <blockGroup>
-  //   <blockContainer>
-  //     <p>Hello</p>
-  //   </blockContainer>
-  //   <blockContainer>
-  //     <p>Hello</p>
-  //   </blockContainer>
-  // </blockGroup>
-  const parsedContent = parser.parse(node, {
+  const preserveBlocks =
+    targetType === "blockTable" && originalType !== "table";
+  let content = node;
+  const style = node.getAttribute("style");
+  if (targetType === "blockTable" && style) {
+    // Let the ordinary parser apply cell styles to descendants without
+    // triggering the td/th parse rule again.
+    const doc = detachedDoc();
+    content = doc.createElement("div");
+    const styled = content.appendChild(doc.createElement("div"));
+    styled.setAttribute("style", style);
+    styled.append(
+      ...Array.from(node.childNodes, (child) => doc.importNode(child, true)),
+    );
+  }
+  const parsedContent = parser.parse(content, {
     topNode: schema.nodes.blockGroup.create(),
+    // Let empty cells reach the table-specific handling below.
+    topMatch:
+      schema.nodes.blockGroup.contentMatch.matchType(
+        schema.nodes.blockContainer,
+      ) ?? undefined,
   });
-  const extractedContent: PMNode[] = [];
+  if (preserveBlocks) {
+    const blocks = parsedContent.childCount
+      ? parsedContent.content
+      : blockToNode({ type: "paragraph" }, schema);
+    return Fragment.from(
+      schema.nodes.blockTableCellContent.createChecked(null, blocks),
+    );
+  }
 
-  // Try to extract any content within the blockContainer.
+  // A simple cell can only hold inline content. Reuse that projection when
+  // importing a marked simple cell as one ordinary paragraph in a rich cell.
+  const extractedContent: PMNode[] = [];
   parsedContent.content.descendants((child) => {
-    // As long as the child is an inline node, we can append it to the fragment.
     if (child.isInline) {
-      // And append it to the fragment
       extractedContent.push(child);
       return false;
     }
@@ -441,7 +407,19 @@ function parseTableContent(node: HTMLElement, schema: Schema) {
     return undefined;
   });
 
-  return Fragment.fromArray(extractedContent);
+  const inline = Fragment.fromArray(extractedContent);
+  if (targetType === "blockTable") {
+    const block = schema.nodes.blockContainer.create(
+      null,
+      schema.nodes.paragraph.create(null, inline),
+    );
+    return Fragment.from(
+      schema.nodes.blockTableCellContent.createChecked(null, block),
+    );
+  }
+  // Let the cell parser wrap the inline nodes so it can also apply marks
+  // from the cell itself, such as a spreadsheet cell's font weight.
+  return inline;
 }
 
 export type TableBlockConfig = BlockConfig<
@@ -454,21 +432,43 @@ export type TableBlockConfig = BlockConfig<
   "table"
 >;
 
+/** @internal Both table specs use the same key to register the shared nodes and plugins once. */
+const tableExtensions = createExtension(({ editor }) => {
+  const hasSimpleTable = "table" in editor.schema.blockSpecs;
+  const hasBlockTable = "blockTable" in editor.schema.blockSpecs;
+  // Upstream merging concatenates the cells' bodies; allow multiple of either
+  // kind so the merge command can normalize them without spilling into other cells.
+  const content = hasSimpleTable
+    ? hasBlockTable
+      ? "(tableContent+ | blockTableCellContent+)"
+      : "tableContent+"
+    : "blockTableCellContent+";
+
+  return {
+    key: "table-extensions",
+    blockNoteExtensions: [TableBehaviorExtension()],
+    tiptapExtensions: [
+      TableExtension,
+      ...(hasSimpleTable ? [TiptapTableParagraph] : []),
+      createTableCellNode("tableHeader", content),
+      createTableCellNode("tableCell", content),
+      TiptapTableRow,
+    ],
+  };
+});
+
+export default tableExtensions;
+
 export const createTableBlockSpec = () =>
   createBlockSpecFromTiptapNode(
-    { node: TiptapTableNode, type: "table", content: "table" },
+    {
+      node: TableNode,
+      type: "table",
+      content: "table",
+    },
     tablePropSchema,
     [
-      createExtension({
-        key: "table-extensions",
-        tiptapExtensions: [
-          TableExtension,
-          TiptapTableParagraph,
-          TiptapTableHeader,
-          TiptapTableCell,
-          TiptapTableRow,
-        ],
-      }),
+      tableExtensions(),
       // Extension for keyboard shortcut which deletes the table if it's empty
       // and all cells are selected. Uses a separate extension as it needs
       // priority over keyboard handlers in the `TableExtension`'s
@@ -477,7 +477,11 @@ export const createTableBlockSpec = () =>
         key: "table-keyboard-delete",
         keyboardShortcuts: {
           Backspace: ({ editor }) => {
-            if (!(editor.prosemirrorState.selection instanceof CellSelection)) {
+            const { selection } = editor.prosemirrorState;
+            if (
+              !(selection instanceof CellSelection) ||
+              findTable(selection.$anchorCell)?.node.type.name !== "table"
+            ) {
               return false;
             }
 
@@ -501,7 +505,7 @@ export const createTableBlockSpec = () =>
 
             // Need to use ProseMirror API to check number of selected cells.
             let selectionNumCells = 0;
-            editor.prosemirrorState.selection.forEachCell(() => {
+            selection.forEachCell(() => {
               selectionNumCells++;
             });
 

@@ -60,6 +60,21 @@ function normalizeImportedBlockContent(blocks: Block<any, any, any>[]) {
       if (block.content.headerCols !== undefined) {
         block.content.headerCols = Math.min(block.content.headerCols, 1);
       }
+      for (const row of block.content.rows) {
+        for (const [index, cell] of row.cells.entries()) {
+          if (Array.isArray(cell)) {
+            row.cells[index] = stripEmptyBlockPlaceholder(cell);
+          } else {
+            cell.content = stripEmptyBlockPlaceholder(cell.content);
+          }
+        }
+      }
+    } else if (block.content?.type === "blockTableContent") {
+      for (const row of block.content.rows) {
+        for (const cell of row.cells) {
+          normalizeImportedBlockContent(cell.content);
+        }
+      }
     }
     if (block.children.length > 0) {
       normalizeImportedBlockContent(block.children);

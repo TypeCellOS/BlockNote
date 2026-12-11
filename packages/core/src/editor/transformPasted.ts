@@ -1,8 +1,9 @@
-import { Fragment, Schema, Slice } from "@tiptap/pm/model";
+import { Fragment, Node, Schema, Slice } from "@tiptap/pm/model";
 import { EditorView } from "@tiptap/pm/view";
 
 import { getBlockInfoFromSelection } from "../api/getBlockInfoFromPos.js";
 import { findParentNodeClosestToPos } from "@tiptap/core";
+import { findTable } from "prosemirror-tables";
 
 /**
  * Checks if the current selection is inside a table cell.
@@ -69,20 +70,21 @@ function removeChild(node: Fragment, n: number) {
  * A table works better for the remaing paste handling logic, as it's actually a content node
  */
 function wrapTableRows(f: Fragment, schema: Schema) {
-  const newItems: any[] = [];
+  const table = schema.nodes.table ?? schema.nodes.blockTable;
+  if (!table) {
+    return f;
+  }
+  const newItems: Node[] = [];
   for (let i = 0; i < f.childCount; i++) {
     if (f.child(i).type.name === "tableRow") {
       const prevTable = newItems.at(-1);
-      if (prevTable?.type.name === "table") {
+      if (prevTable?.type === table) {
         // append to existing table
         const newTable = prevTable.copy(prevTable.content.addToEnd(f.child(i)));
         newItems[newItems.length - 1] = newTable;
       } else {
         // create new table to wrap tableRow with
-        const newTable = schema.nodes.table.createChecked(
-          undefined,
-          f.child(i),
-        );
+        const newTable = table.createChecked(undefined, f.child(i));
         newItems.push(newTable);
       }
     } else {
@@ -115,11 +117,13 @@ export function transformPasted(slice: Slice, view: EditorView) {
     return retyped;
   }
 
-  // `tableParagraph` only exists in schemas with the default table blocks. A
-  // schema with a custom table implementation (e.g. container-block cells,
-  // which hold real blocks and need no inline conversion) skips this branch.
+  // Only simple cells need block content flattened for inline insertion.
   const tableParagraph = view.state.schema.nodes.tableParagraph;
-  if (tableParagraph && isInTableCell(view)) {
+  if (
+    tableParagraph &&
+    isInTableCell(view) &&
+    findTable(view.state.selection.$from)?.node.type.name !== "blockTable"
+  ) {
     let hasTableContent = false;
     f.descendants((node) => {
       if (node.type.isInGroup("tableContent")) {
@@ -258,8 +262,7 @@ function shouldApplyFix(fragment: Fragment, view: EditorView) {
   const nodeHasSingleChild = fragment.childCount === 1;
   const nodeHasInlineContent =
     fragment.firstChild?.type.spec.content === "inline*";
-  const nodeHasTableContent =
-    fragment.firstChild?.type.spec.content === "tableRow+";
+  const table = fragment.firstChild;
 
   if (nodeHasSingleChild) {
     if (nodeHasInlineContent) {
@@ -269,20 +272,27 @@ function shouldApplyFix(fragment: Fragment, view: EditorView) {
       return false;
     }
 
-    if (nodeHasTableContent) {
+    if (table?.type.name === "blockTable") {
+      // Keep the table slice open for ProseMirror's same-family cell paste.
+      return findTable(view.state.selection.$from)?.node.type !== table.type;
+    }
+
+    if (table?.type.spec.content === "tableRow+") {
       // Not ideal that we check selection here, as `transformPasted` is called
       // for both paste and drop events. Drop events can potentially cause
       // issues as they don't always happen at the current selection.
       const blockInfo = getBlockInfoFromSelection(view.state);
       if (blockInfo.hasContent) {
-        const selectedBlockHasTableContent = blockInfo.contentKind === "table";
+        const selectedBlockHasSimpleTableContent =
+          blockInfo.contentKind === "table" &&
+          blockInfo.blockNoteType !== "blockTable";
 
         // Case for when we paste a single node with table content, i.e. a
         // table. Normally, we return true as we want to ensure the table is
         // inserted as a separate block. However, if the selection is in an
         // existing table, we return false, as we want the content of the pasted
         // table to be added to the existing one for better UX.
-        return !selectedBlockHasTableContent;
+        return !selectedBlockHasSimpleTableContent;
       }
     }
   }

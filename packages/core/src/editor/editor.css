@@ -101,7 +101,8 @@
   transition: all 0.2s;
 }
 
-.bn-editor [data-content-type="table"] .tableWrapper {
+.bn-editor [data-content-type="table"] .tableWrapper,
+.bn-editor [data-content-type="blockTable"] .tableWrapper {
   /* Size of + buttons to add rows/columns. */
   --bn-table-widget-size: 22px;
   /* Size of table handles, divided by 2 since half the element is in the cell. */
@@ -114,17 +115,21 @@
 }
 
 /* table related: */
-.bn-editor [data-content-type="table"] table {
+.bn-editor [data-content-type="table"] table,
+.bn-editor [data-content-type="blockTable"] table {
   width: auto !important;
   word-break: break-word;
 }
 .bn-editor [data-content-type="table"] th,
-.bn-editor [data-content-type="table"] td {
+.bn-editor [data-content-type="table"] td,
+.bn-editor [data-content-type="blockTable"] th,
+.bn-editor [data-content-type="blockTable"] td {
   border: 1px solid #ddd;
   padding: 5px 10px;
 }
 
-.bn-editor [data-content-type="table"] th {
+.bn-editor [data-content-type="table"] th,
+.bn-editor [data-content-type="blockTable"] th {
   font-weight: bold;
   text-align: start;
 }
@@ -132,6 +137,31 @@
 .bn-editor [data-content-type="table"] th > p,
 .bn-editor [data-content-type="table"] td > p {
   min-height: 1.5rem;
+}
+
+/* Nested tables and editors start with their own alignment. */
+[data-content-type="blockTable"] td table,
+[data-content-type="blockTable"] th table,
+[data-content-type="blockTable"] td .bn-editor,
+[data-content-type="blockTable"] th .bn-editor {
+  --bn-block-table-cell-justify: initial;
+  text-align: start;
+}
+
+[data-content-type="blockTable"] td[data-text-alignment="center"],
+[data-content-type="blockTable"] th[data-text-alignment="center"] {
+  --bn-block-table-cell-justify: center;
+}
+
+[data-content-type="blockTable"] td[data-text-alignment="right"],
+[data-content-type="blockTable"] th[data-text-alignment="right"] {
+  --bn-block-table-cell-justify: flex-end;
+}
+
+/* Move inline content and its list marker together. Explicit block alignment
+   takes precedence. */
+[data-content-type="blockTable"] .bn-block-content:has(> .bn-inline-content) {
+  justify-content: var(--bn-block-table-cell-justify, normal);
 }
 
 /* tiptap uses colwidth instead of data-colwidth, se we need to adjust this style from prosemirror-tables */

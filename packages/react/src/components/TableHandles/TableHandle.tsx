@@ -1,6 +1,6 @@
-import { getColspan, getRowspan, mergeCSSClasses } from "@blocknote/core";
+import { mergeCSSClasses } from "@blocknote/core";
 import { TableHandlesExtension } from "@blocknote/core/extensions";
-import { ReactNode, useMemo, useState } from "react";
+import { ReactNode } from "react";
 
 import { MdDragIndicator } from "react-icons/md";
 import { useComponentsContext } from "../../editor/ComponentsContext.js";
@@ -23,37 +23,19 @@ export const TableHandle = (
   const Components = useComponentsContext()!;
   const portalElement = usePortalElement();
 
-  const [isDragging, setIsDragging] = useState(false);
-
   const Component = props.tableHandleMenu || TableHandleMenu;
 
   const tableHandles = useExtension(TableHandlesExtension);
   const state = useExtensionState(TableHandlesExtension);
 
-  const isDraggable = useMemo(() => {
-    if (
-      !tableHandles ||
-      !state ||
-      !state.block ||
-      state.block.type !== "table"
-    ) {
-      return false;
-    }
-
-    if (props.orientation === "column") {
-      return tableHandles
-        .getCellsAtColumnHandle(state.block, state.colIndex!)
-        .every(({ cell }) => getColspan(cell) === 1);
-    }
-
-    return tableHandles
-      .getCellsAtRowHandle(state.block, state.rowIndex!)
-      .every(({ cell }) => getRowspan(cell) === 1);
-  }, [props.orientation, state, tableHandles]);
-
-  if (!state) {
+  if (!state?.show) {
     return null;
   }
+
+  const isDraggable = tableHandles.canReorderHoveredHandle(props.orientation);
+  const isDragging =
+    state.draggingState?.draggedCellOrientation ===
+    (props.orientation === "column" ? "col" : "row");
 
   return (
     <Components.Generic.Menu.Root
@@ -79,18 +61,19 @@ export const TableHandle = (
           )}
           draggable={isDraggable}
           onDragStart={(e) => {
-            setIsDragging(true);
-            props.hideOtherElements(true);
-            if (props.orientation === "column") {
-              tableHandles.colDragStart(e);
-            } else {
-              tableHandles.rowDragStart(e);
+            const started =
+              props.orientation === "column"
+                ? tableHandles.colDragStart(e)
+                : tableHandles.rowDragStart(e);
+            if (!started) {
+              e.preventDefault();
+              return;
             }
+            props.hideOtherElements(true);
           }}
           onDragEnd={() => {
             tableHandles.dragEnd();
             props.hideOtherElements(false);
-            setIsDragging(false);
           }}
           style={
             props.orientation === "column"

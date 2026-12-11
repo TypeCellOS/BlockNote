@@ -1,5 +1,7 @@
+import { getNodeById } from "@blocknote/core";
+import { TableBlockSchema } from "@blocknote/core/blocks/block-table";
 import { CellSelection } from "@tiptap/pm/tables";
-import { describe, expect } from "vite-plus/test";
+import { assert, describe, expect } from "vite-plus/test";
 import { FormattingToolbar } from "../FormattingToolbar.js";
 import { TextAlignButton } from "./TextAlignButton.js";
 import { viewProps } from "./defaultButton.test.fixture.js";
@@ -420,6 +422,141 @@ describe("TextAlignButton", () => {
           </row>
         </table></block-table>"
       `);
+    });
+
+    it("aligns a reversed mixed rectangle in its owning block table from the stock toolbar", async ({
+      setupEditor,
+      page,
+    }) => {
+      const schema = TableBlockSchema.create();
+      const inner = {
+        id: "inner",
+        type: "blockTable",
+        content: {
+          type: "blockTableContent",
+          columnWidths: [180, 180, 180],
+          rows: [
+            {
+              cells: [
+                {
+                  type: "blockTableCell",
+                  props: { textAlignment: "center" },
+                  content: [{ id: "default", content: "Default" }],
+                },
+                {
+                  type: "blockTableCell",
+                  content: [
+                    { id: "item", type: "bulletListItem", content: "Item" },
+                    {
+                      id: "override",
+                      props: { textAlignment: "right" },
+                      content: "Override",
+                    },
+                  ],
+                },
+                {
+                  type: "blockTableCell",
+                  content: [{ id: "neighbor", content: "Neighbor" }],
+                },
+              ],
+            },
+          ],
+        },
+      } satisfies typeof schema.PartialBlock;
+      const { editor, rootNode } = await setupEditor({
+        schema,
+        props: { ...viewProps, formattingToolbar: true },
+        initialContent: [
+          {
+            id: "outer",
+            type: "blockTable",
+            content: {
+              type: "blockTableContent",
+              columnWidths: [600],
+              rows: [
+                {
+                  cells: [
+                    {
+                      type: "blockTableCell",
+                      props: { textAlignment: "right" },
+                      content: [inner],
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+        ],
+      });
+
+      editor.focus();
+      const selection = editor.transact((tr) => {
+        const inner = getNodeById("inner", tr.doc)!;
+        const first = inner.posBeforeNode + 3;
+        const second = first + tr.doc.nodeAt(first)!.nodeSize;
+        const selection = CellSelection.create(tr.doc, second, first);
+        tr.setSelection(selection);
+        return selection;
+      });
+      const center = page.getByRole("button", {
+        name: editor.dictionary.formatting_toolbar.align_center.tooltip,
+        exact: true,
+      });
+      const left = page.getByRole("button", {
+        name: editor.dictionary.formatting_toolbar.align_left.tooltip,
+        exact: true,
+      });
+      function textInsets(id: string) {
+        const block = rootNode.querySelector(
+          `[data-id="${id}"] > .bn-block-content`,
+        )!;
+        const range = document.createRange();
+        range.selectNodeContents(block.querySelector(".bn-inline-content")!);
+        const text = range.getBoundingClientRect();
+        const bounds = block.getBoundingClientRect();
+        return {
+          left: text.left - bounds.left,
+          right: bounds.right - text.right,
+        };
+      }
+
+      await expect.element(center).toHaveAttribute("aria-pressed", "false");
+      await expect.element(left).toHaveAttribute("aria-pressed", "false");
+      const itemStart = textInsets("item").left;
+      editor.isEditable = false;
+      await expect.element(page.getByRole("toolbar")).not.toBeInTheDocument();
+      editor.isEditable = true;
+      editor.focus();
+      await expect.element(center).toHaveAttribute("aria-pressed", "false");
+
+      await center.click();
+
+      await expect.element(center).toHaveAttribute("aria-pressed", "true");
+      expect(editor.transact((tr) => tr.selection.eq(selection))).toBe(true);
+      const innerTable = editor.getBlock("inner");
+      const outerTable = editor.getBlock("outer");
+      assert(
+        innerTable?.type === "blockTable" && outerTable?.type === "blockTable",
+      );
+      expect(
+        innerTable.content.rows[0].cells.map(
+          ({ props }) => props.textAlignment,
+        ),
+      ).toEqual(["center", "center", "left"]);
+      expect(outerTable.content.rows[0].cells[0].props.textAlignment).toBe(
+        "right",
+      );
+      expect(editor.getBlock("item")?.props).toMatchObject({
+        textAlignment: "left",
+      });
+      expect(editor.getBlock("override")?.props).toMatchObject({
+        textAlignment: "right",
+      });
+      const centered = textInsets("default");
+      expect(Math.abs(centered.left - centered.right)).toBeLessThan(2);
+      expect(textInsets("item").left - itemStart).toBeGreaterThan(20);
+      expect(textInsets("override").right).toBeLessThan(2);
+      expect(textInsets("neighbor").left).toBeLessThan(2);
     });
   });
 

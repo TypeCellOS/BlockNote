@@ -12,6 +12,8 @@ import type { Block, PartialBlock } from "../../../../blocks/defaultBlocks.js";
 import type {
   BlockIdentifier,
   BlockSchema,
+  PartialBlockTableContent,
+  PartialTableContent,
 } from "../../../../schema/blocks/types.js";
 import type { InlineContentSchema } from "../../../../schema/inlineContent/types.js";
 import type { StyleSchema } from "../../../../schema/styles/types.js";
@@ -89,11 +91,51 @@ export function updateBlockTr<
     throw new Error("Invalid replaceFromPos or replaceToPos");
   }
 
-  const newBlockType = block.type || blockInfo.blockNoteType;
+  const oldBlockType = blockInfo.blockNoteType;
+  const newBlockType = block.type || oldBlockType;
   const newNodeType = pmSchema.nodes[newBlockType];
   const newBnBlockNodeType = newNodeType.isInGroup("bnBlock")
     ? newNodeType
     : pmSchema.nodes["blockContainer"];
+
+  const expectedTableContent =
+    newBlockType === "table"
+      ? "tableContent"
+      : newBlockType === "blockTable"
+        ? "blockTableContent"
+        : undefined;
+  const changesTableFamily =
+    (oldBlockType === "table" && newBlockType === "blockTable") ||
+    (oldBlockType === "blockTable" && newBlockType === "table");
+  const { content } = block;
+  const tableContent:
+    | PartialTableContent<I, S>
+    | PartialBlockTableContent<BSchema, I, S>
+    | undefined =
+    content && typeof content === "object" && "type" in content
+      ? content
+      : undefined;
+  // Only a family change requires a grid when the update omits one.
+  if (
+    expectedTableContent &&
+    tableContent?.type !== expectedTableContent &&
+    (tableContent || changesTableFamily)
+  ) {
+    throw new Error(`"${newBlockType}" requires ${expectedTableContent}`);
+  }
+
+  // Both roots accept tableRow+, but their cells hold different content.
+  // Rebuild on a family change or an explicit rich grid replacement, validating
+  // before changing children in case the caller catches the error.
+  const replacementTable =
+    blockInfo.hasContent &&
+    tableContent &&
+    (changesTableFamily || tableContent.type === "blockTableContent")
+      ? newNodeType.createChecked(
+          { ...blockInfo.content.node.attrs, ...block.props },
+          tableContentToNodes(tableContent, pmSchema),
+        )
+      : undefined;
 
   const replaceFromOffset =
     blockInfo.hasContent &&
@@ -175,17 +217,23 @@ export function updateBlockTr<
   updateChildren(block, tr, blockInfo);
 
   if (blockInfo.hasContent) {
-    // The code below determines the new content of the block.
-    // or "keep" to keep as-is
-    updateBlockContentNode(
-      block,
-      tr,
-      pmSchema.nodes[blockInfo.blockNoteType],
-      newNodeType,
-      blockInfo,
-      replaceFromOffset,
-      replaceToOffset,
-    );
+    if (replacementTable) {
+      tr.replaceWith(
+        blockInfo.content.beforePos,
+        blockInfo.content.afterPos,
+        replacementTable,
+      );
+    } else {
+      updateBlockContentNode(
+        block,
+        tr,
+        pmSchema.nodes[oldBlockType],
+        newNodeType,
+        blockInfo,
+        replaceFromOffset,
+        replaceToOffset,
+      );
+    }
   }
 
   // Adds all provided props as attributes to the parent blockContainer node too, and also preserves existing
@@ -234,10 +282,13 @@ function updateBlockContentNode<
       // Adds a text node with the provided styles converted into marks to the content,
       // for each InlineContent object.
       content = inlineContentToNodes(block.content, pmSchema, newNodeType.name);
-    } else if (block.content.type === "tableContent") {
+    } else if (
+      block.content.type === "tableContent" ||
+      block.content.type === "blockTableContent"
+    ) {
       content = tableContentToNodes(block.content, pmSchema);
     } else {
-      throw new UnreachableCaseError(block.content.type);
+      throw new UnreachableCaseError(block.content);
     }
   } else {
     // no custom content has been provided, use existing content IF possible

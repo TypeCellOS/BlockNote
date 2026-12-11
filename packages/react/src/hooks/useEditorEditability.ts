@@ -1,8 +1,8 @@
 import type { BlockNoteEditor } from "@blocknote/core";
 import { useCallback, useSyncExternalStore } from "react";
 
-/** Invalidate live React node views when the editor's editability changes. */
-export function useNodeViewEditability(
+/** Subscribe to the editor's current editability. */
+export function useEditorEditability(
   editor: Pick<BlockNoteEditor, "isEditable" | "onEditableChange">,
 ) {
   const subscribe = useCallback(

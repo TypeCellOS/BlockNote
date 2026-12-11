@@ -1,9 +1,11 @@
 import { Extension } from "@tiptap/core";
 import { Fragment, Node, Slice } from "prosemirror-model";
-import { NodeSelection, Plugin } from "prosemirror-state";
+import { NodeSelection, Plugin, TextSelection } from "prosemirror-state";
 import { CellSelection } from "prosemirror-tables";
+import { Transform } from "prosemirror-transform";
 import type { EditorView } from "prosemirror-view";
 
+import { repairBlockTableCellBodies } from "../../../blocks/Table/repairBlockTableCellBodies.js";
 import type { BlockNoteEditor } from "../../../editor/BlockNoteEditor.js";
 import {
   BlockSchema,
@@ -30,7 +32,8 @@ function fragmentToExternalHTML<
   editor: BlockNoteEditor<BSchema, I, S>,
 ) {
   let isWithinBlockContent = false;
-  const isWithinTable = view.state.selection instanceof CellSelection;
+  const { selection } = view.state;
+  const isWithinTable = selection instanceof CellSelection;
 
   if (!isWithinTable) {
     // Checks whether block ancestry should be included when creating external
@@ -56,6 +59,22 @@ function fragmentToExternalHTML<
       ) === undefined;
     if (isWithinBlockContent) {
       selectedFragment = fragmentWithoutParents;
+    } else if (selection instanceof TextSelection) {
+      const { $from, from, to } = selection;
+      for (let depth = $from.sharedDepth(to); depth > 0; depth--) {
+        const node = $from.node(depth);
+        if (node.type.name === "blockTableCellContent") {
+          // Keep the selected blocks' nesting inside the cell, without the
+          // table wrapper that would treat a partial block as a whole cell.
+          const start = $from.start(depth);
+          selectedFragment = node.slice(from - start, to - start, true).content;
+          break;
+        }
+        // Don't treat a selection across nested cells as text in the outer cell.
+        if (node.type.spec.tableRole === "table") {
+          break;
+        }
+      }
     }
   }
 
@@ -67,16 +86,23 @@ function fragmentToExternalHTML<
   );
 
   if (isWithinTable) {
-    if (selectedFragment.firstChild?.type.name === "table") {
-      // contentNodeToTableContent expects the fragment of the content of a table, not the table node itself
-      // but cellselection.content() returns the table node itself if all cells and columns are selected
-      selectedFragment = selectedFragment.firstChild.content;
+    const table = selection.$anchorCell.node(-1);
+    // A whole-grid selection already includes its table; otherwise wrap the
+    // selected rows so conversion can read their grid and headers.
+    const selectedTable =
+      selectedFragment.firstChild?.type === table.type
+        ? selectedFragment.firstChild
+        : table.copy(selectedFragment);
+    if (table.type.name === "blockTable") {
+      const container = selection.$anchorCell.node(-2);
+      const blocks = fragmentToBlocks<BSchema, I, S>(
+        Fragment.from(container.copy(Fragment.from(selectedTable))),
+      );
+      return externalHTMLExporter.exportBlocks(blocks, {});
     }
 
-    // first convert selection to blocknote-style table content, and then
-    // pass this to the exporter
     const ic = contentNodeToTableContent(
-      selectedFragment as any,
+      selectedTable,
       editor.schema.inlineContentSchema,
       editor.schema.styleSchema,
     );
@@ -145,7 +171,26 @@ export function selectedFragmentToHTML<
     return Fragment.fromArray(children);
   }
 
-  const selectedSlice = view.state.selection.content();
+  const { selection } = view.state;
+  let selectedSlice = selection.content();
+  if (selection instanceof CellSelection) {
+    const table = selection.$anchorCell.node(-1);
+    if (
+      table.type.name === "blockTable" &&
+      selectedSlice.content.firstChild?.type !== table.type
+    ) {
+      // Include the table marker in partial selections, and repair any blank
+      // simple cells ProseMirror supplied when clipping merged cells.
+      const { doc: selectedTable } = repairBlockTableCellBodies(
+        new Transform(table.copy(selectedSlice.content)),
+      );
+      selectedSlice = new Slice(
+        Fragment.from(selectedTable),
+        selectedSlice.openStart,
+        selectedSlice.openEnd,
+      );
+    }
+  }
 
   // Uses default ProseMirror clipboard serialization.
   const clipboardHTML: string = view.serializeForClipboard(

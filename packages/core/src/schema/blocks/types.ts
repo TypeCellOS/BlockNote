@@ -548,6 +548,25 @@ export type TableContent<
   }[];
 };
 
+export type BlockTableCell<
+  B extends BlockSchema,
+  I extends InlineContentSchema,
+  S extends StyleSchema,
+> = {
+  type: "blockTableCell";
+  props: TableCellProps;
+  content: BlockNoDefaults<B, I, S>[];
+};
+
+export type BlockTableContent<
+  B extends BlockSchema,
+  I extends InlineContentSchema,
+  S extends StyleSchema,
+> = Omit<TableContent<I, S>, "type" | "rows"> & {
+  type: "blockTableContent";
+  rows: { cells: BlockTableCell<B, I, S>[] }[];
+};
+
 // The content of a block with "plain" content (e.g. a code block): unstyled
 // text, represented as StyledText items whose `styles` is always empty.
 export type PlainContent = (StyledText<{}> & {
@@ -585,6 +604,13 @@ export type BlockFromConfigNoChildren<
   B extends BlockConfig,
   I extends InlineContentSchema,
   S extends StyleSchema,
+> = BlockWithTableContent<B, I, S, BlockTableContent<BlockSchema, I, S>>;
+
+type BlockWithTableContent<
+  B extends BlockConfig,
+  I extends InlineContentSchema,
+  S extends StyleSchema,
+  BlockTablePayload,
 > = {
   id: string;
   type: B["type"];
@@ -592,7 +618,9 @@ export type BlockFromConfigNoChildren<
   content: B["content"] extends "inline"
     ? InlineContent<I, S>[]
     : B["content"] extends "table"
-      ? TableContent<I, S>
+      ? B["type"] extends "blockTable"
+        ? BlockTablePayload
+        : TableContent<I, S>
       : B["content"] extends "plain"
         ? PlainContent
         : B["content"] extends "none"
@@ -611,12 +639,18 @@ export type BlockFromConfig<
 // Converts each block spec into a Block object without children. We later merge
 // them into a union type and add a children property to create the Block and
 // PartialBlock objects we use in the external API.
+// Block-table cells need the whole schema to resolve the blocks they can hold.
 type BlocksWithoutChildren<
   BSchema extends BlockSchema,
   I extends InlineContentSchema,
   S extends StyleSchema,
 > = {
-  [BType in keyof BSchema]: BlockFromConfigNoChildren<BSchema[BType], I, S>;
+  [BType in keyof BSchema]: BlockWithTableContent<
+    BSchema[BType],
+    I,
+    S,
+    BlockTableContent<BSchema, I, S>
+  >;
 };
 
 // Converts each block spec into a Block object without children, merges them
@@ -667,10 +701,41 @@ export type PartialTableContent<
   }[];
 };
 
+export type PartialBlockTableCell<
+  B extends BlockSchema,
+  I extends InlineContentSchema,
+  S extends StyleSchema,
+> = {
+  type: "blockTableCell";
+  props?: Partial<TableCellProps>;
+  content?: PartialBlockNoDefaults<B, I, S>[];
+};
+
+export type PartialBlockTableContent<
+  B extends BlockSchema,
+  I extends InlineContentSchema,
+  S extends StyleSchema,
+> = Omit<PartialTableContent<I, S>, "type" | "rows"> & {
+  type: "blockTableContent";
+  rows: { cells: PartialBlockTableCell<B, I, S>[] }[];
+};
+
 type PartialBlockFromConfigNoChildren<
   B extends BlockConfig,
   I extends InlineContentSchema,
   S extends StyleSchema,
+> = PartialBlockWithTableContent<
+  B,
+  I,
+  S,
+  PartialBlockTableContent<BlockSchema, I, S>
+>;
+
+type PartialBlockWithTableContent<
+  B extends BlockConfig,
+  I extends InlineContentSchema,
+  S extends StyleSchema,
+  BlockTablePayload,
 > = {
   id?: string;
   type?: B["type"];
@@ -678,7 +743,9 @@ type PartialBlockFromConfigNoChildren<
   content?: B["content"] extends "inline"
     ? PartialInlineContent<I, S>
     : B["content"] extends "table"
-      ? PartialTableContent<I, S>
+      ? B["type"] extends "blockTable"
+        ? BlockTablePayload
+        : PartialTableContent<I, S>
       : B["content"] extends "plain"
         ? PartialPlainContent
         : B["content"] extends "none"
@@ -691,10 +758,11 @@ type PartialBlocksWithoutChildren<
   I extends InlineContentSchema,
   S extends StyleSchema,
 > = {
-  [BType in keyof BSchema]: PartialBlockFromConfigNoChildren<
+  [BType in keyof BSchema]: PartialBlockWithTableContent<
     BSchema[BType],
     I,
-    S
+    S,
+    PartialBlockTableContent<BSchema, I, S>
   >;
 };
 
