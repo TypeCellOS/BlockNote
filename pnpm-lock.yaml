@@ -5884,6 +5884,9 @@ importers:
         specifier: ^0.0.25
         version: 0.0.25
     devDependencies:
+      '@playwright/test':
+        specifier: 1.65.1
+        version: 1.65.1
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(@voidzero-dev/vite-plus-core@8.4.2000(@types/node@25.9.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.1))
@@ -5920,6 +5923,12 @@ importers:
       vite-plus:
         specifier: 'catalog:'
         version: 1.10.0(@opentelemetry/api@1.10.0)(@types/node@25.9.12)(@vitest/browser-playwright@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(jsdom@29.1.1(@noble/hashes@2.5.0)(canvas@3.1.0))(msw@2.11.5(@types/node@25.9.12)(typescript@7.0.2))(playwright@1.65.1)(terser@5.51.4)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.1)
+      y-protocols:
+        specifier: ^1.0.7
+        version: 1.0.7(yjs@13.6.33)
+      yjs:
+        specifier: ^13.6.33
+        version: 13.6.33
 
   tests:
     dependencies:

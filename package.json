@@ -17,6 +17,7 @@
   "scripts": {
     "dev": "vp run --filter @blocknote/example-editor dev",
     "dev:docs": "vp run --filter docs dev",
+    "record:homepage": "node playground/recordings/record.ts",
     "build": "vp run -r build",
     "build:clean": "vp run clean && vp run gen && vp run clean && vp run build",
     "build:site": "vp run -r build:site",

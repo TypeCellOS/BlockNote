@@ -63,6 +63,7 @@
     "@blocknote/xl-typst-compiler": "workspace:^"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "22.13.13",
     "@types/react": "^19.2.3",
@@ -74,6 +75,8 @@
     "tw-animate-css": "^1.4.0",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
     "vite-plugin-inspect": "12.1.0",
-    "vite-plus": "catalog:"
+    "vite-plus": "catalog:",
+    "y-protocols": "^1.0.7",
+    "yjs": "^13.6.33"
   }
 }
