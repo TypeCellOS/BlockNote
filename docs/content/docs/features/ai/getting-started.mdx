@@ -1,126 +1,289 @@
 ---
 title: Getting Started
-description: Add AI functionality to your BlockNote rich text editor
+description: Add the AI agent to your BlockNote editor, with the AI menu, the review of the changes, and a route on your server.
 imageTitle: Getting Started with BlockNote AI
 ---
 
 # Getting Started with BlockNote AI
 
-This guide walks you through the steps to add AI functionality to your BlockNote rich text editor.
+This guide adds the AI agent to a BlockNote editor in React. You set up the editor, the chat of the agent, the AI menu with the review of the changes, and a route on your server that calls the model.
 
-First, install the `@blocknote/xl-ai` package:
+## Installation
 
 ```bash
-npm install @blocknote/xl-ai
+npm install @blocknote/xl-ai-lenses ai @ai-sdk/react
 ```
 
-BlockNote AI uses the the [AI SDK](https://ai-sdk.dev/docs/foundations/overview) to standardize integrating artificial intelligence (AI) models across [supported providers](https://ai-sdk.dev/docs/foundations/providers-and-models).
+`ai` and `@ai-sdk/react` are packages of the [AI SDK](https://ai-sdk.dev/docs/foundations/overview). Your app imports from them to make the chat of the agent.
 
-## Setting up the editor
+## Setting Up the Editor
 
-Let's create an editor with the AI Extension enabled:
+Add the two AI extensions, the texts of the AI UI, and the AI stylesheet:
 
-```ts
-import { createBlockNoteEditor } from "@blocknote/core";
-import { BlockNoteAIExtension } from "@blocknote/xl-ai";
+```tsx
 import { en } from "@blocknote/core/locales";
-import { en as aiEn } from "@blocknote/xl-ai/locales";
-import { AIExtension } from "@blocknote/xl-ai";
-import "@blocknote/xl-ai/style.css"; // add the AI stylesheet
+import { useCreateBlockNote } from "@blocknote/react";
+import { markdownToolkitImplementation } from "@blocknote/xl-ai-lenses";
+import { DocumentAgentExtension } from "@blocknote/xl-ai-lenses/client";
+import { en as aiEn } from "@blocknote/xl-ai-lenses/locales";
+import { AIMenuExtension } from "@blocknote/xl-ai-lenses/react";
+import "@blocknote/xl-ai-lenses/style.css";
 
-const editor = createBlockNoteEditor({
+const editor = useCreateBlockNote({
   dictionary: {
     ...en,
-    ai: aiEn, // add default translations for the AI extension
+    ai: aiEn, // add default translations for the AI extensions
   },
+  // Register the AI extensions: the document agent, with the markdown
+  // toolkit (the tools that the editor runs), and the AI menu.
   extensions: [
-    AIExtension({
-      transport: new DefaultChatTransport({
-        api: `/api/chat`,
-      }),
-    }),
+    DocumentAgentExtension({ toolkit: markdownToolkitImplementation }),
+    AIMenuExtension(),
   ],
-  // ... other editor options
 });
 ```
 
-See the [API Reference](/docs/features/ai/reference) for more information on the `AIExtension` options.
+- `DocumentAgentExtension` runs the tool calls of the agent in the editor, and keeps the review of the changes. `markdownToolkitImplementation` is the part of the markdown toolkit that the editor runs. Your server gives the model the other part (see [The Server Route](#the-server-route)).
+- `AIMenuExtension` adds the AI menu.
 
-## Adding AI UI elements
+<Callout type="warning">
+  The agent does not work in an editor with collaboration (Yjs): the editor
+  throws an error when you create it with `DocumentAgentExtension`. For a
+  collaborative editor, use `AIExtension` of `@blocknote/xl-ai`, as the
+  [collaboration
+  example](https://github.com/TypeCellOS/BlockNote/tree/main/examples/09-ai/04-with-collaboration)
+  does.
+</Callout>
 
-The next step is to customize the UI elements of your editor.
-We want to:
+## Creating the Chat
 
-- add an AI button to the formatting toolbar (shown when selecting text)
-- add an AI option to the slash menu (shown when typing a `/`)
-
-We do this by disabling the default FormattingToolbar and SuggestionMenu and adding our own. See [Changing UI Elements](/docs/react/components) for more information.
+The agent works through a chat of the AI SDK. Make one chat for the editor:
 
 ```tsx
-<BlockNoteView
-  editor={editor}
-  // We're disabling some default UI elements
-  formattingToolbar={false}
-  slashMenu={false}
->
-  {/* Add the AI Command menu to the editor */}
-  <AIMenuController />
+import { Chat } from "@ai-sdk/react";
+import { useExtension } from "@blocknote/react";
+import {
+  type DocumentAgent,
+  DocumentAgentExtension,
+} from "@blocknote/xl-ai-lenses/client";
+import {
+  DefaultChatTransport,
+  lastAssistantMessageIsCompleteWithToolCalls,
+  type UIMessage,
+} from "ai";
+import { useState } from "react";
 
-  {/* Create you own Formatting Toolbar with an AI button,
-    (see the full example code below) */}
-  <FormattingToolbarWithAI />
+function createChat(agent: DocumentAgent) {
+  const chat: Chat<UIMessage> = new Chat({
+    transport: new DefaultChatTransport({
+      // URL to your backend API
+      api: `${BASE_URL}/v2/document-agent/regular`,
+    }),
+    sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls,
+    onToolCall: async ({ toolCall }) => {
+      const ran = await agent.runToolCall(chat, toolCall);
+      if (!ran) {
+        // The agent of the server has a tool that the editor does not have.
+        throw new Error(`The editor has no tool "${toolCall.toolName}"`);
+      }
+    },
+  });
+  return chat;
+}
 
-  {/* Create you own SlashMenu with an AI option,
-    (see the full example code below) */}
-  <SuggestionMenuWithAI editor={editor} />
-</BlockNoteView>
+// In your component, after `useCreateBlockNote`:
+const agent = useExtension(DocumentAgentExtension, { editor });
+const [chat] = useState(() => createChat(agent));
 ```
 
-## Backend setup
+- `api` is the URL of the route on your server (see [The Server Route](#the-server-route)).
+- `onToolCall`: the model calls the tools of the agent, and the editor runs each call. `runToolCall` changes the document and gives the output of the tool to the chat. It returns `false` for a tool that is not a tool of the toolkit.
+- `sendAutomaticallyWhen`: when each tool call has its output, the chat sends the next request, and the agent continues. Without this option, the agent stops after the tool calls of its first model call.
 
-Now, we'll set up a backend route to handle AI requests that will be forwarded to your LLM provider.
+The AI menu sends each request into this chat. Thus the agent knows the earlier requests and answers of the chat.
 
-This example follows the [basic example from the AI SDK](https://ai-sdk.dev/docs/ai-sdk-ui/chatbot#example) for Next.js:
+## Adding the AI Menu
 
-```ts app/api/chat/route.ts
-import { openai } from "@ai-sdk/openai";
-import { convertToModelMessages, streamText } from "ai";
+Replace the default formatting toolbar and slash menu with versions that open the AI menu, and add the AI menu and the review panel (see [UI Components](/docs/react/components)):
+
+```tsx
+import { BlockNoteEditor } from "@blocknote/core";
+import { filterSuggestionItems } from "@blocknote/core/extensions";
+import { BlockNoteView } from "@blocknote/mantine";
 import {
-  aiDocumentFormats,
-  injectDocumentStateMessages,
-  toolDefinitionsToToolSet,
-} from "@blocknote/xl-ai/server";
+  FormattingToolbar,
+  FormattingToolbarController,
+  getDefaultReactSlashMenuItems,
+  getFormattingToolbarItems,
+  SuggestionMenuController,
+} from "@blocknote/react";
+import {
+  AIMenuController,
+  AIToolbarButton,
+  getAISlashMenuItems,
+  ReviewPanel,
+} from "@blocknote/xl-ai-lenses/react";
 
-// Allow streaming responses up to 30 seconds
-export const maxDuration = 30;
+// Formatting toolbar with the `AIToolbarButton` added
+function FormattingToolbarWithAI() {
+  return (
+    <FormattingToolbar>
+      {...getFormattingToolbarItems()}
+      {/* Add the AI button */}
+      <AIToolbarButton />
+    </FormattingToolbar>
+  );
+}
 
-export async function POST(req: Request) {
-  const { messages, toolDefinitions } = await req.json();
+// Slash menu items with the AI option added
+function getSlashMenuItemsWithAI(editor: BlockNoteEditor<any, any, any>) {
+  return [
+    ...getDefaultReactSlashMenuItems(editor),
+    // add the default AI slash menu items, or define your own
+    ...getAISlashMenuItems(editor),
+  ];
+}
 
-  const result = streamText({
-    model: openai("gpt-4.1"), // see https://ai-sdk.dev/docs/foundations/providers-and-models
-    instructions: aiDocumentFormats.html.systemPrompt,
-    messages: await convertToModelMessages(
-      injectDocumentStateMessages(messages),
-    ),
-    tools: toolDefinitionsToToolSet(toolDefinitions),
-    toolChoice: "required",
+// In your component:
+<BlockNoteView editor={editor} formattingToolbar={false} slashMenu={false}>
+  {/* Add the AI Command menu to the editor */}
+  <AIMenuController chat={chat} />
+
+  {/* A card for each change of the agent, with its reason, and the
+  buttons to accept or reject it. */}
+  <ReviewPanel />
+
+  <FormattingToolbarController formattingToolbar={FormattingToolbarWithAI} />
+  <SuggestionMenuController
+    triggerCharacter="/"
+    getItems={async (query) =>
+      filterSuggestionItems(getSlashMenuItemsWithAI(editor), query)
+    }
+  />
+</BlockNoteView>;
+```
+
+- `AIMenuController` shows the AI menu below a block. It sends the requests of the menu into `chat`.
+- `AIToolbarButton` opens the AI menu for the selected text. `getAISlashMenuItems` adds the item "Ask AI" to the slash menu. Ctrl+J (Cmd+J on a Mac) also opens the AI menu.
+- `ReviewPanel` shows the changes of the agent (see [Accepting and Rejecting Changes](#accepting-and-rejecting-changes)). Render it in `BlockNoteView`. To show it at a different place of your page, for example in a column next to the editor, use [`RenderInPortalElement`](/docs/react/components#placing-blocknote-ui-in-your-own-layout).
+
+### Accepting and Rejecting Changes
+
+The first change of the agent starts a review: the editor is read-only, and it shows each change as a suggestion. The user decides on the changes, also while the agent still works:
+
+- In the AI menu, "Accept" accepts all changes, and "Revert" rejects all changes.
+- In the review panel, each card shows one change with the reason of the agent, and buttons to accept or reject it. "Accept all" and "Reject all" decide on all changes.
+
+An accept is one step of the undo history. The review ends when no change is open: the editor is editable again, and the AI menu closes. A new request during a review adds its changes to the same review.
+
+While the agent works, the AI menu shows a "Stop" button. It stops the request. The changes that the agent made before the stop stay in the review.
+
+## The Server Route
+
+The route gets the messages of the chat, and gives them to an agent of the AI SDK with the tools and the instructions of the markdown toolkit. This route of the BlockNote AI server uses [Hono](https://hono.dev). A route of a different framework has the same steps:
+
+```ts title="regular.ts"
+import { anthropic } from "@ai-sdk/anthropic";
+import {
+  type DocumentAgentDataTypes,
+  documentAgentDataSchemas,
+  markdownToolkitDefinition,
+} from "@blocknote/xl-ai-lenses/server";
+import {
+  type Agent,
+  convertToModelMessages,
+  createUIMessageStreamResponse,
+  safeValidateUIMessages,
+  ToolLoopAgent,
+  type ToolSet,
+  toUIMessageStream,
+  type UIMessage,
+} from "ai";
+import { Hono } from "hono";
+
+export const regularRoute = new Hono();
+
+// The agent: a model, with the tools and the instructions of the markdown
+// toolkit. Its API key is in `ANTHROPIC_API_KEY`.
+const agent = new ToolLoopAgent({
+  model: anthropic("claude-haiku-5-5"),
+  tools: markdownToolkitDefinition.tools,
+  instructions: markdownToolkitDefinition.instructions,
+});
+
+regularRoute.post("/", async (c) => {
+  // `json()` throws a `SyntaxError` for a body that is not JSON.
+  const body: unknown = await c.req.json().catch((error: unknown) => {
+    if (error instanceof SyntaxError) {
+      return undefined;
+    }
+    throw error;
   });
+  if (typeof body !== "object" || body === null || !("messages" in body)) {
+    return c.json(
+      { error: "The body of the request is not JSON with messages" },
+      400,
+    );
+  }
+  return agentResponse(agent, body.messages, c.req.raw.signal);
+});
 
-  return result.toUIMessageStreamResponse();
+/** A message of the chat, with the data parts that the editor adds. */
+type AgentMessage = UIMessage<unknown, DocumentAgentDataTypes>;
+
+export async function agentResponse<Tools extends ToolSet>(
+  agent: Agent<never, Tools>,
+  messages: unknown,
+  abortSignal: AbortSignal,
+): Promise<Response> {
+  // 1. The check of the messages against the tools of the agent and the
+  //    data parts that the editor adds (the selection, the document).
+  const validated = await safeValidateUIMessages<AgentMessage>({
+    messages,
+    tools: agent.tools,
+    dataSchemas: documentAgentDataSchemas,
+  });
+  if (!validated.success) {
+    return Response.json(
+      { error: "The messages of the request are not valid" },
+      { status: 400 },
+    );
+  }
+  // 2. The messages for the model, with the text of the data parts. 3. A
+  //    page that stopped in the middle of a run leaves a tool call without
+  //    an output: the model does not get it.
+  const prompt = await convertToModelMessages<AgentMessage>(validated.data, {
+    tools: agent.tools,
+    convertDataPart: markdownToolkitDefinition.convertDataPart,
+    ignoreIncompleteToolCalls: true,
+  });
+  const result = await agent.stream({ prompt, abortSignal });
+  return createUIMessageStreamResponse({
+    stream: toUIMessageStream({
+      stream: result.stream,
+      originalMessages: validated.data,
+      tools: agent.tools,
+    }),
+  });
 }
 ```
 
-This follows the regular `streamText` pattern of the AI SDK, with 3 exceptions:
+The tools have no `execute`: the editor runs each tool call, and the chat sends the next request with the output. Thus each request is one model call, and the server keeps nothing. [Backend Integration](/docs/features/ai/backend-integration#the-steps-of-a-chat-route) tells why each step is necessary. `claude-haiku-5-5` is one of the models that the evals of the package use (see [Models](/docs/features/ai#models)).
 
-- the BlockNote document state is extracted from message metadata and injected into the messages, using `injectDocumentStateMessages`
-- BlockNote client-side tool definitions are extracted from the request body and passed to the LLM using `toolDefinitionsToToolSet`
-- The system prompt is set to the default BlockNote system prompt (`aiDocumentFormats.html.systemPrompt`). You can override or extend the system prompt. If you do so, make sure your modified system prompt still explains the AI on how to modify the BlockNote document.
-
-See [Backend integrations](/docs/features/ai/backend-integration) for more information on how to integrate BlockNote AI with your backend.
-
-# Full Example
+## Full Example
 
 See the full example code and live demo. Select some text and click the AI (stars) button, or type `/ai` anywhere in the editor to access AI functionality.
 
 <Example name="ai/minimal" />
+
+## Saving the Document During a Review
+
+During a review, the document of the editor contains the suggestions: `editor.document` has the inserted text and the removed text as normal text. Thus, to save the document, use `mainDocument()` of the extension. It gives the document without the open changes of the agent:
+
+```ts
+const document = agent.mainDocument();
+```
+
+`editor.onChange` does not fire when the editor shows a change of the agent, or when the user rejects a change. It fires when the user accepts a change, and for each edit of the user outside a review.
+
+The open changes are not saved: after a reload of the page, they are gone.
