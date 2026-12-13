@@ -110,8 +110,10 @@ function getDefaultAIMenuItemsWithoutSelection<
       aliases: dict.ai_default_commands.summarize.aliases,
       icon: <RiTextWrap size={18} />,
       onItemClick: (menu) => {
+        // The place goes first: "a summary of the document after the
+        // block" can mean a summary of only the part after the block.
         menu.submit(
-          "Add a short summary of the document after the block of the cursor.",
+          "After the block of the cursor, add a short summary of the complete document.",
         );
       },
       size: "small",
@@ -122,8 +124,11 @@ function getDefaultAIMenuItemsWithoutSelection<
       aliases: dict.ai_default_commands.add_action_items.aliases,
       icon: <RiListCheck3 size={18} />,
       onItemClick: (menu) => {
+        // "The action items of the document" can mean a list that the
+        // document has: a model then added nothing to a document without
+        // such a list.
         menu.submit(
-          "Add a checklist of the action items of the document after the block of the cursor.",
+          "After the block of the cursor, add a checklist of action items: the tasks that follow from the content of the document. Write these tasks yourself. The document does not need to have a list of tasks.",
         );
       },
       size: "small",
