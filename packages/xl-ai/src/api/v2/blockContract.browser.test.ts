@@ -189,10 +189,10 @@ describe("assertBlockContract", () => {
   it("rule 2: throws for a block whose text joins the text of the next block", async ({
     setupEditor,
   }) => {
-    // A `div` with text is not a block of its own in markdown.
+    // A `span` with text is not a block of its own in markdown.
     const editor = await editorWithNote(setupEditor, {
       toExternalHTML: (block: { props: { text: string } }) => {
-        const dom = document.createElement("div");
+        const dom = document.createElement("span");
         dom.textContent = block.props.text;
         return { dom };
       },

@@ -263,13 +263,55 @@ function serializeNode(node: Node, ctx: SerializeContext): string {
     case "details":
       return serializeDetails(el, ctx);
     case "div":
-      // Page break or generic container — serialize children
+      // A custom block can export its text in a `<div>`. Without the blank
+      // line of a paragraph, this text joins the next block. Another `<div>`
+      // (a page break, or a frame around blocks) only groups its children.
+      if (holdsText(el)) {
+        return serializeParagraph(el, ctx);
+      }
       return serializeChildren(el, ctx);
     case "br":
       return "";
     default:
       return serializeChildren(el, ctx);
   }
+}
+
+/**
+ * Elements that markdown writes as blocks. A `<div>` with one of them as a
+ * child groups blocks. A link or an image can also be inline content next to
+ * text, thus they are not in the set. Inline math is in a `<span>`.
+ */
+const BLOCK_ELEMENTS = new Set([
+  "audio",
+  "blockquote",
+  "details",
+  "div",
+  "embed",
+  "figure",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "hr",
+  "math",
+  "ol",
+  "p",
+  "pre",
+  "table",
+  "ul",
+  "video",
+]);
+
+/** Returns `true` if the element has text and no child that is a block. */
+function holdsText(element: Element): boolean {
+  return (
+    !childElements(element).some((child) =>
+      BLOCK_ELEMENTS.has(child.localName),
+    ) && (element.textContent ?? "").trim() !== ""
+  );
 }
 
 // ─── Block Serializers ───────────────────────────────────────────────────────

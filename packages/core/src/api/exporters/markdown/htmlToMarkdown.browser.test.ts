@@ -56,6 +56,21 @@ describe("htmlToMarkdown", () => {
     expect(markdownToHtml(htmlToMarkdown(html))).toBe(html);
   });
 
+  // A custom block can export its text in a `<div>`, as the alert block of
+  // the docs does: `<div class="alert"><div>…</div></div>`.
+  it.each([
+    [
+      '<p>First</p><div class="alert"><div>Alert text</div></div><p>Second</p>',
+      "First\n\nAlert text\n\nSecond\n",
+    ],
+    [
+      "<div>Some <strong>bold</strong> text, 2 * 3</div><p>Next</p>",
+      "Some **bold** text, 2 \\* 3\n\nNext\n",
+    ],
+  ])("writes the text of a div as a block of its own: %s", (html, markdown) => {
+    expect(htmlToMarkdown(html)).toBe(markdown);
+  });
+
   // In the active document, an element of the HTML can load a resource and
   // run an event handler: each video of an export starts a second request.
   it("keeps the HTML out of the active document", ({ onTestFinished }) => {
