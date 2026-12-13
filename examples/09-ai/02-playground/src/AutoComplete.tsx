@@ -1,5 +1,5 @@
 import { Combobox, TextInput, useCombobox } from "@mantine/core";
-import { AI_MODELS } from "./data/aimodels";
+import { AI_MODELS } from "./data/aimodels.js";
 
 // https://mantine.dev/combobox/?e=BasicAutocomplete
 // This is used for the AI Model selector in the example
@@ -35,8 +35,8 @@ export function BasicAutocomplete(props: {
     >
       <Combobox.Target>
         <TextInput
-          label="Select model or type `<provider>/<model>`:"
-          placeholder="Select model or type `<provider>/<model>`"
+          label="Select a model or type the ID of a model of the server:"
+          placeholder="Select a model or type the ID of a model of the server"
           value={value}
           onChange={(event) => {
             onChange(event.currentTarget.value);

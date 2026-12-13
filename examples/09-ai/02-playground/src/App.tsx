@@ -1,3 +1,4 @@
+import { Chat } from "@ai-sdk/react";
 import { BlockNoteEditor } from "@blocknote/core";
 import { filterSuggestionItems } from "@blocknote/core/extensions";
 import "@blocknote/core/fonts/inter.css";
@@ -15,57 +16,95 @@ import {
   useExtension,
   usePrefersColorScheme,
 } from "@blocknote/react";
+import { markdownToolkitImplementation } from "@blocknote/xl-ai-lenses";
 import {
-  AIExtension,
+  type DocumentAgent,
+  DocumentAgentExtension,
+} from "@blocknote/xl-ai-lenses/client";
+import { en as aiEn } from "@blocknote/xl-ai-lenses/locales";
+import {
   AIMenuController,
+  AIMenuExtension,
   AIToolbarButton,
   getAISlashMenuItems,
-} from "@blocknote/xl-ai";
-import { en as aiEn } from "@blocknote/xl-ai/locales";
-import "@blocknote/xl-ai/style.css";
+} from "@blocknote/xl-ai-lenses/react";
+import "@blocknote/xl-ai-lenses/style.css";
 import { Fieldset, MantineProvider } from "@mantine/core";
-import { useEffect, useState } from "react";
+import {
+  DefaultChatTransport,
+  lastAssistantMessageIsCompleteWithToolCalls,
+  type UIMessage,
+} from "ai";
+import { useState } from "react";
 
-import { DefaultChatTransport } from "ai";
-import { BasicAutocomplete } from "./AutoComplete";
-import { getEnv } from "./getEnv";
+import { BasicAutocomplete } from "./AutoComplete.js";
+import { getEnv } from "./getEnv.js";
 
 const BASE_URL =
   getEnv("BLOCKNOTE_AI_SERVER_BASE_URL") || "https://localhost:3000/ai";
 
+// The model that the user chose. The transport of the chat reads it for each
+// request.
+let chosenModel = "anthropic/claude-haiku-5-5";
+
+// The chat with the agent: a `Chat` of the AI SDK.
+function createChat(agent: DocumentAgent) {
+  const chat: Chat<UIMessage> = new Chat({
+    transport: new DefaultChatTransport({
+      // URL to your backend API, see example source in
+      // `packages/xl-ai-server/src/routes/v2/modelPlayground.ts`
+      api: `${BASE_URL}/v2/document-agent/model-playground`,
+      // Add the model string to the request body
+      body: () => ({ model: chosenModel }),
+    }),
+    sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls,
+    onToolCall: async ({ toolCall }) => {
+      const ran = await agent.runToolCall(chat, toolCall);
+      if (!ran) {
+        // The agent of the server has a tool that the editor does not have.
+        throw new Error(`The editor has no tool "${toolCall.toolName}"`);
+      }
+    },
+  });
+  return chat;
+}
+
 // Formatting toolbar with the `AIToolbarButton` added
-const FormattingToolbarWithAI = () => (
-  <FormattingToolbar>
-    {...getFormattingToolbarItems()}
-    <AIToolbarButton />
-  </FormattingToolbar>
-);
+function FormattingToolbarWithAI() {
+  return (
+    <FormattingToolbar>
+      {...getFormattingToolbarItems()}
+      <AIToolbarButton />
+    </FormattingToolbar>
+  );
+}
 
 // Slash menu items with the AI option added
-const getSlashMenuItemsWithAI = (editor: BlockNoteEditor<any, any, any>) => [
-  ...getDefaultReactSlashMenuItems(editor),
-  ...getAISlashMenuItems(editor),
-];
+function getSlashMenuItemsWithAI(editor: BlockNoteEditor<any, any, any>) {
+  return [
+    ...getDefaultReactSlashMenuItems(editor),
+    ...getAISlashMenuItems(editor),
+  ];
+}
 
 export default function App() {
-  const [model, setModel] = useState<string>(
-    "groq.chat/llama-3.3-70b-versatile",
-  );
+  const [model, setModel] = useState(chosenModel);
+  function chooseModel(value: string) {
+    chosenModel = value;
+    setModel(value);
+  }
 
   // Creates a new editor instance.
   const editor = useCreateBlockNote({
     dictionary: {
       ...en,
-      ai: aiEn, // add default translations for the AI extension
+      ai: aiEn, // add default translations for the AI extensions
     },
-    // Register the AI extension
+    // Register the AI extensions: the document agent, with the markdown
+    // toolkit (the tools that the editor runs), and the AI menu.
     extensions: [
-      AIExtension({
-        transport: new DefaultChatTransport({
-          // URL to your backend API, see example source in `packages/xl-ai-server/src/routes/regular.ts`
-          api: `${BASE_URL}/model-playground/streamText`,
-        }),
-      }),
+      DocumentAgentExtension({ toolkit: markdownToolkitImplementation }),
+      AIMenuExtension(),
     ],
     // We set some initial content for demo purposes
     initialContent: [
@@ -94,21 +133,9 @@ export default function App() {
     ],
   });
 
-  const ai = useExtension(AIExtension, { editor });
-
-  useEffect(() => {
-    // update the default model in the extension
-
-    // Add the model string to the request body
-    ai.options.setState({
-      ...ai.options.state,
-      chatRequestOptions: {
-        body: {
-          model,
-        },
-      },
-    });
-  }, [model, ai]);
+  // One chat for the editor. The AI menu sends its requests through it.
+  const agent = useExtension(DocumentAgentExtension, { editor });
+  const [chat] = useState(() => createChat(agent));
 
   const themePreference = usePrefersColorScheme();
   const existingContext = useBlockNoteContext();
@@ -128,7 +155,7 @@ export default function App() {
             <BasicAutocomplete
               error={!model ? "Unknown model" : undefined}
               value={model}
-              onChange={setModel}
+              onChange={chooseModel}
             />
           </Fieldset>
         </div>
@@ -141,7 +168,7 @@ export default function App() {
         style={{ paddingBottom: "300px" }}
       >
         {/* Add the AI Command menu to the editor */}
-        <AIMenuController />
+        <AIMenuController chat={chat} />
 
         {/* We disabled the default formatting toolbar with `formattingToolbar=false`
         and replace it for one with an "AI button" (defined below).
@@ -152,7 +179,7 @@ export default function App() {
         />
 
         {/* We disabled the default SlashMenu with `slashMenu=false`
-        and replace it for one with an AI option (defined below). 
+        and replace it for one with an AI option (defined below).
         (See "Suggestion Menus" in docs)
         */}
         <SuggestionMenuController

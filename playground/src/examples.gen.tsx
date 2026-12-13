@@ -2137,7 +2137,8 @@ export const examples = {
           author: "yousefed",
           tags: ["AI", "llm"],
           dependencies: {
-            "@blocknote/xl-ai": "latest",
+            "@ai-sdk/react": "^4.0.157",
+            "@blocknote/xl-ai-lenses": "latest",
             "@mantine/core": "^9.0.2",
             ai: "^7.0.153",
           } as any,
@@ -2148,7 +2149,7 @@ export const examples = {
           slug: "ai",
         },
         readme:
-          "Explore different LLM models integrated with BlockNote in the AI Playground.\n\nChange the configuration, then highlight some text to access the AI menu, or type `/ai` anywhere in the editor.\n\n**Relevant Docs:**\n\n- [Getting Stared with BlockNote AI](/docs/features/ai/getting-started)\n- [BlockNote AI Reference](/docs/features/ai/reference)\n- [Changing the Formatting Toolbar](/docs/react/components/formatting-toolbar)\n- [Changing Slash Menu Items](/docs/react/components/suggestion-menus)",
+          "Explore different LLM models integrated with BlockNote in the AI Playground.\n\nThe list has the models of the BlockNote AI server. Each request of the chat names the model that you chose, in the body of the request. The server uses a model only if it has the API key of its provider.\n\nChange the configuration, then highlight some text to access the AI menu, or type `/ai` anywhere in the editor.\n\n**Relevant Docs:**\n\n- [Getting Stared with BlockNote AI](/docs/features/ai/getting-started)\n- [BlockNote AI Reference](/docs/features/ai/reference)\n- [Changing the Formatting Toolbar](/docs/react/components/formatting-toolbar)\n- [Changing Slash Menu Items](/docs/react/components/suggestion-menus)",
       },
       {
         projectSlug: "custom-ai-menu-items",
