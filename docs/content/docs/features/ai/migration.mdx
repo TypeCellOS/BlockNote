@@ -1,0 +1,74 @@
+---
+title: Migrating from AIExtension
+description: Move a BlockNote app from AIExtension of @blocknote/xl-ai to the document agent of @blocknote/xl-ai-lenses.
+---
+
+# Migrating from AIExtension
+
+The package `@blocknote/xl-ai-lenses` replaces `AIExtension` of `@blocknote/xl-ai`. This page shows what changes in an app that uses `AIExtension`, and what has no counterpart.
+
+Do not migrate an editor with collaboration (Yjs). The document agent does not work in such an editor (see [Setting Up the Editor](/docs/features/ai/getting-started#setting-up-the-editor)).
+
+## The Main Differences
+
+- **Your app makes the chat.** `AIExtension` made a new chat each time that the AI menu opened. Now your app makes one `Chat` of the AI SDK for the editor, and gives it to the AI menu. All requests of the menu go into this chat. Thus the agent knows the earlier requests (see [Creating the Chat](/docs/features/ai/getting-started#creating-the-chat)).
+- **The server has the tools.** With `AIExtension`, each request sent the definitions of the tools, and the route made the tools of the model from them. Now the route imports the definitions from `@blocknote/xl-ai-lenses/server`. Thus a request cannot change the tools of the model.
+- **The agent works on markdown.** The agent reads and changes the document as markdown. It cannot change data that markdown does not show, for example a text color or an alignment (see [The Document as Markdown](/docs/features/ai#the-document-as-markdown)).
+- **A review of each change.** The user can accept or reject each change alone, in the AI menu or in the `ReviewPanel` (see [Accepting and Rejecting Changes](/docs/features/ai/getting-started#accepting-and-rejecting-changes)).
+- **Changes show when a tool call ends.** A change does not show character by character, and the editor shows no cursor of the agent.
+
+## The Editor and the UI
+
+| `@blocknote/xl-ai`                                                                                            | `@blocknote/xl-ai-lenses`                                                                                                                                       |
+| ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm install @blocknote/xl-ai`                                                                                | `npm install @blocknote/xl-ai-lenses ai @ai-sdk/react`                                                                                                          |
+| `import "@blocknote/xl-ai/style.css"`                                                                         | `import "@blocknote/xl-ai-lenses/style.css"`                                                                                                                    |
+| `import { en as aiEn } from "@blocknote/xl-ai/locales"`                                                       | `import { en as aiEn } from "@blocknote/xl-ai-lenses/locales"`. The key in the dictionary is `ai`, as before.                                                   |
+| `AIExtension({ transport })`                                                                                  | `DocumentAgentExtension({ toolkit: markdownToolkitImplementation })` and `AIMenuExtension()`, and a `Chat` with the transport (see [Getting Started](/docs/features/ai/getting-started)) |
+| The option `chatProvider`                                                                                     | Your app makes the chat, and gives it to `AIMenuController`                                                                                                     |
+| `<AIMenuController />`                                                                                        | `<AIMenuController chat={chat} />`                                                                                                                              |
+| `AIMenu`, `AIToolbarButton`, `getAISlashMenuItems`, `getDefaultAIMenuItems`, `PromptSuggestionMenu` and `useAIDictionary` | The same names from `@blocknote/xl-ai-lenses/react`                                                                                                 |
+| A custom menu for `aiMenu` that renders `<AIMenu items={...} />`                                              | The custom menu gets the props of `AIMenu`, with `chat`. It gives them to `AIMenu`: `<AIMenu {...props} items={...} />`                                         |
+| `onItemClick: (setPrompt) => ...` of an item                                                                  | `onItemClick: (menu) => ...`, with `menu.setPrompt`, `menu.submit`, `menu.retry` and `menu.close` (see [Custom AI Commands](/docs/features/ai/custom-commands)) |
+| `invokeAI({ userPrompt, useSelection })` in an item                                                           | `menu.submit(userPrompt)`                                                                                                                                       |
+| `invokeAI({ userPrompt, useSelection })` in other code                                                        | `agent.send(chat, { text, useSelection })` (see [Sending a Request From Your Code](/docs/features/ai/custom-commands#sending-a-request-from-your-code))         |
+| The status `"closed"` of the menu, in `items`                                                                 | No status `"closed"`. The new status `"user-reviewing-error"`: a request failed during a review                                                                |
+| `acceptChanges()` and `rejectChanges()`                                                                       | `agent.acceptAll()` and `agent.rejectAll()`. For one area of changes: `agent.accept(area)` and `agent.reject(area)`                                             |
+| `openAIMenuAtBlock(blockId)` and `closeAIMenu()` of `AIExtension`                                             | The same functions of `AIMenuExtension` (`editor.getExtension(AIMenuExtension)`), and also `openAIMenuAtSelection()` and `moveAIMenuToBlock(blockId)`           |
+| `abort()`                                                                                                     | `chat.stop()`. The changes from before the stop stay in the review                                                                                              |
+| `retry()`                                                                                                     | The menu item "Retry" (`menu.retry()`). It sends a request to continue the request that failed                                                                  |
+| `aiMenuState` in the store of `AIExtension`                                                                   | `aiMenuState` in the store of `AIMenuExtension` (`"closed"` or the block of the menu), the state of the review in `agent.store`, and the status of the chat      |
+| The option `chatRequestOptions`, for example `body`                                                           | A `body` function of the transport (see [The Model From the Request](/docs/features/ai/backend-integration#the-model-from-the-request))                        |
+| The option `agentCursor`                                                                                      | No cursor. The name of the agent is the text `review.agent_name` of the AI dictionary                                                                           |
+| `buildAIRequest`, `sendMessageWithAIRequest` and `AIRequest`                                                  | `agent.send(chat, { text, useSelection })`                                                                                                                      |
+| `editor.document`, to save the document                                                                       | `agent.mainDocument()`. During a review, `editor.document` contains the open changes (see [Saving the Document During a Review](/docs/features/ai/getting-started#saving-the-document-during-a-review)) |
+
+`agent` is the instance of `DocumentAgentExtension`: `useExtension(DocumentAgentExtension, { editor })`.
+
+A request of `invokeAI` without `useSelection` had the block of the cursor. A request of `agent.send` has no place in the document without `useSelection`. With `useSelection: true`, it has the selected text, or the place of the cursor if no text is selected. Each request of the AI menu uses `useSelection: true`.
+
+## The Server Route
+
+| `@blocknote/xl-ai/server`                               | `@blocknote/xl-ai-lenses/server`                                                                                                                                                  |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `toolDefinitionsToToolSet(toolDefinitions)`, with `toolDefinitions` from the request | `markdownToolkitDefinition.tools`                                                                                                                    |
+| `aiDocumentFormats.html.systemPrompt`                   | `markdownToolkitDefinition.instructions`                                                                                                                                          |
+| `injectDocumentStateMessages(messages)`                 | `safeValidateUIMessages` with `dataSchemas: documentAgentDataSchemas`, then `convertToModelMessages` with `convertDataPart: markdownToolkitDefinition.convertDataPart` and `ignoreIncompleteToolCalls: true` |
+| `toolChoice: "required"`                                | Remove it. The agent can also answer in text                                                                                                                                      |
+| A route that keeps the chats, and gets only the last message | A route that gets the messages of `messagesToSend(messages)` (see [Chats That the Server Keeps](/docs/features/ai/backend-integration#chats-that-the-server-keeps))          |
+
+[The Server Route](/docs/features/ai/getting-started#the-server-route) shows a full route, and [The Steps of a Chat Route](/docs/features/ai/backend-integration#the-steps-of-a-chat-route) tells why each step is necessary.
+
+## No Counterpart
+
+These parts of `AIExtension` have no counterpart in `@blocknote/xl-ai-lenses`:
+
+- **Collaboration (Yjs)**: The editor throws an error at its creation if it has collaboration and `DocumentAgentExtension`.
+- **`streamToolsProvider`**: A command cannot limit the changes of the agent, for example to updates only. Each request can use each tool of the toolkit.
+- **`aiDocumentFormats`**: The agent works only on markdown. There is no HTML format and no JSON format.
+- **`documentStateBuilder`**: The toolkit makes the text of the document for the model.
+- **`deleteEmptyCursorBlock`**: For a request in an empty block, the empty block stays in the document.
+- **`ClientSideTransport` and `fetchViaProxy`**: The package has no transport for a model call from the browser (see [A Model Call From the Browser](/docs/features/ai/backend-integration#a-model-call-from-the-browser)).
+- **`setAIResponseStatus`**: The AI menu gets its status from the review and from the chat.
+- **`StreamToolExecutor`**: The package does not apply a stream of operations.
+- **Options for one request**: `agent.send` has no options for the request, for example `body` or `headers`. Use functions of the transport.
