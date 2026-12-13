@@ -71,6 +71,12 @@ describe("htmlToMarkdown", () => {
     expect(htmlToMarkdown(html)).toBe(markdown);
   });
 
+  it("keeps the blocks in a div apart, also below an element that is not a block", () => {
+    expect(
+      htmlToMarkdown("<div><section><p>First</p><p>Second</p></section></div>"),
+    ).toBe("First\n\nSecond\n");
+  });
+
   // In the active document, an element of the HTML can load a resource and
   // run an event handler: each video of an export starts a second request.
   it("keeps the HTML out of the active document", ({ onTestFinished }) => {

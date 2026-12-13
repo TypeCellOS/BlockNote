@@ -278,11 +278,12 @@ function serializeNode(node: Node, ctx: SerializeContext): string {
 }
 
 /**
- * Elements that markdown writes as blocks. A `<div>` with one of them as a
- * child groups blocks. A link or an image can also be inline content next to
- * text, thus they are not in the set. Inline math is in a `<span>`.
+ * The elements that markdown writes as blocks, as a selector. A `<div>` with
+ * one of them in it, at any depth, groups blocks. A link or an image can
+ * also be inline content next to text, thus they are not in the list.
+ * Inline math is in a `<span>`.
  */
-const BLOCK_ELEMENTS = new Set([
+const BLOCK_ELEMENTS = [
   "audio",
   "blockquote",
   "details",
@@ -303,14 +304,13 @@ const BLOCK_ELEMENTS = new Set([
   "table",
   "ul",
   "video",
-]);
+].join(",");
 
-/** Returns `true` if the element has text and no child that is a block. */
+/** Returns `true` if the element has text and no block in it. */
 function holdsText(element: Element): boolean {
   return (
-    !childElements(element).some((child) =>
-      BLOCK_ELEMENTS.has(child.localName),
-    ) && (element.textContent ?? "").trim() !== ""
+    element.querySelector(BLOCK_ELEMENTS) === null &&
+    (element.textContent ?? "").trim() !== ""
   );
 }
 
