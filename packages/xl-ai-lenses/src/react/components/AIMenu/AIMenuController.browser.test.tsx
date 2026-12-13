@@ -285,41 +285,46 @@ describe("AIMenuController", () => {
         .toHaveFocus();
     });
 
-    it("does not close with Escape during a run: the button Stop stays in reach", async ({
-      setupEditor,
-      selectText,
-      pressKey,
-      page,
-    }) => {
-      const stream = modelWithOpenStream();
-      const { editor, menu } = await setupMenu(setupEditor, stream.doStream);
-      editor.focus();
-      selectText(editor, "Second paragraph.");
-      menu.openAIMenuAtSelection();
-      await page
-        .getByRole("option", {
-          name: aiTexts.ai_default_commands.simplify.title,
-        })
-        .click();
-      // The run has no change yet: the editor shows no review.
-      const stop = page.getByRole("button", {
-        name: aiTexts.ai_menu.actions.stop.title,
-      });
-      await expect.element(stop).toBeVisible();
+    it.for(["Escape", "a click outside the menu"] as const)(
+      "does not close with %s during a run: the button Stop stays in reach",
+      async (dismiss, { setupEditor, selectText, pressKey, page }) => {
+        const stream = modelWithOpenStream();
+        const { editor, menu } = await setupMenu(setupEditor, stream.doStream);
+        editor.focus();
+        selectText(editor, "Second paragraph.");
+        menu.openAIMenuAtSelection();
+        await page
+          .getByRole("option", {
+            name: aiTexts.ai_default_commands.simplify.title,
+          })
+          .click();
+        // The run has no change yet: the editor shows no review.
+        const stop = page.getByRole("button", {
+          name: aiTexts.ai_menu.actions.stop.title,
+        });
+        await expect.element(stop).toBeVisible();
 
-      await pressKey("Escape");
+        if (dismiss === "Escape") {
+          await pressKey("Escape");
+        } else {
+          await page.getByText("Title").click();
+        }
 
-      await expect.element(stop).toBeVisible();
-      // The stop ends the run, and the stream of the model with it.
-      await stop.click();
-      await expect
-        .element(
-          page.getByRole("textbox", {
-            name: aiTexts.ai_menu.input_placeholder,
-          }),
-        )
-        .toBeVisible();
-    });
+        // The state, not only the DOM: a menu that closes stays in the DOM
+        // for a short time.
+        expect(menu.store.state.aiMenuState).not.toBe("closed");
+        await expect.element(stop).toBeVisible();
+        // The stop ends the run, and the stream of the model with it.
+        await stop.click();
+        await expect
+          .element(
+            page.getByRole("textbox", {
+              name: aiTexts.ai_menu.input_placeholder,
+            }),
+          )
+          .toBeVisible();
+      },
+    );
 
     it("does not close with Escape during the review: the user decides on the changes first", async ({
       setupEditor,

@@ -280,8 +280,9 @@ function serializeNode(node: Node, ctx: SerializeContext): string {
 /**
  * The elements that markdown writes as blocks, as a selector. A `<div>` with
  * one of them in it, at any depth, groups blocks. A link or an image can
- * also be inline content next to text, thus they are not in the list.
- * Inline math is in a `<span>`.
+ * also be inline content next to text, thus they are not in the list. Of
+ * the math elements, only a block formula is in it: inline math is
+ * `<math display="inline">`.
  */
 const BLOCK_ELEMENTS = [
   "audio",
@@ -297,7 +298,7 @@ const BLOCK_ELEMENTS = [
   "h5",
   "h6",
   "hr",
-  "math",
+  'math[display="block"]',
   "ol",
   "p",
   "pre",

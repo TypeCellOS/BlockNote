@@ -67,6 +67,10 @@ describe("htmlToMarkdown", () => {
       "<div>Some <strong>bold</strong> text, 2 * 3</div><p>Next</p>",
       "Some **bold** text, 2 \\* 3\n\nNext\n",
     ],
+    [
+      '<div>Area <math display="inline"><semantics><mi>x</mi><annotation encoding="application/x-tex">x</annotation></semantics></math> is big</div><p>Next</p>',
+      "Area $x$ is big\n\nNext\n",
+    ],
   ])("writes the text of a div as a block of its own: %s", (html, markdown) => {
     expect(htmlToMarkdown(html)).toBe(markdown);
   });

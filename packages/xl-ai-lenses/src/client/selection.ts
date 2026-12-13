@@ -182,6 +182,9 @@ function blocksAround(
       return true;
     }
     const info = getBlockInfoFromNode(node, nodePos);
+    // A limit: a block with content can have no text in a format, for
+    // example an image without a URL in markdown. The request then has an
+    // empty text for that side, not the next block that the format shows.
     if (info.hasContent && !isEmptyBlock(info)) {
       if (nodePos < pos) {
         before = node;

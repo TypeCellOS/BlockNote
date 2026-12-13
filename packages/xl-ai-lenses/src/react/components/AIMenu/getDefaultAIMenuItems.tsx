@@ -110,10 +110,8 @@ function getDefaultAIMenuItemsWithoutSelection<
       aliases: dict.ai_default_commands.summarize.aliases,
       icon: <RiTextWrap size={18} />,
       onItemClick: (menu) => {
-        // The place goes first: "a summary of the document after the
-        // block" can mean a summary of only the part after the block.
         menu.submit(
-          "After the block of the cursor, add a short summary of the complete document.",
+          "Add a short summary of the document after the block of the cursor.",
         );
       },
       size: "small",
