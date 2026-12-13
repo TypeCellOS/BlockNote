@@ -81,6 +81,9 @@ importers:
       '@ai-sdk/groq':
         specifier: ^4.0.70
         version: 4.0.70(zod@4.6.7)
+      '@ai-sdk/react':
+        specifier: ^4.0.157
+        version: 4.0.157(react@19.2.5)(zod@4.6.7)
       '@aws-sdk/client-s3':
         specifier: ^3.609.0
         version: 3.1022.0
@@ -120,6 +123,9 @@ importers:
       '@blocknote/xl-ai':
         specifier: workspace:*
         version: link:../packages/xl-ai
+      '@blocknote/xl-ai-lenses':
+        specifier: workspace:*
+        version: link:../packages/xl-ai-lenses
       '@blocknote/xl-docx-exporter':
         specifier: workspace:*
         version: link:../packages/xl-docx-exporter

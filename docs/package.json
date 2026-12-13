@@ -112,7 +112,9 @@
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
     "@handlewithcare/prosemirror-suggest-changes": "^0.1.8",
-    "prosemirror-transform": "^1.12.1"
+    "prosemirror-transform": "^1.12.1",
+    "@ai-sdk/react": "^4.0.157",
+    "@blocknote/xl-ai-lenses": "workspace:*"
   },
   "devDependencies": {
     "@blocknote/code-block": "workspace:*",
