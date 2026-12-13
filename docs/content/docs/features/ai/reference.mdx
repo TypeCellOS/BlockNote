@@ -1,243 +1,339 @@
 ---
 title: BlockNote AI Reference
-description: Reference documentation for the BlockNote AI extension
+description: Reference documentation for the document agent of BlockNote AI, its AI menu, its React components and its server exports.
 ---
 
 # AI Reference
 
-## `AIExtension`
+The package `@blocknote/xl-ai-lenses` has these entry points:
 
-Use `AIExtension` to create a new AI Extension that can be registered to an editor when calling `useCreateBlockNote`.
+| Entry point                            | Contents                                                              |
+| -------------------------------------- | --------------------------------------------------------------------- |
+| `@blocknote/xl-ai-lenses`              | The markdown toolkit (`markdownToolkitImplementation`), and the types |
+| `@blocknote/xl-ai-lenses/client`       | The editor extension of the agent (`DocumentAgentExtension`)          |
+| `@blocknote/xl-ai-lenses/react`        | The AI menu, the review panel, and their parts                        |
+| `@blocknote/xl-ai-lenses/server`       | What the chat route of a server needs                                 |
+| `@blocknote/xl-ai-lenses/locales`      | The texts of the UI (`en` and other languages)                        |
+| `@blocknote/xl-ai-lenses/style.css`    | The styles of the UI                                                  |
 
-```typescript
-// Usage:
+## `DocumentAgentExtension`
+
+The editor extension of the agent (from `@blocknote/xl-ai-lenses/client`). It runs the tool calls of the agent in the editor, shows the changes as suggestions, and keeps the review of the changes. Add it to the extensions of the editor:
+
+```ts
 useCreateBlockNote({
-  // Register the AI extension
-  extensions: [AIExtension(options)],
-  // other editor options
+  extensions: [
+    DocumentAgentExtension({ toolkit: markdownToolkitImplementation }),
+    AIMenuExtension(),
+  ],
 });
-
-type AIExtensionOptions = AIRequestHelpers & {
-  /**
-   * The name and color of the agent cursor when the AI is writing
-   * @default { name: "AI", color: "#8bc6ff" }
-   */
-  agentCursor?: { name: string; color: string };
-};
-
-type AIRequestHelpers = {
-  /**
-   * Transport used by the AI SDK to send requests to your backend/LLM.
-   * Implement to customize backend URLs or use a different transport (e.g. websockets).
-   */
-  transport?: ChatTransport<UIMessage>;
-
-  /**
-   * Use the ChatProvider to customize how the AI SDK Chat instance is created.
-   * For example, when you want to reuse an existing Chat instance used in the rest of your application.
-   *
-   * @note you cannot use both `chatProvider` and `transport` together.
-   */
-  chatProvider?: () => Chat<UIMessage>;
-
-  /**
-   * Customize which stream tools are available to the LLM.
-   */
-  streamToolsProvider?: StreamToolsProvider<any, any>;
-  // Provide `streamToolsProvider` in AIExtension(options) or override per call via InvokeAIOptions.
-  // If omitted, defaults to using `aiDocumentFormats.html.getStreamToolsProvider()`.
-
-  /**
-   * Extra options (headers/body/metadata) forwarded to the AI SDK request.
-   */
-  chatRequestOptions?: ChatRequestOptions;
-
-  /**
-   * Build the serializable document state that will be forwarded to the backend.
-   *
-   * @default aiDocumentFormats.html.defaultDocumentStateBuilder
-   */
-  documentStateBuilder?: DocumentStateBuilder<any>;
-};
 ```
 
-## `AIExtension` extension instance
+- `toolkit` (required): the implementation of the toolkit of the agent: the part that the editor runs, for example `markdownToolkitImplementation`. The model of the chat must get the definition of the same toolkit (for example `markdownToolkitDefinition`).
 
-The `AIExtension` extension instance returned by `editor.getExtension(AIExtension)` exposes state and methods to interact with BlockNote's AI features.
+The editor throws an error at its creation if it has collaboration (Yjs).
 
-```typescript
-type AIExtensionInstance = {
-  /**
-   * Execute a call to an LLM and apply the result to the editor
-   */
-  invokeAI(opts: InvokeAIOptions): Promise<void>;
+## `DocumentAgentExtension` Instance
 
-  /**
-   * Returns a read-only Tanstack Store with the state of the AI Menu
-   */
-  get store(): Store<{
-    aiMenuState:
-      | ({
-          /**
-           * The ID of the block that the AI menu is opened at.
-           * This changes as the AI is making changes to the document
-           */
-          blockId: string;
-        } & (
-          | {
-              status: "error";
-              error: any;
-            }
-          | {
-              status:
-                | "user-input"
-                | "thinking"
-                | "ai-writing"
-                | "user-reviewing";
-            }
-        ))
-      | "closed";
-  }>;
-
-  /**
-   * Returns a Tanstack Store with the global configuration of the AI Extension.
-   * These options are used by default across all LLM calls when calling {@link invokeAI}
-   */
-  readonly options: Store<AIRequestHelpers>;
-
-  /** Open the AI menu at a specific block */
-  openAIMenuAtBlock(blockID: string): void;
-  /** Close the AI menu */
-  closeAIMenu(): void;
-  /** Accept the changes made by the LLM */
-  acceptChanges(): void;
-  /** Reject the changes made by the LLM */
-  rejectChanges(): void;
-  /** Retry the previous LLM call (only valid when status is "error") */
-  retry(): Promise<void>;
-  /** Abort the current LLM request */
-  abort(reason?: any): Promise<void>;
-  /** Advanced: manually update the status shown by the AI menu */
-  setAIResponseStatus(
-    status:
-      | "user-input"
-      | "thinking"
-      | "ai-writing"
-      | "user-reviewing"
-      | { status: "error"; error: any },
-  ): void;
-};
-```
-
-### `InvokeAI`
-
-Requests to an LLM are made by calling `invokeAI` on the `AIExtension` instance. This takes an `InvokeAIOptions` object as an argument.
+Get the instance with `editor.getExtension(DocumentAgentExtension)`, or with `useExtension(DocumentAgentExtension, { editor })` in React. These are its functions for an app:
 
 ```typescript
-type InvokeAIOptions = {
-  /** The user prompt */
-  userPrompt: string;
+/** The state of the review (see `DocumentAgentState`). */
+store: Store<DocumentAgentState>;
 
-  /** Whether to use the editor selection for the LLM call (default: true) */
-  useSelection?: boolean;
-
-  /**
-   * If the user's cursor is in an empty paragraph, automatically delete it when the AI starts writing.
-   * Used when typing `/ai` in an empty block. (default: true)
-   */
-  deleteEmptyCursorBlock?: boolean;
-} & AIRequestHelpers; // Optionally override helpers per request
-```
-
-Because `InvokeAIOptions` extends `AIRequestHelpers`, you can override these options on a per-call basis without changing the global extension configuration.
-
-## `getStreamToolsProvider`
-
-When an LLM is called, it needs to interpret the document and invoke operations to modify it. Use a format's `getStreamToolsProvider` to obtain the tools the LLM may call while editing. In most cases, use `aiDocumentFormats.html.getStreamToolsProvider(...)`.
-
-```typescript
-/** Return a provider for the stream tools available to the LLM */
-type getStreamToolsProvider = (
-  // Whether to add artificial delays between document edits
-  // or apply them immediately as they're streamed in from the LLM without delays
-  // (default: true)
-  withDelays: boolean,
-  // The stream tools to use, there are separate tools for adding, updating and deleting blocks
-  // (default: { add: true, update: true, delete: true })
-  defaultStreamTools?: {
-    add?: boolean;
-    update?: boolean;
-    delete?: boolean;
+/**
+ * Runs one tool call of the chat in the editor, and gives its output to
+ * the chat. Call it in the `onToolCall` of the chat. Returns false, and
+ * does nothing, if the tool call is not a call of a tool of the toolkit:
+ * the app runs its other tools.
+ */
+runToolCall<Message extends UIMessage>(
+  chat: AbstractChat<Message>,
+  toolCall: {
+    toolName: string;
+    input: unknown;
+    toolCallId: string;
+    dynamic?: boolean;
   },
-) => StreamToolsProvider;
+): Promise<boolean>;
+
+/**
+ * Sends a request of the user to the agent, with the current document.
+ * Use it in the place of `chat.sendMessage`. With `useSelection`, the
+ * message also has the selection of the user, or the place of the cursor
+ * if no text is selected.
+ */
+send<Message extends UIMessage>(
+  chat: DocumentAgentChat<Message>,
+  request: AgentRequest,
+): Promise<void>;
+
+/**
+ * Accepts the changes of one area of the current state: they go into
+ * the document as one step of the undo history. The review ends after
+ * the last area.
+ */
+accept(area: ReviewArea): DecisionResult;
+/** Rejects the changes of one area of the current state. The review ends after the last area. */
+reject(area: ReviewArea): DecisionResult;
+/** Accepts each change of the agent, and ends the review. */
+acceptAll(): DecisionResult;
+/** Rejects each change of the agent, and ends the review. */
+rejectAll(): DecisionResult;
+
+/**
+ * The document of the editor without the open changes of the agent.
+ * An app saves this document, not `editor.document`.
+ */
+mainDocument(): Block<any, any, any>[];
 ```
 
-## Document state builders (advanced)
+`mainDocument` is the document to save during a review (see [Saving the Document During a Review](/docs/features/ai/getting-started#saving-the-document-during-a-review)).
 
-When BlockNote AI sends a request it also forwards a serialized snapshot of the editor. LLMs use this document state to understand document, cursor position and active selection. The `DocumentStateBuilder` type defines how that snapshot is produced:
+### Types
 
 ```typescript
-type DocumentStateBuilder<T> = (
-  aiRequest: Omit<AIRequest, "documentState">,
-) => Promise<
-  | {
-      selection: false;
-      blocks: BlocksWithCursor<T>[];
-      isEmptyDocument: boolean;
-    }
-  | {
-      selection: true;
-      selectedBlocks: { id: string; block: T }[];
-      blocks: { block: T }[];
-      isEmptyDocument: boolean;
-    }
->;
+/**
+ * The state of the review of one editor, with the areas of the changes
+ * during a review, in the sequence of the document.
+ */
+type DocumentAgentState =
+  | { status: "idle" }
+  | { status: "reviewing"; areas: readonly ReviewArea[] };
+
+/**
+ * One area of the changes of the agent: changes with no unchanged text
+ * between them. The user accepts or rejects an area as one unit.
+ */
+type ReviewArea = {
+  /** The number of the area: 1, 2, 3 and so on, in the sequence of the document. */
+  id: number;
+  /** Why the agent made the changes of the area: the reasons of its tool calls. */
+  reasons: string[];
+  /** The ID of the last block with a change of the area, in the sequence of the document. */
+  lastBlockId: string;
+};
+
+/**
+ * The result of a decision. `outdated`: the decision is not on the current
+ * review, because the state changed after the caller read it. Nothing changed.
+ */
+type DecisionResult = { error?: undefined } | { error: "outdated" };
+
+/** A request of the user to the agent (see `send`). */
+type AgentRequest = {
+  text: string;
+  /**
+   * True if the request is about the selection of the user: the agent then
+   * gets the selected text, or the place of the cursor if no text is
+   * selected.
+   */
+  useSelection?: boolean;
+};
+
+/**
+ * A chat that the document agent can use: a chat whose message type has
+ * the data types `DocumentAgentDataTypes`. The compiler refuses a chat
+ * whose message type has no data types. An untyped `UIMessage` is correct.
+ */
+type DocumentAgentChat<Message extends UIMessage> = AbstractChat<Message> &
+  (DataUIPart<DocumentAgentDataTypes> extends Message["parts"][number]
+    ? unknown
+    : never);
 ```
 
-By default, `aiDocumentFormats.html.defaultDocumentStateBuilder` is used.
+`DocumentAgent` is the type of the instance. `DocumentAgentState`, `ReviewArea`, `DecisionResult`, `AgentRequest`, `DocumentAgentChat` and `DocumentAgent` are exports of `@blocknote/xl-ai-lenses/client`.
 
-## `AIRequest` (advanced)
+## `AIMenuExtension`
 
-`buildAIRequest` returns everything BlockNote AI needs to execute an AI call:
+The editor extension of the AI menu (from `@blocknote/xl-ai-lenses/react`): where the menu is open. The menu follows the review of the agent: during a review, it is below the last change, and it closes when the review ends. While the menu is open, the editor is read-only. Ctrl+J (Cmd+J on a Mac) opens the menu at the selection.
 
 ```typescript
-type AIRequest = {
-  editor: BlockNoteEditor;
-  selectedBlocks?: Block[];
-  emptyCursorBlockToDelete?: string;
-  streamTools: StreamTool<any>[];
-  documentState: DocumentState<any>;
-  onStart: () => void;
+type AIMenuState = "closed" | { blockId: string };
+
+// The instance: editor.getExtension(AIMenuExtension)
+store: Store<{ aiMenuState: AIMenuState }>;
+/** Opens the menu at a block. */
+openAIMenuAtBlock(blockId: string): void;
+/** Opens the menu below the selected blocks, or at the block of the cursor. */
+openAIMenuAtSelection(): void;
+/** Moves an open menu below a different block. */
+moveAIMenuToBlock(blockId: string): void;
+/** Closes the menu, and gives the focus to the editor. */
+closeAIMenu(): void;
+```
+
+The editor must also have `DocumentAgentExtension`.
+
+## React Components
+
+All components are exports of `@blocknote/xl-ai-lenses/react`. Render them in `BlockNoteView`.
+
+### `AIMenuController`
+
+Shows the AI menu below a block, when `AIMenuExtension` opens it.
+
+```typescript
+function AIMenuController<Message extends UIMessage>(props: {
+  /** The chat of the agent (see `send` of the document agent extension). */
+  chat: Chat<Message> & DocumentAgentChat<Message>;
+  aiMenu?: FC<AIMenuProps<Message>>;
+  floatingUIOptions?: FloatingUIOptions;
+}): JSX.Element;
+```
+
+`aiMenu` replaces the menu component (see [Custom AI Commands](/docs/features/ai/custom-commands#adding-commands-to-the-ai-menu)).
+
+### `AIMenu`
+
+The default AI menu: a field for a request, and the items of the menu.
+
+```typescript
+type AIMenuProps<Message extends UIMessage = UIMessage> = {
+  /** The chat of the agent (see `send` of the document agent extension). */
+  chat: Chat<Message> & DocumentAgentChat<Message>;
+  items?: (
+    editor: BlockNoteEditor<any, any, any>,
+    aiResponseStatus: AIMenuStatus,
+  ) => AIMenuSuggestionItem[];
+  onManualPromptSubmit?: (userPrompt: string) => void;
+  /**
+   * The text that the menu shows after a failed request. It gets the error
+   * of the chat. Without this function, or if it gives `undefined`, the
+   * menu shows a fixed text. The menu itself never shows the message of an
+   * error.
+   */
+  errorText?: (error: Error) => string | undefined;
+};
+
+type AIMenuStatus =
+  | "user-input"
+  | "thinking"
+  | "ai-writing"
+  | "error"
+  | "user-reviewing"
+  | "user-reviewing-error";
+```
+
+### `AIMenuSuggestionItem` and `getDefaultAIMenuItems`
+
+```typescript
+type AIMenuSuggestionItem = Omit<DefaultReactSuggestionItem, "onItemClick"> & {
+  onItemClick: (menu: AIMenuActions) => void;
+  key: string;
+};
+
+/** What an item of the AI menu can do with the menu. */
+type AIMenuActions = {
+  /** Puts a start of a request into the field of the menu. */
+  setPrompt: (userPrompt: string) => void;
+  /** Sends a request about the selection or the place of the cursor. */
+  submit: (userPrompt: string) => void;
+  /** After a failed request: sends a request to continue it. */
+  retry: () => void;
+  /** Closes the menu. */
+  close: () => void;
+};
+
+/** The default items of the AI menu for a status. */
+function getDefaultAIMenuItems(
+  editor: BlockNoteEditor<any, any, any>,
+  aiResponseStatus: AIMenuStatus,
+): AIMenuSuggestionItem[];
+```
+
+### `AIToolbarButton` and `getAISlashMenuItems`
+
+`AIToolbarButton` is a button for the formatting toolbar. It opens the AI menu for the selected text. It has no props.
+
+`getAISlashMenuItems(editor)` gives the item "Ask AI" for the slash menu. It throws an error if the editor does not have `AIMenuExtension`.
+
+```typescript
+function getAISlashMenuItems(
+  editor: BlockNoteEditor<any, any, any>,
+): DefaultReactSuggestionItem[];
+```
+
+### `ReviewPanel`
+
+A card for each area of the changes, in the sequence of the document, with the reasons of the agent and the buttons to accept or reject the area, and the buttons "Accept all" and "Reject all". It has no props. To show it at a different place of the page, use [`RenderInPortalElement`](/docs/react/components#placing-blocknote-ui-in-your-own-layout).
+
+### `PromptSuggestionMenu`
+
+The field and the items of the AI menu, without the agent. `AIMenu` uses it.
+
+```typescript
+type PromptSuggestionMenuProps = {
+  items: DefaultReactSuggestionItem[];
+  onManualPromptSubmit: (userPrompt: string) => void;
+  promptText?: string;
+  onPromptTextChange?: (userPrompt: string) => void;
+  icon?: ReactNode;
+  rightSection?: ReactNode;
+  placeholder?: string;
+  disabled?: boolean;
+  /**
+   * A text of the agent for the user, for example its answer after a run
+   * with no change. The menu shows it between the field and the items.
+   */
+  answer?: string;
 };
 ```
 
-## `sendMessageWithAIRequest` (advanced)
+### `useAIDictionary`
 
-Use `sendMessageWithAIRequest` when you need to manually call the LLM without updating the state of the BlockNote AI menu.
-For example, you could use this when you want to submit LLM requests from a different context (e.g.: a chat window).
-`sendMessageWithAIRequest` is similar to `chat.sendMessages`, but it attaches the `documentState` to the outgoing message metadata, configures tool streaming, and forwards tool definitions (JSON Schemas) to your backend.
+`useAIDictionary()` gives the texts of the AI UI from the dictionary of the editor (its `ai` part). `AIDictionary` is their type.
 
-```typescript
-async function sendMessageWithAIRequest(
-  chat: Chat<UIMessage>,
-  aiRequest: AIRequest,
-  message?: Parameters<Chat<UIMessage>["sendMessage"]>[0],
-  options?: Parameters<Chat<UIMessage>["sendMessage"]>[1],
-): Promise<Result<void>>;
-```
+## Server Exports
 
-## `buildAIRequest` (advanced)
+The entry point `@blocknote/xl-ai-lenses/server` has no code of an editor. It imports only the AI SDK and Zod.
 
-Use `buildAIRequest` to assemble an `AIRequest` from editor state if you are bypassing `invokeAI` and call `sendMessageWithAIRequest` directly.
+### `markdownToolkitDefinition`
+
+The definition of the markdown toolkit: what the model gets. The editor runs the implementation of the same toolkit (`markdownToolkitImplementation`).
 
 ```typescript
-async function buildAIRequest(opts: {
-  editor: BlockNoteEditor;
-  useSelection?: boolean;
-  deleteEmptyCursorBlock?: boolean;
-  streamToolsProvider?: StreamToolsProvider<any, any>;
-  documentStateBuilder?: DocumentStateBuilder<any>;
-  onBlockUpdated?: (blockId: string) => void;
-  onStart?: () => void;
-}): Promise<AIRequest>;
+const markdownToolkitDefinition: ToolkitDefinition<
+  typeof markdownToolDefinitions
+>;
+
+type ToolkitDefinition<Tools extends ToolSet> = {
+  /** The definitions of the tools: tools of the AI SDK without `execute`. */
+  tools: Tools;
+  /** The instructions that guide the model through the tools. */
+  instructions: string;
+  /**
+   * The text that the model gets for each data part of a request. Without
+   * it, the AI SDK leaves each data part out of the request to the model.
+   */
+  convertDataPart: (part: DataUIPart<DocumentAgentDataTypes>) => TextPart;
+};
 ```
+
+`markdownToolDefinitions` are the four tools (`readDocument`, `editText`, `replaceRange`, `writeDocument`), as tools of the AI SDK without `execute`. For a typed message of the chat, use them with `InferUITools` of the AI SDK.
+
+See [The Steps of a Chat Route](/docs/features/ai/backend-integration#the-steps-of-a-chat-route) for the use of each field.
+
+### `documentAgentDataSchemas` and `DocumentAgentDataTypes`
+
+The editor adds data parts to a message of the user:
+
+- `data-selection`: the selection of the user (with `useSelection`).
+- `data-document`: the document as markdown, if the agent does not have its current version.
+
+`documentAgentDataSchemas` are the schemas of these parts, for the option `dataSchemas` of `safeValidateUIMessages`. `DocumentAgentDataTypes` are their types, for the second type parameter of `UIMessage`:
+
+```typescript
+type AgentMessage = UIMessage<unknown, DocumentAgentDataTypes>;
+```
+
+### `CHANGES_DOCUMENT`
+
+The mark of a tool that changes the document, in the `metadata` of the tool. The markdown tools that change the document have it. A chat UI can use `isDocumentChange(part)` (from `@blocknote/xl-ai-lenses`) to find the calls of these tools.
+
+## Other Exports
+
+- `markdownToolkitImplementation` (from `@blocknote/xl-ai-lenses`): the part of the markdown toolkit that the editor runs. Give it to `DocumentAgentExtension`.
+- `messagesToSend(messages)` (from `@blocknote/xl-ai-lenses/client`): the messages that a request sends to a server that keeps the chat (see [Chats That the Server Keeps](/docs/features/ai/backend-integration#chats-that-the-server-keeps)).
+- `@blocknote/xl-ai-lenses/locales`: the texts of the AI UI. Add them to the dictionary of the editor as `ai` (`dictionary: { ...en, ai: aiEn }`).
+- `@blocknote/xl-ai-lenses/style.css`: the styles of the AI UI.
