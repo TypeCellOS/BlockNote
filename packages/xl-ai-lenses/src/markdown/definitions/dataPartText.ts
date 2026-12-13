@@ -49,19 +49,52 @@ function readText(read: DocumentAgentDataTypes["document"]): string {
 /** The text that tells the agent the selection, with each text in quotes (JSON strings). */
 // YED: we'll need evals for this
 function selectionText(selected: DocumentAgentDataTypes["selection"]): string {
-  if (selected.type === "text") {
-    return [
-      "The user selected a text of the document for this request. The request is about this text, unless it says otherwise.",
-      // YED: do we need both selected text and markdown of blocks?
-      // YED: do we need the full text of the selection, or just a unique "anchor" (start of selected md....end of selected md)
-      `The selected text: ${JSON.stringify(selected.text)}`,
-      `The markdown of its blocks: ${JSON.stringify(selected.source)}`,
-    ].join("\n");
+  switch (selected.type) {
+    case "text":
+      return [
+        "The user selected a text of the document for this request. The request is about this text, unless it says otherwise.",
+        // YED: do we need both selected text and markdown of blocks?
+        // YED: do we need the full text of the selection, or just a unique "anchor" (start of selected md....end of selected md)
+        `The selected text: ${JSON.stringify(selected.text)}`,
+        `The markdown of its blocks: ${JSON.stringify(selected.source)}`,
+      ].join("\n");
+    case "cursor":
+      return [
+        "The cursor of the user is in a block of the document. If the request is about a place in the document, it is about this place.",
+        // YED: same questions as above
+        `The markdown of the block: ${JSON.stringify(selected.source)}`,
+        `The text of the block before the cursor: ${JSON.stringify(selected.textBefore)}`,
+      ].join("\n");
+    case "emptyBlock":
+      return emptyBlockText(selected.before, selected.after);
   }
-  return [
-    "The cursor of the user is in a block of the document. If the request is about a place in the document, it is about this place.",
-    // YED: same questions as above
-    `The markdown of the block: ${JSON.stringify(selected.source)}`,
-    `The text of the block before the cursor: ${JSON.stringify(selected.textBefore)}`,
-  ].join("\n");
+}
+
+/**
+ * The text that tells the agent the place of a cursor in an empty block,
+ * with the markdown of the blocks around it (`undefined` at the start or
+ * the end of the document).
+ */
+function emptyBlockText(
+  before: string | undefined,
+  after: string | undefined,
+): string {
+  const lines = [
+    "The cursor of the user is in an empty block of the document. The markdown does not show an empty block. If the request is about a place in the document, it is about the place of this empty block.",
+  ];
+  if (before === undefined) {
+    lines.push("The empty block is at the start of the document.");
+  } else {
+    lines.push(
+      `The markdown of the block before the empty block: ${JSON.stringify(before)}`,
+    );
+  }
+  if (after === undefined) {
+    lines.push("The empty block is at the end of the document.");
+  } else {
+    lines.push(
+      `The markdown of the block after the empty block: ${JSON.stringify(after)}`,
+    );
+  }
+  return lines.join("\n");
 }

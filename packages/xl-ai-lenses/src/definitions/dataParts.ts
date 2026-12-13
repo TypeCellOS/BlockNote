@@ -25,10 +25,16 @@ export const documentRead = z.object({
 });
 
 /**
- * The selection of the user at the request: the selected text with the
- * blocks that it is in, or, if no text is selected, the block of the cursor
- * and the text of that block before the cursor. `source` has the blocks in
- * the format of the toolkit, each block without its child blocks.
+ * The selection of the user at the request. Each block is in the format of
+ * the toolkit, without its child blocks.
+ *
+ * - `text`: the selected text, and its blocks (`source`).
+ * - `cursor`: no text is selected. The block of the cursor (`source`), and
+ *   the text of that block before the cursor.
+ * - `emptyBlock`: no text is selected, and the cursor is in an empty block
+ *   (for example an empty paragraph), which the format does not show. The
+ *   nearest block with content before it (`before`) and after it
+ *   (`after`). A side is absent at the start or the end of the document.
  */
 const selection = z.discriminatedUnion("type", [
   z.object({
@@ -40,6 +46,11 @@ const selection = z.discriminatedUnion("type", [
     type: z.literal("cursor"),
     source: z.string(),
     textBefore: z.string(),
+  }),
+  z.object({
+    type: z.literal("emptyBlock"),
+    before: z.optional(z.string()),
+    after: z.optional(z.string()),
   }),
 ]);
 

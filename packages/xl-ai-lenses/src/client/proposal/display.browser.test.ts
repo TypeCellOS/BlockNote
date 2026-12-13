@@ -1081,6 +1081,30 @@ describe("selectionOfDisplay", () => {
     });
   });
 
+  it("gives the blocks around an empty block of the cursor in the proposal document while the editor shows a proposal", async ({
+    setupEditor,
+  }) => {
+    const editor = await editorWithMarks(setupEditor, [
+      { id: "title", type: "heading", content: "Title" },
+      { id: "empty", type: "paragraph" },
+      { id: "p1", type: "paragraph", content: "First paragraph." },
+    ]);
+    // The proposal removes the title: the display shows it as a removal.
+    const proposal = proposalWithEntry(editor, (proposalEditor) => {
+      const [, empty, p1] = proposalEditor.document;
+      return valid(computeOperations(proposalEditor, { document: [empty, p1] }))
+        .operations;
+    });
+    showProposal(editor, proposalChanges(editor, proposal));
+    editor.setTextCursorPosition("empty", "start");
+
+    expect(selectionOfDisplay(editor)).toEqual({
+      type: "emptyBlock",
+      before: undefined,
+      after: expect.objectContaining({ id: "p1" }),
+    });
+  });
+
   it("gives the place of a selected text that the proposal removes as the cursor", async ({
     setupEditor,
   }) => {

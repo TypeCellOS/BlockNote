@@ -64,6 +64,47 @@ describe("convertMarkdownDataPart", () => {
     ]);
   });
 
+  it("gives the model the place of a cursor in an empty block: the markdown of the block before it and of the block after it", async () => {
+    const texts = await modelTexts([
+      {
+        type: "data-selection",
+        data: { type: "emptyBlock", before: "# Title", after: "One two." },
+      },
+    ]);
+
+    expect(texts).toEqual([
+      [
+        "The cursor of the user is in an empty block of the document. The markdown does not show an empty block. If the request is about a place in the document, it is about the place of this empty block.",
+        'The markdown of the block before the empty block: "# Title"',
+        'The markdown of the block after the empty block: "One two."',
+      ].join("\n"),
+    ]);
+  });
+
+  it("tells the model that an empty block of the cursor is at the start or at the end of the document", async () => {
+    const texts = await modelTexts([
+      {
+        type: "data-selection",
+        data: { type: "emptyBlock", after: "# Title" },
+      },
+      {
+        type: "data-selection",
+        data: { type: "emptyBlock", before: "One two." },
+      },
+    ]);
+
+    expect(texts.map((text) => text.split("\n").slice(1))).toEqual([
+      [
+        "The empty block is at the start of the document.",
+        'The markdown of the block after the empty block: "# Title"',
+      ],
+      [
+        'The markdown of the block before the empty block: "One two."',
+        "The empty block is at the end of the document.",
+      ],
+    ]);
+  });
+
   it("gives the model the read of the editor as a call of `readDocument` with its result: the markdown as it is", async () => {
     const texts = await modelTexts([
       { type: "text", text: "Make it shorter." },

@@ -1,5 +1,6 @@
 import {
   type Block,
+  type BlockInfo,
   type BlockNoteEditor,
   getBlockInfoFromNode,
   getBlockInfoNearPos,
@@ -21,16 +22,30 @@ import type { ToolkitImplementation } from "../tools/index.js";
 // of the message of the user, with its blocks in the format of the toolkit.
 
 /**
- * The selection of the user, in the document that the agent reads: the
- * selected text with the blocks that it is in, or, if no text is selected,
- * the block of the cursor and its text before the cursor. Each block is
- * without its child blocks.
+ * The selection of the user, in the document that the agent reads. Each
+ * block is without its child blocks.
+ *
+ * - `text`: the selected text, with the blocks that it is in.
+ * - `cursor`: no text is selected. The block of the cursor, and its text
+ *   before the cursor.
+ * - `emptyBlock`: no text is selected, and the cursor is in an empty block:
+ *   a block whose inline content is empty, for example an empty paragraph.
+ *   A text format does not show such a block. Thus the place is the blocks
+ *   around it: the nearest block before it and the nearest block after it,
+ *   in the order of the document, that have content and are not such an
+ *   empty block. `undefined` for a side without such a block: the start or
+ *   the end of the document.
  *
  * @internal
  */
 export type AgentSelection =
   | { type: "text"; text: string; blocks: LensBlock[] }
-  | { type: "cursor"; block: LensBlock; textBefore: string };
+  | { type: "cursor"; block: LensBlock; textBefore: string }
+  | {
+      type: "emptyBlock";
+      before: LensBlock | undefined;
+      after: LensBlock | undefined;
+    };
 
 /**
  * The selection of the user as a data part of the message of the user (see
@@ -47,24 +62,39 @@ export function selectionPart(
   editor: BlockNoteEditor<any, any, any>,
   selection: AgentSelection,
 ): DataUIPart<Pick<DocumentAgentDataTypes, "selection">> {
-  if (selection.type === "text") {
-    return {
-      type: "data-selection",
-      data: {
-        type: "text",
-        text: selection.text,
-        source: toolkit.source(editor, selection.blocks),
-      },
-    };
+  function sourceOf(block: LensBlock | undefined): string | undefined {
+    return block === undefined ? undefined : toolkit.source(editor, [block]);
   }
-  return {
-    type: "data-selection",
-    data: {
-      type: "cursor",
-      source: toolkit.source(editor, [selection.block]),
-      textBefore: selection.textBefore,
-    },
-  };
+
+  switch (selection.type) {
+    case "text":
+      return {
+        type: "data-selection",
+        data: {
+          type: "text",
+          text: selection.text,
+          source: toolkit.source(editor, selection.blocks),
+        },
+      };
+    case "cursor":
+      return {
+        type: "data-selection",
+        data: {
+          type: "cursor",
+          source: toolkit.source(editor, [selection.block]),
+          textBefore: selection.textBefore,
+        },
+      };
+    case "emptyBlock":
+      return {
+        type: "data-selection",
+        data: {
+          type: "emptyBlock",
+          before: sourceOf(selection.before),
+          after: sourceOf(selection.after),
+        },
+      };
+  }
 }
 
 /**
@@ -86,12 +116,15 @@ export function selectionAfterChange(
     toRead.mapping,
   );
   if (empty) {
+    const info = getBlockInfoNearPos(toRead, from);
+    if (isEmptyBlock(info)) {
+      return { type: "emptyBlock", ...blocksAround(doc, info.block.beforePos) };
+    }
     const $cursor = doc.resolve(from);
-    const { block } = getBlockInfoNearPos(toRead, from);
     const textBefore = $cursor.parent.textBetween(0, $cursor.parentOffset);
     return {
       type: "cursor",
-      block: withoutChildBlocks(block.node, doc),
+      block: withoutChildBlocks(info.block.node, doc),
       textBefore,
     };
   }
@@ -114,4 +147,52 @@ export function selectionAfterChange(
 /** The block of a node, without its child blocks. */
 function withoutChildBlocks(node: Node, doc: Node): Block<any, any, any> {
   return { ...nodeToBlock(node, doc), children: [] };
+}
+
+/**
+ * True for a block whose inline content is empty: for example an empty
+ * paragraph, heading or list item. Not for a code block (plain content), a
+ * table or an image.
+ */
+function isEmptyBlock(info: BlockInfo): boolean {
+  return (
+    info.hasContent && info.contentKind === "inline" && info.isContentEmpty
+  );
+}
+
+/**
+ * The blocks around the block at `pos`: the nearest block before it and the
+ * nearest block after it, in the order of the document (a block before its
+ * child blocks), that have content and are not empty. `undefined` for a
+ * side without such a block. A block that only has child blocks (a column)
+ * has no content.
+ */
+function blocksAround(
+  doc: Node,
+  pos: number,
+): { before: LensBlock | undefined; after: LensBlock | undefined } {
+  let before: Node | undefined;
+  let after: Node | undefined;
+  doc.descendants((node, nodePos) => {
+    // The content of a block has no blocks in it.
+    if (after !== undefined || node.type.isInGroup("blockContent")) {
+      return false;
+    }
+    if (!node.type.isInGroup("bnBlock") || nodePos === pos) {
+      return true;
+    }
+    const info = getBlockInfoFromNode(node, nodePos);
+    if (info.hasContent && !isEmptyBlock(info)) {
+      if (nodePos < pos) {
+        before = node;
+      } else {
+        after = node;
+      }
+    }
+    return true;
+  });
+  return {
+    before: before === undefined ? undefined : withoutChildBlocks(before, doc),
+    after: after === undefined ? undefined : withoutChildBlocks(after, doc),
+  };
 }

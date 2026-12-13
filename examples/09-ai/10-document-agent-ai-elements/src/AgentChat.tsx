@@ -374,10 +374,22 @@ function selectionOf(selection: DocumentAgentDataTypes["selection"]): {
   title: string;
   text: string;
 } {
-  if (selection.type === "text") {
-    return { title: "Your selection", text: selection.text };
+  switch (selection.type) {
+    case "text":
+      return { title: "Your selection", text: selection.text };
+    case "cursor":
+      return { title: "The block of your cursor", text: selection.source };
+    case "emptyBlock":
+      // The blocks around the empty block of the cursor.
+      return {
+        title: "The place of your cursor",
+        text: [
+          selection.before ?? "(the start of the document)",
+          "(your cursor, in an empty block)",
+          selection.after ?? "(the end of the document)",
+        ].join("\n\n"),
+      };
   }
-  return { title: "The block of your cursor", text: selection.source };
 }
 
 /** A text part: a text of the user or of the agent. */

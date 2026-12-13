@@ -29,6 +29,23 @@ describe("documentAgentDataSchemas", () => {
     ).toBe(true);
   });
 
+  it("accept each form of a selection, also an empty block of the cursor without a block on one side or on both sides", async () => {
+    const selections = [
+      { type: "text", text: "One", source: "One two." },
+      { type: "cursor", source: "One two.", textBefore: "One" },
+      { type: "emptyBlock", before: "# Title", after: "One two." },
+      { type: "emptyBlock", after: "One two." },
+      { type: "emptyBlock" },
+    ];
+
+    for (const data of selections) {
+      expect(
+        await isValid([{ type: "data-selection", data }]),
+        JSON.stringify(data),
+      ).toBe(true);
+    }
+  });
+
   it("refuse a data part with wrong data, and a data part with a different name", async () => {
     const wrong = [
       // A selection without its fields, and with a field of a wrong type.
@@ -36,6 +53,10 @@ describe("documentAgentDataSchemas", () => {
       {
         type: "data-selection",
         data: { type: "cursor", source: "One.", textBefore: 1 },
+      },
+      {
+        type: "data-selection",
+        data: { type: "emptyBlock", before: null },
       },
       // A read without its source.
       { type: "data-document", data: {} },
