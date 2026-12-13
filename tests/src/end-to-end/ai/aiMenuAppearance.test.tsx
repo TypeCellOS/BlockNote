@@ -53,7 +53,7 @@ describe("AI menu appearance", () => {
         const [resource] = args;
         const url =
           resource instanceof Request ? resource.url : String(resource);
-        if (url.endsWith("/regular/streamText")) {
+        if (url.endsWith("/v2/document-agent/regular")) {
           return new Response("AI backend unavailable", { status: 503 });
         }
         return fetch(...args);
