@@ -3,7 +3,11 @@ import { describe, expect, type TestContext } from "vite-plus/test";
 
 import type { SetupEditor } from "../../../../../../tests/src/commands/browser/setupEditor.js";
 import { textsOf } from "../../../testUtil.js";
-import { lastRequestTexts, type textAnswer } from "../../../testUtilChat.js";
+import {
+  lastRequestTexts,
+  modelWithOpenStream,
+  type textAnswer,
+} from "../../../testUtilChat.js";
 import {
   aiEditorOptions,
   aiMenuOf,
@@ -279,6 +283,42 @@ describe("AIMenuController", () => {
       await expect
         .element(page.elementLocator(editor.domElement!))
         .toHaveFocus();
+    });
+
+    it("does not close with Escape during a run: the button Stop stays in reach", async ({
+      setupEditor,
+      selectText,
+      pressKey,
+      page,
+    }) => {
+      const stream = modelWithOpenStream();
+      const { editor, menu } = await setupMenu(setupEditor, stream.doStream);
+      editor.focus();
+      selectText(editor, "Second paragraph.");
+      menu.openAIMenuAtSelection();
+      await page
+        .getByRole("option", {
+          name: aiTexts.ai_default_commands.simplify.title,
+        })
+        .click();
+      // The run has no change yet: the editor shows no review.
+      const stop = page.getByRole("button", {
+        name: aiTexts.ai_menu.actions.stop.title,
+      });
+      await expect.element(stop).toBeVisible();
+
+      await pressKey("Escape");
+
+      await expect.element(stop).toBeVisible();
+      // The stop ends the run, and the stream of the model with it.
+      await stop.click();
+      await expect
+        .element(
+          page.getByRole("textbox", {
+            name: aiTexts.ai_menu.input_placeholder,
+          }),
+        )
+        .toBeVisible();
     });
 
     it("does not close with Escape during the review: the user decides on the changes first", async ({

@@ -1,4 +1,4 @@
-import type { Chat } from "@ai-sdk/react";
+import { type Chat, useChat } from "@ai-sdk/react";
 import {
   BlockPopover,
   FloatingUIOptions,
@@ -13,7 +13,7 @@ import { FC, useMemo } from "react";
 import type { DocumentAgentChat } from "../../../client/index.js";
 import { AIMenuExtension } from "../../AIMenuExtension.js";
 import { useDocumentAgent } from "../../hooks/index.js";
-import { AIMenu, AIMenuProps } from "./AIMenu.js";
+import { AIMenu, AIMenuProps, isRunning } from "./AIMenu.js";
 
 /**
  * The AI menu at a block of the editor. Put it in the `BlockNoteView` of an
@@ -34,6 +34,7 @@ export function AIMenuController<Message extends UIMessage>(props: {
   const editor = useBlockNoteEditor();
   const ai = useExtension(AIMenuExtension);
   const { state } = useDocumentAgent(editor);
+  const running = isRunning(useChat({ chat: props.chat }).status);
 
   const aiMenuState = useExtensionState(AIMenuExtension, {
     editor,
@@ -61,8 +62,8 @@ export function AIMenuController<Message extends UIMessage>(props: {
             }),
           ],
           onOpenChange: (open) => {
-            // A dismiss closes the menu only without a run and a review: the
-            // user decides on the changes first (see `useDismissProps`).
+            // A dismiss closes the menu only without a run and a review (see
+            // `useDismissProps`).
             if (!open && aiMenuState !== "closed") {
               ai.closeAIMenu();
             }
@@ -75,7 +76,11 @@ export function AIMenuController<Message extends UIMessage>(props: {
           ...props.floatingUIOptions?.useFloatingOptions,
         },
         useDismissProps: {
-          enabled: aiMenuState === "closed" || state.status === "idle",
+          // Not during a run: the menu has the button Stop, and the editor
+          // is read-only from the first change on. Not during a review: the
+          // user decides on the changes first.
+          enabled:
+            aiMenuState === "closed" || (state.status === "idle" && !running),
           // We should just be able to set `referencePress: true` instead of
           // using this listener, but this doesn't seem to trigger.
           // (probably because we don't assign the referenceProps to the reference element)
@@ -125,6 +130,7 @@ export function AIMenuController<Message extends UIMessage>(props: {
       aiMenuState,
       blockId,
       state.status,
+      running,
       props.floatingUIOptions,
       editor.domElement,
     ],

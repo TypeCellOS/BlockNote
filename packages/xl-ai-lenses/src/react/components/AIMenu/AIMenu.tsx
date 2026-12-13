@@ -5,7 +5,7 @@ import {
   useComponentsContext,
   useExtension,
 } from "@blocknote/react";
-import { isToolUIPart, type UIMessage } from "ai";
+import { type ChatStatus, isToolUIPart, type UIMessage } from "ai";
 import { useCallback, useMemo, useState } from "react";
 import { RiSparkling2Fill, RiStopFill } from "react-icons/ri";
 
@@ -133,6 +133,18 @@ export function AIMenu<Message extends UIMessage>(props: AIMenuProps<Message>) {
 const RETRY_PROMPT = "The last request stopped before its end. Continue it.";
 
 /**
+ * True while the chat has a run: from the request until the last answer of
+ * the model.
+ *
+ * @internal
+ */
+export function isRunning(chatStatus: ChatStatus): boolean {
+  // The chat is `ready` between two model calls of a run only for some
+  // microtasks: no paint and no click comes in that time.
+  return chatStatus === "submitted" || chatStatus === "streaming";
+}
+
+/**
  * The status of the menu (see `AIMenuStatus`). While the agent works, the
  * menu shows the run, also during a review.
  */
@@ -187,9 +199,7 @@ function useAIMenu<Message extends UIMessage>(
   const [prompt, setPrompt] = useState("");
   /** True after the first request of this menu: the answer and a failure are then of the menu. */
   const [sent, setSent] = useState(false);
-  // The chat is `ready` between two model calls of a run only for some
-  // microtasks: no paint and no click comes in that time.
-  const running = chatStatus === "submitted" || chatStatus === "streaming";
+  const running = isRunning(chatStatus);
 
   const submit = useCallback(
     (userPrompt: string) => {
