@@ -2261,7 +2261,8 @@ export const examples = {
           author: "yousefed",
           tags: ["AI", "llm"],
           dependencies: {
-            "@blocknote/xl-ai": "latest",
+            "@ai-sdk/react": "^4.0.157",
+            "@blocknote/xl-ai-lenses": "latest",
             "@mantine/core": "^9.0.2",
             ai: "^7.0.153",
           } as any,
@@ -2272,7 +2273,7 @@ export const examples = {
           slug: "ai",
         },
         readme:
-          "This example shows how to setup to add AI integration while handling the LLM calls (in this case, using the Vercel AI SDK) on your server, using a custom executor.\n\nInstead of sending all messages, these are kept server-side and we only submit the latest message.",
+          "This example shows how to setup to add AI integration while handling the LLM calls (in this case, using the Vercel AI SDK) on your server.\n\nInstead of sending all messages, these are kept server-side. When the page opens, the server makes a new chat and gives its ID (`POST /ai/v2/document-agent/chats`). Each request names that chat, and sends only the part of the chat that the server can lack: the last turn with an answer of the agent, and the new message (`messagesToSend` of `@blocknote/xl-ai-lenses/client`). The chat route of the server (`/ai/v2/document-agent/chat`) adds that part to the chat that it keeps.",
       },
       {
         projectSlug: "text-lens",

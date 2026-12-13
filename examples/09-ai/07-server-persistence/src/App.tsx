@@ -1,3 +1,4 @@
+import { Chat } from "@ai-sdk/react";
 import { BlockNoteEditor } from "@blocknote/core";
 import { filterSuggestionItems } from "@blocknote/core/extensions";
 import "@blocknote/core/fonts/inter.css";
@@ -11,88 +12,141 @@ import {
   getFormattingToolbarItems,
   SuggestionMenuController,
   useCreateBlockNote,
+  useExtension,
 } from "@blocknote/react";
+import { markdownToolkitImplementation } from "@blocknote/xl-ai-lenses";
 import {
-  AIExtension,
+  type DocumentAgent,
+  DocumentAgentExtension,
+  messagesToSend,
+} from "@blocknote/xl-ai-lenses/client";
+import { en as aiEn } from "@blocknote/xl-ai-lenses/locales";
+import {
   AIMenuController,
+  AIMenuExtension,
   AIToolbarButton,
   getAISlashMenuItems,
-} from "@blocknote/xl-ai";
-import { en as aiEn } from "@blocknote/xl-ai/locales";
-import "@blocknote/xl-ai/style.css";
-import { DefaultChatTransport, isToolUIPart } from "ai";
-import { getEnv } from "./getEnv";
+} from "@blocknote/xl-ai-lenses/react";
+import "@blocknote/xl-ai-lenses/style.css";
+import {
+  DefaultChatTransport,
+  lastAssistantMessageIsCompleteWithToolCalls,
+  type UIMessage,
+} from "ai";
+import { useEffect, useState } from "react";
+
+import { getEnv } from "./getEnv.js";
 
 const BASE_URL =
   getEnv("BLOCKNOTE_AI_SERVER_BASE_URL") || "https://localhost:3000/ai";
 
+// The chats that the server keeps
+// (see packages/xl-ai-server/src/routes/v2/chatPersistence.ts)
+const CHATS_URL = `${BASE_URL}/v2/document-agent/chats`;
+
+/**
+ * The ID of a new chat that the server keeps, or why the server did not
+ * make it: `network-error` if the request did not arrive, or the error
+ * status of the answer.
+ */
+async function createServerChat(): Promise<
+  { error?: undefined; id: string } | { error: string }
+> {
+  let response: Response;
+  try {
+    response = await fetch(CHATS_URL, { method: "POST" });
+  } catch (error) {
+    // `fetch` rejects with a `TypeError` when the request does not arrive.
+    if (error instanceof TypeError) {
+      return { error: "network-error" };
+    }
+    throw error;
+  }
+  if (!response.ok) {
+    return { error: `status ${response.status}` };
+  }
+  const body: unknown = await response.json();
+  if (
+    typeof body !== "object" ||
+    body === null ||
+    !("id" in body) ||
+    typeof body.id !== "string"
+  ) {
+    throw new Error("The server did not give the ID of the new chat");
+  }
+  return { id: body.id };
+}
+
+// The chat with the agent: a `Chat` of the AI SDK, with the ID of the chat
+// on the server. Similar to
+// https://ai-sdk.dev/docs/ai-sdk-ui/chatbot-message-persistence#sending-only-the-last-message,
+// a request sends only the part of the chat that the server can lack.
+function createChat(agent: DocumentAgent, id: string) {
+  const chat: Chat<UIMessage> = new Chat({
+    id,
+    transport: new DefaultChatTransport({
+      // (see packages/xl-ai-server/src/routes/v2/chat.ts)
+      api: `${BASE_URL}/v2/document-agent/chat`,
+      // The chat route has no default model: each request names its model.
+      body: { model: "anthropic/claude-haiku-5-5" },
+      prepareSendMessagesRequest: ({ id, messages, body }) => ({
+        // The server adds these messages to the messages of the chat that
+        // it keeps. It replaces a message that it has with the same ID, for
+        // example a message with the outputs of the tool calls that the
+        // editor ran.
+        body: { ...body, id, messages: messagesToSend(messages) },
+      }),
+    }),
+    sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls,
+    onToolCall: async ({ toolCall }) => {
+      const ran = await agent.runToolCall(chat, toolCall);
+      if (!ran) {
+        // The agent of the server has a tool that the editor does not have.
+        throw new Error(`The editor has no tool "${toolCall.toolName}"`);
+      }
+    },
+  });
+  return chat;
+}
+
+/** The chat of the page: the server makes its ID. */
+type PageChat =
+  | { state: "loading" }
+  | { state: "ready"; chat: Chat<UIMessage> }
+  | { state: "failed"; error: string };
+
 // Formatting toolbar with the `AIToolbarButton` added
-const FormattingToolbarWithAI = () => (
-  <FormattingToolbar>
-    {...getFormattingToolbarItems()}
-    {/* Add the AI button */}
-    <AIToolbarButton />
-  </FormattingToolbar>
-);
+function FormattingToolbarWithAI() {
+  return (
+    <FormattingToolbar>
+      {...getFormattingToolbarItems()}
+      {/* Add the AI button */}
+      <AIToolbarButton />
+    </FormattingToolbar>
+  );
+}
 
 // Slash menu items with the AI option added
-const getSlashMenuItemsWithAI = (editor: BlockNoteEditor<any, any, any>) => [
-  ...getDefaultReactSlashMenuItems(editor),
-  // add the default AI slash menu items, or define your own
-  ...getAISlashMenuItems(editor),
-];
+function getSlashMenuItemsWithAI(editor: BlockNoteEditor<any, any, any>) {
+  return [
+    ...getDefaultReactSlashMenuItems(editor),
+    // add the default AI slash menu items, or define your own
+    ...getAISlashMenuItems(editor),
+  ];
+}
 
 export default function App() {
   // Creates a new editor instance.
   const editor = useCreateBlockNote({
     dictionary: {
       ...en,
-      ai: aiEn, // add default translations for the AI extension
+      ai: aiEn, // add default translations for the AI extensions
     },
-    // Register the AI extension
+    // Register the AI extensions: the document agent, with the markdown
+    // toolkit (the tools that the editor runs), and the AI menu.
     extensions: [
-      AIExtension({
-        // similar to https://ai-sdk.dev/docs/ai-sdk-ui/chatbot-message-persistence#sending-only-the-last-message
-        // we adjust the transport to not send all messages to the backend
-        transport: new DefaultChatTransport({
-          // (see packages/xl-ai-server/src/routes/vercelAiSdkPersistence.ts)
-          api: `${BASE_URL}/server-persistence/streamText`,
-          prepareSendMessagesRequest({
-            id,
-            body,
-            messages,
-            requestMetadata: _requestMetadata,
-          }) {
-            // we don't send the messages, just the information we need to compose / append messages server-side:
-            // - the conversation id
-            // - the new (last) message to send
-            // - the tool results of the last message
-
-            // we need to share data about tool calls with the backend,
-            // as these can be client-side executed. The backend needs to know the tool outputs
-            // in order to compose a new valid LLM request.
-            const lastToolParts =
-              messages.length > 1
-                ? messages[messages.length - 2].parts.filter((part) =>
-                    isToolUIPart(part),
-                  )
-                : [];
-
-            return {
-              body: {
-                ...body,
-                // TODO: this conversation id is client-side generated, we
-                // should have a server-side generated id to ensure uniqueness
-                // see https://github.com/vercel/ai/issues/7340#issuecomment-3307559636
-                id,
-                lastToolParts,
-                message: messages[messages.length - 1],
-                // messages, -> we explicitly don't send the messages array as we compose messages server-side
-              },
-            };
-          },
-        }),
-      }),
+      DocumentAgentExtension({ toolkit: markdownToolkitImplementation }),
+      AIMenuExtension(),
     ],
     // We set some initial content for demo purposes
     initialContent: [
@@ -121,17 +175,43 @@ export default function App() {
     ],
   });
 
+  // One chat for the editor. The AI menu sends its requests through it.
+  const agent = useExtension(DocumentAgentExtension, { editor });
+  const [pageChat, setPageChat] = useState<PageChat>({ state: "loading" });
+  useEffect(() => {
+    let current = true;
+    void createServerChat().then((result) => {
+      // A second render (for example in strict mode) makes its own chat.
+      if (!current) {
+        return;
+      }
+      if (result.error !== undefined) {
+        setPageChat({ state: "failed", error: result.error });
+        return;
+      }
+      setPageChat({ state: "ready", chat: createChat(agent, result.id) });
+    });
+    return () => {
+      current = false;
+    };
+  }, [agent]);
+
   // Renders the editor instance using a React component.
   return (
     <div>
+      {pageChat.state === "failed" && (
+        <p>The server did not make a chat ({pageChat.error}).</p>
+      )}
       <BlockNoteView
         editor={editor}
         // We're disabling some default UI elements
         formattingToolbar={false}
         slashMenu={false}
       >
-        {/* Add the AI Command menu to the editor */}
-        <AIMenuController />
+        {/* Add the AI Command menu to the editor, when the page has its chat */}
+        {pageChat.state === "ready" && (
+          <AIMenuController chat={pageChat.chat} />
+        )}
 
         {/* We disabled the default formatting toolbar with `formattingToolbar=false`
         and replace it for one with an "AI button" (defined below).
@@ -142,7 +222,7 @@ export default function App() {
         />
 
         {/* We disabled the default SlashMenu with `slashMenu=false`
-        and replace it for one with an AI option (defined below). 
+        and replace it for one with an AI option (defined below).
         (See "Suggestion Menus" in docs)
         */}
         <SuggestionMenuController
