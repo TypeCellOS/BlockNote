@@ -7,7 +7,7 @@ import {
 } from "@blocknote/core";
 import { isToolUIPart, type UIMessage } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
-import { describe, expect, vi } from "vite-plus/test";
+import { describe, expect, type TestContext, vi } from "vite-plus/test";
 
 import type { SetupEditor } from "../../../../../tests/src/commands/browser/setupEditor.js";
 import {
@@ -37,8 +37,10 @@ import {
   textAnswer,
   titleEdit,
   toolCallsAnswer,
+  toolResultTexts,
   transportOf,
 } from "../../testUtilChat.js";
+import { alertDocument, contextAlertSchema } from "../../testUtilBlocks.js";
 import { DocumentAgentExtension } from "../../testUtilDisplay.js";
 import { markText } from "../../testUtilMarks.js";
 import { hashText } from "../../tools/index.js";
@@ -2764,3 +2766,87 @@ describe("DocumentAgentExtension with acceptAtOnce", () => {
     ]);
   });
 });
+
+describe("a custom block whose render needs a React context", () => {
+  // The document of the proposal is an editor without a view (see
+  // `createProposalEditor`). There, the render of the block throws, and the
+  // block exports as nothing.
+
+  /** A mounted React editor with a paragraph, the alert and a paragraph. */
+  async function contextReviewer(
+    setupEditor: SetupEditor,
+    answers: ReturnType<typeof textAnswer>[],
+  ) {
+    const { editor } = await setupEditor({
+      schema: contextAlertSchema,
+      initialContent: alertDocument,
+      trailingBlock: false,
+      extensions: [
+        DocumentAgentExtension({ toolkit: markdownToolkitImplementation }),
+      ],
+    });
+    return reviewerOf(editor, answers);
+  }
+
+  it("runs two tool calls of one run: the changes go into the document, and the block stays", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    ignoreMissingContext(onTestFinished);
+    const { editor, agent, chat } = await contextReviewer(setupEditor, [
+      edit("First paragraph.", "First paragraph, changed.", ""),
+      edit("Second paragraph.", "Second paragraph, changed.", ""),
+      textAnswer("Done."),
+    ]);
+    const alert = editor.getBlock("alert");
+
+    await agent.send(chat, { text: "Change the two paragraphs." });
+    agent.acceptAll();
+
+    expect(textsOf(editor.document)).toEqual([
+      "First paragraph, changed.",
+      "Alert text.",
+      "Second paragraph, changed.",
+    ]);
+    expect(editor.getBlock("alert")).toEqual(alert);
+  });
+
+  // A known fault: the document of the proposal has no view, thus no context.
+  it.fails("shows the block to the agent in a read after a change", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    ignoreMissingContext(onTestFinished);
+    const { agent, chat, model } = await contextReviewer(setupEditor, [
+      edit("First paragraph.", "First paragraph, changed.", ""),
+      toolCallsAnswer({ toolName: "readDocument", input: {} }),
+      textAnswer("Done."),
+    ]);
+
+    await agent.send(chat, { text: "Change the first paragraph." });
+
+    expect(toolResultTexts(model.doStreamCalls[2]).at(-1)).toBe(
+      "First paragraph, changed.\n\nAlert text.\n\nSecond paragraph.\n",
+    );
+  });
+});
+
+/**
+ * Stops the report of the throw of the alert of `contextAlertSchema` in an
+ * editor without a view, until the end of the test. Each other error stays
+ * an error of the test.
+ */
+function ignoreMissingContext(onTestFinished: TestContext["onTestFinished"]) {
+  function onError(event: ErrorEvent) {
+    if (
+      event.error instanceof Error &&
+      event.error.message.startsWith("useBlockNoteEditor was called outside")
+    ) {
+      event.preventDefault();
+    }
+  }
+  window.addEventListener("error", onError);
+  onTestFinished(() => {
+    window.removeEventListener("error", onError);
+  });
+}

@@ -4,6 +4,7 @@ import { describe, expect } from "vite-plus/test";
 
 import type { SetupEditor } from "../../../../tests/src/commands/browser/setupEditor.js";
 import { createBaseTarget, testDocument, textsOf, valid } from "../testUtil.js";
+import { alertDocument, alertSchema } from "../testUtilBlocks.js";
 import { hashText, runToolCall } from "../tools/index.js";
 import type { markdownToolDefinitions } from "./definitions/index.js";
 import { markdownToolImplementations } from "./markdownTools.js";
@@ -866,6 +867,70 @@ describe("replaceRange", () => {
       ),
     });
     expect(editor.document).toEqual(before);
+  });
+});
+
+describe("a custom block that exports its text in a `<div>`", () => {
+  /** An editor with a paragraph, an alert and a paragraph, and one run on it. */
+  async function setupAlert(setupEditor: SetupEditor) {
+    const { editor } = await setupEditor({
+      mountType: false,
+      schema: alertSchema,
+      initialContent: alertDocument,
+      trailingBlock: false,
+    });
+    return { editor, ...startRun(editor) };
+  }
+
+  it("reads the block apart from the blocks around it", async ({
+    setupEditor,
+  }) => {
+    const { read } = await setupAlert(setupEditor);
+
+    expect(await read()).toMatchObject({
+      source: "First paragraph.\n\nAlert text.\n\nSecond paragraph.\n",
+    });
+  });
+
+  it("changes a paragraph next to the block: the block stays", async ({
+    setupEditor,
+  }) => {
+    const { editor, read, edit } = await setupAlert(setupEditor);
+    const alert = editor.getBlock("alert");
+    await read();
+
+    const output = await edit({
+      old: "First paragraph.",
+      new: "First paragraph, changed.",
+      reason: "",
+    });
+
+    expect(output).toMatchObject({ changed: true });
+    expect(editor.getBlock("alert")).toEqual(alert);
+    expect(textsOf(editor.document)).toEqual([
+      "First paragraph, changed.",
+      "Alert text.",
+      "Second paragraph.",
+    ]);
+  });
+
+  it("changes the text of the block: the block keeps its type and props", async ({
+    setupEditor,
+  }) => {
+    const { editor, read, edit } = await setupAlert(setupEditor);
+    await read();
+
+    await edit({ old: "Alert text.", new: "Changed alert.", reason: "" });
+
+    expect(editor.getBlock("alert")).toMatchObject({
+      type: "alert",
+      props: { type: "error" },
+    });
+    expect(textsOf(editor.document)).toEqual([
+      "First paragraph.",
+      "Changed alert.",
+      "Second paragraph.",
+    ]);
   });
 });
 
