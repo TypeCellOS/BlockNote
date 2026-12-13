@@ -1,15 +1,34 @@
+import { BlockNoteEditor } from "@blocknote/core";
 import "@blocknote/core/fonts/inter.css";
 import { en } from "@blocknote/core/locales";
 import { BlockNoteView } from "@blocknote/mantine";
 import "@blocknote/mantine/style.css";
-import { useCreateBlockNote } from "@blocknote/react";
+import { useCreateBlockNote, useExtension } from "@blocknote/react";
 import {
-  AIExtension,
-  StreamToolExecutor,
-  aiDocumentFormats,
-} from "@blocknote/xl-ai";
-import { en as aiEn } from "@blocknote/xl-ai/locales";
-import "@blocknote/xl-ai/style.css";
+  markdownToolImplementations,
+  markdownToolkitImplementation,
+} from "@blocknote/xl-ai-lenses";
+import { DocumentAgentExtension } from "@blocknote/xl-ai-lenses/client";
+import { en as aiEn } from "@blocknote/xl-ai-lenses/locales";
+import "@blocknote/xl-ai-lenses/style.css";
+import type { UIMessage } from "ai";
+import { useState } from "react";
+
+import "./styles.css";
+
+// The messages of a run in which the agent read the document of the editor.
+// A tool of the markdown toolkit changes the document only if the agent saw
+// its current text: the tool finds the read in the messages of the run.
+function messagesWithRead(editor: BlockNoteEditor<any, any, any>): UIMessage[] {
+  const read = markdownToolImplementations.readDocument(editor, {}, []).output;
+  return [
+    {
+      id: "read",
+      role: "user",
+      parts: [{ type: "data-document", data: read }],
+    },
+  ];
+}
 
 export default function App() {
   // Creates a new editor instance.
@@ -18,8 +37,11 @@ export default function App() {
       ...en,
       ai: aiEn, // add default translations for the AI extension
     },
-    // Register the AI extension
-    extensions: [AIExtension()],
+    // Register the document agent, with the markdown toolkit (the tools
+    // that the editor runs)
+    extensions: [
+      DocumentAgentExtension({ toolkit: markdownToolkitImplementation }),
+    ],
     // We set some initial content for demo purposes
     initialContent: [
       {
@@ -46,6 +68,9 @@ export default function App() {
       },
     ],
   });
+  const agent = useExtension(DocumentAgentExtension, { editor });
+  // The output of the last tool call, as the agent would get it.
+  const [output, setOutput] = useState<string>();
 
   // Renders the editor instance using a React component.
   return (
@@ -53,145 +78,38 @@ export default function App() {
       <BlockNoteView editor={editor} />
 
       <div className={"edit-buttons"}>
-        {/*Inserts a new block at start of document.*/}
         <button
           className={"edit-button"}
           onClick={async () => {
-            const blockToChange = editor.document[1].id;
-
-            // Let's get the stream tools so we can invoke them manually
-            // In this case, we're using the default stream tools, which allow all operations
-            const tools = aiDocumentFormats.html
-              .getStreamToolsProvider()
-              .getStreamTools(editor, true);
-
-            // Create an executor that can execute StreamToolCalls
-            const executor = new StreamToolExecutor(tools);
-
-            // Use `executeOne` to invoke a single, non-streaming StreamToolCall
-            await executor.executeOne({
-              type: "update",
-              id: blockToChange,
-              block: "<p>Open source software is cool</p>",
-            });
+            // Runs one tool call of the markdown toolkit, without a model:
+            // the change of the first paragraph shows as a suggestion. The
+            // second argument is the ID of the tool call.
+            const result = await agent.target.step(
+              (editor) =>
+                markdownToolImplementations.replaceRange(
+                  editor,
+                  {
+                    from: "Open source software refers",
+                    to: "sharing and openness.",
+                    new: "Open source software is cool.",
+                    reason: "A shorter first paragraph.",
+                  },
+                  messagesWithRead(editor),
+                ),
+              crypto.randomUUID(),
+            );
+            // For example `{ error: "not-found" }` after the first click:
+            // the document does not have this text any more.
+            setOutput(JSON.stringify(result));
             // accept the changes after 1 second
             await new Promise((resolve) => setTimeout(resolve, 1000));
-            editor.getExtension(AIExtension)?.acceptChanges();
+            agent.acceptAll();
           }}
         >
           Update first block
         </button>
-        <button
-          className={"edit-button"}
-          onClick={async () => {
-            const blockToChange = editor.document[1].id;
-
-            // Let's get the stream tools so we can invoke them manually
-            // In this case, we choose to only get the "update" tool
-            const tools = aiDocumentFormats.html
-              .getStreamToolsProvider({
-                // only allow "update" operations
-                defaultStreamTools: {
-                  update: true,
-                },
-              })
-              .getStreamTools(editor, true);
-
-            // Create an executor that can execute StreamToolCalls
-            const executor = new StreamToolExecutor(tools);
-
-            // We'll stream two updates: a partial update and a full update
-            // to use streaming operations, we need to get a writer
-            const writer = executor.writable.getWriter();
-
-            // write a partial update
-            void writer.write({
-              operation: {
-                type: "update",
-                id: blockToChange,
-                block:
-                  "<p>This Open source software like Hello World refers to computer programs, this is a longer update, let's write a first sentence that's quite long long long long here.",
-              },
-              // this is not an update to an earlier "update" StreamToolCall
-              isUpdateToPreviousOperation: false,
-              // this operation is a partial update and will be "completed" by the next update
-              isPossiblyPartial: true,
-              metadata: {},
-            });
-            await new Promise((resolve) => setTimeout(resolve, 3000));
-            void writer.write({
-              operation: {
-                type: "update",
-                id: blockToChange,
-                block:
-                  "<p>This Open source software like Hello World refers to computer programs, this is a longer update, let's write a first sentence that's quite long long long long here. And now let's write a second sentence.</p>",
-              },
-              // this is an update to an earlier "update" StreamToolCall
-              isUpdateToPreviousOperation: true,
-              // this operation is not a partial update, we've received the entire invocation
-              isPossiblyPartial: false,
-              metadata: {},
-            });
-
-            await writer.close();
-            await executor.finish();
-
-            // accept the changes after 1 second
-            await new Promise((resolve) => setTimeout(resolve, 1000));
-            editor.getExtension(AIExtension)?.acceptChanges();
-          }}
-        >
-          Update first block (streaming)
-        </button>
-        <button
-          className={"edit-button"}
-          onClick={async () => {
-            const blockToChange = editor.document[1].id;
-
-            // Let's get the stream tools so we can invoke them manually
-            // In this case, we choose to only get the "update" tool
-            const tools = aiDocumentFormats.html
-              .getStreamToolsProvider({
-                defaultStreamTools: {
-                  // only allow "update" operations
-                  update: true,
-                },
-              })
-              .getStreamTools(editor, true);
-
-            // Create an executor that can execute StreamToolCalls
-            const executor = new StreamToolExecutor(tools);
-
-            // We'll stream two updates: a partial update and a full update
-            // to use streaming operations, we need to get a writer
-            const writer = executor.writable.getWriter();
-
-            // write a partial update, notice how the JSON is cut off (simulating a streaming json response)
-            void writer.write(
-              `{
-  "type": "update",
-  "id": ${JSON.stringify(blockToChange + "$")},
-  "block": "<p>This Open source software like Hello World refers to computer programs, this is a longer update, let's write a first sentence that's quite long long long long here.`,
-            );
-            await new Promise((resolve) => setTimeout(resolve, 3000));
-            void writer.write(`{
-  "type": "update",
-  "id": ${JSON.stringify(blockToChange + "$")},
-  "block":
-    "<p>This Open source software like Hello World refers to computer programs, this is a longer update, let's write a first sentence that's quite long long long long here. And now let's write a second sentence.</p>"
-}`);
-
-            await writer.close();
-            await executor.finish();
-
-            // accept the changes after 1 second
-            await new Promise((resolve) => setTimeout(resolve, 1000));
-            editor.getExtension(AIExtension)?.acceptChanges();
-          }}
-        >
-          Update first block (streaming strings)
-        </button>
       </div>
+      {output !== undefined && <p>Output of the tool call: {output}</p>}
     </div>
   );
 }

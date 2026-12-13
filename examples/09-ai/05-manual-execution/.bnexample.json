@@ -4,7 +4,8 @@
   "author": "yousefed",
   "tags": ["AI", "llm"],
   "dependencies": {
-    "@blocknote/xl-ai": "latest",
-    "@mantine/core": "^9.0.2"
+    "@blocknote/xl-ai-lenses": "latest",
+    "@mantine/core": "^9.0.2",
+    "ai": "^7.0.153"
   }
 }

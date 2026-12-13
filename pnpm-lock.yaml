@@ -4541,15 +4541,18 @@ importers:
       '@blocknote/react':
         specifier: latest
         version: link:../../../packages/react
-      '@blocknote/xl-ai':
+      '@blocknote/xl-ai-lenses':
         specifier: latest
-        version: link:../../../packages/xl-ai
+        version: link:../../../packages/xl-ai-lenses
       '@mantine/core':
         specifier: ^9.0.2
         version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
         version: 9.1.1(react@19.2.5)
+      ai:
+        specifier: ^7.0.153
+        version: 7.0.153(zod@4.6.7)
       react:
         specifier: 19.2.5
         version: 19.2.5
