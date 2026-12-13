@@ -38,8 +38,8 @@ import {
 } from "ai";
 import { useState } from "react";
 
-import { addRelatedTopics, makeInformal } from "./customAIMenuItems.js";
-import { getEnv } from "./getEnv.js";
+import { addRelatedTopics, makeInformal } from "./customAIMenuItems";
+import { getEnv } from "./getEnv";
 
 const BASE_URL =
   getEnv("BLOCKNOTE_AI_SERVER_BASE_URL") || "https://localhost:3000/ai";

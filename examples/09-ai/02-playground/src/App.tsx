@@ -37,8 +37,8 @@ import {
 } from "ai";
 import { useState } from "react";
 
-import { BasicAutocomplete } from "./AutoComplete.js";
-import { getEnv } from "./getEnv.js";
+import { BasicAutocomplete } from "./AutoComplete";
+import { getEnv } from "./getEnv";
 
 const BASE_URL =
   getEnv("BLOCKNOTE_AI_SERVER_BASE_URL") || "https://localhost:3000/ai";

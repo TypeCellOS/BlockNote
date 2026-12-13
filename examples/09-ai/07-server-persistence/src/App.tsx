@@ -35,7 +35,7 @@ import {
 } from "ai";
 import { useEffect, useState } from "react";
 
-import { getEnv } from "./getEnv.js";
+import { getEnv } from "./getEnv";
 
 const BASE_URL =
   getEnv("BLOCKNOTE_AI_SERVER_BASE_URL") || "https://localhost:3000/ai";
