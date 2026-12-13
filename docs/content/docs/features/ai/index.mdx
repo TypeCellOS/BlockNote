@@ -1,13 +1,12 @@
 ---
 title: AI Rich Text Editing
-description: Add AI functionality to your BlockNote rich text editor
+description: Add an AI agent to your BlockNote editor. The agent changes the document, and the user accepts or rejects each change.
 imageTitle: BlockNote AI Integration
 ---
 
 # BlockNote AI Integration
 
-With BlockNote AI, you can add AI functionality to your rich text editor.
-Users can work with an AI agent to edit, write and format their documents.
+With BlockNote AI, you add an AI agent to your rich text editor. A user writes a request, and the agent changes the document. Each change shows in the editor as a suggestion, and the user accepts or rejects it.
 
 <video
   style={{ marginTop: "2rem" }}
@@ -17,51 +16,58 @@ Users can work with an AI agent to edit, write and format their documents.
 />
 
 <Callout>
-  BlockNote AI is now in early preview - we'd love to hear your feedback! We
-  also collaborate with companies to help with the integration or implement more
-  advanced AI related functionality. [Get in touch](/about).
+  BlockNote AI is in early preview. To give feedback, or to get help with an
+  integration, [contact us](/about).
 </Callout>
 
 ## Features
 
-BlockNote AI has been designed to be fully customizable.
-BlockNote shows exactly what the AI agent is doing - making it easy for users to
-work hand in hand with AI agents.
-
 ### User Experience
 
-- **Interactive AI Suggestions**: Users can accept or reject AI suggestions with a simple click, maintaining full control over their content
-- **Real-time Feedback**: Streaming support provides immediate responses, making the AI interaction feel natural and responsive
-- **Transparent Operations**: See exactly what the AI is doing at each step, with clear visual indicators of AI actions
+- **Requests in the AI menu**: The user writes a request, or selects a command of the menu (for example "Improve writing" or "Continue writing"). The AI menu opens from the formatting toolbar, from the slash menu (`/ai`), or with Ctrl+J (Cmd+J on a Mac).
+- **Changes as suggestions**: Each change of the agent shows in the editor as a suggestion, with the inserted text and the removed text. A change shows when its tool call ends, not character by character.
+- **A review of each change**: The user accepts or rejects all changes, or each change alone. Each change has a reason from the agent. The user can decide while the agent still works. During the review, the editor is read-only.
+- **Answers in text**: The agent can also answer without a change, for example a question about the document. The AI menu then shows the answer.
 
 ### Technical Capabilities
 
-- **Flexible Command System**: Customize commands to write or update existing content and formatting
-- **Multi-step Workflows**: Support for "Human in the Loop" workflows where users can guide the AI
-- **Model Agnostic**: Connect any LLM model (from Llama to OpenAI, Mistral or Anthropic)
-- **Customizable Prompts**: Fine-tune AI behavior with custom prompts and instructions
-- **No Backend Required**: Use your own infrastructure or connect directly to a hosted LLM API
-
-### Integration
-
-- **Built on Vercel AI SDK**: Leverages the power of the [Vercel AI SDK](https://www.ai-sdk.dev) for reliable AI integration
-- **RAG**: Easily extend the knowledge of BlockNote AI with your own RAG (Retrieval-Augmented Generation) pipeline
-- **Easy Setup**: Get started quickly with minimal configuration
-- **Completely Customizable**: Fully customizable commands and UI elements
+- **One chat for each editor**: Your app owns the chat of the agent: a `Chat` of the [AI SDK](https://ai-sdk.dev). Each request goes into this chat. Thus the agent knows the earlier requests, and a new request during a review adds its changes to the same review.
+- **Custom commands**: Add items to the AI menu, or send a request from the code of your app (see [Custom AI Commands](/docs/features/ai/custom-commands)).
+- **Custom instructions**: The instructions of the agent are one section about the document and its tools. Your server adds its own instructions to this section (see [Backend Integration](/docs/features/ai/backend-integration#your-own-instructions)).
+- **Tools of your server**: The agent on your server can have more tools, for example a web search (see [Backend Integration](/docs/features/ai/backend-integration#tools-that-the-server-runs)).
 
 <Callout type={"info"}>
-  This feature is provided by the `@blocknote/xl-ai` package. `xl-` packages are
-  fully open source, but released under a copyleft license. A commercial license
-  for usage in closed source, proprietary products comes as part of the
-  [Business subscription](/pricing).
+  This feature is provided by the `@blocknote/xl-ai-lenses` package. `xl-`
+  packages are fully open source, but released under a copyleft license. A
+  commercial license for usage in closed source, proprietary products comes as
+  part of the [Business subscription](/pricing).
 </Callout>
 
-### Next Steps
+## The Document as Markdown
 
-- Try the [basic AI demo](/examples/ai/minimal) to see it in action
+The agent reads and changes the document as markdown, with four tools: `readDocument`, `editText`, `replaceRange` and `writeDocument`. A change of the agent applies only the text that it changes (see [Text Updates](/docs/features/text-updates)). Thus the document keeps the data that markdown does not show, for example a text color, an alignment or the ID of a block.
+
+The agent cannot change data that markdown does not show. If a user asks for such a change (for example a text color), the instructions of the agent tell it to make no change and to tell the user.
+
+The agent reads and writes a custom block type through the export of the type (`toExternalHTML`) and its `parse`. Thus a custom block type must obey the [contract for custom blocks](/docs/features/text-updates#custom-blocks). If the export of a block does not read back as one block, each change of a document with that block fails.
+
+## Models
+
+The agent runs on a model of the AI SDK that can call tools. The evals of the package gave good results with these models: Claude Haiku 5.5, `gpt-6-luna`, `gemini-3.1-flash-lite`, `qwen3.8-flash` and `gpt-oss-120b`.
+
+Small models with weak tool calling gave poor results. In the evals, Mistral Small and Llama 4 Scout failed most requests.
+
+## Where the Model Runs
+
+A model call needs the API key of the provider. Thus the usual setup is a route on your server: the chat in the browser sends each request to the route, and the route calls the model (see [Getting Started](/docs/features/ai/getting-started#the-server-route)).
+
+A model call from the browser needs a transport in the code of your app: the package does not have one (see [Backend Integration](/docs/features/ai/backend-integration#a-model-call-from-the-browser)).
+
+## Next Steps
+
+- Try the [basic AI demo](/examples/ai/minimal)
 - Explore different models in the [AI playground](/examples/ai/playground)
-- Check out the [setup documentation](/docs/features/ai/getting-started)
-- Learn about [customizing commands](/docs/features/ai/custom-commands)
-- Review the [API Reference](/docs/features/ai/reference)
-
-Have a feature request or need help with integration? [Get in touch](/about) with our team.
+- Set up the agent: [Getting Started](/docs/features/ai/getting-started)
+- Add your own commands: [Custom AI Commands](/docs/features/ai/custom-commands)
+- Move an app from `AIExtension`: [Migrating from AIExtension](/docs/features/ai/migration)
+- Read the [API Reference](/docs/features/ai/reference)
