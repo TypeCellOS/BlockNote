@@ -24,6 +24,7 @@ import {
   markdownToolkitImplementation,
 } from "../../markdown/index.js";
 import {
+  rowsOf,
   selectText,
   suggestionsOf,
   testDocument,
@@ -2064,6 +2065,161 @@ describe("a table that the agent changes into a list", () => {
       first.editor.prosemirrorState.doc.toJSON(),
     );
   });
+});
+
+describe("a new column, a removed column, a new row and a removed row of a table", () => {
+  // The display of a new or a removed column has the removed rows with the
+  // old number of cells, and the new rows with the new number of cells. The
+  // table plugin of the editor must not add cells to the short rows (see
+  // `displayTablesPlugin`).
+
+  const team = [
+    ["Name", "Age", "City"],
+    ["Ann", "30", "Oslo"],
+    ["Bob", "40", "Rome"],
+  ];
+
+  /** The rows of the table after each change of the agent. */
+  const changes: [string, string[][]][] = [
+    [
+      "a new column at the end",
+      [
+        ["Name", "Age", "City", "Role"],
+        ["Ann", "30", "Oslo", "Designer"],
+        ["Bob", "40", "Rome", "Designer"],
+      ],
+    ],
+    [
+      "a new column at the start",
+      [
+        ["Number", "Name", "Age", "City"],
+        ["1", "Ann", "30", "Oslo"],
+        ["2", "Bob", "40", "Rome"],
+      ],
+    ],
+    [
+      "a new column in the middle",
+      [
+        ["Name", "Role", "Age", "City"],
+        ["Ann", "Designer", "30", "Oslo"],
+        ["Bob", "Designer", "40", "Rome"],
+      ],
+    ],
+    [
+      "a removed column",
+      [
+        ["Name", "City"],
+        ["Ann", "Oslo"],
+        ["Bob", "Rome"],
+      ],
+    ],
+    ["a new row", [...team, ["Cid", "50", "Paris"]]],
+    ["a removed row", team.slice(0, 2)],
+  ];
+
+  /** A heading and a table with a header row. */
+  function teamDocument(rows: string[][]): PartialBlock[] {
+    return [
+      { id: "title", type: "heading", content: "Team" },
+      {
+        id: "table",
+        type: "table",
+        content: {
+          type: "tableContent",
+          headerRows: 1,
+          rows: rows.map((cells) => ({ cells })),
+        },
+      },
+    ];
+  }
+
+  /** A model that writes the document with the rows in its table. */
+  function tableChange(rows: string[][]) {
+    const [header, ...body] = rows.map((cells) => `| ${cells.join(" | ")} |`);
+    const line = `| ${rows[0].map(() => "---").join(" | ")} |`;
+    return [
+      toolCallsAnswer({
+        toolName: "writeDocument",
+        input: {
+          markdown: ["# Team", "", header, line, ...body, ""].join("\n"),
+          reason: "A change of the table.",
+        },
+      }),
+      textAnswer("Done."),
+    ];
+  }
+
+  /**
+   * The open review of the change of the agent: the document before the
+   * request, and the proposal document.
+   */
+  async function reviewOf(setupEditor: SetupEditor, rows: string[][]) {
+    const review = await reviewerWithKeptProposal(
+      setupEditor,
+      teamDocument(team),
+      tableChange(rows),
+    );
+    const origin = review.editor.document;
+    await review.agent.send(review.chat, { text: "Change the table." });
+    const proposal = createProposalEditor(
+      review.editor.schema,
+      review.kept()?.proposal ?? fail(),
+    ).document;
+    expect(rowsOf(proposal)).toEqual(rows);
+    return { ...review, origin, proposal };
+  }
+
+  for (const [name, rows] of changes) {
+    it(`accepts all for ${name}: the document is the proposal document, and the editor is editable`, async ({
+      setupEditor,
+    }) => {
+      const review = await reviewOf(setupEditor, rows);
+
+      review.agent.acceptAll();
+
+      expect(review.editor.document).toEqual(review.proposal);
+      expect(review.agent.store.state).toEqual({ status: "idle" });
+      expect(review.editor.isEditable).toBe(true);
+    });
+
+    it(`rejects all for ${name}: the document is the document before the request`, async ({
+      setupEditor,
+    }) => {
+      const review = await reviewOf(setupEditor, rows);
+
+      review.agent.rejectAll();
+
+      expect(review.editor.document).toEqual(review.origin);
+      expect(review.agent.store.state).toEqual({ status: "idle" });
+      expect(review.editor.isEditable).toBe(true);
+    });
+
+    it(`accepts the one area for ${name}: the document is the proposal document`, async ({
+      setupEditor,
+    }) => {
+      const review = await reviewOf(setupEditor, rows);
+      const [area, ...others] = areasOf(review);
+      expect(others).toEqual([]);
+
+      review.agent.accept(area);
+
+      expect(review.editor.document).toEqual(review.proposal);
+      expect(review.agent.store.state).toEqual({ status: "idle" });
+    });
+
+    it(`rejects the one area for ${name}: the document is the document before the request`, async ({
+      setupEditor,
+    }) => {
+      const review = await reviewOf(setupEditor, rows);
+      const [area, ...others] = areasOf(review);
+      expect(others).toEqual([]);
+
+      review.agent.reject(area);
+
+      expect(review.editor.document).toEqual(review.origin);
+      expect(review.agent.store.state).toEqual({ status: "idle" });
+    });
+  }
 });
 
 describe("a moved list item, and a child block that leaves it", () => {
