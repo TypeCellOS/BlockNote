@@ -19,7 +19,9 @@
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
     "@ai-sdk/groq": "^4.0.70",
+    "@ai-sdk/react": "^4.0.157",
     "@blocknote/xl-ai": "latest",
+    "@blocknote/xl-ai-lenses": "latest",
     "ai": "^7.0.153"
   },
   "devDependencies": {

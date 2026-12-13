@@ -2236,7 +2236,9 @@ export const examples = {
           tags: ["AI", "llm"],
           dependencies: {
             "@ai-sdk/groq": "^4.0.70",
+            "@ai-sdk/react": "^4.0.157",
             "@blocknote/xl-ai": "latest",
+            "@blocknote/xl-ai-lenses": "latest",
             "@mantine/core": "^9.0.2",
             ai: "^7.0.153",
           } as any,
@@ -2247,7 +2249,7 @@ export const examples = {
           slug: "ai",
         },
         readme:
-          "The standard setup is to have BlockNote AI call your server, which then calls an LLM of your choice. In this example, we show how you can use the `ClientSideTransport` to make calls directly to your LLM provider.\n\nTo hide API keys of our LLM provider, we do still route calls through a proxy server using `fetchViaProxy` (this is optional).",
+          "The standard setup is to have BlockNote AI call your server, which then calls an LLM of your choice. In this example, we show how you can use a client-side transport to make calls directly to your LLM provider.\n\nThe transport is code of the example (`src/clientSideTransport.ts`), not of `@blocknote/xl-ai-lenses`. It does the steps of a chat route in the browser: the document agent gets the tools and the instructions of the markdown toolkit, and the editor runs the tool calls.\n\nTo hide API keys of our LLM provider, we do still route calls through a proxy server using `fetchViaProxy` of `@blocknote/xl-ai` (this is optional).",
       },
       {
         projectSlug: "server-persistence",

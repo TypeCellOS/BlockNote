@@ -1,4 +1,5 @@
 import { createGroq } from "@ai-sdk/groq";
+import { Chat } from "@ai-sdk/react";
 import { BlockNoteEditor } from "@blocknote/core";
 import { filterSuggestionItems } from "@blocknote/core/extensions";
 import "@blocknote/core/fonts/inter.css";
@@ -12,39 +13,56 @@ import {
   getFormattingToolbarItems,
   SuggestionMenuController,
   useCreateBlockNote,
+  useExtension,
 } from "@blocknote/react";
+import { fetchViaProxy } from "@blocknote/xl-ai/server";
+import { markdownToolkitImplementation } from "@blocknote/xl-ai-lenses";
 import {
-  AIExtension,
+  type DocumentAgent,
+  DocumentAgentExtension,
+} from "@blocknote/xl-ai-lenses/client";
+import { en as aiEn } from "@blocknote/xl-ai-lenses/locales";
+import {
   AIMenuController,
+  AIMenuExtension,
   AIToolbarButton,
-  ClientSideTransport,
-  fetchViaProxy,
   getAISlashMenuItems,
-} from "@blocknote/xl-ai";
-import { en as aiEn } from "@blocknote/xl-ai/locales";
-import "@blocknote/xl-ai/style.css";
-import { getEnv } from "./getEnv";
+} from "@blocknote/xl-ai-lenses/react";
+import "@blocknote/xl-ai-lenses/style.css";
+import {
+  lastAssistantMessageIsCompleteWithToolCalls,
+  type UIMessage,
+} from "ai";
+import { useState } from "react";
+
+import { clientSideTransport } from "./clientSideTransport.js";
+import { getEnv } from "./getEnv.js";
 
 const BASE_URL =
   getEnv("BLOCKNOTE_AI_SERVER_BASE_URL") || "https://localhost:3000/ai";
 
 // Formatting toolbar with the `AIToolbarButton` added
-const FormattingToolbarWithAI = () => (
-  <FormattingToolbar>
-    {...getFormattingToolbarItems()}
-    {/* Add the AI button */}
-    <AIToolbarButton />
-  </FormattingToolbar>
-);
+function FormattingToolbarWithAI() {
+  return (
+    <FormattingToolbar>
+      {...getFormattingToolbarItems()}
+      {/* Add the AI button */}
+      <AIToolbarButton />
+    </FormattingToolbar>
+  );
+}
 
 // Slash menu items with the AI option added
-const getSlashMenuItemsWithAI = (editor: BlockNoteEditor<any, any, any>) => [
-  ...getDefaultReactSlashMenuItems(editor),
-  // add the default AI slash menu items, or define your own
-  ...getAISlashMenuItems(editor),
-];
+function getSlashMenuItemsWithAI(editor: BlockNoteEditor<any, any, any>) {
+  return [
+    ...getDefaultReactSlashMenuItems(editor),
+    // add the default AI slash menu items, or define your own
+    ...getAISlashMenuItems(editor),
+  ];
+}
 
-// We define the model directly in our app using the Vercel AI SDK
+// We define the model directly in our app using the Vercel AI SDK. The
+// evals of `@blocknote/xl-ai-lenses` measured this model on Groq.
 const model = createGroq({
   // We supply a custom fetch function so that requests are routed through our proxy server
   // (see `packages/xl-ai-server/src/routes/proxy.ts`)
@@ -54,25 +72,38 @@ const model = createGroq({
     (url) => `${BASE_URL}/proxy?provider=groq&url=${encodeURIComponent(url)}`,
   ),
   apiKey: "fake-api-key", // the API key is not used as it's actually added in the proxy server
-})("llama-3.3-70b-versatile");
+})("openai/gpt-oss-120b");
+
+// The chat with the agent: a `Chat` of the AI SDK. The transport calls the
+// model from the browser (see `clientSideTransport.ts`), and the editor runs
+// each tool call of the agent.
+function createChat(agent: DocumentAgent) {
+  const chat: Chat<UIMessage> = new Chat({
+    transport: clientSideTransport(model),
+    sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls,
+    onToolCall: async ({ toolCall }) => {
+      const ran = await agent.runToolCall(chat, toolCall);
+      if (!ran) {
+        // The agent has a tool that the editor does not have.
+        throw new Error(`The editor has no tool "${toolCall.toolName}"`);
+      }
+    },
+  });
+  return chat;
+}
 
 export default function App() {
   // Creates a new editor instance.
   const editor = useCreateBlockNote({
     dictionary: {
       ...en,
-      ai: aiEn, // add default translations for the AI extension
+      ai: aiEn, // add default translations for the AI extensions
     },
-    // Register the AI extension
+    // Register the AI extensions: the document agent, with the markdown
+    // toolkit (the tools that the editor runs), and the AI menu.
     extensions: [
-      AIExtension({
-        // The ClientSideTransport is used so the client makes calls directly to `streamText`
-        // (whereas normally in the Vercel AI SDK, the client makes calls to your server, which then calls these methods)
-        // (see https://github.com/vercel/ai/issues/5140 for background info)
-        transport: new ClientSideTransport({
-          model,
-        }),
-      }),
+      DocumentAgentExtension({ toolkit: markdownToolkitImplementation }),
+      AIMenuExtension(),
     ],
     // We set some initial content for demo purposes
     initialContent: [
@@ -101,6 +132,10 @@ export default function App() {
     ],
   });
 
+  // One chat for the editor. The AI menu sends its requests through it.
+  const agent = useExtension(DocumentAgentExtension, { editor });
+  const [chat] = useState(() => createChat(agent));
+
   // Renders the editor instance using a React component.
   return (
     <div>
@@ -111,7 +146,7 @@ export default function App() {
         slashMenu={false}
       >
         {/* Add the AI Command menu to the editor */}
-        <AIMenuController />
+        <AIMenuController chat={chat} />
 
         {/* We disabled the default formatting toolbar with `formattingToolbar=false`
         and replace it for one with an "AI button" (defined below).
@@ -122,7 +157,7 @@ export default function App() {
         />
 
         {/* We disabled the default SlashMenu with `slashMenu=false`
-        and replace it for one with an AI option (defined below). 
+        and replace it for one with an AI option (defined below).
         (See "Suggestion Menus" in docs)
         */}
         <SuggestionMenuController
