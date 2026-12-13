@@ -1,11 +1,11 @@
 ---
 title: Custom AI Commands
-description: Customize the AI menu items (commands) in your BlockNote rich text editor
+description: Add your own items (commands) to the AI menu of your BlockNote editor, or send a request to the agent from your code.
 ---
 
 # Custom AI Menu Items (commands)
 
-A central part when users are interacting with the AI agent is the _AI Suggestion Menu_ where users can enter a custom prompt or select a pre-defined command:
+The user works with the agent in the _AI menu_: the user writes a request, or selects a command of the menu:
 
 <ThemedImage
   src={{
@@ -17,78 +17,101 @@ A central part when users are interacting with the AI agent is the _AI Suggestio
   height={177}
 />
 
-This menu is easy to customize so you can expose commands fine-tuned to your application.
+You can add your own commands to this menu.
 
-## Defining your own commands
+## Defining Your Own Commands
 
-First, we define a new AI command. Let's create one that makes selected text more informal.
+A command is an item of the AI menu. This item makes the selected text more informal:
 
 ```tsx
-import {
-  AIExtension,
-  AIMenuSuggestionItem,
-  aiDocumentFormats,
-} from "@blocknote/xl-ai";
+import type { AIMenuSuggestionItem } from "@blocknote/xl-ai-lenses/react";
+import { RiEmotionHappyFill } from "react-icons/ri";
 
 // Custom item to make the text more informal.
-export const makeInformal = (
-  editor: BlockNoteEditor,
-): AIMenuSuggestionItem => ({
-  key: "make_informal",
-  title: "Make Informal",
-  aliases: ["informal", "make informal", "casual"],
-  icon: <RiEmotionHappyFill size={18} />,
-  onItemClick: async () => {
-    await editor.getExtension(AIExtension)?.invokeAI({
-      // The prompt to send to the LLM:
-      userPrompt: "Give the selected text a more informal (casual) tone",
-      // Tell the LLM to specifically use the selected content as context (instead of the whole document)
-      useSelection: true,
-      // We only want the LLM to update selected text, not to add / delete blocks
-      streamToolsProvider: aiDocumentFormats.html.getStreamToolsProvider({
-        defaultStreamTools: {
-          add: false,
-          delete: false,
-          update: true,
-        },
-      }),
-    });
-  },
-  size: "small",
-});
+export function makeInformal(): AIMenuSuggestionItem {
+  return {
+    key: "make_informal",
+    title: "Make Informal",
+    // Aliases used when filtering AI Menu items from
+    // text in prompt input.
+    aliases: ["informal", "make informal", "casual"],
+    icon: <RiEmotionHappyFill size={18} />,
+    onItemClick: (menu) => {
+      // Sends a request about the selected text. The request also tells
+      // the AI what it can change: here, only the selected text. The agent
+      // has no setting for the operations that it can do.
+      menu.submit(
+        "Give the selected text a more informal (casual) tone. Change only the selected text: do not add or remove blocks.",
+      );
+    },
+    size: "small",
+  };
+}
 ```
 
-Now, we create a customized AI Menu to show this command when the user has selected some text and opened the AI menu:
+`onItemClick` gets the actions of the menu:
+
+- `submit(prompt)` sends a request to the agent.
+- `setPrompt(prompt)` puts a text into the field of the menu. The user completes it and sends it.
+- `retry()` continues the last request after it failed.
+- `close()` closes the menu.
+
+A command is the text of a request. It cannot limit the operations of the agent: with each request, the agent has all the tools of the toolkit, and it can add, change and remove blocks. To limit a command, write the limit into the text of the request, as `makeInformal` does. The user then accepts or rejects each change.
+
+### The Selection
+
+`submit` sends the request with the selection of the user:
+
+- With selected text: the selected text, and its blocks.
+- With no selected text: the block of the cursor, and its text before the cursor.
+- With the cursor in an empty block: the block before the empty block and the block after it. The empty block stays in the document.
+
+The selection is a hint for the agent, not a limit. The agent gets it as the place that the request is about, but it can change text outside the selection.
+
+## Adding Commands to the AI Menu
+
+Make a custom AI menu that shows your commands. It gets the props of the menu from `AIMenuController` (with the `chat`), and gives them to `AIMenu`. `addRelatedTopics` is a second command of the [full example](#full-example):
 
 ```tsx
-import { AIMenu, getDefaultAIMenuItems } from "@blocknote/xl-ai";
+import { BlockNoteEditor } from "@blocknote/core";
+import {
+  AIMenu,
+  type AIMenuProps,
+  type AIMenuStatus,
+  getDefaultAIMenuItems,
+} from "@blocknote/xl-ai-lenses/react";
 
-function CustomAIMenu() {
+function CustomAIMenu(props: AIMenuProps) {
   return (
     <AIMenu
+      {...props}
       items={(
         editor: BlockNoteEditor<any, any, any>,
-        aiResponseStatus:
-          | "user-input"
-          | "thinking"
-          | "ai-writing"
-          | "error"
-          | "user-reviewing"
-          | "closed",
+        aiResponseStatus: AIMenuStatus,
       ) => {
         if (aiResponseStatus === "user-input") {
+          // Returns different items based on whether the AI Menu was
+          // opened via the Formatting Toolbar or the Slash Menu.
           if (editor.getSelection()) {
-            // When a selection is active (so when the AI Menu is opened via the Formatting Toolbar),
-            // we add our `makeInformal` command to the default items.
             return [
+              // Gets the default AI Menu items
               ...getDefaultAIMenuItems(editor, aiResponseStatus),
-              makeInformal(editor),
+              // Adds our custom item to make the text more casual.
+              // Only appears when the AI Menu is opened via the
+              // Formatting Toolbar.
+              makeInformal(),
             ];
           } else {
-            return getDefaultAIMenuItems(editor, aiResponseStatus);
+            return [
+              // Gets the default AI Menu items
+              ...getDefaultAIMenuItems(editor, aiResponseStatus),
+              // Adds our custom item to find related topics. Only
+              // appears when the AI Menu is opened via the Slash
+              // Menu.
+              addRelatedTopics(),
+            ];
           }
         }
-
         // for other states, return the default items
         return getDefaultAIMenuItems(editor, aiResponseStatus);
       }}
@@ -97,28 +120,32 @@ function CustomAIMenu() {
 }
 ```
 
-Now, let's use this custom AI Menu in our app:
+`items` gets the status of the menu (`AIMenuStatus`):
+
+- `"user-input"`: the menu waits for a request.
+- `"thinking"` and `"ai-writing"`: the agent works. The default items are empty: the menu shows the "Stop" button.
+- `"user-reviewing"`: the user decides on the changes. The default items are "Accept" and "Revert".
+- `"error"`: the last request failed. The default items are "Retry" and "Cancel".
+- `"user-reviewing-error"`: the last request failed after a change. The default items are "Accept", "Revert" and "Retry".
+
+Then give the custom menu to `AIMenuController`:
 
 ```tsx
-<BlockNoteView editor={editor} formattingToolbar={false} slashMenu={false}>
-  {/* Creates a new AIMenu with the default items, as well as our custom
-    ones. */}
-  <AIMenuController aiMenu={CustomAIMenu} />
-
-  {/* ...other UI Elements... */}
-  <FormattingToolbarWithAI />
-  <SuggestionMenuWithAI editor={editor} />
-</BlockNoteView>
+<AIMenuController chat={chat} aiMenu={CustomAIMenu} />
 ```
 
-# Full example
+## Full Example
 
-Have a look at the full example below, where we also add an AI menu item when no selection is open
-(e.g., when the editor is opened by typing `/ai` in the editor).
+In the full example, the AI menu has `makeInformal` when text is selected, and `addRelatedTopics` when no text is selected (for example when the user opens the menu with `/ai`).
 
 <Example name="ai/custom-ai-menu-items" />
 
-# Reference
+## Sending a Request From Your Code
 
-So far, we've added basic commands to the editor, but it's possible to completely customize low level prompts sent to the LLM.
-To learn in detail about the `invokeAI` method used in this guide, continue to the [AI reference docs](/docs/features/ai/reference).
+To send a request without the AI menu (for example from a button or a chat panel of your app), call `send` of the document agent extension. The AI menu sends each request in this way:
+
+```ts
+void agent.send(chat, { text: userPrompt, useSelection: true });
+```
+
+`agent` is the extension instance: `useExtension(DocumentAgentExtension, { editor })`, as in [Getting Started](/docs/features/ai/getting-started#creating-the-chat). Use `send` in place of `chat.sendMessage`: `send` adds the document to the message if the agent does not have its current version. With `useSelection: true`, it also adds [the selection](#the-selection). See the [reference](/docs/features/ai/reference#documentagentextension-instance) for its types.
