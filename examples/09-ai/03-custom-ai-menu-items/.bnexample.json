@@ -4,7 +4,8 @@
   "author": "matthewlipski",
   "tags": ["AI", "llm"],
   "dependencies": {
-    "@blocknote/xl-ai": "latest",
+    "@ai-sdk/react": "^4.0.157",
+    "@blocknote/xl-ai-lenses": "latest",
     "@mantine/core": "^9.0.2",
     "ai": "^7.0.153",
     "react-icons": "^5.5.0"

@@ -1,3 +1,4 @@
+import { Chat } from "@ai-sdk/react";
 import { BlockNoteEditor } from "@blocknote/core";
 import { filterSuggestionItems } from "@blocknote/core/extensions";
 import "@blocknote/core/fonts/inter.css";
@@ -11,37 +12,67 @@ import {
   getDefaultReactSlashMenuItems,
   getFormattingToolbarItems,
   useCreateBlockNote,
+  useExtension,
 } from "@blocknote/react";
+import { markdownToolkitImplementation } from "@blocknote/xl-ai-lenses";
 import {
-  AIExtension,
+  type DocumentAgent,
+  DocumentAgentExtension,
+} from "@blocknote/xl-ai-lenses/client";
+import { en as aiEn } from "@blocknote/xl-ai-lenses/locales";
+import {
   AIMenu,
   AIMenuController,
+  AIMenuExtension,
+  type AIMenuProps,
+  type AIMenuStatus,
   AIToolbarButton,
   getAISlashMenuItems,
   getDefaultAIMenuItems,
-} from "@blocknote/xl-ai";
-import { en as aiEn } from "@blocknote/xl-ai/locales";
-import "@blocknote/xl-ai/style.css";
-import { getEnv } from "./getEnv";
+} from "@blocknote/xl-ai-lenses/react";
+import "@blocknote/xl-ai-lenses/style.css";
+import {
+  DefaultChatTransport,
+  lastAssistantMessageIsCompleteWithToolCalls,
+  type UIMessage,
+} from "ai";
+import { useState } from "react";
 
-import { DefaultChatTransport } from "ai";
-import { addRelatedTopics, makeInformal } from "./customAIMenuItems";
+import { addRelatedTopics, makeInformal } from "./customAIMenuItems.js";
+import { getEnv } from "./getEnv.js";
 
 const BASE_URL =
   getEnv("BLOCKNOTE_AI_SERVER_BASE_URL") || "https://localhost:3000/ai";
 
-function CustomAIMenu() {
+// The chat with the agent: a `Chat` of the AI SDK. The editor runs each tool
+// call of the agent, and the chat sends the next request when each tool call
+// has its output.
+function createChat(agent: DocumentAgent) {
+  const chat: Chat<UIMessage> = new Chat({
+    transport: new DefaultChatTransport({
+      // URL to your backend API, see example source in
+      // `packages/xl-ai-server/src/routes/v2/regular.ts`
+      api: `${BASE_URL}/v2/document-agent/regular`,
+    }),
+    sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls,
+    onToolCall: async ({ toolCall }) => {
+      const ran = await agent.runToolCall(chat, toolCall);
+      if (!ran) {
+        // The agent of the server has a tool that the editor does not have.
+        throw new Error(`The editor has no tool "${toolCall.toolName}"`);
+      }
+    },
+  });
+  return chat;
+}
+
+function CustomAIMenu(props: AIMenuProps) {
   return (
     <AIMenu
+      {...props}
       items={(
         editor: BlockNoteEditor<any, any, any>,
-        aiResponseStatus:
-          | "user-input"
-          | "thinking"
-          | "ai-writing"
-          | "error"
-          | "user-reviewing"
-          | "closed",
+        aiResponseStatus: AIMenuStatus,
       ) => {
         if (aiResponseStatus === "user-input") {
           // Returns different items based on whether the AI Menu was
@@ -53,7 +84,7 @@ function CustomAIMenu() {
               // Adds our custom item to make the text more casual.
               // Only appears when the AI Menu is opened via the
               // Formatting Toolbar.
-              makeInformal(editor),
+              makeInformal(),
             ];
           } else {
             return [
@@ -62,7 +93,7 @@ function CustomAIMenu() {
               // Adds our custom item to find related topics. Only
               // appears when the AI Menu is opened via the Slash
               // Menu.
-              addRelatedTopics(editor),
+              addRelatedTopics(),
             ];
           }
         }
@@ -74,33 +105,35 @@ function CustomAIMenu() {
 }
 
 // Formatting toolbar with the `AIToolbarButton` added
-const FormattingToolbarWithAI = () => (
-  <FormattingToolbar>
-    {...getFormattingToolbarItems()}
-    <AIToolbarButton />
-  </FormattingToolbar>
-);
+function FormattingToolbarWithAI() {
+  return (
+    <FormattingToolbar>
+      {...getFormattingToolbarItems()}
+      <AIToolbarButton />
+    </FormattingToolbar>
+  );
+}
 
 // Slash menu items with the AI option added
-const getSlashMenuItemsWithAI = (editor: BlockNoteEditor<any, any, any>) => [
-  ...getDefaultReactSlashMenuItems(editor),
-  ...getAISlashMenuItems(editor),
-];
+function getSlashMenuItemsWithAI(editor: BlockNoteEditor<any, any, any>) {
+  return [
+    ...getDefaultReactSlashMenuItems(editor),
+    ...getAISlashMenuItems(editor),
+  ];
+}
 
 export default function App() {
   // Creates a new editor instance.
   const editor = useCreateBlockNote({
     dictionary: {
       ...en,
-      ai: aiEn, // add default translations for the AI extension
+      ai: aiEn, // add default translations for the AI extensions
     },
-    // Register the AI extension
+    // Register the AI extensions: the document agent, with the markdown
+    // toolkit (the tools that the editor runs), and the AI menu.
     extensions: [
-      AIExtension({
-        transport: new DefaultChatTransport({
-          api: `${BASE_URL}/regular/streamText`,
-        }),
-      }),
+      DocumentAgentExtension({ toolkit: markdownToolkitImplementation }),
+      AIMenuExtension(),
     ],
     // We set some initial content for demo purposes
     initialContent: [
@@ -129,6 +162,10 @@ export default function App() {
     ],
   });
 
+  // One chat for the editor. The AI menu sends its requests through it.
+  const agent = useExtension(DocumentAgentExtension, { editor });
+  const [chat] = useState(() => createChat(agent));
+
   // Renders the editor instance using a React component.
   return (
     <div>
@@ -140,7 +177,7 @@ export default function App() {
       >
         {/* Creates a new AIMenu with the default items,
         as well as our custom ones. */}
-        <AIMenuController aiMenu={CustomAIMenu} />
+        <AIMenuController chat={chat} aiMenu={CustomAIMenu} />
 
         {/* We disabled the default formatting toolbar with `formattingToolbar=false`
         and replace it for one with an "AI button" (defined below).
@@ -151,7 +188,7 @@ export default function App() {
         />
 
         {/* We disabled the default SlashMenu with `slashMenu=false`
-        and replace it for one with an AI option (defined below). 
+        and replace it for one with an AI option (defined below).
         (See "Suggestion Menus" in docs)
         */}
         <SuggestionMenuController
