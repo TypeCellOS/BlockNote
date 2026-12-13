@@ -608,3 +608,77 @@ VITE_BLOCKNOTE_EVAL_MODELS=anthropic/claude-haiku-5.5@anthropic,openai/gpt-6-lun
 VITE_BLOCKNOTE_EVAL_TRIALS=2 \
 vp run eval -t "(tables|structure|code|conversations|docsPages|writtenDocuments|decisions|decisionsHoldOut):"
 ```
+
+## The place of a cursor in an empty block
+
+**Proposed in iteration 84 (13 December 2026). The user did not decide on it
+yet.** For a cursor in an empty block, the request has the block before the
+empty block and the block after it (the form `emptyBlock` of the selection
+data, see `client/selection.ts`), and the route makes a text for the model
+from them (`emptyBlockText` in `markdown/definitions/dataPartText.ts`). The
+requests of the commands Summarize and Add Action Items of the AI menu name
+the place first, and have one meaning.
+
+**The question.** The agent reads markdown, and markdown does not show an
+empty paragraph. For a cursor in an empty block, the request had the form
+`cursor` with an empty `source` and an empty `textBefore`: nothing told the
+agent the place. In the app, with Haiku 5.5, Continue Writing in an empty
+block in the middle of a document wrote nothing or wrote at the end, and Add
+Action Items changed nothing in 2 of 2 runs. Does the agent write at the
+place of the cursor if the request names the blocks around the empty block?
+
+**The variants.** Three commits in sequence, on the same cases (the suite
+`cursor`, 6 cases: 5 with the cursor in an empty block, 1 with the cursor
+at the end of a paragraph with text):
+
+| Variant  | The request                                                                                      |
+| -------- | ------------------------------------------------------------------------------------------------ |
+| Before   | The form `cursor` for each cursor. The old requests of Summarize and Add Action Items.           |
+| Data     | The form `emptyBlock` for a cursor in an empty block. The old requests.                          |
+| Requests | The form `emptyBlock`, and the new requests of Summarize and Add Action Items (the package now). |
+
+**The runs** (folders `2026-12-13-19-00-38`, `2026-12-13-19-01-34` and
+`2026-12-13-19-02-13`; Claude Haiku 5.5, `gpt-6-luna` of OpenAI,
+`gpt-oss-120b` on Groq; three passes, 54 trials for each variant, $0.15
+together).
+
+**The result.** Passed trials:
+
+| Model          | Before   | Data     | Requests |
+| -------------- | -------- | -------- | -------- |
+| Haiku 5.5      | 9 of 18  | 16 of 18 | 18 of 18 |
+| `gpt-6-luna`   | 9 of 18  | 18 of 18 | 18 of 18 |
+| `gpt-oss-120b` | 8 of 18  | 16 of 18 | 18 of 18 |
+| Together       | 26 of 54 | 50 of 54 | 54 of 54 |
+
+By case, the passed trials of the three models together (9 for each case):
+
+| Case                                                | Before | Data | Requests |
+| --------------------------------------------------- | ------ | ---- | -------- |
+| Continue Writing, empty block in the middle         | 0      | 9    | 9        |
+| Continue Writing, empty block at the start          | 0      | 8    | 9        |
+| A typed request, empty block between two paragraphs | 3      | 8    | 9        |
+| Add Action Items, empty block at the end            | 7      | 7    | 9        |
+| Summarize, empty block at the end                   | 8      | 9    | 9        |
+| Continue Writing, end of a paragraph with text      | 8      | 9    | 9        |
+
+- The data change repairs the place: Continue Writing in an empty block
+  passed 0 of 18 before and 17 of 18 after.
+- The data change does not repair Add Action Items on Haiku 5.5 (1 of 3
+  before and after): the model read "the action items of the document" as a
+  list that the document has. The new request repairs it (3 of 3).
+- The two failures of `gpt-oss-120b` with the data change were a change of a
+  block outside the target, not a wrong place.
+- Damaged documents: 6 before, 2 with the data change, 0 with the new
+  requests.
+- Limits: 6 cases on documents of 5 to 8 blocks, 9 trials for each case. The
+  step from 50 to 54 is within the noise of this size. No case has the
+  cursor in a table or in a nested block.
+
+```sh
+AI_GATEWAY_API_KEY=... \
+VITE_BLOCKNOTE_EVAL_TOOLKITS=markdown \
+VITE_BLOCKNOTE_EVAL_MODELS=anthropic/claude-haiku-5.5@anthropic,openai/gpt-6-luna@openai,openai/gpt-oss-120b@groq \
+VITE_BLOCKNOTE_EVAL_TRIALS=3 \
+vp run eval -t "cursor:"
+```

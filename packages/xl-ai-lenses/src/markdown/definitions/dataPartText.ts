@@ -74,6 +74,10 @@ function selectionText(selected: DocumentAgentDataTypes["selection"]): string {
  * The text that tells the agent the place of a cursor in an empty block,
  * with the markdown of the blocks around it (`undefined` at the start or
  * the end of the document).
+ *
+ * Measured on 13 December 2026 (see "The place of a cursor in an empty
+ * block" in `evals/EXPERIMENTS.md`): with this text, the cases with a
+ * cursor passed 50 of 54 trials on three models. Without it, 26 of 54.
  */
 function emptyBlockText(
   before: string | undefined,
