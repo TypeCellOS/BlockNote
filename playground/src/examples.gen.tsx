@@ -2113,7 +2113,8 @@ export const examples = {
           author: "yousefed",
           tags: ["AI", "llm"],
           dependencies: {
-            "@blocknote/xl-ai": "latest",
+            "@ai-sdk/react": "^4.0.157",
+            "@blocknote/xl-ai-lenses": "latest",
             "@mantine/core": "^9.0.2",
             ai: "^7.0.153",
           } as any,
@@ -2124,7 +2125,7 @@ export const examples = {
           slug: "ai",
         },
         readme:
-          "This example shows the minimal setup to add AI integration to your BlockNote rich text editor.\n\nSelect some text and click the AI (stars) button, or type `/ai` anywhere in the editor to access AI functionality.\n\n**Relevant Docs:**\n\n- [Getting Stared with BlockNote AI](/docs/features/ai/getting-started)\n- [Changing the Formatting Toolbar](/docs/react/components/formatting-toolbar)\n- [Changing Slash Menu Items](/docs/react/components/suggestion-menus)",
+          "This example shows the minimal setup to add AI integration to your BlockNote rich text editor.\n\nThe document agent of `@blocknote/xl-ai-lenses` changes the document with the tools of the markdown toolkit. The page keeps the chat and sends it to a stateless route of the server. The changes of the AI show as suggestions. You accept or reject them in the AI menu, or in the review panel below the editor.\n\nSelect some text and click the AI (stars) button, or type `/ai` anywhere in the editor to access AI functionality.\n\n**Relevant Docs:**\n\n- [Getting Stared with BlockNote AI](/docs/features/ai/getting-started)\n- [Changing the Formatting Toolbar](/docs/react/components/formatting-toolbar)\n- [Changing Slash Menu Items](/docs/react/components/suggestion-menus)",
       },
       {
         projectSlug: "playground",

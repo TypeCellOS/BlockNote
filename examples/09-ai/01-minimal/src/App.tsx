@@ -1,3 +1,4 @@
+import { Chat } from "@ai-sdk/react";
 import { BlockNoteEditor } from "@blocknote/core";
 import { filterSuggestionItems } from "@blocknote/core/extensions";
 import "@blocknote/core/fonts/inter.css";
@@ -11,53 +12,88 @@ import {
   getFormattingToolbarItems,
   SuggestionMenuController,
   useCreateBlockNote,
+  useExtension,
 } from "@blocknote/react";
+import { markdownToolkitImplementation } from "@blocknote/xl-ai-lenses";
 import {
-  AIExtension,
+  type DocumentAgent,
+  DocumentAgentExtension,
+} from "@blocknote/xl-ai-lenses/client";
+import { en as aiEn } from "@blocknote/xl-ai-lenses/locales";
+import {
   AIMenuController,
+  AIMenuExtension,
   AIToolbarButton,
   getAISlashMenuItems,
-} from "@blocknote/xl-ai";
-import { en as aiEn } from "@blocknote/xl-ai/locales";
-import "@blocknote/xl-ai/style.css";
+  ReviewPanel,
+} from "@blocknote/xl-ai-lenses/react";
+import "@blocknote/xl-ai-lenses/style.css";
+import {
+  DefaultChatTransport,
+  lastAssistantMessageIsCompleteWithToolCalls,
+  type UIMessage,
+} from "ai";
+import { useState } from "react";
 
-import { DefaultChatTransport } from "ai";
-import { getEnv } from "./getEnv";
+import { getEnv } from "./getEnv.js";
 
 const BASE_URL =
   getEnv("BLOCKNOTE_AI_SERVER_BASE_URL") || "https://localhost:3000/ai";
 
+// The chat with the agent: a `Chat` of the AI SDK. The editor runs each tool
+// call of the agent, and the chat sends the next request when each tool call
+// has its output.
+function createChat(agent: DocumentAgent) {
+  const chat: Chat<UIMessage> = new Chat({
+    transport: new DefaultChatTransport({
+      // URL to your backend API, see example source in
+      // `packages/xl-ai-server/src/routes/v2/regular.ts`
+      api: `${BASE_URL}/v2/document-agent/regular`,
+    }),
+    sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls,
+    onToolCall: async ({ toolCall }) => {
+      const ran = await agent.runToolCall(chat, toolCall);
+      if (!ran) {
+        // The agent of the server has a tool that the editor does not have.
+        throw new Error(`The editor has no tool "${toolCall.toolName}"`);
+      }
+    },
+  });
+  return chat;
+}
+
 // Formatting toolbar with the `AIToolbarButton` added
-const FormattingToolbarWithAI = () => (
-  <FormattingToolbar>
-    {...getFormattingToolbarItems()}
-    {/* Add the AI button */}
-    <AIToolbarButton />
-  </FormattingToolbar>
-);
+function FormattingToolbarWithAI() {
+  return (
+    <FormattingToolbar>
+      {...getFormattingToolbarItems()}
+      {/* Add the AI button */}
+      <AIToolbarButton />
+    </FormattingToolbar>
+  );
+}
 
 // Slash menu items with the AI option added
-const getSlashMenuItemsWithAI = (editor: BlockNoteEditor<any, any, any>) => [
-  ...getDefaultReactSlashMenuItems(editor),
-  // add the default AI slash menu items, or define your own
-  ...getAISlashMenuItems(editor),
-];
+function getSlashMenuItemsWithAI(editor: BlockNoteEditor<any, any, any>) {
+  return [
+    ...getDefaultReactSlashMenuItems(editor),
+    // add the default AI slash menu items, or define your own
+    ...getAISlashMenuItems(editor),
+  ];
+}
 
 export default function App() {
   // Creates a new editor instance.
   const editor = useCreateBlockNote({
     dictionary: {
       ...en,
-      ai: aiEn, // add default translations for the AI extension
+      ai: aiEn, // add default translations for the AI extensions
     },
-    // Register the AI extension
+    // Register the AI extensions: the document agent, with the markdown
+    // toolkit (the tools that the editor runs), and the AI menu.
     extensions: [
-      AIExtension({
-        transport: new DefaultChatTransport({
-          // URL to your backend API, see example source in `packages/xl-ai-server/src/routes/regular.ts`
-          api: `${BASE_URL}/regular/streamText`,
-        }),
-      }),
+      DocumentAgentExtension({ toolkit: markdownToolkitImplementation }),
+      AIMenuExtension(),
     ],
     // We set some initial content for demo purposes
     initialContent: [
@@ -85,6 +121,9 @@ export default function App() {
       },
     ],
   });
+  // One chat for the editor. The AI menu sends its requests through it.
+  const agent = useExtension(DocumentAgentExtension, { editor });
+  const [chat] = useState(() => createChat(agent));
 
   // Renders the editor instance using a React component.
   return (
@@ -97,7 +136,11 @@ export default function App() {
         style={{ paddingBottom: "300px" }}
       >
         {/* Add the AI Command menu to the editor */}
-        <AIMenuController />
+        <AIMenuController chat={chat} />
+
+        {/* A card for each change of the agent, with its reason, and the
+        buttons to accept or reject it. */}
+        <ReviewPanel />
 
         {/* We disabled the default formatting toolbar with `formattingToolbar=false`
         and replace it for one with an "AI button" (defined below).
