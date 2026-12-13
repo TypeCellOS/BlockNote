@@ -9,6 +9,7 @@ import { Mark } from "@tiptap/core";
 import type { Mark as PMMark, MarkSpec } from "prosemirror-model";
 
 import { AGENT_ATTRIBUTIONS } from "../agentAttributions.js";
+import { displayTablesPlugin } from "./display.js";
 
 // The three marks that show a suggestion: `insertion`, `deletion` and
 // `modification`. They are the marks of
@@ -223,9 +224,10 @@ const SuggestionModificationMark = Mark.create({
 });
 
 /**
- * The three suggestion marks as one BlockNote extension. An editor that
- * shows a proposal needs it (see `showProposal`): the extension of the
- * proposal adds it.
+ * The three suggestion marks as one BlockNote extension, with the plugin
+ * that stops the repair of a table of the display (`displayTablesPlugin`).
+ * An editor that shows a proposal needs it (see `showProposal`): the
+ * extension of the proposal adds it.
  *
  * @internal
  */
@@ -238,6 +240,7 @@ export const DocumentAgentSuggestionMarks = createExtension(({ editor }) => ({
     }),
     SuggestionModificationMark,
   ],
+  prosemirrorPlugins: [displayTablesPlugin()],
 }));
 
 /**

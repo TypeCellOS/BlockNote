@@ -8,8 +8,10 @@ import { createProposalEditor, proposalChanges } from "../../proposal/index.js";
 import {
   operationsForTexts,
   proposalWithEntry,
+  rowsOf,
   selectText,
   suggestionsOf,
+  tableOf,
   testDocument,
   textsOf,
   valid,
@@ -842,6 +844,67 @@ describe("two changes of one display on the same content", () => {
       "heading",
       ["First part."],
     ]);
+  });
+});
+
+describe("a table in the display", () => {
+  /** An editor that shows the change from a table with `from` to a table with `to`. */
+  async function editorWithTableChange(
+    setupEditor: SetupEditor,
+    from: string[][],
+    to: string[][],
+  ) {
+    const editor = await editorWithMarks(setupEditor, [tableOf(from)]);
+    const origin = editor.document;
+    const proposal = proposalWithEntry(
+      editor,
+      (proposalEditor) =>
+        valid(computeOperations(proposalEditor, { document: [tableOf(to)] }))
+          .operations,
+    );
+    const target = createProposalEditor(editor.schema, proposal).document;
+    showProposal(editor, proposalChanges(editor, proposal));
+    return { editor, origin, target };
+  }
+
+  it("keeps the cells of the removed rows for a new column: the clear and each decision give the right document", async ({
+    setupEditor,
+  }) => {
+    const { editor, origin, target } = await editorWithTableChange(
+      setupEditor,
+      [
+        ["Name", "Age"],
+        ["Ann", "30"],
+      ],
+      [
+        ["Name", "Age", "Role"],
+        ["Ann", "30", "Designer"],
+      ],
+    );
+
+    // The table plugin of the editor does not add an empty cell to the
+    // removed rows, which have one cell less than the new rows.
+    expect(mainDocumentOf(editor)).toEqual(origin);
+    expect(documentWithAcceptedArea(editor, 1).document).toEqual(target);
+    expect(proposalWithRejectedArea(editor, 1).proposal).toEqual(origin);
+    clearProposal(editor);
+    expect(editor.document).toEqual(origin);
+  });
+
+  it("keeps a short row of the document: the clear gives the document", async ({
+    setupEditor,
+  }) => {
+    // The second row has one cell less than the first row.
+    const { editor, origin } = await editorWithTableChange(
+      setupEditor,
+      [["Name", "Age"], ["Ann"]],
+      [["Name", "Years"], ["Ann"]],
+    );
+    expect(rowsOf(origin)).toEqual([["Name", "Age"], ["Ann"]]);
+
+    clearProposal(editor);
+
+    expect(editor.document).toEqual(origin);
   });
 });
 

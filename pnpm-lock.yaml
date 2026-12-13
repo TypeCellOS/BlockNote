@@ -5630,6 +5630,9 @@ importers:
       prosemirror-state:
         specifier: ^1.4.4
         version: 1.4.4
+      prosemirror-tables:
+        specifier: ^1.8.5
+        version: 1.8.5
       prosemirror-transform:
         specifier: ^1.12.7
         version: 1.12.7

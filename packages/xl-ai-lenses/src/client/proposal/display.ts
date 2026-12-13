@@ -8,7 +8,13 @@ import {
   revertSuggestions,
 } from "@handlewithcare/prosemirror-suggest-changes";
 import type { Mark, Node } from "prosemirror-model";
-import { EditorState, type Transaction } from "prosemirror-state";
+import {
+  EditorState,
+  Plugin,
+  PluginKey,
+  type Transaction,
+} from "prosemirror-state";
+import { fixTablesKey } from "prosemirror-tables";
 
 import { type AgentSelection, selectionAfterChange } from "../selection.js";
 import { areaOf, SUGGESTION_MARKS } from "./areas.js";
@@ -27,9 +33,10 @@ import { areaOf, SUGGESTION_MARKS } from "./areas.js";
 // the folder of a display (`netDifference/` and `markedView/`).
 //
 // The display is not a change of the document: it is not a step of the
-// undo history, and `editor.onChange` does not see it. The editor must be
-// read-only while it shows a proposal, because this code has no rules for
-// text that a user types in a suggestion.
+// undo history, `editor.onChange` does not see it, and the table plugin of
+// the editor does not repair it (see `displayTablesPlugin`). The editor
+// must be read-only while it shows a proposal, because this code has no
+// rules for text that a user types in a suggestion.
 //
 // The display uses `editor.exec`, not `editor.transact`: in a `transact`,
 // its steps would join the change of the document of the outer `transact`
@@ -262,16 +269,55 @@ export function sameDocument(one: readonly unknown[], two: readonly unknown[]) {
   return JSON.stringify(one) === JSON.stringify(two);
 }
 
+/** The key of `displayTablesPlugin`, and the meta of a transaction of the display. */
+const displayKey = new PluginKey<boolean>("documentAgentDisplay");
+
 /**
  * Marks a transaction as a change of the display, not of the document:
- * not a step of the undo history, and no `editor.onChange` (`preventUpdate`
- * of Tiptap). Thus an app that saves the document after each change does
- * not save a suggestion.
+ * not a step of the undo history, no `editor.onChange` (`preventUpdate`
+ * of Tiptap), and no repair of the table plugin (see
+ * `displayTablesPlugin`). Thus an app that saves the document after each
+ * change does not save a suggestion.
  *
  * @internal
  */
 export function asDisplay(tr: Transaction): Transaction {
-  return tr.setMeta("addToHistory", false).setMeta("preventUpdate", true);
+  return tr
+    .setMeta("addToHistory", false)
+    .setMeta("preventUpdate", true)
+    .setMeta(displayKey, true);
+}
+
+/**
+ * The plugin that stops the repair of the table plugin of the editor
+ * (`tableEditing` of prosemirror-tables) on a transaction of the display.
+ * The table plugin adds empty cells to each short row of a table that a
+ * transaction changes. The display of a table can have rows with a
+ * different number of cells: for a new column, the removed rows have one
+ * cell less than the new rows. The added cells have no suggestion mark,
+ * thus the clear of the display keeps them, and the document is then not
+ * the document of the app.
+ *
+ * @internal
+ */
+export function displayTablesPlugin(): Plugin<boolean> {
+  return new Plugin({
+    key: displayKey,
+    state: {
+      init: () => false,
+      // True if the last transaction is a transaction of the display, or a
+      // transaction that a plugin added to one.
+      apply(tr) {
+        const root: Transaction | undefined = tr.getMeta("appendedTransaction");
+        return isDisplay(tr) || (root !== undefined && isDisplay(root));
+      },
+    },
+    // The repair is a transaction that the table plugin adds to a
+    // transaction (`appendTransaction`). The filter gets the state after
+    // that transaction.
+    filterTransaction: (tr, state) =>
+      tr.getMeta(fixTablesKey) === undefined || !displayKey.getState(state),
+  });
 }
 
 /**
@@ -314,6 +360,11 @@ export function placeMark(node: Node): Mark | undefined {
  */
 export function isBlockWithId(node: Node): boolean {
   return node.type.isInGroup("bnBlock") && typeof node.attrs.id === "string";
+}
+
+/** True for a transaction of the display (see `asDisplay`). */
+function isDisplay(tr: Transaction): boolean {
+  return tr.getMeta(displayKey) === true;
 }
 
 /** Returns true if a node in the document has a suggestion mark. */
