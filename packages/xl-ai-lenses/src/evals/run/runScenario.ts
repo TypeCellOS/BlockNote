@@ -63,12 +63,21 @@ export async function runScenario(
   const requests: RequestRun[] = [];
   /** The document after each request that ran. */
   const documents: Block<any, any, any>[][] = [];
-  for (const followUp of asked) {
+  if (scenario.cursorAtEndOf !== undefined) {
+    editor.setTextCursorPosition(scenario.cursorAtEndOf, "end");
+  }
+  for (const [index, followUp] of asked.entries()) {
     // A decision of the user and a change of a second writer are not
     // changes of the request.
     review.beforeRequest(followUp);
     const documentBefore = JSON.stringify(await review.document());
-    const request = await evalChat.send(followUp.prompt, signal);
+    const request = await evalChat.send(
+      {
+        text: followUp.prompt,
+        useSelection: index === 0 && scenario.cursorAtEndOf !== undefined,
+      },
+      signal,
+    );
     const document = await review.document();
     requests.push({
       ...request,

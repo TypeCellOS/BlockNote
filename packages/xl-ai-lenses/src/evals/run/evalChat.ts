@@ -6,7 +6,10 @@ import {
   type ToolSet,
 } from "ai";
 
-import { DocumentAgentExtension } from "../../client/index.js";
+import {
+  type AgentRequest,
+  DocumentAgentExtension,
+} from "../../client/index.js";
 import type { AgentMessage } from "../../testUtilChat.js";
 import type { ToolkitImplementation } from "../../tools/index.js";
 import { type ModelCall, modelCallsOf } from "./modelCalls.js";
@@ -107,14 +110,14 @@ export function createEvalChat(
   });
 
   /**
-   * Sends one request of the user (its text) as an app does it, and
-   * measures it.
+   * Sends one request of the user as an app does it (`send` of the
+   * extension), and measures it.
    *
    * The chat has no limit for the number of model calls of a request:
    * `signal` is the limit.
    */
   async function send(
-    text: string,
+    request: AgentRequest,
     signal: AbortSignal,
   ): Promise<MeasuredRequest> {
     const startedAt = performance.now();
@@ -134,7 +137,7 @@ export function createEvalChat(
       if (!signal.aborted) {
         // This ends after the last model call of the request: the chat
         // sends the next request itself when each tool call has its output.
-        await agent.send(chat, { text });
+        await agent.send(chat, request);
       }
     } finally {
       signal.removeEventListener("abort", stop);

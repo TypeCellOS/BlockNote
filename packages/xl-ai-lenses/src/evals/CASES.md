@@ -2,57 +2,62 @@
 
 Made from `suites/index.ts` by `collection.test.ts`. Do not edit it by hand. To make it again, run that test with `-u`.
 
-95 cases in 9 suites.
+101 cases in 10 suites.
 
 ## Cases for each tag
 
 A case counts for each of its tags.
 
-| Tag | tables | structure | code | conversations | docsPages | writtenDocuments | longDocument | decisions | decisionsHoldOut | Total |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| structure | 0 | 16 | 0 | 0 | 7 | 7 | 2 | 0 | 0 | 32 |
-| multi-turn | 0 | 0 | 0 | 6 | 1 | 1 | 1 | 13 | 9 | 31 |
-| update | 6 | 0 | 3 | 0 | 5 | 5 | 4 | 4 | 4 | 31 |
-| decisions | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 13 | 9 | 22 |
-| table | 12 | 0 | 0 | 2 | 3 | 3 | 0 | 1 | 0 | 21 |
-| realistic | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 11 | 9 | 20 |
-| reject | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 9 | 5 | 14 |
-| docs-page | 0 | 0 | 0 | 0 | 13 | 0 | 0 | 0 | 0 | 13 |
-| written-document | 0 | 0 | 0 | 0 | 0 | 13 | 0 | 0 | 0 | 13 |
-| multi-block | 0 | 4 | 0 | 0 | 3 | 3 | 2 | 0 | 0 | 12 |
-| open-changes | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 9 | 3 | 12 |
-| accept | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 5 | 6 | 11 |
-| move | 2 | 2 | 0 | 2 | 2 | 2 | 1 | 0 | 0 | 11 |
-| code | 0 | 0 | 7 | 0 | 1 | 1 | 1 | 0 | 0 | 10 |
-| delete | 2 | 1 | 1 | 1 | 2 | 2 | 1 | 0 | 0 | 10 |
-| add | 2 | 1 | 1 | 0 | 1 | 1 | 0 | 2 | 1 | 9 |
-| list | 0 | 7 | 0 | 1 | 0 | 0 | 0 | 0 | 1 | 9 |
-| revert | 0 | 0 | 0 | 6 | 0 | 0 | 0 | 1 | 0 | 7 |
-| cell | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 6 |
-| conversation | 0 | 0 | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 6 |
-| long-document | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 0 | 6 |
-| question | 0 | 0 | 0 | 1 | 1 | 1 | 0 | 2 | 1 | 6 |
-| type | 0 | 4 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 6 |
-| answer-check | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 3 | 2 | 5 |
-| props | 0 | 3 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 5 |
-| row | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 4 |
-| second-writer | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 | 2 | 4 |
-| formatting | 2 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 3 |
-| heading | 0 | 2 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 3 |
-| history | 0 | 0 | 0 | 1 | 1 | 1 | 0 | 0 | 0 | 3 |
-| large-block | 0 | 0 | 2 | 0 | 0 | 0 | 0 | 1 | 0 | 3 |
-| large-table | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 3 |
-| nested | 0 | 0 | 0 | 0 | 2 | 1 | 0 | 0 | 0 | 3 |
-| column | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
-| injection | 0 | 0 | 0 | 0 | 1 | 1 | 0 | 0 | 0 | 2 |
-| merge | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
-| nest | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
-| probe | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 |
-| check-list | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
-| long-session | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
-| multi-cell | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
-| search | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 1 |
-| split | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
+| Tag | tables | structure | code | conversations | docsPages | writtenDocuments | longDocument | decisions | decisionsHoldOut | cursor | Total |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| structure | 0 | 16 | 0 | 0 | 7 | 7 | 2 | 0 | 0 | 0 | 32 |
+| multi-turn | 0 | 0 | 0 | 6 | 1 | 1 | 1 | 13 | 9 | 0 | 31 |
+| update | 6 | 0 | 3 | 0 | 5 | 5 | 4 | 4 | 4 | 0 | 31 |
+| decisions | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 13 | 9 | 0 | 22 |
+| table | 12 | 0 | 0 | 2 | 3 | 3 | 0 | 1 | 0 | 0 | 21 |
+| realistic | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 11 | 9 | 0 | 20 |
+| add | 2 | 1 | 1 | 0 | 1 | 1 | 0 | 2 | 1 | 6 | 15 |
+| reject | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 9 | 5 | 0 | 14 |
+| docs-page | 0 | 0 | 0 | 0 | 13 | 0 | 0 | 0 | 0 | 0 | 13 |
+| written-document | 0 | 0 | 0 | 0 | 0 | 13 | 0 | 0 | 0 | 0 | 13 |
+| multi-block | 0 | 4 | 0 | 0 | 3 | 3 | 2 | 0 | 0 | 0 | 12 |
+| open-changes | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 9 | 3 | 0 | 12 |
+| accept | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 5 | 6 | 0 | 11 |
+| move | 2 | 2 | 0 | 2 | 2 | 2 | 1 | 0 | 0 | 0 | 11 |
+| code | 0 | 0 | 7 | 0 | 1 | 1 | 1 | 0 | 0 | 0 | 10 |
+| delete | 2 | 1 | 1 | 1 | 2 | 2 | 1 | 0 | 0 | 0 | 10 |
+| list | 0 | 7 | 0 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 9 |
+| revert | 0 | 0 | 0 | 6 | 0 | 0 | 0 | 1 | 0 | 0 | 7 |
+| cell | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 6 |
+| conversation | 0 | 0 | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 6 |
+| cursor | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 6 |
+| long-document | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 0 | 0 | 6 |
+| question | 0 | 0 | 0 | 1 | 1 | 1 | 0 | 2 | 1 | 0 | 6 |
+| type | 0 | 4 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 6 |
+| answer-check | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 3 | 2 | 0 | 5 |
+| empty-block | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 5 | 5 |
+| menu-command | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 5 | 5 |
+| props | 0 | 3 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 5 |
+| row | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 4 |
+| second-writer | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 | 2 | 0 | 4 |
+| formatting | 2 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 3 |
+| heading | 0 | 2 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 3 |
+| history | 0 | 0 | 0 | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 3 |
+| large-block | 0 | 0 | 2 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 3 |
+| large-table | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 3 |
+| nested | 0 | 0 | 0 | 0 | 2 | 1 | 0 | 0 | 0 | 0 | 3 |
+| check-list | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 | 2 |
+| column | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
+| injection | 0 | 0 | 0 | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 2 |
+| merge | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
+| nest | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
+| probe | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 2 |
+| long-session | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 1 |
+| multi-cell | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
+| search | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 1 |
+| split | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
+| text-block | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
+| typed-request | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
 
 ## Suite: tables (12 cases)
 
@@ -197,4 +202,17 @@ Goal: The agent acts correctly on the state of the document and on what the user
 | a reject, then a text of the user at that place, then a request on that paragraph: the text of the user stays | decisions, multi-turn, realistic, reject, second-writer, update |  | 2 | synthetic |
 | an accept of a change to one heading, then "do the same for the other headings": each heading has the change | decisions, multi-turn, realistic, accept, update |  | 2 | synthetic |
 | a question why the agent made a change that is still open: the agent answers, and does not take the change back | decisions, multi-turn, realistic, accept, open-changes, question, answer-check |  | 2 | synthetic |
+
+## Suite: cursor (6 cases)
+
+Goal: The agent writes new text at the place of the cursor, also if the cursor is in an empty block, which the markdown of the document does not show. The request comes from the AI menu: the text of a default item of the menu, or a text that the user types.
+
+| Case | Tags | Needs | Requests | Source |
+| --- | --- | --- | --- | --- |
+| Continue Writing in an empty block in the middle: the new text is at the place of the empty block | cursor, add, empty-block, menu-command |  | 1 | a test session of the AI menu, 13 December 2026 |
+| a typed request in an empty block between two paragraphs: the new sentence is at the place of the empty block | cursor, add, empty-block, typed-request |  | 1 | a test session of the AI menu, 13 December 2026 |
+| Add Action Items in an empty block at the end of a document without tasks: a checklist at the end | cursor, add, empty-block, menu-command, check-list |  | 1 | a test session of the AI menu, 13 December 2026 |
+| Summarize in an empty block at the end: the summary is at the end | cursor, add, empty-block, menu-command |  | 1 | a test session of the AI menu, 13 December 2026 |
+| Continue Writing in an empty block at the start: the new text is before the first heading | cursor, add, empty-block, menu-command |  | 1 | synthetic |
+| Continue Writing at the end of a paragraph with text: the new text follows that paragraph | cursor, add, text-block, menu-command |  | 1 | synthetic |
 

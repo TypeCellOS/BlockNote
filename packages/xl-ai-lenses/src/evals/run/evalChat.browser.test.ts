@@ -35,7 +35,10 @@ describe("createEvalChat", () => {
       measuredTransport(markdownAgent(model)),
     );
 
-    const request = await evalChat.send("Give it a new title.", noStop);
+    const request = await evalChat.send(
+      { text: "Give it a new title." },
+      noStop,
+    );
 
     expect(request.outcome).toBe("completed");
     // The change is open in the review of the extension.
@@ -116,7 +119,10 @@ describe("createEvalChat", () => {
       measuredTransport(markdownAgent(model)),
     );
 
-    const request = await evalChat.send("How many blocks has it?", noStop);
+    const request = await evalChat.send(
+      { text: "How many blocks has it?" },
+      noStop,
+    );
 
     expect(request.modelCalls).toMatchObject([
       { costUsd: 0.0000038, providerAttempts: 1 },
@@ -140,9 +146,12 @@ describe("createEvalChat", () => {
       editor,
       measuredTransport(markdownAgent(model)),
     );
-    await evalChat.send("Give it a new title.", noStop);
+    await evalChat.send({ text: "Give it a new title." }, noStop);
 
-    const request = await evalChat.send("How many blocks has it?", noStop);
+    const request = await evalChat.send(
+      { text: "How many blocks has it?" },
+      noStop,
+    );
 
     // No read: the agent has the document from its own change.
     expect(request.messages.map((message) => message.role)).toEqual([
@@ -172,7 +181,10 @@ describe("createEvalChat", () => {
       measuredTransport(markdownAgent(model)),
     );
 
-    const request = await evalChat.send("Give it a new title.", noStop);
+    const request = await evalChat.send(
+      { text: "Give it a new title." },
+      noStop,
+    );
 
     expect(request).toMatchObject({
       outcome: "failed",
@@ -195,7 +207,10 @@ describe("createEvalChat", () => {
       measuredTransport(markdownAgent(model)),
     );
 
-    const request = await evalChat.send("Give it a new title.", noStop);
+    const request = await evalChat.send(
+      { text: "Give it a new title." },
+      noStop,
+    );
 
     // A model call that failed has no measurements. The transport of the
     // tests gives a fixed text for each error, thus the message is not the
@@ -221,7 +236,10 @@ describe("createEvalChat", () => {
       measuredTransport(markdownAgent(model)),
     );
 
-    const request = await evalChat.send("Give it a new title.", noStop);
+    const request = await evalChat.send(
+      { text: "Give it a new title." },
+      noStop,
+    );
 
     expect(request.outcome).toBe("truncated");
   });
@@ -249,7 +267,7 @@ describe("createEvalChat", () => {
     );
     const caller = new AbortController();
 
-    const sent = evalChat.send("Give it a new title.", caller.signal);
+    const sent = evalChat.send({ text: "Give it a new title." }, caller.signal);
     await vi.waitFor(() => expect(model.doStreamCalls).toHaveLength(1));
     caller.abort();
 
@@ -266,8 +284,8 @@ describe("createEvalChat", () => {
     const transport = transportOf(model);
     const evalChat = createEvalChat(editor, transport);
 
-    await expect(evalChat.send("Give it a new title.", noStop)).rejects.toThrow(
-      "no measurement of a model call",
-    );
+    await expect(
+      evalChat.send({ text: "Give it a new title." }, noStop),
+    ).rejects.toThrow("no measurement of a model call");
   });
 });

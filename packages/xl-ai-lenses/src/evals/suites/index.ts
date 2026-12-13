@@ -1,5 +1,6 @@
 import { codeScenarios } from "./code.js";
 import { conversationScenarios } from "./conversations.js";
+import { cursorScenarios } from "./cursor.js";
 import { decisionScenarios } from "./decisions.js";
 import { decisionHoldOutScenarios } from "./decisionsHoldOut.js";
 import { docsPageScenarios } from "./docsPages.js";
@@ -38,6 +39,8 @@ export const suites = {
   decisions: decisionScenarios,
   /** The same goal as `decisions`, with cases that no text of an experiment was written for. */
   decisionsHoldOut: decisionHoldOutScenarios,
+  /** Requests about the place of the cursor, mostly in an empty block (see `goals`). */
+  cursor: cursorScenarios,
 } satisfies Record<string, Scenario[]>;
 
 /**
@@ -47,4 +50,6 @@ export const suites = {
 export const goals: Partial<Record<keyof typeof suites, string>> = {
   decisions: `${DECISIONS_GOAL} ${CASE_KINDS_NOTE}`,
   decisionsHoldOut: `${DECISIONS_GOAL} These cases are a hold-out: no text of an experiment about the decisions was written for them or changed for them. ${CASE_KINDS_NOTE}`,
+  cursor:
+    "The agent writes new text at the place of the cursor, also if the cursor is in an empty block, which the markdown of the document does not show. The request comes from the AI menu: the text of a default item of the menu, or a text that the user types.",
 };

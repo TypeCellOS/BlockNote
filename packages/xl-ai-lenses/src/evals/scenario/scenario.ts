@@ -101,6 +101,14 @@ export type Scenario = {
   document: PartialBlock<any, any, any>[];
   prompt: string;
   /**
+   * The ID of the block of the cursor before the first request. The cursor
+   * is at the end of the text of the block. The first request is then about
+   * the selection (`useSelection` of `send`), as a request of the AI menu:
+   * the agent gets the place of the cursor. Without it, no request is about
+   * the selection.
+   */
+  cursorAtEndOf?: string;
+  /**
    * The data that the change of this case needs, if a toolkit can lack it.
    * For a toolkit that lacks it, the case is a limit of that toolkit: the
    * correct result is no change and an answer that says so (see

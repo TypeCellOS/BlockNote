@@ -149,6 +149,41 @@ describe("runScenario", () => {
     ]);
   });
 
+  it("sends the first request of a case with a cursor about the selection, as the AI menu does, and a follow-up without it", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor(
+      evalEditorOptions(testDocument, markdownToolkitImplementation),
+    );
+    const model = new MockLanguageModelV4({
+      doStream: [textAnswer("Done."), textAnswer("It has three blocks.")],
+    });
+
+    const run = await runScenario(
+      {
+        ...titleCase,
+        cursorAtEndOf: "p1",
+        followUps: [{ prompt: "How many blocks has it?" }],
+      },
+      editor,
+      measuredTransport(markdownAgent(model)),
+      noStop,
+    );
+
+    // The cursor is at the end of the text of the block.
+    expect(run.requests[0].messages[0].parts[0]).toEqual({
+      type: "data-selection",
+      data: {
+        type: "cursor",
+        source: "First paragraph.",
+        textBefore: "First paragraph.",
+      },
+    });
+    expect(run.requests[1].messages[0].parts.map((part) => part.type)).toEqual([
+      "text",
+    ]);
+  });
+
   it("lets a second writer change the document after the decisions before a follow-up, and the agent gets the new document", async ({
     setupEditor,
   }) => {

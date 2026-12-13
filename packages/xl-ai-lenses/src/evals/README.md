@@ -58,6 +58,14 @@ editor has in normal use, and `probe` for a case that measures what the
 agent knows and that a user would not normally ask. The summary gives the
 trials of each kind apart, and the test name of a trial has the kind.
 
+## The place of the cursor
+
+A case can put the cursor at the end of a block before its first request
+(`cursorAtEndOf`, see `Scenario`). That request is then about the
+selection, as a request of the AI menu: the agent gets the place of the
+cursor. The suite `cursor` sends the requests of the default items of the
+AI menu (`getDefaultAIMenuItems`), not a copy of their text.
+
 ## How to run the evals
 
 From the root of the repository, with the toolkits, the models and the
