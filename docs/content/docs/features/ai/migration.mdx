@@ -14,7 +14,7 @@ Do not migrate an editor with collaboration (Yjs). The document agent does not w
 - **Your app makes the chat.** `AIExtension` made a new chat each time that the AI menu opened. Now your app makes one `Chat` of the AI SDK for the editor, and gives it to the AI menu. All requests of the menu go into this chat. Thus the agent knows the earlier requests (see [Creating the Chat](/docs/features/ai/getting-started#creating-the-chat)).
 - **The server has the tools.** With `AIExtension`, each request sent the definitions of the tools, and the route made the tools of the model from them. Now the route imports the definitions from `@blocknote/xl-ai-lenses/server`. Thus a request cannot change the tools of the model.
 - **The agent works on markdown.** The agent reads and changes the document as markdown. It cannot change data that markdown does not show, for example a text color or an alignment (see [The Document as Markdown](/docs/features/ai#the-document-as-markdown)).
-- **A review of each change.** The user can accept or reject each change alone, in the AI menu or in the `ReviewPanel` (see [Accepting and Rejecting Changes](/docs/features/ai/getting-started#accepting-and-rejecting-changes)).
+- **A review of each change.** The user accepts or rejects all changes in the AI menu, or each change alone in the `ReviewPanel` (see [Accepting and Rejecting Changes](/docs/features/ai/getting-started#accepting-and-rejecting-changes)).
 - **Changes show when a tool call ends.** A change does not show character by character, and the editor shows no cursor of the agent.
 
 ## The Editor and the UI
