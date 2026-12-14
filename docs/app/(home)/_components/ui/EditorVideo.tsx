@@ -14,6 +14,7 @@ export function EditorVideo({ clip }: { clip: EditorClip }) {
   const { resolvedTheme } = useTheme();
   const container = useRef<HTMLDivElement>(null);
   const [nearby, setNearby] = useState(false);
+  const [pausedByUser, setPausedByUser] = useState(false);
 
   useEffect(() => {
     if (clip === "blocknote-explainer" || !window.IntersectionObserver) {
@@ -36,12 +37,27 @@ export function EditorVideo({ clip }: { clip: EditorClip }) {
   const base = `/video/${clip}${resolvedTheme === "dark" ? "-dark" : ""}`;
   return (
     <div ref={container} className="relative h-full w-full">
-      {nearby && resolvedTheme && <Player key={base} base={base} />}
+      {nearby && resolvedTheme && (
+        <Player
+          key={base}
+          base={base}
+          autoPlay={!pausedByUser}
+          onPauseChange={setPausedByUser}
+        />
+      )}
     </div>
   );
 }
 
-function Player({ base }: { base: string }) {
+function Player({
+  base,
+  autoPlay,
+  onPauseChange,
+}: {
+  base: string;
+  autoPlay: boolean;
+  onPauseChange: (paused: boolean) => void;
+}) {
   const video = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
 
@@ -53,7 +69,7 @@ function Player({ base }: { base: string }) {
         element.pause();
         element.removeAttribute("src");
         element.load();
-      } else {
+      } else if (element.autoplay) {
         element.src = `${base}.mp4`;
       }
     }
@@ -64,6 +80,7 @@ function Player({ base }: { base: string }) {
 
   function togglePlayback() {
     const element = video.current!;
+    onPauseChange(!element.paused);
     if (element.paused) {
       if (!element.src) element.src = `${base}.mp4`;
       void element.play().catch((error: unknown) => {
@@ -82,7 +99,7 @@ function Player({ base }: { base: string }) {
       <video
         ref={video}
         poster={`${base}.webp`}
-        autoPlay
+        autoPlay={autoPlay}
         loop
         muted
         playsInline

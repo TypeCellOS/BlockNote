@@ -101,6 +101,11 @@ export default defineConfig({
           output: ["packages/core/README.md", "packages/react/README.md"],
         },
       },
+      // Each preview writes to a new temporary directory.
+      "record:homepage": {
+        command: "node playground/recordings/record.ts",
+        cache: false,
+      },
       // The release script is interactive and produces only side-effects
       // (git commit/tag/push, npm publish). It reads a stable file set
       // (package.json files), so vp would fingerprint it as unchanged and
