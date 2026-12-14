@@ -27,6 +27,11 @@ import { corsProxyResolveFileUrl } from "../corsProxy.js";
 import { loadFileBuffer } from "../fontFile.js";
 import { docxBlockMappingForDefaultSchema } from "./defaultSchema/blocks.js";
 import {
+  type FontSource,
+  readFontBytes,
+  readTrueTypeFace,
+} from "./fontSource.js";
+import {
   clampListLevel,
   DOCX_LIST_LEVEL_COUNT,
   listReference,
@@ -40,6 +45,27 @@ import {
 
 // get constructor arg type from Document
 type DocumentOptions = Partial<ConstructorParameters<typeof Document>[0]>;
+
+/** Static TrueType faces that may be embedded in the document. */
+export type DocxFont = {
+  name: string;
+  regular: FontSource;
+  bold?: FontSource;
+  italic?: FontSource;
+  boldItalic?: FontSource;
+};
+
+export type DocxExporterOptions = Partial<ExporterOptions> & {
+  /** Body family in BlockNote's styles. Defaults to Inter 18pt. */
+  fontFamily?: string;
+  /** Code family in BlockNote's styles. Defaults to Geist Mono. */
+  monoFontFamily?: string;
+  /** Families to embed instead of the bundled set. Names must be unique. */
+  fonts?: readonly DocxFont[];
+};
+
+const defaultBodyFamily = "Inter 18pt";
+const defaultMonoFamily = "Geist Mono";
 type ListType = "bulletListItem" | "numberedListItem";
 type ListDefinition = {
   type: ListType;
@@ -75,6 +101,10 @@ export class DOCXExporter<
   IRunPropertiesOptions,
   TextRun
 > {
+  private readonly fontFamily: string;
+  private readonly monoFontFamily: string;
+  private readonly fonts: readonly DocxFont[] | undefined;
+
   public constructor(
     /**
      * The schema of your editor. The mappings are automatically typed checked against this schema.
@@ -93,18 +123,19 @@ export class DOCXExporter<
       IRunPropertiesOptions,
       TextRun
     >["mappings"],
-    options?: Partial<ExporterOptions>,
+    options?: DocxExporterOptions,
   ) {
     const defaults = {
       colors: COLORS_DEFAULT,
       resolveFileUrl: corsProxyResolveFileUrl,
     } satisfies Partial<ExporterOptions>;
 
-    const newOptions = {
-      ...defaults,
-      ...options,
-    };
-    super(schema, mappings, newOptions);
+    const { fontFamily, monoFontFamily, fonts, ...exporterOptions } =
+      options ?? {};
+    super(schema, mappings, { ...defaults, ...exporterOptions });
+    this.fontFamily = fontFamily ?? defaultBodyFamily;
+    this.monoFontFamily = monoFontFamily ?? defaultMonoFamily;
+    this.fonts = fonts;
   }
 
   /**
@@ -274,43 +305,65 @@ export class DOCXExporter<
   }
 
   protected async getFonts(): Promise<DocumentOptions["fonts"]> {
-    // Unfortunately, loading the variable font doesn't work
-    // "./src/fonts/Inter-VariableFont_opsz,wght.ttf",
-
-    const interFont = await loadFileBuffer(
-      await import("../../../../shared/assets/fonts/inter/Inter_18pt-Regular.ttf"),
-    );
-    const geistMonoFont = await loadFileBuffer(
-      await import("../../../../shared/assets/fonts/GeistMono-Regular.ttf"),
-    );
-
     // `docx` requires each font's `data` to be a Node `Buffer`. We derive the
-    // exact expected type from `docx` itself (rather than referencing the
-    // global `Buffer` type, which isn't available in this package's tsconfig).
+    // type from docx because the browser Buffer polyfill has separate typings.
     type FontData = NonNullable<DocumentOptions["fonts"]>[number]["data"];
+    async function toFontData(font: FontSource): Promise<FontData> {
+      const bytes = await readFontBytes(font);
+      const buffer =
+        globalThis.Buffer ?? (await import("buffer/index.js")).Buffer;
+      return buffer.from(bytes) as unknown as FontData;
+    }
+    async function customFace(
+      font: DocxFont,
+      face: keyof Omit<DocxFont, "name">,
+      source: FontSource,
+    ): Promise<FontData> {
+      return toFontData(await readTrueTypeFace(source, font.name, face));
+    }
+    async function load(module: Promise<{ default: string }>) {
+      return toFontData(await loadFileBuffer(await module));
+    }
 
-    // In the browser `loadFileBuffer` resolves to an `ArrayBuffer`, which
-    // `docx` doesn't accept, so we convert it to a `Buffer` using the `buffer/`
-    // polyfill. In Node it's already a `Buffer` and can be used as-is.
-    // NOTE: the buffer/ import is intentional and as documented in the `buffer`
-    // package usage instructions:
-    // https://github.com/feross/buffer?tab=readme-ov-file#usage
-    const toFontData = async (
-      font: Awaited<ReturnType<typeof loadFileBuffer>>,
-    ): Promise<FontData> => {
-      if (font instanceof ArrayBuffer) {
-        const BufferPolyfill = (await import("buffer/")).Buffer;
-        return BufferPolyfill.from(font) as unknown as FontData;
+    if (this.fonts !== undefined) {
+      const names = new Set<string>();
+      for (const { name } of this.fonts) {
+        if (names.has(name)) {
+          throw new Error(
+            `DOCX: duplicate font family "${name}". Provide one entry per family.`,
+          );
+        }
+        names.add(name);
       }
-      return font as unknown as FontData;
-    };
+      return Promise.all(
+        this.fonts.map(async (font) => {
+          const [data, bold, italic, boldItalic] = await Promise.all([
+            customFace(font, "regular", font.regular),
+            font.bold && customFace(font, "bold", font.bold),
+            font.italic && customFace(font, "italic", font.italic),
+            font.boldItalic && customFace(font, "boldItalic", font.boldItalic),
+          ]);
+          return { name: font.name, data, bold, italic, boldItalic };
+        }),
+      );
+    }
 
+    const [data, bold, italic, boldItalic, mono] = await Promise.all([
+      load(
+        import("../../../../shared/assets/fonts/inter/Inter_18pt-Regular.ttf"),
+      ),
+      load(import("../../../../shared/assets/fonts/inter/Inter_18pt-Bold.ttf")),
+      load(
+        import("../../../../shared/assets/fonts/inter/Inter_18pt-Italic.ttf"),
+      ),
+      load(
+        import("../../../../shared/assets/fonts/inter/Inter_18pt-BoldItalic.ttf"),
+      ),
+      load(import("../../../../shared/assets/fonts/GeistMono-Regular.ttf")),
+    ]);
     return [
-      { name: "Inter", data: await toFontData(interFont) },
-      {
-        name: "GeistMono",
-        data: await toFontData(geistMonoFont),
-      },
+      { name: defaultBodyFamily, data, bold, italic, boldItalic },
+      { name: defaultMonoFamily, data: mono },
     ];
   }
 
@@ -322,9 +375,25 @@ export class DOCXExporter<
   protected async createDefaultDocumentOptions(
     locale?: string,
     listDefinitions = new Map<number, ListDefinition>(),
+    includeFonts = true,
   ): Promise<DocumentOptions> {
     let externalStyles = (await import("./template/word/styles.xml?raw"))
       .default;
+
+    // Change only the font slots in the bundled styles. Caller-supplied XML
+    // still takes precedence when the document options are merged.
+    externalStyles = externalStyles.replace(
+      /\b(w:ascii|w:cs|w:eastAsia|w:hAnsi)="(Inter|GeistMono)"/g,
+      (_match, attribute, family) => {
+        const name = family === "Inter" ? this.fontFamily : this.monoFontFamily;
+        const escaped = name
+          .replaceAll("&", "&amp;")
+          .replaceAll('"', "&quot;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;");
+        return `${attribute}="${escaped}"`;
+      },
+    );
 
     // Replace the language in styles.xml with the provided locale, or remove
     // the w:lang element entirely if no locale is provided (per ECMA-376
@@ -392,7 +461,7 @@ export class DOCXExporter<
           })),
         ],
       },
-      fonts: await this.getFonts(),
+      fonts: includeFonts ? await this.getFonts() : undefined,
       defaultTabStop: 200,
       externalStyles,
     };
@@ -417,18 +486,18 @@ export class DOCXExporter<
     },
   ) {
     const doc = await this.toDocxJsDocument(blocks, options);
-    type GlobalThis = typeof globalThis & { Buffer?: any };
-    const prevBuffer = (globalThis as GlobalThis).Buffer;
+    const globals: { Buffer?: typeof Buffer } = globalThis;
+    if (globals.Buffer) {
+      return Packer.toBlob(doc);
+    }
+    const { Buffer: buffer } = await import("buffer/index.js");
+    const prevBuffer = globals.Buffer;
     try {
-      if (!(globalThis as GlobalThis).Buffer) {
-        // load Buffer polyfill because docxjs requires this
-        (globalThis as GlobalThis).Buffer = (
-          await import("buffer")
-        ).default.Buffer;
-      }
+      // docxjs also accesses Buffer as a global.
+      globals.Buffer ??= buffer as unknown as typeof Buffer;
       return Packer.toBlob(doc);
     } finally {
-      (globalThis as GlobalThis).Buffer = prevBuffer;
+      globals.Buffer = prevBuffer;
     }
   }
 
@@ -458,6 +527,7 @@ export class DOCXExporter<
       ...(await this.createDefaultDocumentOptions(
         options.locale,
         listDefinitions,
+        !Object.hasOwn(options.documentOptions, "fonts"),
       )),
       ...options.documentOptions,
       sections: [

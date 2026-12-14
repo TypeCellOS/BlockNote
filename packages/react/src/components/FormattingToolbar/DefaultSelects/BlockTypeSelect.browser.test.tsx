@@ -406,8 +406,8 @@ describe("BlockTypeSelect", () => {
       expect(violations).toEqual([]);
     });
 
-    // Mantine inserts a focusable placeholder div inside the menu. Assert this
-    // known violation precisely so additional accessibility failures still fail.
+    // Mantine inserts a focusable presentation placeholder inside the menu.
+    // Assert this known violation precisely so additional failures still fail.
     it("checks the open menu", async ({
       setupEditor,
       selectText,
@@ -438,7 +438,10 @@ describe("BlockTypeSelect", () => {
               any: [
                 {
                   id: "aria-required-children",
-                  data: { messageKey: "unallowed", values: "div[tabindex]" },
+                  data: {
+                    messageKey: "unallowed",
+                    values: "[role=presentation]",
+                  },
                 },
               ],
               all: [],

@@ -54,6 +54,11 @@
       "import": "./dist/blocknote-xl-pdf-exporter.js",
       "default": "./dist/blocknote-xl-pdf-exporter.js"
     },
+    "./font": {
+      "types": "./types/src/font/index.d.ts",
+      "import": "./dist/font.js",
+      "default": "./dist/font.js"
+    },
     "./react-pdf": {
       "types": "./types/src/react-pdf/index.d.ts",
       "import": "./dist/react-pdf.js",
@@ -71,7 +76,8 @@
     "@blocknote/core": "workspace:^",
     "@blocknote/xl-multi-column": "workspace:^",
     "@blocknote/xl-typst-exporter": "workspace:^",
-    "@blocknote/xl-typst-compiler": "workspace:^"
+    "@blocknote/xl-typst-compiler": "workspace:^",
+    "woff-lib": "^0.1.0"
   },
   "devDependencies": {
     "@types/react": "^19.2.3",

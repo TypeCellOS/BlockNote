@@ -45,6 +45,13 @@ See the [full example](/examples/interoperability/converting-blocks-to-docx) bel
 
 <Example name="interoperability/converting-blocks-to-docx" />
 
+### Image formats
+
+Browser exports convert WebP to PNG and include a PNG fallback alongside SVG.
+For server-side exports, return a PNG `Blob` from
+[`resolveFileUrl`](#exporter-options) to embed WebP or to support DOCX viewers
+that can't display SVG. Without conversion, server-side exports link to WebP images.
+
 ### Customizing the Docx output file
 
 `toDocxJsDocument` takes an optional `options` parameter, which allows you to customize document metadata (like the author) and section options (like headers and footers).
@@ -132,3 +139,44 @@ const defaultOptions = {
   colors: COLORS_DEFAULT, // defaults from @blocknote/core
 };
 ```
+
+### Fonts
+
+DOCX embeds Inter 18pt for body text and Geist Mono for code by default.
+Set `fontFamily` or `monoFontFamily` to change the styles. To use a custom
+family on devices where it isn't installed, pass its static TTF files to
+`fonts`:
+
+```typescript
+import { DOCXExporter, docxDefaultSchemaMappings } from "@blocknote/xl-docx-exporter";
+
+const response = await fetch("/fonts/Lato-Regular.ttf");
+if (!response.ok) throw new Error("Could not load Lato");
+const regular = await response.blob();
+
+const exporter = new DOCXExporter(editor.schema, docxDefaultSchemaMappings, {
+  fontFamily: "Lato",
+  fonts: [{ name: "Lato", regular }],
+});
+```
+
+Use static TrueType files that permit embedding, with one entry per family
+and the name declared in the files. Each face accepts a `Blob` (including
+`File`), `ArrayBuffer`, or `Uint8Array`. Add `bold`, `italic`, and
+`boldItalic` when available. A supplied list replaces all bundled faces,
+including the code font; use `fonts: []` to embed none.
+
+If you have a font in another format, use
+[decodeWebFont()](/docs/features/export/pdf#preparing-font-files) and pass
+its bytes to `fonts` if the result is a static TrueType font. Otherwise,
+get a static TTF version for embedding.
+
+To use a font without embedding it, set its family name (for example,
+`fontFamily: "Marianne"`). The font must be installed on the reader's device.
+
+An unreadable file or unsupported format rejects the export with a
+`FontEmbeddingError`. Use the family and face in the error to identify
+which file to replace before retrying.
+
+If you supply `documentOptions.fonts` or `documentOptions.externalStyles`
+when exporting, those override the corresponding generated values.

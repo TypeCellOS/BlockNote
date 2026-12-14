@@ -11,6 +11,10 @@ import {
   InlineContentSchema,
   StyleSchema,
 } from "../../../schema/index.js";
+import {
+  isBlockNoteClipboardHTML,
+  unwrapBlockNoteClipboardHTML,
+} from "../clipboardHTML.js";
 import { acceptedMIMETypes } from "./acceptedMIMETypes.js";
 import { handleFileInsertion } from "./handleFileInsertion.js";
 import { handleVSCodePaste } from "./handleVSCodePaste.js";
@@ -73,6 +77,11 @@ function defaultPasteHandler({
   }
 
   const data = event.clipboardData!.getData(format);
+
+  if (isBlockNoteClipboardHTML(data)) {
+    editor.pasteHTML(normalizeOfficeHTML(unwrapBlockNoteClipboardHTML(data)));
+    return true;
+  }
 
   if (format === "blocknote/html") {
     // Is blocknote/html, so no need to convert it

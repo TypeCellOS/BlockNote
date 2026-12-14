@@ -15,7 +15,11 @@ import type { SetupEditor } from "../../commands/browser/setupEditor.js";
 import { useBrowserSuiteStyles } from "../../commands/browser/useBrowserSuiteStyles.js";
 import { selectText } from "../../commands/node/selectText.js";
 import { page, userEvent } from "../../utils/context.js";
-import { EDITOR_SELECTOR, LINK_BUTTON_SELECTOR } from "../../utils/const.js";
+import {
+  BACKGROUND_COLOR_SELECTOR,
+  EDITOR_SELECTOR,
+  LINK_BUTTON_SELECTOR,
+} from "../../utils/const.js";
 import { waitForSelector } from "../../utils/editor.js";
 import { ensureTouchEmulation } from "../../utils/ensureTouchEmulation.js";
 import { clickAt, getRect } from "../../utils/mouse.js";
@@ -172,6 +176,7 @@ async function openMobileToolbar(
   setupEditor: SetupEditor,
   skin: (typeof SKINS)[number],
   controlSelector?: string,
+  keyboardOpenHeight = KEYBOARD_OPEN_HEIGHT,
 ) {
   const { editor, rootNode } = await setupEditor({
     skin,
@@ -188,7 +193,7 @@ async function openMobileToolbar(
   selectText(editor, SELECTED_TEXT);
   editor.focus();
   // "Keyboard opens": the mobile toolbar appears.
-  await page.viewport(PHONE_WIDTH, KEYBOARD_OPEN_HEIGHT);
+  await page.viewport(PHONE_WIDTH, keyboardOpenHeight);
   const target = await waitForSelector(
     controlSelector
       ? `${MOBILE_TOOLBAR_SELECTOR} ${controlSelector}`
@@ -207,6 +212,61 @@ beforeEach(async ({ onTestFinished }) => {
   const { innerWidth, innerHeight } = window;
   onTestFinished(() => page.viewport(innerWidth, innerHeight));
   await page.viewport(PHONE_WIDTH, KEYBOARD_CLOSED_HEIGHT);
+});
+
+describe("Mobile toolbar menu placement with the Mantine skin", () => {
+  for (const surface of SURFACES) {
+    it(`the ${surface.control} fits above the toolbar and can scroll`, async ({
+      setupEditor,
+    }) => {
+      const { target: toolbar } = await openMobileToolbar(
+        setupEditor,
+        "mantine",
+        undefined,
+        335,
+      );
+      await clickSurfaceTrigger(surface);
+
+      const popup = await waitForOpenPopup();
+      await expect
+        .poll(() => popup.getBoundingClientRect().bottom)
+        .toBeLessThanOrEqual(toolbar.getBoundingClientRect().top + 1);
+      expect(popup.getBoundingClientRect().top).toBeGreaterThanOrEqual(-1);
+      expect(popup.scrollHeight).toBeGreaterThan(popup.clientHeight);
+      expect(getComputedStyle(popup).overflowY).toBe("auto");
+    });
+  }
+
+  it("applies a color below the fold without moving focus out of the editor", async ({
+    onTestFinished,
+    setupEditor,
+  }) => {
+    const { editor, editorElement, target } = await openMobileToolbar(
+      setupEditor,
+      "mantine",
+      "[data-test=colors]",
+      335,
+    );
+    const focusDepartures = trackFocusLeavingEditor(
+      editorElement,
+      onTestFinished,
+    );
+    await userEvent.click(target);
+
+    const popup = await waitForOpenPopup();
+    const color = await waitForSelector(BACKGROUND_COLOR_SELECTOR("pink"));
+    await expect
+      .poll(() => color.getBoundingClientRect().top)
+      .toBeGreaterThan(popup.getBoundingClientRect().bottom);
+    popup.scrollTop = popup.scrollHeight;
+    await tapWhenSettled(color);
+
+    await expect
+      .poll(() => editor.getActiveStyles().backgroundColor)
+      .toBe("pink");
+    expect(focusDepartures).toEqual([]);
+    expect(editorElement.contains(document.activeElement)).toBe(true);
+  });
 });
 
 for (const skin of SKINS) {
