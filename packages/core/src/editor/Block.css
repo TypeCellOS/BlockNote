@@ -587,6 +587,8 @@ NESTED BLOCKS
   position: absolute;
   top: 8px;
   left: 18px;
+  /* Keep taps above the scrollable <pre> on iOS Safari. */
+  z-index: 1;
 
   font-size: 0.8em;
   color: white;
