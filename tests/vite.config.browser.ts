@@ -87,6 +87,15 @@ const LOCAL_BROWSER_FILES = [
   "../packages/react/src/components/Comments/ThreadsSidebar.browser.test.tsx",
   "../packages/react/src/components/FilePanel/FilePanel.browser.test.tsx",
   "../packages/react/src/components/FilePanel/FilePanelController.browser.test.tsx",
+  "../packages/react/src/components/FormattingToolbar/DefaultButtons/AddCommentButton.browser.test.tsx",
+  "../packages/react/src/components/FormattingToolbar/DefaultButtons/AddTiptapCommentButton.browser.test.tsx",
+  "../packages/react/src/components/FormattingToolbar/DefaultButtons/FileCaptionButton.browser.test.tsx",
+  "../packages/react/src/components/FormattingToolbar/DefaultButtons/FileDeleteButton.browser.test.tsx",
+  "../packages/react/src/components/FormattingToolbar/DefaultButtons/FileDownloadButton.browser.test.tsx",
+  "../packages/react/src/components/FormattingToolbar/DefaultButtons/FilePreviewButton.browser.test.tsx",
+  "../packages/react/src/components/FormattingToolbar/DefaultButtons/FileRenameButton.browser.test.tsx",
+  "../packages/react/src/components/FormattingToolbar/DefaultButtons/FileReplaceButton.browser.test.tsx",
+  "../packages/react/src/components/FormattingToolbar/DefaultButtons/TableCellMergeButton.browser.test.tsx",
   "../packages/react/src/components/FormattingToolbar/DefaultButtons/BasicTextStyleButton.browser.test.tsx",
   "../packages/react/src/components/FormattingToolbar/DefaultButtons/ColorStyleButton.browser.test.tsx",
   "../packages/react/src/components/FormattingToolbar/DefaultButtons/CreateLinkButton.browser.test.tsx",
@@ -140,7 +149,7 @@ export default defineConfig(
       optimizeDeps: {
         // Vitest already scans the browser test and setup entry points, even
         // for filtered runs. Keep discovery enabled for transitive imports.
-        // Prebundle React's entry points and the late TipTap import explicitly:
+        // Prebundle React, the late TipTap import, and the comments CRDT explicitly:
         // a reload after the editor mounts can split React across optimizer
         // generations in the same iframe.
         include: [
@@ -150,6 +159,7 @@ export default defineConfig(
           "react/jsx-runtime",
           "react/jsx-dev-runtime",
           "@tiptap/pm/transform",
+          "@y/y",
         ],
       },
       resolve: {
