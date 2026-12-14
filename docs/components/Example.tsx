@@ -75,7 +75,7 @@ function ExampleDemo(props: { exampleData: ExampleData }) {
     <div className="not-prose bg-fd-secondary border-fd-border flex h-[600px] flex-col rounded-xl border">
       <ExampleDemoBar exampleData={props.exampleData} />
       <div className="bg-fd-background flex h-0 flex-1 flex-col overflow-hidden rounded-xl p-1">
-        <div className="border-fd-border bg-fd-secondary h-0 flex-1 overflow-auto rounded-lg border">
+        <div className="editor-surface border-fd-border bg-fd-secondary h-0 flex-1 overflow-auto rounded-lg border">
           <BlockNoteContext.Provider
             value={{
               colorSchemePreference:

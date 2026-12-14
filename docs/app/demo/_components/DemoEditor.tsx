@@ -416,7 +416,7 @@ function DemoEditorInner({
       </div>
 
       <div className="relative flex flex-1 overflow-hidden">
-        <div className="relative flex-1 overflow-y-auto pr-4 pb-12 pl-4 transition-all duration-300 ease-in-out">
+        <div className="editor-surface relative flex-1 overflow-y-auto pr-4 pb-12 pl-4 transition-all duration-300 ease-in-out">
           <div className="mx-auto min-h-full max-w-[800px] py-4">
             <BlockNoteView
               editor={editor}
