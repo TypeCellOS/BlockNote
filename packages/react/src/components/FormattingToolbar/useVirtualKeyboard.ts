@@ -1,4 +1,8 @@
-import { isDOMElement } from "@blocknote/core";
+import {
+  isDOMElement,
+  observeVirtualKeyboard,
+  type VirtualKeyboardState,
+} from "@blocknote/core";
 import { useContext, useLayoutEffect, useState } from "react";
 import { FormattingToolbarInputContext } from "./FormattingToolbarInputContext.js";
 
@@ -6,8 +10,7 @@ import { FormattingToolbarInputContext } from "./FormattingToolbarInputContext.j
 // "keyboard closed" — and the layout width it was measured at. Module scope so
 // they survive re-renders; the height only ever grows within a given width, so
 // refreshing it from a render pass is safe.
-let maxLayoutViewportHeight = 0;
-let baselineLayoutWidth = 0;
+let keyboardViewport: VirtualKeyboardState | undefined;
 
 /**
  * Whether the on-screen keyboard is open, from the current visual viewport. We
@@ -37,19 +40,12 @@ function isVirtualKeyboardOpen(): boolean {
   }
 
   const vp = window.visualViewport;
-  const scale = vp?.scale ?? 1;
-  const layoutHeight = (vp?.height ?? window.innerHeight) * scale;
-  const layoutWidth = document.documentElement.clientWidth;
-
-  // Orientation changed: the tallest height seen so far belongs to the other
-  // orientation, start measuring afresh.
-  if (Math.abs(layoutWidth - baselineLayoutWidth) > baselineLayoutWidth * 0.2) {
-    baselineLayoutWidth = layoutWidth;
-    maxLayoutViewportHeight = 0;
-  }
-
-  maxLayoutViewportHeight = Math.max(maxLayoutViewportHeight, layoutHeight);
-  return maxLayoutViewportHeight - layoutHeight > 150;
+  keyboardViewport = observeVirtualKeyboard(keyboardViewport, {
+    height: vp?.height ?? window.innerHeight,
+    scale: vp?.scale ?? 1,
+    layoutWidth: document.documentElement.clientWidth,
+  });
+  return keyboardViewport.open;
 }
 
 /**
@@ -169,8 +165,7 @@ export function useVirtualKeyboard(): boolean {
         }
         // The keyboard baseline goes with them: a later editor starts from
         // what it measures itself, not from a maximum seen on another page.
-        maxLayoutViewportHeight = 0;
-        baselineLayoutWidth = 0;
+        keyboardViewport = undefined;
       }
     };
   }, [external]);
