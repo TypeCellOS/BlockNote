@@ -17,6 +17,24 @@ const schema = BlockNoteSchema.create().extend({
 });
 
 describe("code block language picker", () => {
+  it("keeps the picker tappable when the code scroller forms a stacking context", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor({
+      mountType: "dom",
+      schema,
+      initialContent: [{ type: "codeBlock", content: "echo hello" }],
+    });
+    const pre = editor.domElement!.querySelector("pre")!;
+    const select = editor.domElement!.querySelector("select")!;
+    // iOS Safari gives the scrollable <pre> its own stacking context.
+    pre.style.isolation = "isolate";
+    const { left, top, width, height } = select.getBoundingClientRect();
+    expect(document.elementFromPoint(left + width / 2, top + height / 2)).toBe(
+      select,
+    );
+  });
+
   it.for([
     ["sh", "shellscript"],
     ["Shell", "shellscript"],
