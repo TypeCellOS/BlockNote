@@ -44,12 +44,12 @@ export default async function Page(props: PageProps<"/examples/[[...slug]]">) {
       <DocsBody>
         <Heading>{page.data.title}</Heading>
         {!params.slug || params.slug.length === 0 ? (
-          <div className="not-prose my-6 flex flex-col items-start justify-between gap-4 rounded-xl border border-purple-100 bg-purple-50/50 p-4 sm:flex-row sm:items-center sm:p-6">
+          <div className="not-prose my-6 flex flex-col items-start justify-between gap-4 rounded-xl border border-purple-100 bg-purple-50/50 p-4 sm:flex-row sm:items-center sm:p-6 dark:border-purple-800 dark:bg-purple-950/40">
             <div>
-              <h3 className="text-base font-semibold text-purple-900">
+              <h3 className="text-base font-semibold text-purple-900 dark:text-purple-300">
                 Interactive Playground
               </h3>
-              <p className="text-sm text-stone-600">
+              <p className="text-sm text-stone-600 dark:text-stone-300">
                 Try all features combined in our full-featured demo editor.
               </p>
             </div>

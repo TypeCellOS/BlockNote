@@ -68,10 +68,10 @@ function TierCTAButton({
     isPurple &&
       "bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-purple-500/25 hover:shadow-xl hover:shadow-purple-500/30",
     isGreen &&
-      "bg-white border-2 border-green-200 text-green-700 hover:border-green-300 hover:shadow-md hover:shadow-green-500/10",
+      "bg-fd-card border-2 border-green-200 dark:border-green-800 text-green-700 dark:text-green-300 hover:border-green-300 dark:hover:border-green-600 hover:shadow-md hover:shadow-green-500/10",
     !isPurple &&
       !isGreen &&
-      "bg-white border border-stone-300 text-stone-900 hover:border-purple-300 hover:text-purple-600",
+      "bg-fd-card border border-fd-border text-fd-foreground hover:border-purple-300 dark:hover:border-purple-600 hover:text-purple-600 dark:hover:text-purple-300",
     isLoading && "pointer-events-none opacity-70",
   );
 
@@ -157,7 +157,7 @@ function TierCTAButton({
       <span
         className={cn(
           "transition-transform group-hover:translate-x-0.5",
-          tier.mostPopular ? "text-white/80" : "text-stone-400",
+          tier.mostPopular ? "text-white/80" : "text-fd-muted-foreground",
         )}
       >
         →
@@ -179,7 +179,9 @@ function TierFeature({ feature }: { feature: React.ReactNode }) {
     <li
       className={cn(
         "flex items-start gap-3 text-sm",
-        isSubFeature ? "text-stone-500" : "text-stone-600",
+        isSubFeature
+          ? "text-fd-muted-foreground"
+          : "text-stone-600 dark:text-stone-300",
       )}
     >
       {!isSubFeature && (
@@ -211,10 +213,10 @@ export function Tiers({
             className={cn(
               "relative flex flex-col rounded-2xl border p-6 transition-all duration-300",
               isPurple
-                ? "border-purple-200 bg-gradient-to-br from-white via-purple-50/30 to-indigo-50/20 shadow-xl shadow-purple-500/10 md:z-10 md:scale-105"
+                ? "border-purple-200 dark:border-purple-800 bg-gradient-to-br from-fd-background via-purple-50/30 dark:via-purple-950/40 to-indigo-50/20 dark:to-indigo-950/40 shadow-xl shadow-purple-500/10 md:z-10 md:scale-105"
                 : isGreen
-                  ? "border-green-200 bg-gradient-to-br from-white via-green-50/30 to-emerald-50/20 hover:shadow-lg hover:shadow-green-500/5"
-                  : "border-stone-200 bg-white hover:border-purple-100 hover:shadow-lg hover:shadow-purple-500/5",
+                  ? "border-green-200 dark:border-green-800 bg-gradient-to-br from-fd-background via-green-50/30 dark:via-green-950/40 to-emerald-50/20 dark:to-emerald-950/40 hover:shadow-lg hover:shadow-green-500/5"
+                  : "border-fd-border bg-fd-card hover:border-purple-100 dark:hover:border-purple-800 hover:shadow-lg hover:shadow-purple-500/5",
             )}
           >
             {/* Popular badge */}
@@ -229,11 +231,11 @@ export function Tiers({
             {/* Header */}
             <div className="mb-6">
               {tier.icon && <div className="mb-3 text-3xl">{tier.icon}</div>}
-              <h3 className="font-serif text-2xl text-stone-900">
+              <h3 className="text-fd-foreground font-serif text-2xl">
                 {tier.title}
               </h3>
               {tier.tagline && (
-                <p className="mt-1 text-xs font-medium tracking-wide text-purple-600 uppercase">
+                <p className="mt-1 text-xs font-medium tracking-wide text-purple-600 uppercase dark:text-purple-300">
                   {tier.tagline}
                 </p>
               )}
@@ -242,37 +244,37 @@ export function Tiers({
             {/* Price */}
             <div className="mb-4">
               {typeof tier.price === "string" ? (
-                <span className="text-3xl font-bold text-stone-900">
+                <span className="text-fd-foreground text-3xl font-bold">
                   {tier.price}
                 </span>
               ) : frequency === "year" ? (
                 <div>
                   <div className="flex items-baseline gap-2">
-                    <span className="text-4xl font-bold text-stone-900">
+                    <span className="text-fd-foreground text-4xl font-bold">
                       ${Math.round(tier.price.year / 12)}
                     </span>
-                    <span className="text-sm font-medium text-stone-400">
+                    <span className="text-fd-muted-foreground text-sm font-medium">
                       /month
                     </span>
                   </div>
                   <div className="mt-1.5 flex items-center gap-2">
-                    <span className="text-sm text-stone-400 line-through decoration-stone-400">
+                    <span className="text-fd-muted-foreground text-sm line-through decoration-stone-400">
                       ${tier.price.month}/mo
                     </span>
-                    <span className="rounded-md bg-green-100 px-1.5 py-0.5 text-xs font-semibold text-green-700">
+                    <span className="rounded-md bg-green-100 px-1.5 py-0.5 text-xs font-semibold text-green-700 dark:bg-green-900/40 dark:text-green-300">
                       now -50%
                     </span>
                   </div>
-                  <p className="mt-1 text-xs text-stone-400">
+                  <p className="text-fd-muted-foreground mt-1 text-xs">
                     ${tier.price.year.toLocaleString()} billed yearly
                   </p>
                 </div>
               ) : (
                 <div className="flex items-baseline gap-1">
-                  <span className="text-4xl font-bold text-stone-900">
+                  <span className="text-fd-foreground text-4xl font-bold">
                     ${tier.price[frequency]}
                   </span>
-                  <span className="text-sm font-medium text-stone-400">
+                  <span className="text-fd-muted-foreground text-sm font-medium">
                     /{frequency}
                   </span>
                 </div>
@@ -280,7 +282,7 @@ export function Tiers({
             </div>
 
             {/* Description */}
-            <p className="mb-6 min-h-[48px] text-sm leading-relaxed text-stone-500">
+            <p className="text-fd-muted-foreground mb-6 min-h-[48px] text-sm leading-relaxed">
               {tier.description}
             </p>
 

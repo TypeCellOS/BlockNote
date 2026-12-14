@@ -61,7 +61,10 @@ class DemoTransport extends DefaultChatTransport<UIMessage> {
       : [{ type: "update", id, block: "<p>Bienvenue à BlockNote</p>" }];
     return new ReadableStream<UIMessageChunk>({
       async start(controller) {
-        await new Promise((resolve) => setTimeout(resolve, 420));
+        // Hold the response until the recorder has captured the loading pose.
+        await new Promise<void>((resolve) => {
+          window.finishAI = resolve;
+        });
         const call = {
           toolName: "applyDocumentOperations",
           toolCallId: "demo",
@@ -203,6 +206,7 @@ declare global {
     join: typeof join;
     peer: ReturnType<typeof join>;
     openAI: () => void;
+    finishAI?: () => void;
   }
 }
 window.editor = editor;

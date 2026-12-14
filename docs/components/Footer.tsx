@@ -5,10 +5,11 @@ import Link from "next/link";
 import type { ReactElement, ReactNode } from "react";
 
 import ThemedImage from "@/components/ThemedImage";
+import { ThemeToggle } from "@/components/fumadocs/layout/theme-toggle";
 
 function FooterLink({ href, children }: { href: string; children: ReactNode }) {
   const classes =
-    "text-sm text-stone-500 no-underline transition-colors hover:text-purple-600 block py-1";
+    "text-sm text-fd-muted-foreground no-underline transition-colors hover:text-purple-600 dark:hover:text-purple-300 block py-1";
   if (href.startsWith("http")) {
     return (
       <a className={classes} href={href}>
@@ -25,7 +26,7 @@ function FooterLink({ href, children }: { href: string; children: ReactNode }) {
 
 function FooterHeader({ children }: { children: ReactNode }) {
   return (
-    <h3 className="mb-4 font-serif text-base text-stone-900">{children}</h3>
+    <h3 className="text-fd-foreground mb-4 font-serif text-base">{children}</h3>
   );
 }
 
@@ -76,7 +77,7 @@ function FooterContent() {
               alt="BlockNote"
               className="mb-6 w-40"
             />
-            <p className="max-w-sm text-sm leading-relaxed text-stone-500">
+            <p className="text-fd-muted-foreground max-w-sm text-sm leading-relaxed">
               BlockNote is an extensible React rich text editor with support for
               block-based editing, real-time collaboration, and comes with
               ready-to-use customizable UI components.
@@ -126,16 +127,16 @@ function FooterContent() {
                     Privacy Policy
                   </FooterLink>
                 </li>
-                {/* <li className="pt-2">
+                <li className="pt-2">
                   <ThemeToggle mode="light-dark-system" />
-                </li> */}
+                </li>
               </ul>
             </div>
           </div>
         </div>
 
-        <div className="mt-16 border-t border-stone-200 pt-8 sm:flex sm:items-center sm:justify-between">
-          <p className="text-xs text-stone-400">
+        <div className="border-fd-border mt-16 border-t pt-8 sm:flex sm:items-center sm:justify-between">
+          <p className="text-fd-muted-foreground text-xs">
             &copy; {new Date().getFullYear()} BlockNote maintainers. All rights
             reserved.
           </p>
@@ -147,10 +148,10 @@ function FooterContent() {
 
 export function Footer({ menu: _menu }: { menu?: boolean }): ReactElement {
   return (
-    <footer className="relative z-30 border-t border-stone-200 bg-stone-50">
+    <footer className="border-fd-border bg-fd-secondary relative z-30 border-t">
       <div
         className={cn(
-          "mx-auto flex max-w-[90rem] justify-center py-16 text-stone-900 md:justify-center",
+          "mx-auto flex max-w-[90rem] justify-center py-16 text-fd-foreground md:justify-center",
           "pl-[max(env(safe-area-inset-left),1.5rem)] pr-[max(env(safe-area-inset-right),1.5rem)]",
         )}
       >

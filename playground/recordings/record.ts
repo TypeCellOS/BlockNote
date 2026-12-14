@@ -13,6 +13,13 @@ const clips = [
   "blocknote-explainer",
 ] as const;
 export type Clip = (typeof clips)[number];
+// The hero starts on its poster; show the features mid-demo, not a blank editor.
+const posterSeconds: Record<Clip, number> = {
+  "blocknote-explainer": 0,
+  "ai-select": 5.5,
+  "batteries-included": 6.5,
+  dragdrop: 6,
+};
 const args = process.argv.slice(2).filter((arg) => arg !== "--");
 const preview = args.includes("--preview");
 const selected = args.filter((arg) => arg !== "--preview");
@@ -76,7 +83,10 @@ async function record(page: Page, base: string, clip: Clip, output: string) {
       "-preset",
       "slow",
       "-crf",
-      "17",
+      "22",
+      // These short loops rarely change the entire frame.
+      "-g",
+      "600",
       "-pix_fmt",
       "yuv420p",
       "-movflags",
@@ -119,21 +129,30 @@ async function generate(directory: string) {
           await record(page, base, clip, join(directory, file));
           await page.close();
           files.push(file);
-          if (clip === "blocknote-explainer") {
-            const poster = file.replace(".mp4", ".jpg");
-            execFileSync("ffmpeg", [
-              "-v",
-              "error",
-              "-i",
-              join(directory, file),
-              "-frames:v",
-              "1",
-              "-q:v",
-              "3",
-              join(directory, poster),
-            ]);
-            files.push(poster);
-          }
+          const poster = file.replace(".mp4", ".webp");
+          const frame = execFileSync("ffmpeg", [
+            "-v",
+            "error",
+            "-ss",
+            String(posterSeconds[clip]),
+            "-i",
+            join(directory, file),
+            "-frames:v",
+            "1",
+            "-f",
+            "image2pipe",
+            "-c:v",
+            "png",
+            "-",
+          ]);
+          execFileSync(
+            "magick",
+            ["png:-", "-quality", "85", join(directory, poster)],
+            {
+              input: frame,
+            },
+          );
+          files.push(poster);
         }
       }
     } finally {
@@ -146,6 +165,7 @@ async function generate(directory: string) {
 }
 
 execFileSync("ffmpeg", ["-version"]);
+execFileSync("magick", ["-version"]);
 const directory = mkdtempSync(join(tmpdir(), "blocknote-homepage-"));
 const destination = resolve(import.meta.dirname, "../../docs/public/video");
 try {

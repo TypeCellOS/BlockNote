@@ -203,13 +203,9 @@ export async function play(
     );
     await hold(460);
     await key("Enter");
-    await wait(80);
-    await frame(30);
-    for (let i = 0; i < 80; i++) {
-      if (await word("Accept").isVisible()) break;
-      await wait(22);
-      await frame(3);
-    }
+    await page.waitForFunction(() => !!window.finishAI);
+    await hold(600);
+    await page.evaluate(() => window.finishAI!());
     await word("Accept").waitFor();
     await hold(1150);
     await key("Enter");

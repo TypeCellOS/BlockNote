@@ -19,11 +19,6 @@ export const DigitalCommons: React.FC = () => {
 
   return (
     <section className="relative overflow-hidden bg-[#1e1e2f] py-20">
-      {/* Warm gradient overlay to harmonize with cream hero */}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-amber-900/5 via-transparent to-purple-900/20" />
-      {/* Top edge gradient for smoother transition */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-stone-200/10 to-transparent" />
-
       <div className="relative mx-auto max-w-6xl px-6">
         {/* Asymmetric layout: content + video (vertically centered) */}
         <div className="flex flex-col items-center gap-12 lg:flex-row lg:items-center lg:gap-16">
@@ -40,10 +35,7 @@ export const DigitalCommons: React.FC = () => {
             {/* Headline - editorial style */}
             <h2 className="mb-6 font-serif text-3xl leading-tight text-white md:text-4xl">
               Three nations choose <br />
-              <span className="bg-gradient-to-r from-purple-300 to-blue-300 bg-clip-text text-transparent">
-                open source
-              </span>{" "}
-              to power
+              <span className="text-blue-300">open source</span> to power
               <br />
               their digital future.
             </h2>
@@ -64,7 +56,7 @@ export const DigitalCommons: React.FC = () => {
             </p>
 
             {/* Compelling social proof - simpler */}
-            <p className="mb-8 text-sm text-stone-500 italic">
+            <p className="mb-8 text-sm text-stone-400 italic">
               &quot;Building Digital Commons means better tools, data
               sovereignty, and shared progress.&quot;
             </p>
@@ -84,10 +76,7 @@ export const DigitalCommons: React.FC = () => {
 
           {/* Right: Video - vertically centered */}
           <div className="relative flex-1 lg:flex-[1.2]">
-            {/* Glow effect */}
-            <div className="absolute -inset-4 rounded-3xl bg-gradient-to-br from-purple-500/15 via-blue-500/10 to-amber-500/5 blur-2xl" />
-
-            <div className="relative overflow-hidden rounded-xl border border-white/10 shadow-2xl shadow-purple-900/20">
+            <div className="relative overflow-hidden rounded-xl border border-white/10">
               <video
                 ref={videoRef}
                 className="aspect-video w-full cursor-pointer bg-[#2a2a3d] object-cover"
