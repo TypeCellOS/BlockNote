@@ -124,7 +124,7 @@ export function DemoEditor() {
       : "";
 
   const content = !roomId ? (
-    <div className="flex h-[500px] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xl sm:h-[700px]">
+    <div className="border-fd-border bg-fd-card flex h-[500px] w-full max-w-5xl flex-col overflow-hidden rounded-xl border shadow-xl sm:h-[700px]">
       <EditorMenu
         onExport={() => {}}
         user={HARDCODED_USERS[0]}
@@ -134,7 +134,7 @@ export function DemoEditor() {
         disabled={true}
       />
       <div className="relative flex flex-1 items-center justify-center overflow-hidden">
-        <div className="text-stone-400">Loading...</div>
+        <div className="text-fd-muted-foreground">Loading...</div>
       </div>
     </div>
   ) : (
@@ -143,15 +143,15 @@ export function DemoEditor() {
 
   return (
     <div className="flex w-full max-w-5xl flex-col gap-4">
-      <div className="flex w-full flex-col gap-2 rounded-lg border border-stone-200 bg-white p-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-        <span className="text-sm font-medium text-stone-600">
+      <div className="border-fd-border bg-fd-card flex w-full flex-col gap-2 rounded-lg border p-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        <span className="text-sm font-medium text-stone-600 dark:text-stone-300">
           ⚡️ Collaborate live! Share this URL:
         </span>
         <div className="flex flex-1 items-center gap-2 sm:px-4">
           <input
             readOnly
             value={url}
-            className="min-w-0 flex-1 rounded-md border border-stone-200 bg-stone-50 px-3 py-1.5 text-sm text-stone-600 outline-none focus:border-stone-400"
+            className="border-fd-border bg-fd-secondary min-w-0 flex-1 rounded-md border px-3 py-1.5 text-sm text-stone-600 outline-none focus:border-stone-400 dark:text-stone-300"
             onClick={(e) => e.currentTarget.select()}
           />
           <button
@@ -173,7 +173,7 @@ export function DemoEditor() {
           href="https://blocknotejs.org"
           target="_blank"
           rel="noopener noreferrer"
-          className="rounded-full bg-stone-900 px-8 py-3 text-sm font-semibold text-white transition-all hover:bg-stone-700 hover:shadow-lg md:text-base"
+          className="bg-fd-foreground text-fd-background rounded-full px-8 py-3 text-sm font-semibold transition-all hover:opacity-90 hover:shadow-lg md:text-base"
         >
           Read the Documentation →
         </a>
@@ -404,7 +404,7 @@ function DemoEditorInner({
   }
 
   return (
-    <div className="flex h-[500px] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xl sm:h-[700px]">
+    <div className="border-fd-border bg-fd-card flex h-[500px] w-full max-w-5xl flex-col overflow-hidden rounded-xl border shadow-xl sm:h-[700px]">
       <div className="relative z-30">
         <EditorMenu
           onExport={handleExport}
@@ -448,13 +448,13 @@ function DemoEditorInner({
         </div>
 
         <div
-          className={`relative z-10 h-full overflow-y-auto bg-[#fbfbfb] transition-all duration-300 ease-in-out ${
+          className={`bg-fd-secondary relative z-10 h-full overflow-y-auto transition-all duration-300 ease-in-out ${
             sidebarOpen
-              ? "w-[320px] translate-x-0 border-l border-stone-100 opacity-100"
+              ? "border-fd-border w-[320px] translate-x-0 border-l opacity-100"
               : "w-0 translate-x-full overflow-hidden opacity-0"
           }`}
         >
-          <div className="sticky top-0 z-20 border-b border-stone-100 bg-white/50 p-4 text-xs font-bold tracking-wider text-stone-400 uppercase backdrop-blur-sm">
+          <div className="border-fd-border bg-fd-card/50 text-fd-muted-foreground sticky top-0 z-20 border-b p-4 text-xs font-bold tracking-wider uppercase backdrop-blur-sm">
             Comments
           </div>
           <div className="p-2" ref={setThreadsElement} />
