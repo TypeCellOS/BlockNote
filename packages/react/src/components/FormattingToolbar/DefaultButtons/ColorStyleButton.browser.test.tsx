@@ -428,7 +428,10 @@ describe("ColorStyleButton", () => {
               any: [
                 {
                   id: "aria-required-children",
-                  data: { messageKey: "unallowed", values: "div[tabindex]" },
+                  data: {
+                    messageKey: "unallowed",
+                    values: "[role=presentation]",
+                  },
                 },
               ],
               all: [],

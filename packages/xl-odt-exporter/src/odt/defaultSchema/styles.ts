@@ -1,4 +1,5 @@
 import { DefaultStyleSchema, StyleMapping } from "@blocknote/core";
+import { ODTExporter } from "../odtExporter.js";
 export const odtStyleMappingForDefaultSchema: StyleMapping<
   DefaultStyleSchema,
   Record<string, string>
@@ -53,10 +54,15 @@ export const odtStyleMappingForDefaultSchema: StyleMapping<
     return { "fo:background-color": color };
   },
 
-  code: (val): Record<string, string> => {
+  code: (val, exporter): Record<string, string> => {
     if (!val) {
       return {};
     }
-    return { "style:font-name": "Courier New" };
+    return {
+      "style:font-name":
+        exporter instanceof ODTExporter
+          ? exporter.monoFontFamily
+          : "Courier New",
+    };
   },
 };

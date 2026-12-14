@@ -6,6 +6,7 @@ import {
 import { typstDefaultSchemaMappings } from "@blocknote/xl-typst-exporter";
 import { readFileSync } from "node:fs";
 import { describe, expect } from "vite-plus/test";
+import { unreadableFontBlob } from "../../../tests/src/fixtures/exporters/unreadableFont.js";
 import {
   loadDefaultBodyFonts,
   PDFExporter,
@@ -88,6 +89,71 @@ function expectExported(
 }
 
 describe("PDFExporter", () => {
+  pdfTest(
+    "reports an unreadable emoji font as a compile error",
+    async ({ exporter, conforming }) => {
+      const result = await exporter({
+        emojiFont: await unreadableFontBlob(),
+      }).toPDF(conforming, { lang: "en" });
+      expect(result).toMatchObject({
+        error: "compile-failed",
+        compileErrors: [
+          { message: "Emoji font 1: Could not read the font file." },
+        ],
+      });
+    },
+  );
+
+  pdfTest(
+    "fails export for invalid font files even alongside a supported font",
+    async ({ exporter, conforming }) => {
+      const encoder = new TextEncoder();
+      const result = await exporter({
+        fonts: [
+          new Blob(["wOFF"], { type: "font/ttf" }),
+          new Blob([readFont("inter/Inter_18pt-Regular.ttf")]),
+          encoder.encode("wOF2").buffer,
+          new Blob(["<html>Not found</html>"]),
+        ],
+      }).toPDF(conforming, { lang: "en" });
+      expect(result).toMatchObject({
+        error: "compile-failed",
+        compileErrors: [
+          { message: "Body font 1: WOFF is not supported." },
+          { message: "Body font 3: WOFF2 is not supported." },
+          { message: "Body font 4: Unrecognized font format." },
+        ],
+      });
+    },
+  );
+
+  pdfTest(
+    "accepts Blob and ArrayBuffer fonts, including byte-identical copies",
+    async ({ exporter, conforming }) => {
+      const regular = readFont("inter/Inter_18pt-Regular.ttf");
+      const bold = readFont("inter/Inter_18pt-Bold.ttf");
+      const result = await exporter({
+        fonts: [new Blob([regular]), regular, bold.buffer],
+      }).toPDF(conforming, { lang: "en" });
+      expect(expectExported(result).blob).toBeInstanceOf(Blob);
+    },
+  );
+
+  pdfTest(
+    "fails export when Typst cannot parse a desktop font",
+    async ({ exporter, conforming }) => {
+      const result = await exporter({
+        fonts: [new Uint8Array([0, 1, 0, 0])],
+      }).toPDF(conforming, { lang: "en" });
+      expect(result).toMatchObject({
+        error: "compile-failed",
+        compileErrors: [
+          { message: "Body font 1: Typst could not load this font." },
+        ],
+      });
+    },
+  );
+
   pdfTest(
     "rejects caller assets that collide with exporter-registered ones",
     async ({ exporter, partialBlocksToBlocksForTesting }) => {
