@@ -41,19 +41,14 @@ const source = join(cache, `weavon-${revision}-${patchHash}`);
 const cargoTarget = join(cache, "target");
 const pkg = join(packageDir, "pkg");
 
-const env = { ...process.env };
-const pathKey =
-  Object.keys(env).find((key) => key.toUpperCase() === "PATH") ?? "PATH";
-env[pathKey] = [
-  join(env.CARGO_HOME ?? join(homedir(), ".cargo"), "bin"),
-  env[pathKey],
-]
-  .filter(Boolean)
-  .join(delimiter);
-
-function run(command, args, cwd = packageDir) {
-  execFileSync(command, args, { cwd, env, stdio: "inherit" });
-}
+// Keep the caller's toolchain first. The default rustup install directory
+// may not be on PATH in non-interactive shells or after CI bootstrapping.
+const env = {
+  ...process.env,
+  PATH: [process.env.PATH, join(homedir(), ".cargo", "bin")]
+    .filter(Boolean)
+    .join(delimiter),
+};
 
 if (spawnSync("rustup", ["--version"], { env }).error?.code === "ENOENT") {
   if (process.platform === "win32" || (!env.CI && !env.VERCEL)) {
@@ -61,10 +56,15 @@ if (spawnSync("rustup", ["--version"], { env }).error?.code === "ENOENT") {
       "Install rustup (https://rustup.rs) to build the import-export WASM.",
     );
   }
-  run("sh", [
-    "-c",
-    "curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | sh -s -- -y --default-toolchain none --no-modify-path",
-  ]);
+  const installer = await fetch("https://sh.rustup.rs");
+  if (!installer.ok) {
+    throw new Error(`Could not download rustup (${installer.status}).`);
+  }
+  execFileSync(
+    "sh",
+    ["-s", "--", "-y", "--default-toolchain", "none", "--no-modify-path"],
+    { input: await installer.text(), stdio: ["pipe", "inherit", "inherit"] },
+  );
 }
 
 mkdirSync(cache, { recursive: true });
@@ -108,16 +108,20 @@ try {
     }
   }
 
-  run("rustup", [
-    "toolchain",
-    "install",
-    toolchain,
-    "--profile",
-    "minimal",
-    "--target",
-    target,
-  ]);
-  run(
+  execFileSync(
+    "rustup",
+    [
+      "toolchain",
+      "install",
+      toolchain,
+      "--profile",
+      "minimal",
+      "--target",
+      target,
+    ],
+    { env, stdio: "inherit" },
+  );
+  execFileSync(
     "cargo",
     [
       `+${toolchain}`,
@@ -134,7 +138,7 @@ try {
       "--features",
       "pdf,office,academic",
     ],
-    source,
+    { cwd: source, env, stdio: "inherit" },
   );
 
   const wrapper = join(source, "crates", "weavon-wasm", "js");
