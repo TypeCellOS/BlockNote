@@ -85,6 +85,11 @@ export const PlaceholderExtension = createExtension(
               if (!range) {
                 return decorations;
               }
+              // A split followed by a deletion can shift nested decorations
+              // even when the steps cancel out and leave the document intact.
+              if (tr.steps.length > 1 && tr.before.eq(tr.doc)) {
+                return decorations;
+              }
               let { from, to } = range;
               let mapping = tr.mapping;
               if (from === 0 && to === tr.doc.content.size) {

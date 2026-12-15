@@ -1,39 +1,17 @@
 // @vitest-environment node
-import { type Node, Schema } from "prosemirror-model";
-import {
-  EditorState,
-  TextSelection,
-  type Transaction,
-} from "prosemirror-state";
+import { EditorState, type Plugin } from "prosemirror-state";
+import type { DecorationSet } from "prosemirror-view";
 import { expect, vi } from "vite-plus/test";
 
-import type { SetupEditor } from "../../../../../tests/src/commands/node/setupEditor.js";
 import { PlaceholderExtension } from "./Placeholder.js";
 
-async function setupPlugin(setupEditor: SetupEditor) {
-  const { editor } = await setupEditor();
-  return editor.getExtension(PlaceholderExtension)!.prosemirrorPlugins[0];
-}
-type PlaceholderPlugin = Awaited<ReturnType<typeof setupPlugin>>;
-const schema = new Schema({
-  nodes: {
-    doc: { content: "block+" },
-    paragraph: { group: "block", content: "inline*" },
-    heading: {
-      group: "block",
-      content: "inline*",
-      attrs: { level: { default: 1 } },
-    },
-    blockquote: { group: "block", content: "block+" },
-    text: { group: "inline" },
-    hardBreak: { group: "inline", inline: true },
-  },
-});
-
-function expectCachedHeadings(plugin: PlaceholderPlugin, state: EditorState) {
+function expectCachedHeadings(
+  plugin: Plugin<DecorationSet>,
+  state: EditorState,
+) {
   const expected: number[][] = [];
   state.doc.descendants((node, pos) => {
-    if (node.type === schema.nodes.heading && node.content.size === 0) {
+    if (node.type.name === "heading" && node.content.size === 0) {
       expected.push([pos, pos + node.nodeSize]);
     }
   });
@@ -46,47 +24,41 @@ function expectCachedHeadings(plugin: PlaceholderPlugin, state: EditorState) {
   ).toEqual(expected);
 }
 
-function checkEdits(
-  plugin: PlaceholderPlugin,
-  blocks: Node[],
-  ...edits: ((tr: Transaction) => Transaction)[]
-) {
-  let state = EditorState.create({
-    doc: schema.node("doc", null, blocks),
-    plugins: [plugin],
-  });
-  expectCachedHeadings(plugin, state);
-  for (const edit of edits) {
-    state = state.apply(edit(state.tr));
-    expectCachedHeadings(plugin, state);
-  }
-}
-
-it("tracks splits, joins, deletions, type changes, nesting, and replacements", async ({
+it("tracks type changes, edits and deletion of nested headings", async ({
   setupEditor,
 }) => {
-  checkEdits(
-    await setupPlugin(setupEditor),
-    [schema.node("paragraph")],
-    (tr) => tr.insertText("hello", 1),
-    (tr) => tr.split(3),
-    (tr) => tr.delete(1, 3),
-    (tr) => tr.setNodeMarkup(0, schema.nodes.heading),
-    (tr) => tr.setNodeAttribute(0, "level", 2),
-    (tr) => tr.join(2),
-    (tr) =>
-      tr.replaceWith(0, tr.doc.content.size, [
-        schema.node("blockquote", null, [
-          schema.node("heading"),
-          schema.node("paragraph"),
-        ]),
-        schema.node("paragraph", null, schema.node("hardBreak")),
-        schema.node("paragraph"),
-      ]),
-    (tr) => tr.insertText("nested", 2),
-    (tr) => tr.delete(2, 8),
-    (tr) => tr.delete(0, 6),
-  );
+  const { editor } = await setupEditor({
+    initialContent: [
+      {
+        id: "parent",
+        type: "paragraph",
+        children: [{ id: "child", type: "paragraph" }],
+      },
+      { type: "heading" },
+    ],
+  });
+  const plugin =
+    editor.getExtension(PlaceholderExtension)!.prosemirrorPlugins[0];
+  let state = EditorState.create({
+    doc: editor.transact((tr) => tr.doc),
+    plugins: [plugin],
+  });
+  for (const edit of [
+    () => editor.updateBlock("child", { type: "heading" }),
+    () => editor.updateBlock("child", { type: "heading", props: { level: 2 } }),
+    () => editor.updateBlock("child", { content: "nested" }),
+    () => editor.updateBlock("child", { content: [] }),
+    () => editor.updateBlock("child", { content: "\n" }),
+    () => editor.updateBlock("child", { content: [] }),
+    () => editor.removeBlocks(["parent"]),
+  ]) {
+    const transaction = editor.transact((tr) => {
+      edit();
+      return tr;
+    });
+    state = state.apply(transaction);
+    expectCachedHeadings(plugin, state);
+  }
 });
 
 it.for([
@@ -97,22 +69,23 @@ it.for([
 ] as const)(
   "caches only type-specific placeholders and limits typing checks (%s, %s)",
   async ([type, mode], { setupEditor, onTestFinished }) => {
-    const plugin = await setupPlugin(setupEditor);
+    const { editor } = await setupEditor({
+      initialContent: Array.from({ length: 1000 }, (_, i) => ({
+        id: `block-${i}`,
+        type,
+      })),
+    });
+    const plugin =
+      editor.getExtension(PlaceholderExtension)!.prosemirrorPlugins[0];
     let state = EditorState.create({
-      doc: schema.node(
-        "doc",
-        null,
-        Array.from({ length: 1000 }, () =>
-          schema.node("blockquote", null, schema.node(type)),
-        ),
-      ),
+      doc: editor.transact((tr) => tr.doc),
       plugins: [plugin],
     });
     const initial = plugin.getState(state);
     expectCachedHeadings(plugin, state);
-    state = state.apply(
-      state.tr.setSelection(TextSelection.create(state.doc, 2002)),
-    );
+    editor.setTextCursorPosition("block-500", "start");
+    const selection = editor.transact((tr) => tr.selection);
+    state = state.apply(state.tr.setSelection(selection));
     expect(plugin.getState(state)).toBe(initial);
     state = state.apply(state.tr.setMeta("awareness", true));
     expect(plugin.getState(state)).toBe(initial);
@@ -124,7 +97,7 @@ it.for([
     expect(visible).toHaveLength(type === "heading" ? 1000 : 1);
     expect(visible).toContain(state.selection.$anchor.before());
 
-    const typed = state.tr.insertText("x", 2002);
+    const typed = state.tr.insertText("x");
     // y-prosemirror can replace the entire document for one remote character.
     const tr =
       mode === "local"
@@ -142,14 +115,39 @@ it.for([
   },
 );
 
+it("keeps a nested heading placeholder when a split is undone in the same transaction", async ({
+  setupEditor,
+}) => {
+  const { editor } = await setupEditor({
+    initialContent: [{ type: "paragraph", children: [{ type: "heading" }] }],
+  });
+  const plugin =
+    editor.getExtension(PlaceholderExtension)!.prosemirrorPlugins[0];
+  const doc = editor.transact((tr) => tr.doc);
+  const state = EditorState.create({ doc, plugins: [plugin] });
+  const before = plugin.getState(state)!.find();
+  expect(before).toMatchObject([{ from: 6, to: 8 }]);
+
+  // Split the parent, then delete the new empty sibling.
+  const next = state.apply(state.tr.split(3, 2).delete(1, 5));
+  expect(next.doc.eq(doc)).toBe(true);
+  expect(plugin.getState(next)!.find()).toEqual(before);
+});
+
 it("reuses identical replacements and maps overlapping runs of repeated content", async ({
   setupEditor,
 }) => {
-  const plugin = await setupPlugin(setupEditor);
-  const empty = schema.node("heading");
-  const repeated = schema.node("heading", null, schema.text("aaa"));
+  const { editor } = await setupEditor({
+    initialContent: [
+      { type: "heading" },
+      { id: "middle", type: "heading", content: "aaa" },
+      { type: "heading" },
+    ],
+  });
+  const plugin =
+    editor.getExtension(PlaceholderExtension)!.prosemirrorPlugins[0];
   let state = EditorState.create({
-    doc: schema.node("doc", null, [empty, repeated, empty]),
+    doc: editor.transact((tr) => tr.doc),
     plugins: [plugin],
   });
   const initial = plugin.getState(state);
@@ -157,40 +155,48 @@ it("reuses identical replacements and maps overlapping runs of repeated content"
     state.tr.replaceWith(0, state.doc.content.size, state.doc.content),
   );
   expect(plugin.getState(state)).toBe(initial);
-  for (const text of ["aaaa", "aa", ""]) {
-    const middle = text
-      ? schema.node("heading", null, schema.text(text))
-      : empty;
+  for (const text of ["aaaa", "aa", "", undefined]) {
+    if (text === undefined) {
+      editor.removeBlocks(["middle"]);
+    } else {
+      editor.updateBlock("middle", { content: text });
+    }
+    const content = editor.transact((tr) => tr.doc.content);
     state = state.apply(
-      state.tr.replaceWith(0, state.doc.content.size, [empty, middle, empty]),
+      state.tr.replaceWith(0, state.doc.content.size, content),
     );
     expectCachedHeadings(plugin, state);
   }
-  state = state.apply(
-    state.tr.replaceWith(0, state.doc.content.size, [empty, empty]),
-  );
-  expectCachedHeadings(plugin, state);
 });
 
 it("keeps mapped emptiness correct at split/join boundaries and across multiple steps", async ({
   setupEditor,
 }) => {
-  checkEdits(
-    await setupPlugin(setupEditor),
-    [
-      schema.node("heading"),
-      schema.node("heading", null, schema.text("middle")),
-      schema.node("heading"),
+  const { editor } = await setupEditor({
+    initialContent: [
+      { type: "heading" },
+      { type: "heading", content: "middle" },
+      { type: "heading" },
     ],
-    (tr) => tr.split(1),
-    (tr) => tr.join(2),
-    (tr) => {
-      tr.insertText("first", 1);
-      return tr.insertText("last", tr.doc.content.size - 1);
-    },
-    (tr) => tr.delete(1, tr.doc.content.size - 1),
-    (tr) => tr.split(1).split(3),
-    // Both surviving headings touch the collapsed deletion range.
-    (tr) => tr.delete(2, 4),
-  );
+  });
+  const plugin =
+    editor.getExtension(PlaceholderExtension)!.prosemirrorPlugins[0];
+  let state = EditorState.create({
+    doc: editor.transact((tr) => tr.doc),
+    plugins: [plugin],
+  });
+  // Split and join both the heading and its block container.
+  state = state.apply(state.tr.split(3, 2));
+  expectCachedHeadings(plugin, state);
+  state = state.apply(state.tr.join(5, 2));
+  expectCachedHeadings(plugin, state);
+  const tr = state.tr.insertText("first", 3);
+  state = state.apply(tr.insertText("last", tr.doc.content.size - 3));
+  expectCachedHeadings(plugin, state);
+  state = state.apply(state.tr.delete(3, state.doc.content.size - 3));
+  expectCachedHeadings(plugin, state);
+  state = state.apply(state.tr.split(3, 2).split(7, 2));
+  expectCachedHeadings(plugin, state);
+  state = state.apply(state.tr.delete(5, 9));
+  expectCachedHeadings(plugin, state);
 });
