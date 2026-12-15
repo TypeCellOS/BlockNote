@@ -251,10 +251,7 @@ AFTER:
   describe("keyboard", () => {
     it.for(STYLES)(
       "shows a keyboard focus ring for %s",
-      async (
-        style,
-        { setupEditor, selectText, captureFocusOutline, pressKey, page },
-      ) => {
+      async (style, { setupEditor, selectText, captureFocusOutline, page }) => {
         const { editor } = await setupEditor({
           initialContent: [{ type: "paragraph", content: "Selected text" }],
           props: viewProps,
@@ -268,7 +265,7 @@ AFTER:
         });
         const compareFocusOutline = captureFocusOutline(button);
 
-        await pressKey("Tab");
+        button.element().focus();
 
         await expect.element(button).toHaveFocus();
         await compareFocusOutline(button);
@@ -290,7 +287,7 @@ AFTER:
           exact: true,
         });
 
-        await pressKey("Tab");
+        button.element().focus();
 
         await expect.element(button).toHaveFocus();
 

@@ -1,3 +1,4 @@
+import { focusContainerProps } from "../focusContainers.js";
 import {
   Group as MantineGroup,
   LoadingOverlay as MantineLoadingOverlay,
@@ -27,7 +28,7 @@ export const Panel = forwardRef<
 
   return (
     <EditorDirectionProvider>
-      <MantineGroup className={className} ref={ref}>
+      <MantineGroup {...focusContainerProps} className={className} ref={ref}>
         <MantineTabs
           value={openTab}
           defaultValue={defaultOpenTab}

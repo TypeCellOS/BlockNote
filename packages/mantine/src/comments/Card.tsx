@@ -1,3 +1,4 @@
+import { focusContainerProps } from "../focusContainers.js";
 import { assertEmpty, mergeCSSClasses } from "@blocknote/core";
 import { ComponentProps } from "@blocknote/react";
 import {
@@ -26,10 +27,11 @@ export const Card = forwardRef<
 
   return (
     <MantineCard
+      {...focusContainerProps}
       className={mergeCSSClasses(className, selected ? "selected" : "")}
       onFocus={onFocus}
       onBlur={onBlur}
-      tabIndex={tabIndex}
+      tabIndex={tabIndex ?? -1}
       ref={ref}
     >
       {headerText && (

@@ -1,5 +1,10 @@
 @import url("@blocknote/react/style.css");
 
+.bn-mantine .bn-editor:focus {
+  outline: 2px solid oklch(51.4% 0 0);
+  outline-offset: -2px;
+}
+
 /* Mantine base styles*/
 
 /* Removes Mantine active styles */

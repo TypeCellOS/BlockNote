@@ -1,4 +1,6 @@
+import { markBlockFocusContainer } from "../../../util/blockFocusContainer.js";
 import { createExtension } from "../../../editor/BlockNoteExtension.js";
+import { getBlockElement } from "../../../extensions/blockDOM.js";
 import { createBlockConfig, createBlockSpec } from "../../../schema/index.js";
 import {
   addDefaultPropsExternalHTML,
@@ -87,6 +89,20 @@ export const createCheckListItemBlockSpec = createBlockSpec(
 
       const checkbox = document.createElement("input");
       checkbox.type = "checkbox";
+      markBlockFocusContainer(checkbox);
+      // Keep both keys out of the editor. Space toggles the checkbox natively,
+      // and handling Enter here keeps it from splitting the block at the caret.
+      checkbox.addEventListener("keydown", (event) => {
+        if (event.key === " " || event.key === "Enter") {
+          event.stopPropagation();
+        }
+        if (event.key === "Enter") {
+          event.preventDefault();
+          if (!event.repeat) {
+            checkbox.click();
+          }
+        }
+      });
       checkbox.checked = block.props.checked;
       if (block.props.checked) {
         checkbox.setAttribute("checked", "");
@@ -96,7 +112,15 @@ export const createCheckListItemBlockSpec = createBlockSpec(
         if (!editor.isEditable) {
           return;
         }
-        editor.updateBlock(block, { props: { checked: !block.props.checked } });
+        // Updating the block replaces its checkbox. Keep keyboard focus on
+        // the replacement when the old checkbox had focus.
+        const focusedBlock = checkbox.matches(":focus")
+          ? getBlockElement(checkbox, editor.prosemirrorView)
+          : undefined;
+        editor.updateBlock(block, { props: { checked: checkbox.checked } });
+        focusedBlock
+          ?.querySelector<HTMLInputElement>('input[type="checkbox"]')
+          ?.focus({ preventScroll: true });
       });
       // We use a <p> tag, because for <li> tags we'd need a <ul> element to put
       // them in to be semantically correct, which we can't have due to the

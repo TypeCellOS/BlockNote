@@ -1,3 +1,4 @@
+import { focusContainerProps } from "../focusContainers.js";
 import { Button as MantineButton } from "@mantine/core";
 
 import { assertEmpty } from "@blocknote/core";
@@ -16,6 +17,7 @@ export const ExtendButton = forwardRef<
 
   return (
     <MantineButton
+      {...focusContainerProps}
       className={className}
       ref={ref}
       onMouseDown={onMouseDown}

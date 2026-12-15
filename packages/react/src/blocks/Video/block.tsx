@@ -1,4 +1,8 @@
-import { createVideoBlockConfig, videoParse } from "@blocknote/core";
+import {
+  markMediaFocusContainer,
+  createVideoBlockConfig,
+  videoParse,
+} from "@blocknote/core";
 import { RiVideoFill } from "react-icons/ri";
 
 import {
@@ -18,18 +22,29 @@ export const VideoPreview = (
   const resolved = useResolveUrl(props.block.props.url!);
 
   return (
-    <video
-      className={"bn-visual-media"}
-      src={
-        resolved.loadingState === "loading"
-          ? props.block.props.url
-          : resolved.downloadUrl
+    <div
+      ref={markMediaFocusContainer}
+      role="group"
+      aria-label={
+        props.block.props.caption ||
+        props.block.props.name ||
+        props.editor.dictionary.slash_menu.video.title
       }
-      controls={true}
-      width={props.block.props.previewWidth || undefined}
-      contentEditable={false}
-      draggable={false}
-    />
+      style={{ width: "100%" }}
+    >
+      <video
+        className={"bn-visual-media"}
+        src={
+          resolved.loadingState === "loading"
+            ? props.block.props.url
+            : resolved.downloadUrl
+        }
+        controls={true}
+        width={props.block.props.previewWidth || undefined}
+        contentEditable={false}
+        draggable={false}
+      />
+    </div>
   );
 };
 

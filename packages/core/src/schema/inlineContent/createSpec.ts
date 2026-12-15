@@ -14,7 +14,7 @@ import type {
   Extension,
   ExtensionFactoryInstance,
 } from "../../editor/BlockNoteExtension.js";
-import { ignoreDarkReaderMutations } from "../nodeViewMutations.js";
+import { ignoreNodeViewRenderingMutations } from "../nodeViewMutations.js";
 import { propsToAttributes } from "../blocks/internal.js";
 import { nonFormattingMarks } from "../markGroups.js";
 import { Props } from "../propTypes.js";
@@ -373,7 +373,7 @@ export function createInlineContentSpec<
 
         // Ignores Dark Reader's rewrites of the inline content's DOM, which
         // would otherwise trigger an infinite re-render loop that freezes the tab.
-        ignoreDarkReaderMutations(nodeView);
+        ignoreNodeViewRenderingMutations(nodeView);
 
         return nodeView;
       };

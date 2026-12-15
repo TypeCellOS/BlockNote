@@ -9,6 +9,7 @@ import { Gapcursor } from "@tiptap/extensions/gap-cursor";
 import { createDropFileExtension } from "../../../api/clipboard/fromClipboard/fileDropExtension.js";
 import { createPasteFromClipboardExtension } from "../../../api/clipboard/fromClipboard/pasteExtension.js";
 import { createCopyToClipboardExtension } from "../../../api/clipboard/toClipboard/copyExtension.js";
+import { BlockFocusExtension } from "../../../extensions/BlockFocus/BlockFocus.js";
 import { ListAccessibilityExtension } from "../../../extensions/ListAccessibility/ListAccessibility.js";
 import {
   BlockChangeExtension,
@@ -115,7 +116,6 @@ export function getDefaultTiptapExtensions(
     }),
     KeyboardShortcutsExtension.configure({
       editor: editor,
-      tabBehavior: options.tabBehavior,
       selectAllBehavior: options.selectAllBehavior ?? "block-first",
     }),
     BlockGroup.configure({
@@ -165,6 +165,7 @@ export function getDefaultExtensions(
 ) {
   const extensions = [
     BlockChangeExtension(),
+    BlockFocusExtension(),
     DropCursorExtension(options),
     FilePanelExtension(options),
     FormattingToolbarExtension(options),

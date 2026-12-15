@@ -265,7 +265,6 @@ describe("CreateLinkButton", () => {
       setupEditor,
       selectText,
       captureFocusOutline,
-      pressKey,
       page,
     }) => {
       const { editor } = await setupEditor({
@@ -281,7 +280,7 @@ describe("CreateLinkButton", () => {
       });
       await expect.element(button).toBeVisible();
       const compareFocusOutline = captureFocusOutline(button);
-      await pressKey("Tab");
+      button.element().focus();
       await compareFocusOutline(button);
 
       await expect.element(button).toHaveFocus();

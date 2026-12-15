@@ -1,4 +1,8 @@
-import { createAudioBlockConfig, audioParse } from "@blocknote/core";
+import {
+  markMediaFocusContainer,
+  createAudioBlockConfig,
+  audioParse,
+} from "@blocknote/core";
 
 import { RiVolumeUpFill } from "react-icons/ri";
 
@@ -19,17 +23,27 @@ export const AudioPreview = (
   const resolved = useResolveUrl(props.block.props.url!);
 
   return (
-    <audio
-      className={"bn-audio"}
-      src={
-        resolved.loadingState === "loading"
-          ? props.block.props.url
-          : resolved.downloadUrl
+    <div
+      ref={markMediaFocusContainer}
+      role="group"
+      aria-label={
+        props.block.props.caption ||
+        props.block.props.name ||
+        props.editor.dictionary.slash_menu.audio.title
       }
-      controls={true}
-      contentEditable={false}
-      draggable={false}
-    />
+    >
+      <audio
+        className={"bn-audio"}
+        src={
+          resolved.loadingState === "loading"
+            ? props.block.props.url
+            : resolved.downloadUrl
+        }
+        controls={true}
+        contentEditable={false}
+        draggable={false}
+      />
+    </div>
   );
 };
 

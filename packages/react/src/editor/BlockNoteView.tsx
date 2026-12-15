@@ -394,12 +394,30 @@ export const BlockNoteViewEditor = (props: { children?: ReactNode }) => {
  * Renders the contentEditable editor itself (.bn-editor element).
  */
 const ContentEditableElement = (props: {
+  editable?: boolean;
   autoFocus?: boolean;
   mount: (element: HTMLElement | null) => void;
   contentEditableProps?: Record<string, any>;
 }) => {
   const { autoFocus, mount, contentEditableProps } = props;
   return (
-    <div data-bn-autofocus={autoFocus} ref={mount} {...contentEditableProps} />
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- The mounted editor supplies its contenteditable and role attributes.
+    <div
+      data-bn-autofocus={autoFocus}
+      ref={mount}
+      {...contentEditableProps}
+      data-focus-container={props.editable === false ? undefined : ""}
+      onKeyDown={(event) => {
+        // ProseMirror handles indentation and cell navigation first.
+        if (
+          event.key === "Tab" &&
+          event.target === event.currentTarget &&
+          event.currentTarget.isContentEditable &&
+          event.currentTarget.closest("[data-focus-cycle]")
+        ) {
+          event.preventDefault();
+        }
+      }}
+    />
   );
 };

@@ -1,3 +1,4 @@
+import { markBlockFocusContainer } from "../../util/blockFocusContainer.js";
 import type { BlockNoteEditor } from "../../editor/BlockNoteEditor.js";
 import type { Block } from "../defaultBlocks.js";
 
@@ -51,6 +52,8 @@ export function createToggleFrame(
   const toggleButton = document.createElement("button");
   toggleButton.className = "bn-toggle-button";
   toggleButton.type = "button";
+  toggleButton.contentEditable = "false";
+  markBlockFocusContainer(toggleButton);
   // A fixed name, with the state in `aria-expanded`, so a screen reader
   // announces e.g. "Expand or collapse, button, collapsed" (#2811). The CSS
   // reads the open state from `aria-expanded` too.
@@ -67,6 +70,8 @@ export function createToggleFrame(
   const addBlockButton = document.createElement("button");
   addBlockButton.className = "bn-toggle-add-block-button";
   addBlockButton.type = "button";
+  addBlockButton.contentEditable = "false";
+  markBlockFocusContainer(addBlockButton);
   addBlockButton.textContent = editor.dictionary.toggle_blocks.add_block_button;
   addBlockButton.addEventListener("mousedown", (event) =>
     event.preventDefault(),

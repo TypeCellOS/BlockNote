@@ -15,7 +15,7 @@ import {
 } from "../../editor/BlockNoteExtension.js";
 import { suggestionMarks } from "../../pm-nodes/suggestionMarks.js";
 import { nonFormattingMarks } from "../markGroups.js";
-import { ignoreDarkReaderMutations } from "../nodeViewMutations.js";
+import { ignoreNodeViewRenderingMutations } from "../nodeViewMutations.js";
 import { PropSchema } from "../propTypes.js";
 import {
   BLOCK_GROUP_CHILD_GROUP,
@@ -310,7 +310,7 @@ function blockNodeView<
 
   // Ignores Dark Reader's rewrites of the block's DOM, which would otherwise
   // trigger an infinite re-render loop that freezes the tab.
-  ignoreDarkReaderMutations(nodeView);
+  ignoreNodeViewRenderingMutations(nodeView);
 
   return nodeView;
 }
