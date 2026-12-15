@@ -71,7 +71,6 @@ const blockNoteSrcAliases = Object.fromEntries(
 // matrix. Only admit files that don't read or write platform-specific artifacts
 // and don't need mobile, native clipboard, or Docker's OS-level dependencies.
 const LOCAL_BROWSER_FILES = [
-  "../packages/react/src/components/FormattingToolbar/MobileFormattingToolbarController.browser.test.tsx",
   "src/end-to-end/linktoolbar/linkToolbar.test.tsx",
   "src/integration/formatConversion/exportParseEquality/fileLinks.browser.test.ts",
   "src/integration/formatConversion/markdown.browser.test.ts",
@@ -79,6 +78,8 @@ const LOCAL_BROWSER_FILES = [
   "../packages/core/src/api/clipboard/fromClipboard/pasteExtension.browser.test.ts",
   "../packages/core/src/api/exporters/markdown/htmlToMarkdown.browser.test.ts",
   "../packages/core/src/blocks/Code/block.browser.test.ts",
+  "../packages/core/src/blocks/Heading/Heading.browser.test.tsx",
+  "../packages/core/src/blocks/ListItem/ToggleListItem/block.browser.test.tsx",
   "../packages/core/src/editor/managers/EventManager.browser.test.ts",
   "../packages/core/src/extensions/FormattingToolbar/FormattingToolbar.browser.test.ts",
   "../packages/core/src/extensions/ListAccessibility/ListAccessibility.browser.test.ts",
@@ -101,6 +102,7 @@ const LOCAL_BROWSER_FILES = [
   "../packages/react/src/components/FormattingToolbar/DefaultButtons/ColorStyleButton.browser.test.tsx",
   "../packages/react/src/components/FormattingToolbar/DefaultButtons/CreateLinkButton.browser.test.tsx",
   "../packages/react/src/components/FormattingToolbar/DefaultButtons/TextAlignButton.browser.test.tsx",
+  "../packages/react/src/components/FormattingToolbar/MobileFormattingToolbarController.browser.test.tsx",
   "../packages/react/src/components/LinkToolbar/DefaultButtons/DeleteLinkButton.browser.test.tsx",
   "../packages/react/src/components/LinkToolbar/DefaultButtons/EditLinkButton.browser.test.tsx",
   "../packages/react/src/components/LinkToolbar/DefaultButtons/OpenLinkButton.browser.test.tsx",
