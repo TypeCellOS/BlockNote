@@ -129,6 +129,7 @@ export default defineConfig({
       "./packages/code-block/vite.config.ts",
       "./packages/core/vite.config.ts",
       "./packages/diagram-block/vite.config.ts",
+      "./packages/import-export/vite.config.ts",
       "./packages/mantine/vite.config.ts",
       "./packages/math-block/vite.config.ts",
       "./packages/react/vite.config.ts",

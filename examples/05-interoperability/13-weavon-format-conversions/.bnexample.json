@@ -1,0 +1,11 @@
+{
+  "playground": true,
+  "docs": true,
+  "author": "nperez0111",
+  "tags": ["Basic", "Blocks", "Import/Export"],
+  "dependencies": {
+    "@blocknote/import-export": "workspace:*",
+    "dompurify": "^3.5.1"
+  },
+  "stackBlitz": false
+}
