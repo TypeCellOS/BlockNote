@@ -5,6 +5,7 @@ import {
   BlockNoteSchema,
   combineByGroup,
   createCodeBlockSpec,
+  type PartialBlock,
 } from "@blocknote/core";
 import {
   CommentsExtension,
@@ -236,6 +237,7 @@ function DemoEditorInner({
     );
   }, [activeUser, doc]);
 
+  const fragment = doc.getXmlFragment("blocknote");
   const editor = useCreateBlockNote(
     withCollaboration({
       // Schema with MultiColumn & PageBreak
@@ -257,7 +259,7 @@ function DemoEditorInner({
       // Collaboration
       collaboration: {
         provider,
-        fragment: doc.getXmlFragment("blocknote"),
+        fragment,
         user: { color: activeUser.color, name: activeUser.username },
       },
 
@@ -291,8 +293,8 @@ function DemoEditorInner({
   );
 
   useEffect(() => {
-    if (editor && isNewRoom) {
-      editor.replaceBlocks(editor.document, [
+    if (editor && isNewRoom && fragment.length === 0) {
+      const initialContent: PartialBlock[] = [
         {
           type: "heading",
           content: "Welcome to BlockNote!",
@@ -350,9 +352,14 @@ function DemoEditorInner({
         {
           type: "paragraph",
         },
-      ]);
+      ];
+
+      editor.transact((tr) => {
+        tr.setMeta("addToHistory", false);
+        editor.replaceBlocks(editor.document, initialContent);
+      });
     }
-  }, [editor, isNewRoom]);
+  }, [editor, fragment, isNewRoom]);
 
   const handleExport = async (format: "pdf" | "docx" | "odt") => {
     let blob: Blob;
