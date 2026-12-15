@@ -1,6 +1,6 @@
 # BlockNote Import and Export
 
-`@blocknote/import-export` builds [Weavon v0.3.1](https://github.com/weavon/weavon/tree/0ce19776ae9622901799575d434fa10d1dd47cd8) to WebAssembly. It converts between HTML and PDF, DOCX, Typst, ODT, or Notion, with no conversion server.
+`@blocknote/import-export` builds [Weavon](https://github.com/weavon/weavon/tree/8a3e6e891c922346f8c88f4c49332768eb309ea2) to WebAssembly. It converts between HTML and PDF, DOCX, Typst, ODT, or Notion, with no conversion server.
 
 | Format       | Import                                  | Export                                                                                                             |
 | ------------ | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -39,6 +39,6 @@ if (!exported.error) {
 
 ## Building from source
 
-The build patches Weavon’s WASM adapter to turn native PDF text diagnostics into conversion failures. The upstream JavaScript log omits these diagnostics. When upgrading Weavon, check whether this patch is still needed and run the Unicode regression tests.
+The pinned revision includes [Weavon’s WASM diagnostics](https://github.com/weavon/weavon/pull/347). PDF export returns `unsupported-pdf-text` when Weavon reports missing glyphs or unsupported script shaping.
 
 Run `vp run --filter @blocknote/import-export build` from the repository root. The build downloads and verifies the pinned upstream source, builds with its Cargo lockfile, and writes the generated module and matching JavaScript bindings to `pkg/`. A local source build requires `rustup` and `tar`; rustup installs the pinned Rust toolchain and WASM target. `vp run --filter @blocknote/import-export build:wasm` builds just the WASM and bindings.

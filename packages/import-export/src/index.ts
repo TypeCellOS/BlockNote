@@ -80,9 +80,9 @@ export class DocumentConverter {
     if (input.byteLength === 0 || input.byteLength > maxDocumentBytes) {
       return { error: "invalid-input" };
     }
-    return convert(() =>
-      this.weavon.convert({ input, from: format, to: "html" }),
-    );
+    return convert(() => ({
+      value: this.weavon.convert({ input, from: format, to: "html" }),
+    }));
   }
 
   exportDocument(
@@ -97,30 +97,38 @@ export class DocumentConverter {
       return { error: "invalid-input" };
     }
     // Notion accepts Markdown for page import; it has no native Weavon writer.
-    return convert(() => {
-      const bytes = this.weavon.convertBytes({
+    return convert<ExportedDocument>(() => {
+      const options = {
         input: html,
         from: "html",
         to: format === "notion" ? "commonmark" : format,
         standalone: format !== "notion",
-      });
-      return { bytes: new Uint8Array(bytes), extension, mediaType };
+      };
+      // The diagnostic API base64-encodes binary output. Only PDF needs it.
+      const { output, diagnostics } =
+        format === "pdf"
+          ? this.weavon.convertBytesWithLog(options)
+          : { output: this.weavon.convertBytes(options), diagnostics: [] };
+      if (
+        diagnostics.some(
+          ({ code }) =>
+            code === "W_PDF_GLYPH_MISSING" ||
+            code === "W_PDF_SCRIPT_NEEDS_SHAPER",
+        )
+      ) {
+        return { error: "unsupported-pdf-text" };
+      }
+      return { value: { bytes: new Uint8Array(output), extension, mediaType } };
     });
   }
 }
 
-function convert<T>(operation: () => T): ConversionResult<T> {
+function convert<T>(operation: () => ConversionResult<T>): ConversionResult<T> {
   try {
-    return { value: operation() };
+    return operation();
   } catch (error) {
     if (!(error instanceof WeavonError) || error.code === ResultCode.PANIC) {
       throw error;
-    }
-    if (
-      error.code === ResultCode.CONVERT &&
-      error.message === "unsupported-pdf-text"
-    ) {
-      return { error: "unsupported-pdf-text" };
     }
     return { error: "conversion-failed" };
   }

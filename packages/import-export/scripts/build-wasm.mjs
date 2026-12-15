@@ -14,38 +14,26 @@ import {
 import { homedir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 
-// Weavon v0.3.1. Build the locked upstream workspace, including its matching
-// wrapper, rather than downloading a precompiled wasm with fewer formats.
-const revision = "0ce19776ae9622901799575d434fa10d1dd47cd8";
+// weavon/weavon#347 exposes PDF diagnostics in the WASM wrapper.
+const revision = "8a3e6e891c922346f8c88f4c49332768eb309ea2";
 const archiveHash =
-  "a578d0fa95bae49883805fd0ae93cfdc15c0805141f0d4e7777e896783fcc187";
+  "f54a900c8da34750030d52506eb7615db74e5e6a2e9f18cbc9c3969807e781cd";
 const toolchain = "1.99.1";
 const target = "wasm32-unknown-unknown";
 const packageDir = resolve(import.meta.dirname, "..");
 const cache = join(packageDir, "node_modules", ".cache", "weavon");
-// Weavon 0.3.1 drops native diagnostics at the WASM boundary, even in
-// convert_with_log. Reject lossy PDF text before returning the bytes.
-const checkedConversion = `result.and_then(|output| {
-        if context.diagnostics().iter().any(|d| {
-            matches!(d.code.as_str(), "W_PDF_GLYPH_MISSING" | "W_PDF_SCRIPT_NEEDS_SHAPER")
-        }) {
-            return Err(Failure::Convert("unsupported-pdf-text".into()));
-        }
-        Ok((output, context))
-    })`;
-const patchHash = createHash("sha256")
-  .update(checkedConversion)
-  .digest("hex")
-  .slice(0, 12);
-const source = join(cache, `weavon-${revision}-${patchHash}`);
+const source = join(cache, `weavon-${revision}`);
 const cargoTarget = join(cache, "target");
 const pkg = join(packageDir, "pkg");
 
-// Keep the caller's toolchain first. The default rustup install directory
+// Keep the caller's toolchain first. The rustup install directory
 // may not be on PATH in non-interactive shells or after CI bootstrapping.
 const env = {
   ...process.env,
-  PATH: [process.env.PATH, join(homedir(), ".cargo", "bin")]
+  PATH: [
+    process.env.PATH,
+    join(process.env.CARGO_HOME ?? join(homedir(), ".cargo"), "bin"),
+  ]
     .filter(Boolean)
     .join(delimiter),
 };
@@ -88,16 +76,6 @@ try {
       stdio: ["pipe", "inherit", "inherit"],
     });
     const extracted = join(staging, `weavon-${revision}`);
-    const api = join(extracted, "crates", "weavon-wasm", "src", "api.rs");
-    const original = readFileSync(api, "utf8");
-    const patched = original.replace(
-      "result.map(|output| (output, context))",
-      checkedConversion,
-    );
-    if (patched === original) {
-      throw new Error("Could not apply the Weavon PDF diagnostic check.");
-    }
-    writeFileSync(api, patched);
     try {
       renameSync(extracted, source);
     } catch (error) {
