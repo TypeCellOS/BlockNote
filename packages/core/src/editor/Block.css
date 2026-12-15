@@ -1018,11 +1018,10 @@ NESTED BLOCKS
 }
 
 /* PLACEHOLDERS*/
-.bn-block-content:has(
-    .ProseMirror-trailingBreak:nth-child(
-      1 of :not(.ProseMirror-widget, .ProseMirror-separator)
-    )
-  ):after {
+/* React node views inherit the decorated wrapper's text on the block itself. */
+.bn-has-placeholder.bn-block-content::after,
+.bn-has-placeholder > .bn-block-content::after {
+  content: var(--bn-placeholder);
   font-style: italic;
   /* Removes text cursor offset. */
   margin-inline: -2px;

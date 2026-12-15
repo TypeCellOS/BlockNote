@@ -79,7 +79,8 @@ input.bn-embed-url-input,
 }
 
 /* Placeholder styling */
-.bn-block-content:has(.ProseMirror-trailingBreak:only-child):after {
+.bn-has-placeholder.bn-block-content::after,
+.bn-has-placeholder > .bn-block-content::after {
   color: var(--bn-editor-placeholder-color);
 }
 

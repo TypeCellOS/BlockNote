@@ -1,149 +1,141 @@
+import type { Node } from "prosemirror-model";
 import { Plugin, PluginKey } from "prosemirror-state";
+import { Mapping, StepMap } from "prosemirror-transform";
 import { Decoration, DecorationSet } from "prosemirror-view";
-import { uuidv4 } from "lib0/random";
 
 import {
   createExtension,
-  ExtensionOptions,
+  type ExtensionOptions,
 } from "../../editor/BlockNoteExtension.js";
-import { BlockNoteEditorOptions } from "../../editor/BlockNoteEditor.js";
+import type { Dictionary } from "../../i18n/dictionary.js";
 
-const PLUGIN_KEY = new PluginKey(`blocknote-placeholder`);
+const PLUGIN_KEY = new PluginKey<DecorationSet>(`blocknote-placeholder`);
+
+function placeholderAttrs(text: string | undefined) {
+  if (text === undefined) {
+    return;
+  }
+  return {
+    class: "bn-has-placeholder",
+    // Escape semicolons too so ProseMirror's style cleanup never treats
+    // placeholder text as a separate declaration.
+    style: `--bn-placeholder: "${text.replace(/["\\;\p{Cc}]/gu, (char) => `\\${char.charCodeAt(0).toString(16)} `)}"`,
+  };
+}
 
 export const PlaceholderExtension = createExtension(
   ({
     editor,
     options,
-  }: ExtensionOptions<
-    Pick<BlockNoteEditorOptions<any, any, any>, "placeholders">
-  >) => {
-    const placeholders = options.placeholders;
-    const uniqueEditorSelector = `placeholder-selector-${uuidv4()}`;
+  }: ExtensionOptions<{ placeholders?: Dictionary["placeholders"] }>) => {
+    const {
+      default: defaultText,
+      emptyDocument,
+      ...types
+    } = options.placeholders ?? {};
+    const byType = new Map(
+      Object.entries(types).map(([type, text]) => [
+        type,
+        placeholderAttrs(text),
+      ]),
+    );
+    const fallback = placeholderAttrs(defaultText);
+    const emptyDocumentAttrs = placeholderAttrs(emptyDocument) ?? fallback;
+
+    // A cursor widget can leave a trailing break after real text. Use the
+    // document for emptiness and cache only placeholders shown off-cursor.
+    function updatePlaceholders(
+      doc: Node,
+      decorations: DecorationSet,
+      from: number,
+      to: number,
+    ) {
+      // find() includes both endpoints. Pad nodesBetween to visit the same
+      // blocks on either side of splits, joins, and zero-width deletions.
+      const removed = decorations.find(from, to);
+      const start = Math.max(0, from - 1);
+      const end = Math.min(doc.content.size, to + 1);
+      const added: Decoration[] = [];
+      doc.nodesBetween(start, end, (node, pos) => {
+        if (!node.isTextblock) {
+          return;
+        }
+        if (node.content.size === 0) {
+          const attrs = byType.get(node.type.name);
+          if (attrs) {
+            added.push(Decoration.node(pos, pos + node.nodeSize, attrs));
+          }
+        }
+        return false;
+      });
+      return decorations.remove(removed).add(doc, added);
+    }
+
     return {
       key: "placeholder",
       prosemirrorPlugins: [
         new Plugin({
           key: PLUGIN_KEY,
-          view: (view) => {
-            const styleEl = document.createElement("style");
-
-            const nonce = editor._tiptapEditor.options.injectNonce;
-            if (nonce) {
-              styleEl.setAttribute("nonce", nonce);
-            }
-
-            if (view.root instanceof window.ShadowRoot) {
-              view.root.append(styleEl);
-            } else {
-              view.root.head.appendChild(styleEl);
-            }
-
-            const styleSheet = styleEl.sheet!;
-            const blockSelector = `.${uniqueEditorSelector} .bn-block-content`;
-
-            // Collaboration cursors must not make an otherwise empty block lose
-            // its placeholder.
-            const getSelector = (additionalSelectors = "") =>
-              `${blockSelector}${additionalSelectors}:has(.ProseMirror-trailingBreak:nth-child(1 of :not(.ProseMirror-widget, .ProseMirror-separator))):after`;
-
-            try {
-              // FIXME: the names "default" and "emptyDocument" are hardcoded
-              const {
-                default: defaultPlaceholder,
-                emptyDocument: emptyPlaceholder,
-                ...rest
-              } = placeholders || {};
-
-              // add block specific placeholders
-              for (const [blockType, placeholder] of Object.entries(rest)) {
-                const blockTypeSelector = `[data-content-type="${blockType}"]`;
-
-                styleSheet.insertRule(
-                  `${getSelector(blockTypeSelector)} { content: ${JSON.stringify(
-                    placeholder,
-                  )}; }`,
-                );
+          state: {
+            init: (_, { doc }) =>
+              updatePlaceholders(doc, DecorationSet.empty, 0, doc.content.size),
+            apply: (tr, decorations) => {
+              // Mark and attribute changes can't change emptiness.
+              const range = tr.changedRange();
+              if (!range) {
+                return decorations;
               }
-
-              const onlyBlockSelector = `[data-is-only-empty-block]`;
-              const mustBeFocusedSelector = `[data-is-empty-and-focused]`;
-
-              // Use decoration attributes directly to avoid WebKit retaining
-              // stale placeholder content when :has depends on the trailing break.
-              styleSheet.insertRule(
-                `${blockSelector}${onlyBlockSelector}:after { content: ${JSON.stringify(
-                  emptyPlaceholder,
-                )}; }`,
+              let { from, to } = range;
+              let mapping = tr.mapping;
+              if (from === 0 && to === tr.doc.content.size) {
+                // y-prosemirror can replace the whole document for one keystroke.
+                // Map only the actual diff so unchanged decorations survive.
+                const before = tr.before.content;
+                const after = tr.doc.content;
+                const start = before.findDiffStart(after);
+                if (start === null) {
+                  return decorations;
+                }
+                const { a, b } = before.findDiffEnd(after)!;
+                // Repeated content can make the common prefix overlap the suffix.
+                from = Math.min(start, a, b);
+                to = b;
+                mapping = new Mapping([
+                  new StepMap([from, a - from, b - from]),
+                ]);
+              }
+              return updatePlaceholders(
+                tr.doc,
+                decorations.map(mapping, tr.doc),
+                from,
+                to,
               );
-
-              styleSheet.insertRule(
-                `${blockSelector}${mustBeFocusedSelector}:after { content: ${JSON.stringify(
-                  defaultPlaceholder,
-                )}; }`,
-              );
-            } catch (e) {
-              // eslint-disable-next-line no-console
-              console.warn(
-                `Failed to insert placeholder CSS rule - this is likely due to the browser not supporting certain CSS selectors (:has or :nth-child with a selector list)`,
-                e,
-              );
-            }
-
-            return {
-              destroy: () => {
-                // `remove()` is a no-op if something else (e.g. a router
-                // merging `<head>`) already detached the element.
-                styleEl.remove();
-              },
-            };
+            },
           },
           props: {
-            // Set through ProseMirror, not on `view.dom` directly: ProseMirror
-            // observes the editor element, and flushes a change made outside
-            // it later, which can outlive the editor.
-            attributes: { class: uniqueEditorSelector },
             decorations: (state) => {
               const { doc, selection } = state;
-
-              if (!editor.isEditable) {
-                return;
+              const decorations = PLUGIN_KEY.getState(state)!;
+              const node = selection.$anchor.parent;
+              // One empty block: blockGroup > blockContainer > textblock.
+              const attrs =
+                doc.content.size === 6 ? emptyDocumentAttrs : fallback;
+              if (
+                !attrs ||
+                !selection.empty ||
+                !node.isTextblock ||
+                node.content.size !== 0 ||
+                node.type.spec.code ||
+                byType.get(node.type.name) ||
+                !editor.isEditable
+              ) {
+                return decorations;
               }
 
-              if (!selection.empty) {
-                return;
-              }
-
-              // Don't show placeholder when the cursor is inside a code block
-              if (selection.$from.parent.type.spec.code) {
-                return;
-              }
-
-              const decs = [];
-
-              // decoration for when there's only one empty block
-              // positions are hardcoded for now
-              if (state.doc.content.size === 6) {
-                decs.push(
-                  Decoration.node(2, 4, {
-                    "data-is-only-empty-block": "true",
-                  }),
-                );
-              }
-
-              const $pos = selection.$anchor;
-              const node = $pos.parent;
-
-              if (node.content.size === 0) {
-                const before = $pos.before();
-
-                decs.push(
-                  Decoration.node(before, before + node.nodeSize, {
-                    "data-is-empty-and-focused": "true",
-                  }),
-                );
-              }
-
-              return DecorationSet.create(doc, decs);
+              const pos = selection.$anchor.before();
+              return decorations.add(doc, [
+                Decoration.node(pos, pos + node.nodeSize, attrs),
+              ]);
             },
           },
         }),
