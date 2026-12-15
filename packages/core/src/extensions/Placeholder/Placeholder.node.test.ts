@@ -5,14 +5,16 @@ import {
   TextSelection,
   type Transaction,
 } from "prosemirror-state";
-import { afterAll, expect, it, vi } from "vite-plus/test";
+import { expect, vi } from "vite-plus/test";
 
-import { BlockNoteEditor } from "../../editor/BlockNoteEditor.js";
+import type { SetupEditor } from "../../../../../tests/src/commands/node/setupEditor.js";
 import { PlaceholderExtension } from "./Placeholder.js";
 
-const editor = BlockNoteEditor.create();
-afterAll(() => editor._tiptapEditor.destroy());
-const plugin = editor.getExtension(PlaceholderExtension)!.prosemirrorPlugins[0];
+async function setupPlugin(setupEditor: SetupEditor) {
+  const { editor } = await setupEditor();
+  return editor.getExtension(PlaceholderExtension)!.prosemirrorPlugins[0];
+}
+type PlaceholderPlugin = Awaited<ReturnType<typeof setupPlugin>>;
 const schema = new Schema({
   nodes: {
     doc: { content: "block+" },
@@ -28,7 +30,7 @@ const schema = new Schema({
   },
 });
 
-function expectCachedHeadings(state: EditorState) {
+function expectCachedHeadings(plugin: PlaceholderPlugin, state: EditorState) {
   const expected: number[][] = [];
   state.doc.descendants((node, pos) => {
     if (node.type === schema.nodes.heading && node.content.size === 0) {
@@ -45,6 +47,7 @@ function expectCachedHeadings(state: EditorState) {
 }
 
 function checkEdits(
+  plugin: PlaceholderPlugin,
   blocks: Node[],
   ...edits: ((tr: Transaction) => Transaction)[]
 ) {
@@ -52,15 +55,18 @@ function checkEdits(
     doc: schema.node("doc", null, blocks),
     plugins: [plugin],
   });
-  expectCachedHeadings(state);
+  expectCachedHeadings(plugin, state);
   for (const edit of edits) {
     state = state.apply(edit(state.tr));
-    expectCachedHeadings(state);
+    expectCachedHeadings(plugin, state);
   }
 }
 
-it("tracks splits, joins, deletions, type changes, nesting, and replacements", () => {
+it("tracks splits, joins, deletions, type changes, nesting, and replacements", async ({
+  setupEditor,
+}) => {
   checkEdits(
+    await setupPlugin(setupEditor),
     [schema.node("paragraph")],
     (tr) => tr.insertText("hello", 1),
     (tr) => tr.split(3),
@@ -83,14 +89,15 @@ it("tracks splits, joins, deletions, type changes, nesting, and replacements", (
   );
 });
 
-it.each([
+it.for([
   ["paragraph", "local"],
   ["paragraph", "whole-document replacement"],
   ["heading", "local"],
   ["heading", "whole-document replacement"],
 ] as const)(
   "caches only type-specific placeholders and limits typing checks (%s, %s)",
-  (type, mode) => {
+  async ([type, mode], { setupEditor, onTestFinished }) => {
+    const plugin = await setupPlugin(setupEditor);
     let state = EditorState.create({
       doc: schema.node(
         "doc",
@@ -102,7 +109,7 @@ it.each([
       plugins: [plugin],
     });
     const initial = plugin.getState(state);
-    expectCachedHeadings(state);
+    expectCachedHeadings(plugin, state);
     state = state.apply(
       state.tr.setSelection(TextSelection.create(state.doc, 2002)),
     );
@@ -124,16 +131,21 @@ it.each([
         ? typed
         : state.tr.replaceWith(0, state.doc.content.size, typed.doc.content);
     const visit = vi.spyOn(tr.doc, "nodesBetween");
+    onTestFinished(() => {
+      visit.mockRestore();
+    });
     state = state.apply(tr);
     expect(visit).toHaveBeenCalledTimes(1);
     const [from, to] = visit.mock.calls[0];
     expect(to - from).toBeLessThan(10);
-    visit.mockRestore();
-    expectCachedHeadings(state);
+    expectCachedHeadings(plugin, state);
   },
 );
 
-it("reuses identical replacements and maps overlapping runs of repeated content", () => {
+it("reuses identical replacements and maps overlapping runs of repeated content", async ({
+  setupEditor,
+}) => {
+  const plugin = await setupPlugin(setupEditor);
   const empty = schema.node("heading");
   const repeated = schema.node("heading", null, schema.text("aaa"));
   let state = EditorState.create({
@@ -152,16 +164,19 @@ it("reuses identical replacements and maps overlapping runs of repeated content"
     state = state.apply(
       state.tr.replaceWith(0, state.doc.content.size, [empty, middle, empty]),
     );
-    expectCachedHeadings(state);
+    expectCachedHeadings(plugin, state);
   }
   state = state.apply(
     state.tr.replaceWith(0, state.doc.content.size, [empty, empty]),
   );
-  expectCachedHeadings(state);
+  expectCachedHeadings(plugin, state);
 });
 
-it("keeps mapped emptiness correct at split/join boundaries and across multiple steps", () => {
+it("keeps mapped emptiness correct at split/join boundaries and across multiple steps", async ({
+  setupEditor,
+}) => {
   checkEdits(
+    await setupPlugin(setupEditor),
     [
       schema.node("heading"),
       schema.node("heading", null, schema.text("middle")),
