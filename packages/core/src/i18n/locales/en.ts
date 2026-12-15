@@ -339,19 +339,19 @@ export const en = {
     },
     align_left: {
       tooltip: "Align text left",
-      label: "Left"
+      label: "Left",
     },
     align_center: {
       tooltip: "Align text center",
-      label: "Center"
+      label: "Center",
     },
     align_right: {
       tooltip: "Align text right",
-      label: "Right"
+      label: "Right",
     },
     align_justify: {
       tooltip: "Justify text",
-      label: "Justify"
+      label: "Justify",
     },
     table_cell_merge: {
       tooltip: "Merge cells",

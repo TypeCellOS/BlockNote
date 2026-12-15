@@ -341,15 +341,19 @@ export const tr = {
     },
     align_left: {
       tooltip: "Sola hizala",
+      label: "Sol",
     },
     align_center: {
       tooltip: "Ortaya hizala",
+      label: "Orta",
     },
     align_right: {
       tooltip: "Sağa hizala",
+      label: "Sağ",
     },
     align_justify: {
       tooltip: "İki yana yasla",
+      label: "İki yana yasla",
     },
     table_cell_merge: {
       tooltip: "Hücreleri birleştir",

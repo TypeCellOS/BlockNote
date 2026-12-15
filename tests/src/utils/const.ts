@@ -29,7 +29,7 @@ export const TEXT_COLOR_SELECTOR = (color: string) =>
   `[data-test="text-color-${color}"]`;
 export const BACKGROUND_COLOR_SELECTOR = (color: string) =>
   `[data-test="background-color-${color}"]`;
-export const ALIGN_TEXT_RIGHT_BUTTON_SELECTOR = `[data-test="alignTextRight"]`;
+export const TEXT_ALIGN_SELECT_SELECTOR = `[data-test="textAlignSelect"]`;
 export const NEST_BLOCK_BUTTON_SELECTOR = `[data-test="nestBlock"]`;
 export const UNNEST_BLOCK_BUTTON_SELECTOR = `[data-test="unnestBlock"]`;
 export const LINK_BUTTON_SELECTOR = `[data-test="createLink"]`;

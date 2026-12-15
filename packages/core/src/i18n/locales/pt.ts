@@ -329,19 +329,19 @@ export const pt: Dictionary = {
     },
     align_left: {
       tooltip: "Alinhar à esquerda",
-      label: "Esquerda"
+      label: "Esquerda",
     },
     align_center: {
       tooltip: "Alinhar ao centro",
-      label: "Centro"
+      label: "Centro",
     },
     align_right: {
       tooltip: "Alinhar à direita",
-      label: "Direita"
+      label: "Direita",
     },
     align_justify: {
       tooltip: "Justificar texto",
-      label: "Justificar"
+      label: "Justificar",
     },
     table_cell_merge: {
       tooltip: "Juntar células",

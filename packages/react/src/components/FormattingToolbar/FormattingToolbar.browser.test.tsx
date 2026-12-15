@@ -237,11 +237,7 @@ describe("FormattingToolbar", () => {
           - img",
           "- button "Code":
           - img",
-          "- button "Align text left" [pressed]:
-          - img",
-          "- button "Align text center":
-          - img",
-          "- button "Align text right":
+          "- button "Align text left":
           - img",
           "- button "Colors": A",
           "- button "Create link":
@@ -302,11 +298,7 @@ describe("FormattingToolbar", () => {
           - img",
           "- button "Code":
           - img",
-          "- button "Align text left" [pressed]:
-          - img",
-          "- button "Align text center":
-          - img",
-          "- button "Align text right":
+          "- button "Align text left":
           - img",
           "- button "Colors": A",
           "- button "Unnest block":
@@ -369,11 +361,7 @@ describe("FormattingToolbar", () => {
           - img",
           "- button "Code":
           - img",
-          "- button "Align text left" [pressed]:
-          - img",
-          "- button "Align text center":
-          - img",
-          "- button "Align text right":
+          "- button "Align text left":
           - img",
           "- button "Colors": A",
           "- button "Nest block":
@@ -430,11 +418,7 @@ describe("FormattingToolbar", () => {
           "- button "Create link":
           - img",
           "- button "Colors": A",
-          "- button "Align text right":
-          - img",
-          "- button "Align text center":
-          - img",
-          "- button "Align text left" [pressed]:
+          "- button "Align text left":
           - img",
           "- button "Code":
           - img",
@@ -501,11 +485,7 @@ describe("FormattingToolbar", () => {
           "- button "Unnest block":
           - img",
           "- button "Colors": A",
-          "- button "Align text right":
-          - img",
-          "- button "Align text center":
-          - img",
-          "- button "Align text left" [pressed]:
+          "- button "Align text left":
           - img",
           "- button "Code":
           - img",
@@ -572,11 +552,7 @@ describe("FormattingToolbar", () => {
           "- button "Nest block":
           - img",
           "- button "Colors": A",
-          "- button "Align text right":
-          - img",
-          "- button "Align text center":
-          - img",
-          "- button "Align text left" [pressed]:
+          "- button "Align text left":
           - img",
           "- button "Code":
           - img",

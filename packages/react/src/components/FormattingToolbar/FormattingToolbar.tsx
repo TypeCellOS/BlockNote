@@ -21,7 +21,7 @@ import { AddCommentButton } from "./DefaultButtons/AddCommentButton.js";
 import { AddTiptapCommentButton } from "./DefaultButtons/AddTiptapCommentButton.js";
 import { FileDownloadButton } from "./DefaultButtons/FileDownloadButton.js";
 import { TableCellMergeButton } from "./DefaultButtons/TableCellMergeButton.js";
-import { TextAlignButton } from "./DefaultButtons/TextAlignButton.js";
+import { TextAlignSelect } from "./DefaultSelects/TextAlignSelect.js";
 import { FormattingToolbarProps } from "./FormattingToolbarProps.js";
 
 export const getFormattingToolbarItems = (
@@ -42,9 +42,7 @@ export const getFormattingToolbarItems = (
   />,
   <BasicTextStyleButton basicTextStyle={"strike"} key={"strikeStyleButton"} />,
   <BasicTextStyleButton basicTextStyle={"code"} key={"codeStyleButton"} />,
-  <TextAlignButton textAlignment={"left"} key={"textAlignLeftButton"} />,
-  <TextAlignButton textAlignment={"center"} key={"textAlignCenterButton"} />,
-  <TextAlignButton textAlignment={"right"} key={"textAlignRightButton"} />,
+  <TextAlignSelect key={"textAlignSelect"} />,
   <ColorStyleButton key={"colorStyleButton"} />,
   <NestBlockButton key={"nestBlockButton"} />,
   <UnnestBlockButton key={"unnestBlockButton"} />,
