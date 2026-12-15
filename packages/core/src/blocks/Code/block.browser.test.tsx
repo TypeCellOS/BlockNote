@@ -1,4 +1,5 @@
 import { describe, expect } from "vite-plus/test";
+import { userEvent } from "vite-plus/test/browser";
 
 import { BlockNoteSchema } from "../BlockNoteSchema.js";
 import type { CodeBlockOptions } from "./CodeBlockOptions.js";
@@ -398,6 +399,38 @@ describe("Code", () => {
     );
   });
   describe("keyboard", () => {
+    it.for([
+      ["Intro", "Intro"],
+      ["标题", "标题"],
+      ["{Enter}Intro", "Intro"],
+      ["{Shift>}{Enter}{/Shift}Intro", "Intro"],
+    ] as const)(
+      "inserts text above a leading code block with ArrowUp then %s",
+      async ([keys, text], { setupEditor }) => {
+        const { editor } = await setupEditor({
+          mountType: "dom",
+          initialContent: [
+            { id: "code", type: "codeBlock", content: "let x = 1;" },
+          ],
+        });
+        const before = editor.document;
+        editor.setTextCursorPosition("code", "start");
+        editor.focus();
+
+        await userEvent.keyboard("{ArrowUp}");
+        expect(editor.document).toEqual(before);
+        await userEvent.keyboard(keys);
+
+        expect(editor.document).toEqual([
+          expect.objectContaining({
+            type: "paragraph",
+            content: [{ type: "text", text, styles: {} }],
+          }),
+          ...before,
+        ]);
+      },
+    );
+
     it("reaches the picker from after the editor, reveals it, and tabs out", async ({
       setupEditor,
       page,
