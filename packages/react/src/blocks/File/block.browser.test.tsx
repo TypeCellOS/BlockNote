@@ -54,6 +54,8 @@ describe("File block", () => {
       name: editor.dictionary.file_blocks.add_button_text.file,
     });
     await expect.element(addFile).toHaveStyle({ display: "flex" });
+    await expect.element(addFile).toHaveAttribute("tabindex", "-1");
+    await expect.element(addFile).not.toHaveAttribute("data-focus-container");
     await addFile.click();
     await expect
       .element(

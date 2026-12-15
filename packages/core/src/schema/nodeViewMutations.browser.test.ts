@@ -2,7 +2,7 @@ import { NodeView, ViewMutationRecord } from "@tiptap/pm/view";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
-  ignoreDarkReaderMutations,
+  ignoreNodeViewRenderingMutations,
   isDarkReaderMutation,
 } from "./nodeViewMutations.js";
 
@@ -95,8 +95,24 @@ describe("isDarkReaderMutation", () => {
   });
 });
 
-describe("ignoreDarkReaderMutations", () => {
-  it("ignores Dark Reader writes while reading everything else", () => {
+describe("ignoreNodeViewRenderingMutations", () => {
+  it("ignores tab index updates only on marked focus containers", () => {
+    const nodeView: NodeView = {
+      dom: document.createElement("div"),
+      contentDOM: document.createElement("p"),
+    };
+    ignoreNodeViewRenderingMutations(nodeView);
+    const button = document.createElement("button");
+    const mutation = attributeMutation(button, "tabindex");
+    expect(nodeView.ignoreMutation!(mutation)).toBe(false);
+    button.setAttribute("data-focus-container", "");
+    expect(nodeView.ignoreMutation!(mutation)).toBe(true);
+    expect(nodeView.ignoreMutation!(attributeMutation(button, "class"))).toBe(
+      false,
+    );
+  });
+
+  it("ignores Dark Reader writes while reading content and selection changes", () => {
     const contentDOM = document.createElement("p");
     const span = document.createElement("span");
     span.setAttribute("style", "--darkreader-inline-color: #ff8080;");
@@ -106,7 +122,7 @@ describe("ignoreDarkReaderMutations", () => {
       contentDOM,
     };
 
-    ignoreDarkReaderMutations(nodeView);
+    ignoreNodeViewRenderingMutations(nodeView);
 
     expect(nodeView.ignoreMutation!(attributeMutation(span, "style"))).toBe(
       true,
@@ -119,7 +135,7 @@ describe("ignoreDarkReaderMutations", () => {
     const dom = document.createElement("div");
     const nodeView: NodeView = { dom };
 
-    ignoreDarkReaderMutations(nodeView);
+    ignoreNodeViewRenderingMutations(nodeView);
 
     // Nothing to read back: every mutation but the selection is ignored, as
     // prosemirror-view does when a node view defines no `ignoreMutation`.
@@ -139,7 +155,7 @@ describe("ignoreDarkReaderMutations", () => {
       ignoreMutation: () => true,
     };
 
-    ignoreDarkReaderMutations(nodeView);
+    ignoreNodeViewRenderingMutations(nodeView);
 
     expect(nodeView.ignoreMutation!(childListMutation(contentDOM))).toBe(true);
   });

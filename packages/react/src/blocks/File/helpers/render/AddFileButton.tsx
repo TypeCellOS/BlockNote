@@ -37,6 +37,7 @@ export const AddFileButton = (
   return (
     <button
       type="button"
+      tabIndex={-1}
       disabled={!editor.isEditable}
       className={"bn-add-file-button"}
       onMouseDown={addFileButtonMouseDownHandler}

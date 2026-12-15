@@ -1,5 +1,8 @@
 import {
   type BlockNoteEditor,
+  type BlockSchema,
+  type InlineContentSchema,
+  type StyleSchema,
   getBlockElement,
   getBlockElementForNode,
   getBlockInfoNearPos,
@@ -78,13 +81,11 @@ function domOrder(a: HTMLElement, b: HTMLElement) {
   return order & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
 }
 
-export function handleFocusNavigation(
-  event: KeyboardEvent<HTMLElement>,
-  editor: Pick<
-    BlockNoteEditor,
-    "headless" | "prosemirrorView" | "portalElements"
-  >,
-) {
+export function handleFocusNavigation<
+  B extends BlockSchema,
+  I extends InlineContentSchema,
+  S extends StyleSchema,
+>(event: KeyboardEvent<HTMLElement>, editor: BlockNoteEditor<B, I, S>) {
   const target = event.target;
   if ((event.key !== "F6" && event.key !== "Escape") || !isDOMElement(target)) {
     return;
