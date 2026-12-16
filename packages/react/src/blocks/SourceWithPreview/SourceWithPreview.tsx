@@ -235,12 +235,21 @@ export const SourceWithPreview = (
         behavior: "instant",
       });
     }
+    // Horizontal navigation moves the caret without editing the source.
+    // Up and Down are handled by the editor to leave the inline node.
+    function revealOnNavigation({ key }: KeyboardEvent) {
+      if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(key)) {
+        revealSource();
+      }
+    }
+    root.addEventListener("keydown", revealOnNavigation, true);
     // The editor can handle paste and cut directly, bypassing beforeinput.
     const events = ["beforeinput", "paste", "cut"];
     for (const event of events) {
       root.addEventListener(event, revealSource, true);
     }
     return () => {
+      root.removeEventListener("keydown", revealOnNavigation, true);
       for (const event of events) {
         root.removeEventListener(event, revealSource, true);
       }
