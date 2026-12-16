@@ -2,7 +2,7 @@ import { BlockNoteSchema } from "@blocknote/core";
 import { SideMenuExtension } from "@blocknote/core/extensions";
 import { assert, expect } from "vite-plus/test";
 import { commands } from "../../../../../tests/src/commands/transport.js";
-import { TableBlockSchema } from "../../../../core/src/blocks/block-table.js";
+import { blockTable } from "../../../../core/src/blocks/block-table.js";
 import { withMultiColumn } from "../../blocks/schema.js";
 
 const schema = withMultiColumn(BlockNoteSchema.create());
@@ -14,7 +14,11 @@ it("keeps the side menu hidden when a block-cell resize starts under a stationar
   positionalMouse,
   onTestFinished,
 }) => {
-  const blockTableSchema = withMultiColumn(TableBlockSchema.create());
+  const blockTableSchema = withMultiColumn(
+    BlockNoteSchema.create()
+      .except({ blockSpecs: ["table"] })
+      .extend({ blockSpecs: { blockTable } }),
+  );
   const table: typeof blockTableSchema.PartialBlock = {
     id: "table",
     type: "blockTable",

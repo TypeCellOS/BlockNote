@@ -1,14 +1,7 @@
 import { Node } from "@tiptap/core";
 import { createExtension } from "../editor/BlockNoteExtension.js";
 import { BLOCK_GROUP_CHILD_GROUP } from "../schema/blocks/children.js";
-import {
-  type BlockSpecs,
-  createBlockSpecFromTiptapNode,
-  type InlineContentSpecs,
-  type StyleSpecs,
-} from "../schema/index.js";
-import { BlockNoteSchema } from "./BlockNoteSchema.js";
-import { defaultBlockSpecs } from "./defaultBlocks.js";
+import { createBlockSpecFromTiptapNode } from "../schema/index.js";
 import tableExtensions, { TableNode, tablePropSchema } from "./Table/block.js";
 
 const TiptapBlockTable = TableNode.extend({
@@ -24,7 +17,17 @@ const BlockTableCellContent = Node.create({
   },
 });
 
-/** Ready-to-register spec for tables containing ordinary blocks in their cells. */
+/**
+ * Tables containing blocks in their cells. Empty cells require an inline `paragraph`.
+ * Omit the `except` call to keep simple tables alongside block tables.
+ *
+ * @example
+ * import { BlockNoteSchema } from "@blocknote/core";
+ * import { blockTable } from "@blocknote/core/blocks/block-table";
+ * const schema = BlockNoteSchema.create()
+ *   .except({ blockSpecs: ["table"] })
+ *   .extend({ blockSpecs: { blockTable } });
+ */
 export const blockTable = createBlockSpecFromTiptapNode(
   {
     node: TiptapBlockTable,
@@ -40,40 +43,3 @@ export const blockTable = createBlockSpecFromTiptapNode(
     }),
   ],
 );
-
-type BlockTableDefaults = Omit<typeof defaultBlockSpecs, "table"> & {
-  blockTable: typeof blockTable;
-};
-
-/**
- * Schema builder with block tables in place of simple tables by default.
- * The built-in block table requires an ordinary inline `paragraph` for empty cells.
- *
- * @example
- * import { TableBlockSchema } from "@blocknote/core/blocks/block-table";
- * const schema = TableBlockSchema.create();
- */
-export const TableBlockSchema = {
-  create<
-    BSpecs extends BlockSpecs | undefined = undefined,
-    ISpecs extends InlineContentSpecs | undefined = undefined,
-    SSpecs extends StyleSpecs | undefined = undefined,
-  >(options?: {
-    blockSpecs?: BSpecs;
-    inlineContentSpecs?: ISpecs;
-    styleSpecs?: SSpecs;
-  }) {
-    const { table: _table, ...otherDefaults } = defaultBlockSpecs;
-    return BlockNoteSchema.create<
-      BSpecs extends undefined ? BlockTableDefaults : NonNullable<BSpecs>,
-      ISpecs,
-      SSpecs
-    >({
-      ...options,
-      blockSpecs: (options?.blockSpecs ?? {
-        ...otherDefaults,
-        blockTable,
-      }) as BSpecs extends undefined ? BlockTableDefaults : NonNullable<BSpecs>,
-    });
-  },
-};

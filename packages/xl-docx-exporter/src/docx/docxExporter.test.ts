@@ -5,10 +5,7 @@ import {
   createPageBreakBlockSpec,
   PartialBlock,
 } from "@blocknote/core";
-import {
-  blockTable,
-  TableBlockSchema,
-} from "@blocknote/core/blocks/block-table";
+import { blockTable } from "@blocknote/core/blocks/block-table";
 import { de } from "@blocknote/core/locales";
 import { readFileSync } from "node:fs";
 import { nestedTable } from "../../../../tests/src/fixtures/exporters/nestedTable.js";
@@ -412,7 +409,9 @@ describe("exporter", () => {
     onTestFinished,
     partialBlocksToBlocksForTesting,
   }) => {
-    const schema = TableBlockSchema.create();
+    const schema = BlockNoteSchema.create()
+      .except({ blockSpecs: ["table"] })
+      .extend({ blockSpecs: { blockTable } });
     const [table] = partialBlocksToBlocksForTesting(schema, [
       {
         type: "blockTable",

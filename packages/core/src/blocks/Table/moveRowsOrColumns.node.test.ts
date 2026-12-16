@@ -2,17 +2,15 @@ import { Decoration, DecorationSet } from "prosemirror-view";
 import { assert, expect } from "vite-plus/test";
 import type {} from "../../../../../tests/vitestSetup.node-fixtures.js";
 import { getNodeById } from "../../api/nodeUtil.js";
-import { blockTable, TableBlockSchema } from "../block-table.js";
-import { defaultBlockSpecs } from "../defaultBlocks.js";
+import { blockTable } from "../block-table.js";
+import { BlockNoteSchema } from "../BlockNoteSchema.js";
 import {
   canMoveRowsOrColumns,
   getReorderDropTarget,
   moveRowsOrColumns,
 } from "./moveRowsOrColumns.js";
 
-const schema = TableBlockSchema.create({
-  blockSpecs: { ...defaultBlockSpecs, blockTable },
-});
+const schema = BlockNoteSchema.create().extend({ blockSpecs: { blockTable } });
 
 it.for(["row", "column"] as const)(
   "moves a rich %s span and retains header positions, nested IDs, the caret, and an untouched annotation",

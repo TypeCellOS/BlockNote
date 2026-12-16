@@ -1,11 +1,7 @@
 import { BlockNoteSchema } from "@blocknote/core";
 import { SideMenuExtension } from "@blocknote/core/extensions";
 import { assert, describe, expect } from "vite-plus/test";
-import {
-  blockTable,
-  TableBlockSchema,
-} from "../../../../core/src/blocks/block-table.js";
-import { defaultBlockSpecs } from "../../../../core/src/blocks/defaultBlocks.js";
+import { blockTable } from "../../../../core/src/blocks/block-table.js";
 import { createReactBlockSpec } from "../../schema/ReactBlockSpec.js";
 import { SideMenuController } from "./SideMenuController.js";
 
@@ -98,11 +94,8 @@ describe("SideMenuController", () => {
       page,
       positionalMouse,
     }) => {
-      const schema = TableBlockSchema.create({
-        blockSpecs: {
-          ...defaultBlockSpecs,
-          blockTable,
-        },
+      const schema = BlockNoteSchema.create().extend({
+        blockSpecs: { blockTable },
       });
       const { editor } = await setupEditor({
         schema,
@@ -225,7 +218,9 @@ describe("SideMenuController", () => {
       positionalMouse,
     }) => {
       const { editor } = await setupEditor({
-        schema: TableBlockSchema.create(),
+        schema: BlockNoteSchema.create()
+          .except({ blockSpecs: ["table"] })
+          .extend({ blockSpecs: { blockTable } }),
         initialContent: [
           {
             id: "wide-table",

@@ -16,7 +16,7 @@ import {
   type Props,
   type StyledText,
 } from "@blocknote/core";
-import { TableBlockSchema } from "@blocknote/core/blocks/block-table";
+import { blockTable } from "@blocknote/core/blocks/block-table";
 import { ColumnBlock, ColumnListBlock } from "@blocknote/xl-multi-column";
 import { testDocument } from "../../../../tests/src/fixtures/exporters/testDocument.js";
 
@@ -73,7 +73,9 @@ describe("react email exporter", () => {
   it("exports logical header scopes, spans, and explicit column widths", async ({
     setupEditor,
   }) => {
-    const schema = TableBlockSchema.create();
+    const schema = BlockNoteSchema.create()
+      .except({ blockSpecs: ["table"] })
+      .extend({ blockSpecs: { blockTable } });
     const { editor } = await setupEditor({
       schema,
       initialContent: [
@@ -158,7 +160,9 @@ describe("react email exporter", () => {
   it("dispatches rich cell sibling blocks with configured mappings and list grouping", async ({
     setupEditor,
   }) => {
-    const schema = TableBlockSchema.create();
+    const schema = BlockNoteSchema.create()
+      .except({ blockSpecs: ["table"] })
+      .extend({ blockSpecs: { blockTable } });
     const { editor } = await setupEditor({
       schema,
       initialContent: [

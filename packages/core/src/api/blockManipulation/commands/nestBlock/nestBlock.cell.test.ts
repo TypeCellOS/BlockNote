@@ -1,8 +1,11 @@
 import { TextSelection } from "prosemirror-state";
 import { expect } from "vite-plus/test";
-import { TableBlockSchema } from "../../../../blocks/block-table.js";
+import { blockTable } from "../../../../blocks/block-table.js";
+import { BlockNoteSchema } from "../../../../blocks/BlockNoteSchema.js";
 
-const schema = TableBlockSchema.create();
+const schema = BlockNoteSchema.create()
+  .except({ blockSpecs: ["table"] })
+  .extend({ blockSpecs: { blockTable } });
 const initialContent: (typeof schema.PartialBlock)[] = [
   {
     id: "parent",

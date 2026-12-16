@@ -3,13 +3,11 @@ import { assert, expect } from "vite-plus/test";
 import type {} from "../../../../../tests/vitestSetup.node-fixtures.js";
 import { getNodeById } from "../../api/nodeUtil.js";
 import type { TableCellProps } from "../../schema/blocks/types.js";
-import { blockTable, TableBlockSchema } from "../block-table.js";
-import { defaultBlockSpecs } from "../defaultBlocks.js";
+import { blockTable } from "../block-table.js";
+import { BlockNoteSchema } from "../BlockNoteSchema.js";
 import { TableBehaviorExtension } from "./TableBehaviorExtension.js";
 
-const schema = TableBlockSchema.create({
-  blockSpecs: { ...defaultBlockSpecs, blockTable },
-});
+const schema = BlockNoteSchema.create().extend({ blockSpecs: { blockTable } });
 
 function makeTable(type: "table" | "blockTable") {
   const rows: { text: string; props?: Partial<TableCellProps> }[][] = [
