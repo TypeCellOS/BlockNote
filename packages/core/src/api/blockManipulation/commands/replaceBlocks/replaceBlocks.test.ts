@@ -1,9 +1,7 @@
 import { assert, describe, expect } from "vite-plus/test";
 
-import {
-  blockTable,
-  TableBlockSchema,
-} from "../../../../blocks/block-table.js";
+import { blockTable } from "../../../../blocks/block-table.js";
+import { BlockNoteSchema } from "../../../../blocks/BlockNoteSchema.js";
 import { createBlockSpec } from "../../../../schema/blocks/createSpec.js";
 import { getNodeById } from "../../../nodeUtil.js";
 import { layoutSchema } from "../../layoutBlocks/layoutBlocks.fixture.js";
@@ -326,7 +324,9 @@ describe("Test replaceBlocks on a transaction that already has steps", () => {
 });
 
 describe("replaceBlocks in block table cells", () => {
-  const schema = TableBlockSchema.create();
+  const schema = BlockNoteSchema.create()
+    .except({ blockSpecs: ["table"] })
+    .extend({ blockSpecs: { blockTable } });
   function oneRowTable<Cell extends { type: "blockTableCell" }>(
     id: string,
     cells: Cell[],

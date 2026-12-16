@@ -1,5 +1,6 @@
 import { getNodeById } from "@blocknote/core";
-import { TableBlockSchema } from "@blocknote/core/blocks/block-table";
+import { blockTable } from "@blocknote/core/blocks/block-table";
+import { BlockNoteSchema } from "@blocknote/core";
 import { CellSelection } from "@tiptap/pm/tables";
 import { assert, describe, expect } from "vite-plus/test";
 import { FormattingToolbar } from "../FormattingToolbar.js";
@@ -428,7 +429,9 @@ describe("TextAlignButton", () => {
       setupEditor,
       page,
     }) => {
-      const schema = TableBlockSchema.create();
+      const schema = BlockNoteSchema.create()
+        .except({ blockSpecs: ["table"] })
+        .extend({ blockSpecs: { blockTable } });
       const inner = {
         id: "inner",
         type: "blockTable",

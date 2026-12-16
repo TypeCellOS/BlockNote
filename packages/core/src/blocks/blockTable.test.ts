@@ -1,6 +1,6 @@
 import { assert, describe, expect, expectTypeOf } from "vite-plus/test";
 import type {} from "../../../../tests/vitestSetup.node-fixtures.js";
-import { blockTable, TableBlockSchema } from "./block-table.js";
+import { blockTable } from "./block-table.js";
 import { defaultInlineContentSpecs } from "./index.js";
 import {
   type BlockConfig,
@@ -65,8 +65,26 @@ describe("block table registration and headless JSON", () => {
     >();
   });
 
-  it("replaces only the simple table in the alternate defaults", () => {
-    const schema = TableBlockSchema.create();
+  it("replaces only the simple table when composing schemas", () => {
+    const defaults = BlockNoteSchema.create();
+    const schema = defaults.except({ blockSpecs: ["table"] }).extend({
+      blockSpecs: { blockTable },
+    });
+    type Names = Exclude<typeof defaults.Block.type, "table"> | "blockTable";
+    expectTypeOf(schema.Block.type).toEqualTypeOf<Names>();
+    expectTypeOf(schema.PartialBlock.type).toEqualTypeOf<Names | undefined>();
+    expectTypeOf<
+      (typeof schema.BlockNoteEditor.document)[number]["type"]
+    >().toEqualTypeOf<Names>();
+    expectTypeOf(schema.inlineContentSchema).toEqualTypeOf<
+      typeof defaults.inlineContentSchema
+    >();
+    expectTypeOf(schema.styleSchema).toEqualTypeOf<
+      typeof defaults.styleSchema
+    >();
+    expect(schema).toBe(defaults);
+    expect(defaultBlockSpecs).toHaveProperty("table");
+    expect(defaultBlockSpecs).not.toHaveProperty("blockTable");
     expect(Object.keys(schema.blockSchema).sort()).toEqual(
       Object.keys({ ...defaultBlockSpecs, blockTable })
         .filter((name) => name !== "table")
@@ -77,7 +95,9 @@ describe("block table registration and headless JSON", () => {
   it("round-trips an empty cell with a real paragraph ID", async ({
     setupEditor,
   }) => {
-    const schema = TableBlockSchema.create();
+    const schema = BlockNoteSchema.create()
+      .except({ blockSpecs: ["table"] })
+      .extend({ blockSpecs: { blockTable } });
     const { editor } = await setupEditor({
       schema,
       initialContent: [
@@ -128,8 +148,8 @@ describe("block table registration and headless JSON", () => {
   it("distinguishes both table families and preserves ordinary table children", async ({
     setupEditor,
   }) => {
-    const schema = BlockNoteSchema.create({
-      blockSpecs: { ...defaultBlockSpecs, blockTable },
+    const schema = BlockNoteSchema.create().extend({
+      blockSpecs: { blockTable },
     });
     const { editor } = await setupEditor({
       schema,
@@ -215,7 +235,9 @@ describe("block table registration and headless JSON", () => {
   it("round-trips logical header columns across a colspan", async ({
     setupEditor,
   }) => {
-    const schema = TableBlockSchema.create();
+    const schema = BlockNoteSchema.create()
+      .except({ blockSpecs: ["table"] })
+      .extend({ blockSpecs: { blockTable } });
     const cell = { type: "blockTableCell" } as const;
     const { editor } = await setupEditor({
       schema,
@@ -270,7 +292,7 @@ describe("block table registration and headless JSON", () => {
       { type: "tone", propSchema: "string" },
       { render: () => ({ dom: document.createElement("span") }) },
     );
-    const schema = TableBlockSchema.create({
+    const schema = BlockNoteSchema.create({
       blockSpecs: { paragraph, blockTable, badge },
       inlineContentSpecs: { ...defaultInlineContentSpecs, mention },
       styleSpecs: { tone },

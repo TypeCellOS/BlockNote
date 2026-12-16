@@ -2,11 +2,7 @@ import { BlockNoteSchema } from "@blocknote/core";
 import { NodeSelection } from "@tiptap/pm/state";
 import { assert, describe, expect } from "vite-plus/test";
 import { getNodeById } from "../../../../core/src/api/nodeUtil.js";
-import {
-  blockTable,
-  TableBlockSchema,
-} from "../../../../core/src/blocks/block-table.js";
-import { defaultBlockSpecs } from "../../../../core/src/blocks/defaultBlocks.js";
+import { blockTable } from "../../../../core/src/blocks/block-table.js";
 import { FormattingToolbar } from "./FormattingToolbar.js";
 
 describe("FormattingToolbar", () => {
@@ -100,8 +96,8 @@ describe("FormattingToolbar", () => {
       "offers Merge for a $id rectangle according to splitCells=$splitCells",
       async ({ id, splitCells }, { setupEditor, page, positionalMouse }) => {
         const { editor, rootNode } = await setupEditor({
-          schema: BlockNoteSchema.create({
-            blockSpecs: { ...defaultBlockSpecs, blockTable },
+          schema: BlockNoteSchema.create().extend({
+            blockSpecs: { blockTable },
           }),
           tables: { splitCells },
           props: { sideMenu: false, tableHandles: false },
@@ -292,7 +288,9 @@ describe("FormattingToolbar", () => {
         { setupEditor, selectText, pressKey, page },
       ) => {
         const { editor, rootNode } = await setupEditor({
-          schema: TableBlockSchema.create(),
+          schema: BlockNoteSchema.create()
+            .except({ blockSpecs: ["table"] })
+            .extend({ blockSpecs: { blockTable } }),
           props: { sideMenu: false, tableHandles: false },
           outside: ({ children }) => (
             <>

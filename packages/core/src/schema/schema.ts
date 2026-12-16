@@ -27,6 +27,12 @@ function removeUndefined<T extends Record<string, any> | undefined>(obj: T): T {
   ) as T;
 }
 
+type SchemaSpecs = {
+  blockSpecs: BlockSpecs;
+  inlineContentSpecs: InlineContentSpecs;
+  styleSpecs: StyleSpecs;
+};
+
 type InitializedBlockSpecs<BSchema extends BlockSchema> = {
   [K in keyof BSchema]: K extends string
     ? LooseBlockSpec<K, BSchema[K]["propSchema"], BSchema[K]["content"]>
@@ -59,13 +65,16 @@ export class CustomBlockNoteSchema<
   public inlineContentSchema: ISchema;
   public styleSchema: SSchema;
 
-  constructor(
-    private opts: {
-      blockSpecs: BlockSpecs;
-      inlineContentSpecs: InlineContentSpecs;
-      styleSpecs: StyleSpecs;
-    },
-  ) {
+  private readonly opts: SchemaSpecs;
+
+  constructor(opts: SchemaSpecs) {
+    // Both builder methods mutate these maps. Keep defaults and caller-owned
+    // maps isolated while sharing the individual specs.
+    this.opts = {
+      blockSpecs: { ...opts.blockSpecs },
+      inlineContentSpecs: { ...opts.inlineContentSpecs },
+      styleSpecs: { ...opts.styleSpecs },
+    };
     const {
       blockSpecs,
       inlineContentSpecs,
@@ -175,6 +184,36 @@ export class CustomBlockNoteSchema<
   }
 
   /**
+   * Removes the named specs in place. Use the returned schema for its narrowed types.
+   * The built-in `text` and `link` inline specs are required.
+   */
+  public except<
+    BlockName extends keyof BSchema & string = never,
+    InlineName extends Exclude<keyof ISchema & string, "text" | "link"> = never,
+    StyleName extends keyof SSchema & string = never,
+  >(opts: {
+    blockSpecs?: readonly BlockName[];
+    inlineContentSpecs?: readonly InlineName[];
+    styleSpecs?: readonly StyleName[];
+  }) {
+    for (const name of opts.blockSpecs ?? []) {
+      delete this.opts.blockSpecs[name];
+    }
+    for (const name of opts.inlineContentSpecs ?? []) {
+      delete this.opts.inlineContentSpecs[name];
+    }
+    for (const name of opts.styleSpecs ?? []) {
+      delete this.opts.styleSpecs[name];
+    }
+    Object.assign(this, this.init());
+    return this as CustomBlockNoteSchema<
+      Omit<BSchema, BlockName>,
+      Omit<ISchema, InlineName>,
+      Omit<SSchema, StyleName>
+    >;
+  }
+
+  /**
    * Adds additional block specs to the current schema in a builder pattern.
    * This method allows extending the schema after it has been created.
    *
@@ -213,35 +252,10 @@ export class CustomBlockNoteSchema<
           [K in keyof AdditionalStyleSpecs]: AdditionalStyleSpecs[K]["config"];
         }
   > {
-    // Merge the new specs with the existing ones into fresh objects. The
-    // existing spec objects must not be written to: `BlockNoteSchema.create()`
-    // passes the module-level default specs by reference, so mutating them
-    // would leak the added specs (and the editor extensions they register) into
-    // every default-schema editor created afterwards.
-    this.opts = {
-      blockSpecs: { ...this.opts.blockSpecs, ...opts.blockSpecs },
-      inlineContentSpecs: {
-        ...this.opts.inlineContentSpecs,
-        ...opts.inlineContentSpecs,
-      },
-      styleSpecs: { ...this.opts.styleSpecs, ...opts.styleSpecs },
-    };
-
-    // Reinitialize the block specs with the merged specs
-    const {
-      blockSpecs,
-      inlineContentSpecs,
-      styleSpecs,
-      blockSchema,
-      inlineContentSchema,
-      styleSchema,
-    } = this.init();
-    this.blockSpecs = blockSpecs;
-    this.styleSpecs = styleSpecs;
-    this.styleSchema = styleSchema;
-    this.inlineContentSpecs = inlineContentSpecs;
-    this.blockSchema = blockSchema;
-    this.inlineContentSchema = inlineContentSchema;
+    Object.assign(this.opts.blockSpecs, opts.blockSpecs);
+    Object.assign(this.opts.inlineContentSpecs, opts.inlineContentSpecs);
+    Object.assign(this.opts.styleSpecs, opts.styleSpecs);
+    Object.assign(this, this.init());
 
     return this as any;
   }

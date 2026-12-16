@@ -1,11 +1,9 @@
 import { expect } from "vite-plus/test";
 import type {} from "../../../../../tests/vitestSetup.node-fixtures.js";
-import { blockTable, TableBlockSchema } from "../../blocks/block-table.js";
-import { defaultBlockSpecs } from "../../blocks/defaultBlocks.js";
+import { blockTable } from "../../blocks/block-table.js";
+import { BlockNoteSchema } from "../../blocks/BlockNoteSchema.js";
 
-const schema = TableBlockSchema.create({
-  blockSpecs: { ...defaultBlockSpecs, blockTable },
-});
+const schema = BlockNoteSchema.create().extend({ blockSpecs: { blockTable } });
 const initialContent: (typeof schema.PartialBlock)[] = [
   {
     id: "simple",

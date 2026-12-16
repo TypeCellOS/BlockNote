@@ -3,7 +3,7 @@ import {
   createPageBreakBlockSpec,
   defaultBlockSpecs,
 } from "@blocknote/core";
-import { TableBlockSchema } from "@blocknote/core/blocks/block-table";
+import { blockTable } from "@blocknote/core/blocks/block-table";
 import { ColumnBlock, ColumnListBlock } from "@blocknote/xl-multi-column";
 import { testDocument } from "../../../tests/src/fixtures/exporters/testDocument.js";
 import { describe, expect } from "vite-plus/test";
@@ -378,9 +378,11 @@ describe("TypstExporter", () => {
     testResolveFileUrl,
     compileTypstForTesting,
   }) => {
-    const tableSchema = TableBlockSchema.create().extend({
-      blockSpecs: { pageBreak: createPageBreakBlockSpec() },
-    });
+    const tableSchema = BlockNoteSchema.create()
+      .except({ blockSpecs: ["table"] })
+      .extend({
+        blockSpecs: { blockTable, pageBreak: createPageBreakBlockSpec() },
+      });
     const { editor } = await setupEditor({
       schema: tableSchema,
       initialContent: [
@@ -488,9 +490,11 @@ describe("TypstExporter", () => {
   it("dispatches a custom page-break mapping inside a table cell", async ({
     setupEditor,
   }) => {
-    const tableSchema = TableBlockSchema.create().extend({
-      blockSpecs: { pageBreak: createPageBreakBlockSpec() },
-    });
+    const tableSchema = BlockNoteSchema.create()
+      .except({ blockSpecs: ["table"] })
+      .extend({
+        blockSpecs: { blockTable, pageBreak: createPageBreakBlockSpec() },
+      });
     const { editor } = await setupEditor({
       schema: tableSchema,
       initialContent: [

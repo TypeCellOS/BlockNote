@@ -1,16 +1,11 @@
-import { defaultBlockSpecs } from "@blocknote/core/blocks";
-import {
-  blockTable,
-  TableBlockSchema,
-} from "@blocknote/core/blocks/block-table";
+import { blockTable } from "@blocknote/core/blocks/block-table";
+import { BlockNoteSchema } from "@blocknote/core";
 import "@blocknote/core/fonts/inter.css";
 import { BlockNoteView } from "@blocknote/mantine";
 import "@blocknote/mantine/style.css";
 import { useCreateBlockNote } from "@blocknote/react";
 
-const schema = TableBlockSchema.create({
-  blockSpecs: { ...defaultBlockSpecs, blockTable },
-});
+const schema = BlockNoteSchema.create().extend({ blockSpecs: { blockTable } });
 
 const initialContent: (typeof schema.PartialBlock)[] = [
   {
