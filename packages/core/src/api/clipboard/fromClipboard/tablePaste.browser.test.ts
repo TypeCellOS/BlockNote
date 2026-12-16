@@ -5,6 +5,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { getNodeById } from "../../../api/nodeUtil.js";
 import { blockTable, TableBlockSchema } from "../../../blocks/block-table.js";
 import { defaultBlockSpecs } from "../../../blocks/defaultBlocks.js";
+import { markBlockNoteClipboardHTML } from "../clipboardHTML.js";
 
 const mixedSchema = TableBlockSchema.create({
   blockSpecs: { ...defaultBlockSpecs, blockTable },
@@ -413,9 +414,11 @@ it.for(["paragraphs", "nested bullets"] as const)(
       .poll(() => copied)
       .toEqual({
         trusted: true,
-        html: nested
-          ? '<ul><li><p class="bn-inline-content">First</p></li><li><p class="bn-inline-content">Second</p></li></ul>'
-          : "<p>First</p><p>Second</p>",
+        html: markBlockNoteClipboardHTML(
+          nested
+            ? '<ul><li><p class="bn-inline-content">First</p></li><li><p class="bn-inline-content">Second</p></li></ul>'
+            : "<p>First</p><p>Second</p>",
+        ),
         text: nested ? "* First\n* Second" : "First\n\nSecond",
       });
   },
