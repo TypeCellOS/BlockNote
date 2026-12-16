@@ -1,12 +1,11 @@
 import { assert, describe, expect } from "vite-plus/test";
-import {
-  blockTable,
-  TableBlockSchema,
-} from "../../../../blocks/block-table.js";
-import { defaultBlockSpecs } from "../../../../blocks/defaultBlocks.js";
+import { blockTable } from "../../../../blocks/block-table.js";
+import { BlockNoteSchema } from "../../../../blocks/BlockNoteSchema.js";
 import { getNodeById } from "../../../nodeUtil.js";
 
-const schema = TableBlockSchema.create();
+const schema = BlockNoteSchema.create()
+  .except({ blockSpecs: ["table"] })
+  .extend({ blockSpecs: { blockTable } });
 const unchangedRow = {
   cells: [
     {
@@ -112,9 +111,7 @@ describe("updateBlock on block tables", () => {
 });
 
 describe("updateBlock across table families", () => {
-  const mixed = TableBlockSchema.create({
-    blockSpecs: { ...defaultBlockSpecs, blockTable },
-  });
+  const mixed = BlockNoteSchema.create().extend({ blockSpecs: { blockTable } });
   const simple = {
     type: "table",
     content: { type: "tableContent", rows: [{ cells: ["Simple"] }] },

@@ -3,17 +3,15 @@ import { assert, expect } from "vite-plus/test";
 import type {} from "../../../../../tests/vitestSetup.node-fixtures.js";
 import { nodeToBlock } from "../../api/nodeConversions/nodeToBlock.js";
 import { getNodeById } from "../../api/nodeUtil.js";
-import { BlockNoteSchema, defaultBlockSpecs } from "../../index.js";
-import { blockTable, TableBlockSchema } from "../block-table.js";
+import { BlockNoteSchema } from "../../index.js";
+import { blockTable } from "../block-table.js";
 import { normalizeImportedTables } from "./normalizeImportedTables.js";
 
 it("repairs a blank legacy cell body before converting an imported table", async ({
   setupEditor,
 }) => {
   const { editor } = await setupEditor({
-    schema: BlockNoteSchema.create({
-      blockSpecs: { ...defaultBlockSpecs, blockTable },
-    }),
+    schema: BlockNoteSchema.create().extend({ blockSpecs: { blockTable } }),
     initialContent: [
       {
         id: "blocks",
@@ -84,7 +82,11 @@ it.for([
     const { editor } =
       family === "simple"
         ? await setupEditor()
-        : await setupEditor({ schema: TableBlockSchema.create() });
+        : await setupEditor({
+            schema: BlockNoteSchema.create()
+              .except({ blockSpecs: ["table"] })
+              .extend({ blockSpecs: { blockTable } }),
+          });
     const cell = editor.pmSchema.nodes.tableCell.createAndFill();
     expect(cell?.firstChild?.type.name).toBe(body);
   },

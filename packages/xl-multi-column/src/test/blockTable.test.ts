@@ -1,4 +1,5 @@
-import { TableBlockSchema } from "@blocknote/core/blocks/block-table";
+import { blockTable } from "@blocknote/core/blocks/block-table";
+import { BlockNoteSchema } from "@blocknote/core";
 import { assert, expect } from "vite-plus/test";
 
 import { withMultiColumn } from "../blocks/schema.js";
@@ -6,7 +7,11 @@ import { withMultiColumn } from "../blocks/schema.js";
 it("preserves a column list inside a block table cell", async ({
   setupEditor,
 }) => {
-  const schema = withMultiColumn(TableBlockSchema.create());
+  const schema = withMultiColumn(
+    BlockNoteSchema.create()
+      .except({ blockSpecs: ["table"] })
+      .extend({ blockSpecs: { blockTable } }),
+  );
   const columns = {
     type: "columnList",
     children: [

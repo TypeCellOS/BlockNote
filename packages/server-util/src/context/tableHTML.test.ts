@@ -1,8 +1,5 @@
-import { BlockNoteSchema, defaultBlockSpecs } from "@blocknote/core";
-import {
-  blockTable,
-  TableBlockSchema,
-} from "@blocknote/core/blocks/block-table";
+import { BlockNoteSchema } from "@blocknote/core";
+import { blockTable } from "@blocknote/core/blocks/block-table";
 import { assert, describe, expect, it } from "vite-plus/test";
 import { useServerDOM } from "../../testServerDOM.js";
 import { ServerBlockNoteEditor } from "./ServerBlockNoteEditor.js";
@@ -10,13 +7,13 @@ import { ServerBlockNoteEditor } from "./ServerBlockNoteEditor.js";
 describe("table HTML conversion without a mounted editor", () => {
   useServerDOM();
   const mixed = ServerBlockNoteEditor.create({
-    schema: BlockNoteSchema.create({
-      blockSpecs: { ...defaultBlockSpecs, blockTable },
-    }),
+    schema: BlockNoteSchema.create().extend({ blockSpecs: { blockTable } }),
   });
   const simple = ServerBlockNoteEditor.create();
   const rich = ServerBlockNoteEditor.create({
-    schema: TableBlockSchema.create(),
+    schema: BlockNoteSchema.create()
+      .except({ blockSpecs: ["table"] })
+      .extend({ blockSpecs: { blockTable } }),
   });
 
   const simpleHTML = `<table><tr><td><strong>Simple</strong></td></tr></table>`;

@@ -6,13 +6,11 @@ import { getNodeById } from "../../api/nodeUtil.js";
 import { FilePanelExtension } from "../../extensions/FilePanel/FilePanel.js";
 import { FormattingToolbarExtension } from "../../extensions/FormattingToolbar/FormattingToolbar.js";
 import { createBlockSpec } from "../../schema/index.js";
-import { blockTable, TableBlockSchema } from "../block-table.js";
-import { defaultBlockSpecs } from "../defaultBlocks.js";
+import { blockTable } from "../block-table.js";
+import { BlockNoteSchema } from "../BlockNoteSchema.js";
 import { TableBehaviorExtension } from "./TableBehaviorExtension.js";
 
-const schema = TableBlockSchema.create({
-  blockSpecs: { ...defaultBlockSpecs, blockTable },
-});
+const schema = BlockNoteSchema.create().extend({ blockSpecs: { blockTable } });
 
 const simpleTable = {
   id: "simple",
