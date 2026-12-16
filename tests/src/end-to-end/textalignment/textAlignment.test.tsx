@@ -2,7 +2,7 @@ import type { PartialBlock } from "@blocknote/core";
 import "@blocknote/core/fonts/inter.css";
 import { describe, expect } from "vite-plus/test";
 import { userEvent } from "../../utils/context.js";
-import { ALIGN_TEXT_RIGHT_BUTTON_SELECTOR } from "../../utils/const.js";
+import { TEXT_ALIGN_SELECT_SELECTOR } from "../../utils/const.js";
 import {
   expectElement,
   waitForSelector,
@@ -23,7 +23,7 @@ describe("Check Text Alignment Functionality", () => {
     },
   ])(
     "Should be able to set text alignment on $name",
-    async ({ aligned, screenshot }, { setupEditor }) => {
+    async ({ aligned, screenshot }, { setupEditor, page }) => {
       const { editor } = await setupEditor({
         initialContent: ([1, 2, 3] as const).map((level): PartialBlock => ({
           id: `h${level}`,
@@ -43,9 +43,12 @@ describe("Check Text Alignment Functionality", () => {
         editor.setSelection("h1", "h2");
       }
 
-      await userEvent.click(
-        await waitForSelector(ALIGN_TEXT_RIGHT_BUTTON_SELECTOR),
-      );
+      await userEvent.click(await waitForSelector(TEXT_ALIGN_SELECT_SELECTOR));
+      await page
+        .getByRole("menuitem", {
+          name: editor.dictionary.formatting_toolbar.align_right.label,
+        })
+        .click();
       expect(
         editor.document
           .filter(
@@ -56,7 +59,7 @@ describe("Check Text Alignment Functionality", () => {
       ).toEqual(aligned);
       editor.focus();
       editor.setTextCursorPosition("h2");
-      await waitForSelectorDetached(ALIGN_TEXT_RIGHT_BUTTON_SELECTOR);
+      await waitForSelectorDetached(TEXT_ALIGN_SELECT_SELECTOR);
       await expect.poll(() => document.getSelection()?.isCollapsed).toBe(true);
 
       await expectElement(document.body).toMatchScreenshot(screenshot);

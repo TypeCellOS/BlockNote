@@ -12,9 +12,9 @@ The Formatting Toolbar appears above or below highlighted text on desktop. On to
     light: "/img/screenshots/formatting_toolbar.png",
     dark: "/img/screenshots/formatting_toolbar_dark.png",
   }}
-  alt="image"
-  width={600}
-  height={600}
+  alt="Formatting Toolbar showing the center alignment icon for a centered paragraph"
+  width={485}
+  height={95}
 />
 
 ## Changing the Formatting Toolbar
@@ -38,6 +38,22 @@ The first element in the default Formatting Toolbar is the Block Type Select, an
 <Example name="ui-components/formatting-toolbar-block-type-items" />
 
 Here, we use the `FormattingToolbar` component but keep the default buttons (we don't pass any children). Instead, we pass our customized Block Type Select items using the `blockTypeSelectItems` prop.
+
+## Text alignment
+
+The default toolbar uses `TextAlignSelect` to show the current alignment as an icon. Open the menu to choose Left, Center, Right, or Justify. The choice applies to selected blocks that support alignment, or to selected cells in a table.
+
+<ThemedImage
+  src={{
+    light: "/img/screenshots/text_alignment.png",
+    dark: "/img/screenshots/text_alignment_dark.png",
+  }}
+  alt="Alignment menu with Left selected and Center, Right, and Justify available"
+  width={485}
+  height={226}
+/>
+
+For a custom toolbar, import `TextAlignSelect` from `@blocknote/react` and add `<TextAlignSelect />` as a child of `FormattingToolbar`. If you prefer separate buttons, use `TextAlignButton` with a `textAlignment` prop, for example `<TextAlignButton textAlignment="center" />`.
 
 ## Mobile Formatting Toolbar
 

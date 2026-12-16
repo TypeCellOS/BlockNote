@@ -11,7 +11,7 @@ import {
   FormattingToolbar,
   FormattingToolbarController,
   NestBlockButton,
-  TextAlignButton,
+  TextAlignSelect,
   UnnestBlockButton,
   useCreateBlockNote,
 } from "@blocknote/react";
@@ -38,9 +38,7 @@ const CustomFormattingToolbar = () => (
     {/* Extra button to toggle code styles */}
     <BasicTextStyleButton key={"codeStyleButton"} basicTextStyle={"code"} />
 
-    <TextAlignButton textAlignment={"left"} key={"textAlignLeftButton"} />
-    <TextAlignButton textAlignment={"center"} key={"textAlignCenterButton"} />
-    <TextAlignButton textAlignment={"right"} key={"textAlignRightButton"} />
+    <TextAlignSelect key={"textAlignSelect"} />
 
     <ColorStyleButton key={"colorStyleButton"} />
 
