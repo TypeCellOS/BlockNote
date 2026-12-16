@@ -156,4 +156,9 @@ Tab and Shift+Tab move between cells. In a list item, they indent or outdent the
 
 ### Existing documents
 
-Changing the schema doesn't convert existing tables. If you need to open documents that still contain `table` blocks, omit `.except()` until you've migrated them to `blockTable`.
+Changing the schema doesn't convert existing tables. To migrate saved JSON before removing `table`, import the matching helper from `@blocknote/core/blocks/block-table` and save its return value:
+
+- `editor.document`: `migrateTablesToBlockTables(blocks)`
+- `editor.prosemirrorState.doc.toJSON()`: `migrateProseMirrorTablesToBlockTables(doc)`
+
+For **Yjs**, use `migrateYjsTablesToBlockTables(fragment)` from `@blocknote/core/yjs` (or `@blocknote/core/y` for `@y/y`). It updates the fragment in place. Run it once on the fully loaded document with all clients disconnected, then save the update before reconnecting. Remap any relative positions inside replaced tables.
