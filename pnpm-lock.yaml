@@ -2962,10 +2962,10 @@ importers:
         version: link:../../../packages/react
       '@mantine/core':
         specifier: ^9.0.2
-        version: 9.1.1(@mantine/hooks@9.1.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@mantine/hooks':
         specifier: ^9.0.2
-        version: 9.1.1(react@19.2.5)
+        version: 9.8.1(react@19.2.5)
       react:
         specifier: 19.2.5
         version: 19.2.5
