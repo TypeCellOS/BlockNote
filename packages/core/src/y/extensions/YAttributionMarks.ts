@@ -187,10 +187,11 @@ const createAttributionMarkView =
       }),
       "content",
     );
+    const customAttributions = shownCustomAttributions(type, mark, changes);
     const { dom, contentDOM } = createSuggestionMarkDOM({
       kind: type === "attrs" ? "attributes" : type,
       inline,
-      customAttributions: shownCustomAttributions(type, mark, changes),
+      customAttributions,
       className: contentClassName,
       deletedLabel:
         type === "delete"
@@ -207,6 +208,11 @@ const createAttributionMarkView =
     }
     if (type === "modification") {
       dom.dataset["format"] = JSON.stringify(format);
+    }
+    if (customAttributions !== null && Object.keys(customAttributions).length) {
+      // For the tooltip (see `AttributionExtension`): all of them, exactly.
+      // The `data-attribution-<name>` attributes are only for CSS.
+      dom.dataset["customAttributions"] = JSON.stringify(customAttributions);
     }
 
     // The rules of core read the `--user-color-*` custom properties, which

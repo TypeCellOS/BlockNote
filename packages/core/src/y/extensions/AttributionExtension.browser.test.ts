@@ -298,6 +298,31 @@ describe("AttributionExtension user loading", () => {
     });
   });
 
+  it("gives the tooltip each custom attribution as the mark has it, also one that has no CSS attribute", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await createEditor(setupEditor);
+    editor.replaceBlocks(editor.document, [{ content: "hello" }]);
+    const markType = editor.pmSchema.marks["y-attributed-insert"];
+    // The browser makes the names of DOM attributes lowercase, a name with a
+    // dot cannot be part of one, and a DOM attribute is a string.
+    const customAttributions = { aiModel: "m1", "ai.run": "r1", tries: 2 };
+    editor.transact((tr) =>
+      tr.addMark(
+        3,
+        8,
+        markType.create({ userIds: ["alice"], customAttributions }),
+      ),
+    );
+
+    const mark = editor.domElement!.querySelector<HTMLElement>("ins")!;
+    mark.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    expect(
+      editor.getExtension(AttributionExtension)!.store.state
+        ?.customAttributions,
+    ).toEqual(customAttributions);
+  });
+
   it("names the source of an attribute change only when each shown change has it", async ({
     setupEditor,
   }) => {

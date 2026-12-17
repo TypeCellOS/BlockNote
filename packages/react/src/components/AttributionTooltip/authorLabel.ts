@@ -1,4 +1,4 @@
-import { Dictionary } from "@blocknote/core";
+import type { CustomAttributions, Dictionary } from "@blocknote/core";
 
 /**
  * The authors of a change, as an {@link AuthorLabel} receives them: their
@@ -10,7 +10,7 @@ export type AuthorLabelInfo = {
   /** The usernames of the authors (or their raw ids). Empty when no author is named. */
   users: string[];
   /** The custom attributions of the change, by name. */
-  customAttributions: Record<string, string>;
+  customAttributions: CustomAttributions;
   /** The active editor dictionary, for localizing the label. */
   dictionary: Dictionary;
 };

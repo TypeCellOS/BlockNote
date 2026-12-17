@@ -140,11 +140,12 @@ export function createSuggestionMarkDOM(options: {
 }
 
 /**
- * The DOM attributes of the custom attributions of a change, for the CSS of
- * an app: `data-attribution-<name>` for each custom attribution whose name
- * has only letters, digits, `_` and `-`. A string value goes as it is, a
+ * The DOM attributes of the custom attributions of a change, only for the
+ * CSS of an app: `data-attribution-<name>` for each custom attribution whose
+ * name has only letters, digits, `_` and `-`. A string value goes as it is, a
  * different value as JSON. The wrapper of a suggestion mark and the box of
- * its tooltip have them.
+ * its tooltip have them. The attributes are not a copy of the data: the
+ * browser makes their names lowercase, and other names have none.
  */
 export function customAttributionDOMAttributes(
   customAttributions: CustomAttributions | null | undefined,
@@ -155,26 +156,6 @@ export function customAttributionDOMAttributes(
       .map(([name, value]) => [
         `${CUSTOM_ATTRIBUTION_PREFIX}${name}`,
         typeof value === "string" ? value : JSON.stringify(value),
-      ]),
-  );
-}
-
-/**
- * The custom attributions of a suggestion mark, from the `data-attribution-*`
- * attributes of its wrapper (see `customAttributionDOMAttributes`), as
- * strings.
- */
-export function customAttributionsOfElement(
-  element: Element,
-): Record<string, string> {
-  return Object.fromEntries(
-    [...element.attributes]
-      .filter((attribute) =>
-        attribute.name.startsWith(CUSTOM_ATTRIBUTION_PREFIX),
-      )
-      .map((attribute) => [
-        attribute.name.slice(CUSTOM_ATTRIBUTION_PREFIX.length),
-        attribute.value,
       ]),
   );
 }

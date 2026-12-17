@@ -22,22 +22,6 @@ import { LoadingExtension } from "../../extensions/Loading/Loading.js";
 import type { CustomAttributions } from "../../pm-nodes/suggestionMarks.js";
 
 /**
- * Maps a Y attribution to BlockNote's `y-attributed-*` mark attrs.
- *
- * The mapper must be deterministic in `(format, attribution)` and emit attrs
- * that exactly match the declared mark schema in YAttributionMarks.ts. Any
- * mismatch causes the sync plugin to fire phantom reconcile dispatches in a
- * loop. See ATTRIBUTION.md in @y/prosemirror.
- *
- * Crucially the marks carry only stable identity (`userIds`, plus `format` for
- * the modification mark) — *not* user colors. Colors resolve asynchronously
- * from the {@link UserStore}, so baking them in here would make the mapper's
- * output change under a fixed `(format, attribution)` once a user loads, which
- * is exactly the non-determinism that triggers the reconcile loop. Instead the
- * `AttributionExtension` applies colors as a decoration layer that can
- * update independently of the mark representation.
- */
-/**
  * Whether a ProseMirror document is BlockNote's initial (empty) state:
  * a single empty paragraph block. Ids and props are deliberately ignored —
  * a freshly mounted editor mints a random block id, but that skeleton still
@@ -63,13 +47,28 @@ function isInitialBlockNoteDoc<
   );
 }
 /**
- * Maps the attribution of a change to the `y-attributed-*` marks. Each mark
- * keeps the authors of its change and the custom attributions of the
- * store: the attributions besides the authors and the times. A store keeps a
- * custom attribution of a change as `<kind>:<name>`, for example
- * `insert:source` (YHub: the `customAttributions` of a connection), thus an
- * insertion keeps the `insert:` ones and a deletion the `delete:` ones. Yjs
- * gives a format change only its authors.
+ * Maps a Y attribution to BlockNote's `y-attributed-*` mark attrs.
+ *
+ * The mapper must be deterministic in `(format, attribution)` and emit attrs
+ * that exactly match the declared mark schema in YAttributionMarks.ts. Any
+ * mismatch causes the sync plugin to fire phantom reconcile dispatches in a
+ * loop. See ATTRIBUTION.md in @y/prosemirror.
+ *
+ * Crucially the marks carry only stable identity (`userIds`, plus `format` for
+ * the modification mark, plus the custom attributions) — *not* user colors.
+ * Colors resolve asynchronously from the {@link UserStore}, so baking them in
+ * here would make the mapper's output change under a fixed
+ * `(format, attribution)` once a user loads, which is exactly the
+ * non-determinism that triggers the reconcile loop. Instead the
+ * `AttributionExtension` applies colors as a decoration layer that can
+ * update independently of the mark representation.
+ *
+ * The custom attributions are the attributions of the store besides the
+ * authors and the times. A store keeps a custom attribution of a change as
+ * `<kind>:<name>`, for example `insert:source` (YHub: the
+ * `customAttributions` of a connection), thus an insertion keeps the
+ * `insert:` ones and a deletion the `delete:` ones. Yjs gives a format change
+ * only its authors.
  */
 export const mapAttributionToMark = (
   format: Record<string, unknown> | null,
@@ -120,7 +119,7 @@ export const mapAttributionToMark = (
     );
     out["y-attributed-attrs"] = {
       userIds: [...attributeUserIds],
-      timestamp: attribution[`${attributeChange}At`] ?? null,
+      timestamp: attribution.insertAt ?? attribution.deleteAt ?? null,
       ...(customAttributions !== null && { customAttributions }),
     };
   }
