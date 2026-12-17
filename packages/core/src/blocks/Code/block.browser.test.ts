@@ -1,5 +1,4 @@
 import { createElement, type ReactNode } from "react";
-import "../../style.css";
 import { describe, expect } from "vite-plus/test";
 
 import { BlockNoteSchema } from "../BlockNoteSchema.js";
