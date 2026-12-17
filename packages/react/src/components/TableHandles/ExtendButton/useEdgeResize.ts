@@ -25,7 +25,7 @@ export function useEdgeResize(props: ExtendButtonProps) {
     press.current = undefined;
     const clickResize = handles.getEdgeResize(axis);
     const pin = clickResize && handles.pinEdgeResize(axis);
-    if (!pin) {
+    if (!pin || pin.signal.aborted) {
       return;
     }
     active.current = pin;
@@ -34,6 +34,11 @@ export function useEdgeResize(props: ExtendButtonProps) {
     const listenerWindow = event.currentTarget.ownerDocument.defaultView!;
     const direction = handles.getTableDirection(pin.blockId);
     const start = axis === "column" ? event.clientX : event.clientY;
+    const initialExtent = pin.getExtent();
+    if (initialExtent === undefined) {
+      pin.release();
+      return;
+    }
     let appliedDelta = 0;
     let moved = false;
 
@@ -58,10 +63,15 @@ export function useEdgeResize(props: ExtendButtonProps) {
         if (!delta) {
           return;
         }
-        const before = editor.transact(({ doc }) => doc);
+        // Another edit changed the edge. Reversing this drag could now remove
+        // a row or column the gesture did not create.
+        if (pin.getExtent() !== initialExtent + appliedDelta) {
+          pin.release();
+          return;
+        }
         if (
           behavior.resizeTableEdge(pin.blockId, axis, delta) &&
-          editor.transact(({ doc }) => doc !== before)
+          pin.getExtent() === initialExtent + appliedDelta + delta
         ) {
           appliedDelta += delta;
         }

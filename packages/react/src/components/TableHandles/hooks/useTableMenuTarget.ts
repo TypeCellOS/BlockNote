@@ -29,13 +29,12 @@ export function useTableMenuTarget<Axis extends TableMenuAxis>(
   const state = useExtensionState(TableHandlesExtension);
   const menu =
     state?.kind === "menu" && state.activeMenu === axis ? state : undefined;
-  const anchor = menu ?? (state?.kind === "hover" ? state : undefined);
 
   return {
     behavior,
     handles,
-    target: anchor?.cell
-      ? { id: anchor.blockId, axis, targetCell: anchor.cell }
+    target: menu
+      ? { id: menu.blockId, axis, targetCell: menu.cell }
       : undefined,
     getCurrentTarget(this: void) {
       const target = menu && handles.getMenuTarget(menu.session);

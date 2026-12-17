@@ -1,5 +1,6 @@
 import type { EditorView } from "prosemirror-view";
 import {
+  getAxisExtent,
   getCellOffset,
   getCellSpan,
   getGrid,
@@ -231,6 +232,12 @@ export const TableHandlesExtension = createExtension(({ editor }) => {
       return {
         blockId,
         signal: controller.signal,
+        getExtent() {
+          return editor.transact(({ doc }) => {
+            const grid = resolveGrid(doc, blockId);
+            return grid && getAxisExtent(grid.map, axis);
+          });
+        },
         release(this: void) {
           if (resizePin?.controller !== controller) {
             return;
@@ -316,6 +323,13 @@ export const TableHandlesExtension = createExtension(({ editor }) => {
         }
 
         if (state.kind === "menu") {
+          // An earlier change listener can dispatch a nested edit. Never map a
+          // stale transaction into a newer document and retarget the menu.
+          const last = change.appendedTransactions.at(-1) ?? change.tr;
+          if (last.doc !== editor.prosemirrorView.state.doc) {
+            hideHandles();
+            return;
+          }
           const previousGrid = resolveGrid(change.tr.before, state.blockId);
           const offset =
             previousGrid &&
