@@ -3,7 +3,6 @@ import {
   createHeadingBlockSpec,
   defaultBlockSpecs,
 } from "@blocknote/core";
-import "@blocknote/core/fonts/inter.css";
 import { browserName } from "../../../../../tests/src/utils/context.js";
 import {
   expect,
@@ -12,8 +11,6 @@ import {
   vi,
   type TestContext,
 } from "vite-plus/test";
-
-import "../../style.css";
 
 const headingId = "read-only-toggle-heading";
 const storageKey = `toggle-${headingId}`;
