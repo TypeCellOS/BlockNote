@@ -471,7 +471,19 @@ export function addNodeAndExtensionsToSpec<
   // for every node in the schema, hence the name gate.)
   const node = builtNode.extend({
     extendNodeSchema(extension) {
-      return extension.name === builtNode.name ? { blockConfig } : {};
+      if (extension.name !== builtNode.name) {
+        return {};
+      }
+
+      return {
+        blockConfig,
+        // A block whose source is hidden behind a preview can't hold a visible
+        // caret, so ProseMirror should treat it as closed when placing a gap
+        // cursor next to it (see `createGapCursor` in
+        // `prosemirror-gapcursor`). Without this, arrow navigation has no gap
+        // to stop at between two such blocks, e.g. two math blocks.
+        ...(implementation.meta.hasPreview ? { createGapCursor: true } : {}),
+      };
     },
   });
 

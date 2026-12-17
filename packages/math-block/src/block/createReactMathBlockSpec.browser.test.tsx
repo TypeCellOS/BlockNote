@@ -295,6 +295,73 @@ describe("Math block source popup keyboard handling", () => {
     });
   });
 
+  describe("next to other blocks without a visible caret", () => {
+    it("ArrowRight between two math blocks stops at the gap, where Enter inserts a paragraph", async ({
+      setupEditor,
+    }) => {
+      await setup(setupEditor, [
+        { id: "math", type: "mathBlock", content: "a^2" },
+        { id: "second", type: "mathBlock", content: "b^2" },
+      ]);
+      editor.setTextCursorPosition("math", "end");
+
+      expect(pressKey("ArrowRight")).toBe(true);
+      // The second block's source stays hidden, and neither block is opened.
+      await expectPopup(false);
+
+      expect(pressKey("Enter")).toBe(true);
+      await expectPopup(false);
+      expect(editor.document.map((block) => block.type)).toEqual([
+        "mathBlock",
+        "paragraph",
+        "mathBlock",
+      ]);
+      expect(editor.getTextCursorPosition().block.type).toBe("paragraph");
+    });
+
+    it("ArrowRight from a math block into an image stops at the gap", async ({
+      setupEditor,
+    }) => {
+      await setup(setupEditor, [
+        { id: "math", type: "mathBlock", content: "a^2" },
+        {
+          id: "image",
+          type: "image",
+          props: { url: "https://example.com/image.png" },
+        },
+      ]);
+      editor.setTextCursorPosition("math", "end");
+
+      expect(pressKey("ArrowRight")).toBe(true);
+      expect(pressKey("Enter")).toBe(true);
+      expect(editor.document.map((block) => block.type)).toEqual([
+        "mathBlock",
+        "paragraph",
+        "image",
+      ]);
+    });
+
+    it("ArrowRight from the gap moves on to the next block", async ({
+      setupEditor,
+    }) => {
+      await setup(setupEditor, [
+        { id: "math", type: "mathBlock", content: "a^2" },
+        { id: "second", type: "mathBlock", content: "b^2" },
+        { id: "after", type: "paragraph", content: "after" },
+      ]);
+      editor.setTextCursorPosition("math", "end");
+      pressKey("ArrowRight");
+
+      expect(pressKey("ArrowRight")).toBe(true);
+      expect(editor.getTextCursorPosition().block.id).toBe("after");
+      expect(editor.document.map((block) => block.type)).toEqual([
+        "mathBlock",
+        "mathBlock",
+        "paragraph",
+      ]);
+    });
+  });
+
   describe("at the document edges", () => {
     it("ArrowLeft with no previous block defers to the default", async ({
       setupEditor,
