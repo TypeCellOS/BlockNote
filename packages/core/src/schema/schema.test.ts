@@ -34,6 +34,42 @@ const customStyle = createStyleSpec(
 );
 
 describe("CustomBlockNoteSchema.except", () => {
+  it("keeps all specs when a removal would break a layout", () => {
+    const renderFrame = () => {
+      throw new Error("No editor is mounted");
+    };
+    const panel = createBlockSpec(
+      { type: "panel", propSchema: {}, content: "none", layoutOnly: true },
+      { renderFrame },
+    )();
+    const group = createBlockSpec(
+      {
+        type: "group",
+        propSchema: {},
+        content: "none",
+        layoutOnly: true,
+        children: { allow: ["panel"] },
+      },
+      { renderFrame },
+    )();
+    const schema = BlockNoteSchema.create().extend({
+      blockSpecs: { group, panel },
+      inlineContentSpecs: { customInlineContent },
+    });
+    expect(() =>
+      schema.except({
+        blockSpecs: ["panel"],
+        inlineContentSpecs: ["customInlineContent"],
+        styleSpecs: ["bold"],
+      }),
+    ).toThrow(/panel/);
+
+    schema.except({ blockSpecs: ["group"] });
+    expect(schema.blockSpecs).toHaveProperty("panel");
+    expect(schema.inlineContentSpecs).toHaveProperty("customInlineContent");
+    expect(schema.styleSpecs).toHaveProperty("bold");
+  });
+
   it("removes specs and their extensions in place without mutating caller-owned maps", async ({
     setupEditor,
   }) => {
