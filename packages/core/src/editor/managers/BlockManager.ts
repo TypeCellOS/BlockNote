@@ -131,8 +131,10 @@ export class BlockManager<
           "type" in content &&
           content.type === "blockTableContent"
         ) {
-          for (const row of content.rows) {
-            for (const cell of row.cells) {
+          for (const row of reverse
+            ? content.rows.toReversed()
+            : content.rows) {
+            for (const cell of reverse ? row.cells.toReversed() : row.cells) {
               if (!traverseBlockArray(cell.content)) {
                 return false;
               }

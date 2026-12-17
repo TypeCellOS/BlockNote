@@ -125,20 +125,37 @@
 
 /* table related: */
 .bn-editor [data-content-type="table"] table,
-.bn-editor [data-content-type="blockTable"] table {
+.bn-editor
+  [data-content-type="blockTable"]
+  > .tableWrapper
+  > .tableWrapper-inner
+  > table {
   width: auto !important;
   word-break: break-word;
 }
 .bn-editor [data-content-type="table"] th,
 .bn-editor [data-content-type="table"] td,
-.bn-editor [data-content-type="blockTable"] th,
-.bn-editor [data-content-type="blockTable"] td {
+.bn-editor
+  [data-content-type="blockTable"]
+  > .tableWrapper
+  > .tableWrapper-inner
+  > table
+  > tbody
+  > tr
+  > :is(th, td) {
   border: 1px solid #ddd;
   padding: 5px 10px;
 }
 
 .bn-editor [data-content-type="table"] th,
-.bn-editor [data-content-type="blockTable"] th {
+.bn-editor
+  [data-content-type="blockTable"]
+  > .tableWrapper
+  > .tableWrapper-inner
+  > table
+  > tbody
+  > tr
+  > th {
   font-weight: bold;
   text-align: start;
 }

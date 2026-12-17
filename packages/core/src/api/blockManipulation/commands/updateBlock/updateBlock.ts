@@ -217,7 +217,11 @@ export function updateBlockTr<
   updateChildren(block, tr, blockInfo);
 
   if (blockInfo.hasContent) {
-    if (replacementTable) {
+    if (
+      replacementTable &&
+      (changesTableFamily ||
+        (replaceFromOffset === undefined && replaceToOffset === undefined))
+    ) {
       tr.replaceWith(
         blockInfo.content.beforePos,
         blockInfo.content.afterPos,

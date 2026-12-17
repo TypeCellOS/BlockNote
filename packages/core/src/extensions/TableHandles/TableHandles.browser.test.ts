@@ -573,7 +573,7 @@ describe("TableHandlesView mouse handling", () => {
   // a table block in it, so a custom block rendering a `<table>` ended up on
   // the table path and crashed on its (absent) table content.
   it("ignores cells of a custom block that renders its own table", () => {
-    moveMouseOver(queryElement(".fake-table td"));
+    moveMouseOver(queryElement('[data-id="fake-table-0"] .fake-table td'));
 
     expect(tableHandlesState()?.show).toBeFalsy();
   });
@@ -582,7 +582,7 @@ describe("TableHandlesView mouse handling", () => {
     moveMouseOver(tableCell(0, 0));
     expect(tableHandlesState()?.show).toBe(true);
 
-    moveMouseOver(queryElement(".fake-table td"));
+    moveMouseOver(queryElement('[data-id="fake-table-0"] .fake-table td'));
 
     expect(tableHandlesState()?.show).toBe(false);
   });

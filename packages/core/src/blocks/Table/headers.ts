@@ -34,11 +34,17 @@ export function setHeaderRoles(
   includesCell: (row: number, column: number) => boolean = () => true,
 ): boolean {
   const { cell: body, header_cell: header } = tableNodeTypes(table.type.schema);
+  const origins = new Map<number, number>();
+  map.map.forEach((offset, index) => {
+    if (!origins.has(offset)) {
+      origins.set(offset, index % map.width);
+    }
+  });
   let changed = false;
   table.forEach((row, rowOffset, rowIndex) => {
     row.forEach((cell, cellOffset) => {
       const offset = rowOffset + 1 + cellOffset;
-      const col = map.colCount(offset);
+      const col = origins.get(offset)!;
       if (!includesCell(rowIndex, col)) {
         return;
       }
@@ -93,23 +99,14 @@ export function setHeaderAtHandle(
   let headerRows = rows;
   let headerColumns = columns;
 
-  // When every cell is in the first row or column, both header toggles can
-  // appear enabled. Turning either off must clear those same header cells.
+  // An all-header grid has no way to distinguish the two axes.
+  if (!enabled && rows === map.height && columns === map.width) {
+    return setHeaderRoles(tr, grid, { rows: 0, columns: 0 });
+  }
   if (axis === "row") {
     headerRows = newHeaderCount;
-    if (!enabled && table.children.slice(1).every((row) => !row.childCount)) {
-      headerColumns = 0;
-    }
   } else {
     headerColumns = newHeaderCount;
-    if (!enabled) {
-      const allCellsStartInFirstColumn = map.map.every(
-        (offset, index) => offset === map.map[index - (index % map.width)],
-      );
-      if (allCellsStartInFirstColumn) {
-        headerRows = 0;
-      }
-    }
   }
 
   const affectedHeaderCount = enabled ? newHeaderCount : currentHeaderCount;
