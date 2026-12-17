@@ -124,6 +124,43 @@ export function transformPasted(slice: Slice, view: EditorView) {
     isInTableCell(view) &&
     findTable(view.state.selection.$from)?.node.type.name !== "blockTable"
   ) {
+    // Keep a copied rectangle intact. Flatten rich blocks independently in
+    // each cell so the table paste handler can still place the rows and spans.
+    const source = f.firstChild;
+    if (
+      f.childCount === 1 &&
+      source?.type.spec.tableRole === "table" &&
+      source.children.some((row) =>
+        row.children.some(
+          (cell) => cell.firstChild?.type.name === "blockTableCellContent",
+        ),
+      )
+    ) {
+      const rows = source.children.map((row) =>
+        row.copy(
+          Fragment.from(
+            row.children.map((cell) =>
+              cell.copy(
+                Fragment.from(
+                  tableParagraph.create(
+                    null,
+                    convertBlocksToInlineContent(
+                      cell.content,
+                      view.state.schema,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      return new Slice(
+        Fragment.from(view.state.schema.nodes.table.create(null, rows)),
+        1,
+        1,
+      );
+    }
     let hasTableContent = false;
     f.descendants((node) => {
       if (node.type.isInGroup("tableContent")) {

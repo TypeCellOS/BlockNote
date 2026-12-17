@@ -93,7 +93,10 @@ it.for([
 
     await openHandleMenu(rootNode, target(), axis, positionalMouse);
     await header.click();
-    expect(editor.getBlock(id)?.content).not.toMatchObject({ [headerKey]: 1 });
+    expect(editor.getBlock(id)?.content).not.toHaveProperty(
+      headerKey,
+      expect.any(Number),
+    );
 
     await openHandleMenu(rootNode, target(), axis, positionalMouse);
     await page.getByText("Colors", { exact: true }).hover();

@@ -52,6 +52,9 @@ it("resizes both table families without replacing surviving cells", async ({
   editor.setTextCursorPosition("list", "end");
   const before = editor.document;
 
+  expect(behavior.resizeTableEdge("rich", "row", 100_000)).toBe(false);
+  expect(behavior.resizeTableEdge("simple", "column", 100_000)).toBe(false);
+  expect(editor.document).toEqual(before);
   expect(behavior.resizeTableEdge("rich", "row", 2)).toBe(true);
   expect(behavior.resizeTableEdge("rich", "column", 1)).toBe(true);
   const grown = editor.getBlock("rich");

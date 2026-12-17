@@ -40,7 +40,6 @@ export function insertRow(
   tr: Transaction,
   { table, tableStart, map }: Grid,
   row: number,
-  edgeHeaderColumns?: number,
 ) {
   const types = tableNodeTypes(table.type.schema);
   const rowPos = tr.doc.resolve(tableStart).posAtIndex(row);
@@ -58,11 +57,9 @@ export function insertRow(
       col += colspan;
     } else {
       const isHeader =
-        edgeHeaderColumns === undefined
-          ? referenceRow !== undefined &&
-            table.nodeAt(map.map[referenceRow * map.width + col])!.type ===
-              types.header_cell
-          : col < edgeHeaderColumns;
+        referenceRow !== undefined &&
+        table.nodeAt(map.map[referenceRow * map.width + col])!.type ===
+          types.header_cell;
       const type = isHeader ? types.header_cell : types.cell;
       cells.push(type.createAndFill(undefined, createEmptyCellBody(table))!);
       col++;
@@ -75,7 +72,6 @@ export function insertColumn(
   tr: Transaction,
   { map, table, tableStart }: Grid,
   column: number,
-  edgeHeaderRows?: number,
 ) {
   const types = tableNodeTypes(table.type.schema);
   const atEdge = column === 0 || column === map.width;
@@ -107,11 +103,9 @@ export function insertColumn(
     }
 
     const isHeader =
-      edgeHeaderRows === undefined
-        ? referenceColumn !== undefined &&
-          table.nodeAt(map.map[row * map.width + referenceColumn])!.type ===
-            types.header_cell
-        : row < edgeHeaderRows;
+      referenceColumn !== undefined &&
+      table.nodeAt(map.map[row * map.width + referenceColumn])!.type ===
+        types.header_cell;
     const cellType = isHeader ? types.header_cell : types.cell;
     tr.insert(
       mapping.map(tableStart + map.positionAt(row, column, table)),
@@ -183,18 +177,43 @@ export function resizeTableEdge(
     return true;
   }
 
-  // Retain the original header extents, including headers in the new cells
-  // where the appended line meets a header on the other axis.
+  if (delta === 0) {
+    return true;
+  }
+  // Bound synchronous allocation even for programmatic resize requests.
+  const crossExtent = axis === "row" ? map.width : map.height;
+  if (requestedExtent * crossExtent > 100_000) {
+    return false;
+  }
+
   const { rows, columns } = getHeaderCounts(table, map);
-  let current = grid;
-  for (let line = extent; line < requestedExtent; line++) {
-    if (axis === "row") {
-      insertRow(tr, current, line, columns);
-    } else {
-      insertColumn(tr, current, line, rows);
+  const types = tableNodeTypes(table.type.schema);
+  function emptyCell(header: boolean) {
+    const type = header ? types.header_cell : types.cell;
+    return type.createAndFill(undefined, createEmptyCellBody(table))!;
+  }
+  const $table = tr.doc.resolve(tableStart);
+  if (axis === "row") {
+    tr.insert(
+      $table.posAtIndex(map.height),
+      Array.from({ length: delta }, () =>
+        types.row.create(
+          null,
+          Array.from({ length: map.width }, (_, col) =>
+            emptyCell(col < columns),
+          ),
+        ),
+      ),
+    );
+  } else {
+    let inserted = 0;
+    for (let row = 0; row < map.height; row++) {
+      const cells = Array.from({ length: delta }, () => emptyCell(row < rows));
+      tr.insert($table.posAtIndex(row + 1) - 1 + inserted, cells);
+      for (const cell of cells) {
+        inserted += cell.nodeSize;
+      }
     }
-    const updated = tr.doc.nodeAt(tableStart - 1)!;
-    current = { table: updated, map: TableMap.get(updated), tableStart };
   }
   return true;
 }

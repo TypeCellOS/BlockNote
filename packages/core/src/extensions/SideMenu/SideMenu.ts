@@ -21,7 +21,8 @@ import {
 export type SideMenuState = UiElementPosition & {
   /**
    * The ID of the block the side menu is attached to. Read the current block
-   * from the editor when needed. While hidden, the menu retains its last ID.
+   * from the editor when needed. Hiding normally retains the last ID;
+   * entering a block-table cell clears the target and the entire menu state.
    * The store's state is `undefined` until the menu first shows.
    */
   blockId: string;

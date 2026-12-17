@@ -129,6 +129,45 @@ it("recovers inline content when pasting a block table into a simple-table-only 
   ]);
 });
 
+it("preserves rich cell boundaries at a simple cell caret", async ({
+  setupEditor,
+}) => {
+  const { editor } = await setupEditor({
+    mountType: "dom",
+    schema: mixedSchema,
+    initialContent: [
+      {
+        type: "blockTable",
+        content: {
+          type: "blockTableContent",
+          rows: [
+            { cells: [richCell("A"), richCell("B")] },
+            { cells: [richCell("C"), richCell("D")] },
+          ],
+        },
+      },
+      {
+        id: "target",
+        type: "table",
+        content: { type: "tableContent", rows: [{ cells: ["", ""] }] },
+      },
+    ],
+  });
+  editor.transact((tr) => {
+    const { map } = TableMap.get(tr.doc.nodeAt(2)!);
+    tr.setSelection(CellSelection.create(tr.doc, 3 + map[0], 3 + map[1]));
+  });
+  const clipboard = new DataTransfer();
+  dispatchClipboard(editor.domElement!, "copy", clipboard);
+  editor.setTextCursorPosition("target");
+  dispatchClipboard(editor.domElement!, "paste", clipboard);
+  expect(editor.getBlock("target")?.content).toMatchObject({
+    rows: [
+      { cells: [{ content: [{ text: "A" }] }, { content: [{ text: "B" }] }] },
+    ],
+  });
+});
+
 it.for(["rich-only", "mixed", "smaller selection"] as const)(
   "pastes a partial rich rectangle into a %s destination",
   async (destination, { setupEditor }) => {
