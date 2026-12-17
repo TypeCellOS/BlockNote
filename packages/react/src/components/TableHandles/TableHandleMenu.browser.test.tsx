@@ -241,3 +241,54 @@ it.for([
     });
   },
 );
+
+it("starts a row reorder from the rendered handle and hides menu actions during drag", async ({
+  setupEditor,
+  positionalMouse,
+  page,
+}) => {
+  const { rootNode } = await setupEditor({
+    initialContent: [
+      {
+        type: "table",
+        content: {
+          type: "tableContent",
+          rows: [{ cells: ["A"] }, { cells: ["B"] }],
+        },
+      },
+    ],
+  });
+  const cell = rootNode.querySelector("td")!.getBoundingClientRect();
+  const point = {
+    clientX: cell.x + cell.width / 2,
+    clientY: cell.y + cell.height / 2,
+  };
+  await positionalMouse({ type: "move", x: point.clientX, y: point.clientY });
+  const handle = () =>
+    rootNode.querySelector<HTMLElement>(
+      '.bn-table-handle:not([style*="rotate"])',
+    );
+  await expect.poll(handle).not.toBeNull();
+  const row = handle()!;
+  const event = new DragEvent("dragstart", {
+    ...point,
+    bubbles: true,
+    cancelable: true,
+    dataTransfer: new DataTransfer(),
+  });
+  try {
+    expect(row.dispatchEvent(event)).toBe(true);
+    await expect
+      .poll(() => rootNode.querySelector(".bn-table-drag-source")?.textContent)
+      .toBe("A");
+    row.click();
+    await expect
+      .element(page.getByText("Add row above", { exact: true }))
+      .not.toBeInTheDocument();
+  } finally {
+    row.dispatchEvent(new DragEvent("dragend", { bubbles: true }));
+  }
+  await expect
+    .poll(() => rootNode.querySelector(".bn-table-drag-source"))
+    .toBeNull();
+});
