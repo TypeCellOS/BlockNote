@@ -414,7 +414,11 @@ describe("TypstExporter", () => {
                       {
                         type: "pageBreak",
                         children: [
-                          { type: "numberedListItem", content: "Second item" },
+                          {
+                            type: "numberedListItem",
+                            props: { start: 12 },
+                            content: "Second item",
+                          },
                         ],
                       },
                       {
@@ -469,9 +473,9 @@ describe("TypstExporter", () => {
     expect(typ).toContain("columns: (180.0pt,)");
     expect(typ).toMatch(/table\.header\(table\.cell\(fill: .*align: right\)/);
     expect(typ).toContain('#emph[#"Mapped header"]');
-    expect(typ.match(/#enum\(/g)).toHaveLength(1);
+    expect(typ.match(/#enum\(/g)).toHaveLength(2);
     expect(typ).toMatch(
-      /#enum\(\s+start: 5,[\s\S]*"First item"[\s\S]*"Second item"/,
+      /#enum\(\s+start: 5,[\s\S]*"First item"[\s\S]*#enum\(\s+start: 12,[\s\S]*"Second item"/,
     );
     expect(typ).not.toContain("#pagebreak(");
     expect(typ).toContain('#figure(image("/assets/asset-0"');

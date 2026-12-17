@@ -188,9 +188,6 @@ export class DOCXExporter<
     listDefinitions?: Map<number, ListDefinition>,
     availableWidth?: number,
   ) {
-    const context = this.blockTableContexts.get(content);
-    listDefinitions ??= context?.listDefinitions;
-    availableWidth ??= context?.availableWidth;
     return renderBlockTable(
       content,
       this.options.colors,
@@ -208,14 +205,6 @@ export class DOCXExporter<
       availableWidth,
     );
   }
-
-  private readonly blockTableContexts = new WeakMap<
-    BlockTableContent<B, I, S>,
-    {
-      listDefinitions: Map<number, ListDefinition> | undefined;
-      availableWidth: number | undefined;
-    }
-  >();
 
   /**
    * Transforms sibling runs, sharing a built-in parent's numbering instance only
@@ -338,24 +327,20 @@ export class DOCXExporter<
         !Array.isArray(content) &&
         content.type === "blockTableContent"
       ) {
-        // Give each table mapping a unique key so overlapping exports of the
-        // same input carry their own numbering collector and containing width.
-        const tableContent: BlockTableContent<B, I, S> = content;
-        const scopedContent = { ...tableContent };
-        this.blockTableContexts.set(scopedContent, {
-          listDefinitions,
-          availableWidth: cell?.width,
-        });
-        try {
-          self = await this.mapBlock(
-            { ...b, content: scopedContent },
-            nestingLevel,
-            numberingInstance,
-            children,
-          );
-        } finally {
-          this.blockTableContexts.delete(scopedContent);
-        }
+        // A mapping may delegate with a copy of the content. Bind the render
+        // context to its exporter for this invocation, not to the input object.
+        const scoped: this = Object.create(this);
+        scoped.transformBlockTable = (
+          data,
+          definitions = listDefinitions,
+          width = cell?.width,
+        ) => this.transformBlockTable(data, definitions, width);
+        self = await scoped.mapBlock(
+          b,
+          nestingLevel,
+          numberingInstance,
+          children,
+        );
       } else if (
         cell &&
         Object.is(mapping, docxBlockMappingForDefaultSchema.table) &&
@@ -413,7 +398,11 @@ export class DOCXExporter<
         : {}),
     };
     function styleText(text: StyledText<S>): StyledText<S> {
-      return { ...text, styles: { ...inheritedStyles, ...text.styles } };
+      const styles = { ...text.styles };
+      if (styles.textColor === "default") {
+        delete styles.textColor;
+      }
+      return { ...text, styles: { ...inheritedStyles, ...styles } };
     }
     return {
       ...block,

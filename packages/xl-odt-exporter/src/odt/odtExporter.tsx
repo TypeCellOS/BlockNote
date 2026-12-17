@@ -137,7 +137,11 @@ export class ODTExporter<
 
     const { fontFamily, monoFontFamily, fonts, ...exporterOptions } =
       options ?? {};
-    super(schema, mappings, { ...defaults, ...exporterOptions });
+    super(schema, mappings, {
+      ...defaults,
+      ...exporterOptions,
+      colors: options?.colors ?? COLORS_DEFAULT,
+    });
     this.fontFamily = fontFamily ?? defaultBodyFamily;
     this.monoFontFamily = monoFontFamily ?? defaultMonoFamily;
     this.fonts = fonts;
@@ -346,7 +350,7 @@ export class ODTExporter<
           {...paragraph?.props}
         />
         <style:text-properties
-          fo:color={defaults.color}
+          fo:color={parent === "Codeblock" ? undefined : defaults.color}
           fo:font-weight={defaults.bold ? "bold" : undefined}
           {...text?.props}
         />

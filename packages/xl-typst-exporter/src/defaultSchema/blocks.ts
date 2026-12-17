@@ -1,3 +1,4 @@
+import { tableColumnCount } from "@blocknote/core";
 import {
   BlockMapping,
   createPageBreakBlockConfig,
@@ -116,31 +117,27 @@ function renderTable(
   },
   exporter: { options: ExporterOptions },
 ): string {
+  const count = tableColumnCount(rows);
   const widths = columnWidths?.length
-    ? Array.from(columnWidths, (width) =>
-        width !== undefined && width > 0 && Number.isFinite(width)
+    ? Array.from({ length: count }, (_, index) => {
+        const width = columnWidths[index];
+        return width !== undefined && width > 0 && Number.isFinite(width)
           ? `${(width * PT).toFixed(1)}pt`
-          : "auto",
-      )
+          : "auto";
+      })
     : undefined;
   // Typst needs a tuple even for one explicit track. When widths are
   // absent, count logical tracks, including columns covered by a merge.
   const columns = widths?.length
     ? `(${widths.join(", ")}${widths.length === 1 ? "," : ""})`
-    : String(
-        Math.max(
-          1,
-          ...rows.map((cells) =>
-            cells.reduce((count, cell) => count + (cell.props.colspan ?? 1), 0),
-          ),
-        ),
-      );
+    : String(count);
 
   const coveredUntil: number[] = [];
-  let headerSpanCrossesBoundary = false;
+  let nativeHeaderRows = 0;
+  let spanEnd = 0;
   const renderedRows = rows.map((cells, row) => {
     let col = 0;
-    return cells.map(({ props, body }) => {
+    const rendered = cells.map(({ props, body }) => {
       // The supplied cells omit tracks occupied by earlier row spans.
       while ((coveredUntil[col] ?? 0) > row) {
         col++;
@@ -151,9 +148,7 @@ function renderTable(
         for (let track = col; track < col + colspan; track++) {
           coveredUntil[track] = row + rowspan;
         }
-        if (row < headerRows && row + rowspan > headerRows) {
-          headerSpanCrossesBoundary = true;
-        }
+        spanEnd = Math.max(spanEnd, row + rowspan);
       }
       col += colspan;
 
@@ -163,6 +158,9 @@ function renderTable(
       }
       if (isHeader) {
         body = `#strong[${body}]`;
+      }
+      if (props.textAlignment === "justify") {
+        body = `#set par(justify: true)\n${body}`;
       }
       const args: string[] = [];
       if (colspan > 1) {
@@ -182,13 +180,12 @@ function renderTable(
         ? `table.cell(${args.join(", ")})[${body}]`
         : `[${body}]`;
     });
+    // A native header can repeat only up to a boundary crossed by no span.
+    if (row < headerRows && spanEnd <= row + 1) {
+      nativeHeaderRows = row + 1;
+    }
+    return rendered;
   });
-
-  // Typst's header wrapper extends to cover all its spans, pushing body
-  // cells past a crossing span instead of flowing them into free tracks.
-  // In that case keep visual header styling, without repeating/tagging rows
-  // as headers. Header columns are always visual only in Typst.
-  const nativeHeaderRows = headerSpanCrossesBoundary ? 0 : headerRows;
   const headerCells = renderedRows.slice(0, nativeHeaderRows).flat();
   const lines = [
     ...(headerCells.length
