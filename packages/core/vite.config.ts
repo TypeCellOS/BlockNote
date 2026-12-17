@@ -36,6 +36,7 @@ export default defineConfig({
         blocknote: path.resolve(__dirname, "src/index.ts"),
         comments: path.resolve(__dirname, "src/comments/index.ts"),
         blocks: path.resolve(__dirname, "src/blocks/index.ts"),
+        "block-table": path.resolve(__dirname, "src/blocks/block-table.ts"),
         locales: path.resolve(__dirname, "src/i18n/index.ts"),
         extensions: path.resolve(__dirname, "src/extensions/index.ts"),
         yjs: path.resolve(__dirname, "src/yjs/index.ts"),

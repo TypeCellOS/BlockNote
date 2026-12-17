@@ -167,13 +167,36 @@ export function setSelection(
     headPosInfo.posBeforeNode,
   );
 
-  const startPos = blockEdgePos(anchorBlockInfo, "start");
+  function endpoint(info: typeof anchorBlockInfo, edge: "start" | "end") {
+    if (!info.hasContent || info.blockNoteType !== "blockTable") {
+      return blockEdgePos(info, edge);
+    }
+    // A block table has no direct caret. Use the first/last text-bearing
+    // descendant without letting an image-only table spill into a sibling.
+    let position: number | null = null;
+    info.content.node.descendants((node, offset) => {
+      if (edge === "start" && position !== null) {
+        return false;
+      }
+      if (node.isTextblock) {
+        position =
+          info.contentStart +
+          offset +
+          1 +
+          (edge === "end" ? node.content.size : 0);
+        return false;
+      }
+      return true;
+    });
+    return position;
+  }
+  const startPos = endpoint(anchorBlockInfo, "start");
   if (startPos === null) {
     throw new Error(
       `Attempting to set selection anchor in block without content (id ${startBlockId})`,
     );
   }
-  const endPos = blockEdgePos(headBlockInfo, "end");
+  const endPos = endpoint(headBlockInfo, "end");
   if (endPos === null) {
     throw new Error(
       `Attempting to set selection head in block without content (id ${endBlockId})`,

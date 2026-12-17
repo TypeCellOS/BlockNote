@@ -55,6 +55,11 @@ export const TableHandlesController = <
 
   const state = useExtensionState(TableHandlesExtension);
 
+  // A table can disappear while a menu is open without firing onOpenChange.
+  if (onlyShownElement && (!state?.show || !editor.isEditable)) {
+    setOnlyShownElement(undefined);
+  }
+
   const references = useMemo<{
     tableReference?: GenericPopoverReference;
     cellReference?: GenericPopoverReference;
@@ -73,20 +78,21 @@ export const TableHandlesController = <
     }
 
     // TODO use the location API for this
-    const nodePosInfo = getNodeById(
-      state.block.id,
-      editor.prosemirrorState.doc,
-    );
+    const nodePosInfo = getNodeById(state.blockId, editor.prosemirrorState.doc);
     if (!nodePosInfo) {
       return {};
     }
 
     const tableBeforePos = nodePosInfo.posBeforeNode + 1;
 
-    const tableElement = editor.prosemirrorView.domAtPos(
-      tableBeforePos + 1,
-    ).node;
-    if (!(tableElement instanceof Element)) {
+    const tableFrame = editor.prosemirrorView.nodeDOM(tableBeforePos);
+    const tableElement =
+      tableFrame instanceof Element
+        ? tableFrame.querySelector(
+            ":scope > .tableWrapper > .tableWrapper-inner > table > tbody",
+          )
+        : null;
+    if (!tableElement) {
       return {};
     }
 
@@ -103,7 +109,7 @@ export const TableHandlesController = <
       .resolve(rowBeforePos + 1)
       .posAtIndex(state.colIndex);
 
-    const cellElement = editor.prosemirrorView.domAtPos(cellBeforePos + 1).node;
+    const cellElement = editor.prosemirrorView.nodeDOM(cellBeforePos);
     if (!(cellElement instanceof Element)) {
       return {};
     }
@@ -310,7 +316,7 @@ export const TableHandlesController = <
     [direction, onlyShownElement, state, whileElementsMounted],
   );
 
-  if (!state) {
+  if (!state || !editor.isEditable) {
     return null;
   }
 

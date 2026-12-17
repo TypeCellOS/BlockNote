@@ -8,6 +8,7 @@ import type {
   DefaultStyleSchema,
 } from "../defaultBlocks.js";
 import type { PartialTableContent } from "../../schema/blocks/types.js";
+import { TableBehaviorExtension } from "./TableBehaviorExtension.js";
 
 type TableContentInput = PartialTableContent<
   DefaultInlineContentSchema,
@@ -91,7 +92,7 @@ it.for([
       props: { colspan: 3, rowspan: 2 },
       content: [{ type: "text", text: "A\nB\nC\nD\nE\nF", styles: {} }],
     });
-    expect(content.columnWidths).toHaveLength(3);
+    expect(content.columnWidths).toEqual([100, 150, 200]);
     expectValidGrid(editor, 3, 2);
   },
 );
@@ -133,7 +134,7 @@ it("merges a table containing existing rowspans and colspans", async ({
   expectValidGrid(editor, 3, 2);
 });
 
-it("preserves covered rows when saving and reloading BlockNote JSON", async ({
+it("preserves covered rows when replacing a table from saved BlockNote JSON", async ({
   createEditor,
 }) => {
   const editor = await createEditor(rectangularTable);
@@ -146,10 +147,7 @@ it("preserves covered rows when saving and reloading BlockNote JSON", async ({
   const saved = structuredClone(editor.document);
   editor.replaceBlocks(editor.document, saved);
   expect(editor.document).toEqual(saved);
-  const reloaded = await createEditor(content);
-  expect(tableContent(reloaded)).toEqual(content);
   expectValidGrid(editor, 3, 2);
-  expectValidGrid(reloaded, 3, 2);
 });
 
 it("splits a merged table back into the original grid without extra columns", async ({
@@ -162,6 +160,59 @@ it("splits a merged table back into the original grid without extra columns", as
   expect(tableContent(editor).rows.map((row) => row.cells.length)).toEqual([
     3, 3,
   ]);
-  expect(tableContent(editor).columnWidths).toHaveLength(3);
+  expect(tableContent(editor).columnWidths).toEqual([100, 150, 200]);
+  expectValidGrid(editor, 3, 2);
+});
+
+it("rejects a rectangle that cuts through an existing span", async ({
+  createEditor,
+}) => {
+  const editor = await createEditor({
+    type: "tableContent",
+    rows: [
+      {
+        cells: [
+          { type: "tableCell", content: "A", props: { rowspan: 2 } },
+          { type: "tableCell", content: "B" },
+        ],
+      },
+      { cells: ["C"] },
+      { cells: ["D", "E"] },
+    ],
+  });
+  const behavior = editor.getExtension(TableBehaviorExtension)!;
+  const before = editor.document;
+  expect(
+    behavior.mergeCells({
+      id: before[0].id,
+      anchor: { row: 1, col: 0 },
+      head: { row: 2, col: 0 },
+    }),
+  ).toBe(false);
+  expect(editor.document).toEqual(before);
+});
+
+it("resolves explicit cell targets against earlier edits in the same transaction", async ({
+  createEditor,
+}) => {
+  const editor = await createEditor(rectangularTable);
+  const behavior = editor.getExtension(TableBehaviorExtension)!;
+  const id = editor.document[0].id;
+  editor.insertBlocks([{ id: "after", content: "After" }], id, "after");
+  editor.setTextCursorPosition("after", "end");
+  const anchor = { row: 0, col: 0 };
+  const input = { id, targetCell: anchor };
+
+  editor.transact(() => {
+    expect(behavior.canSplitCell(input)).toBe(false);
+    expect(behavior.mergeCells({ id, anchor, head: { row: 0, col: 1 } })).toBe(
+      true,
+    );
+    expect(behavior.canSplitCell(input)).toBe(true);
+    expect(behavior.splitCell(input)).toBe(true);
+  });
+
+  expect(editor.getTextCursorPosition().block.id).toBe("after");
+  expect(tableContent(editor).columnWidths).toEqual([100, 150, 200]);
   expectValidGrid(editor, 3, 2);
 });

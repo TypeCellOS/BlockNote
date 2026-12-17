@@ -5,7 +5,7 @@ import { MdArrowDropDown } from "react-icons/md";
 import { useComponentsContext } from "../../editor/ComponentsContext.js";
 import { usePortalElement } from "../../editor/PortalElementOverride.js";
 import { useBlockNoteEditor } from "../../hooks/useBlockNoteEditor.js";
-import { useExtension } from "../../hooks/useExtension.js";
+import { useExtension, useExtensionState } from "../../hooks/useExtension.js";
 import { TableCellButtonProps } from "./TableCellButtonProps.js";
 import { TableCellMenu } from "./TableCellMenu/TableCellMenu.js";
 
@@ -19,11 +19,21 @@ export const TableCellButton = (
   const Components = useComponentsContext()!;
   const portalElement = usePortalElement();
 
-  const editor = useBlockNoteEditor<any, any, any>();
+  const editor = useBlockNoteEditor();
 
-  const tableHandles = useExtension(TableHandlesExtension);
+  const tableHandles = useExtension(TableHandlesExtension, { editor });
+  const state = useExtensionState(TableHandlesExtension, { editor });
 
   const Component = props.tableCellMenu || TableCellMenu;
+
+  if (
+    !editor.isEditable ||
+    !state?.show ||
+    state.rowIndex === undefined ||
+    state.colIndex === undefined
+  ) {
+    return null;
+  }
 
   if (
     !editor.settings.tables.splitCells &&
