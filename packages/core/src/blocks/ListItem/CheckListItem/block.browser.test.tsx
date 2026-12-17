@@ -1,26 +1,20 @@
-import { createElement, type ReactNode } from "react";
+import type { PartialBlock } from "@blocknote/core";
 import { describe, expect } from "vite-plus/test";
-import type { PartialBlock } from "../../defaultBlocks.js";
 
 const props = {
-  sideMenu: false,
   formattingToolbar: false,
-  slashMenu: false,
   linkToolbar: false,
+  slashMenu: false,
+  sideMenu: false,
+  filePanel: false,
+  tableHandles: false,
+  emojiPicker: false,
+  comments: false,
 };
 function checklist(checked = false): PartialBlock[] {
   return [
     { id: "task", type: "checkListItem", props: { checked }, content: "Task" },
   ];
-}
-function outside({ children }: { children: ReactNode }) {
-  return createElement(
-    "div",
-    null,
-    createElement("button", { type: "button" }, "Before editor"),
-    children,
-    createElement("button", { type: "button" }, "After editor"),
-  );
 }
 
 describe("CheckListItem", () => {
@@ -30,9 +24,11 @@ describe("CheckListItem", () => {
       async (checked, { setupEditor, page }) => {
         await setupEditor({ initialContent: checklist(checked), props });
         await expect.element(page.getByRole("checkbox")).toBeVisible();
-        await expect
-          .element(page.getByRole("checkbox"))
-          .toHaveProperty("checked", checked);
+        if (checked) {
+          await expect.element(page.getByRole("checkbox")).toBeChecked();
+        } else {
+          await expect.element(page.getByRole("checkbox")).not.toBeChecked();
+        }
       },
     );
     it("updates disabled state as editability changes", async ({
@@ -62,7 +58,11 @@ describe("CheckListItem", () => {
       const text = page.getByText("Task", { exact: true });
       for (const checked of [true, false]) {
         editor.updateBlock("task", { props: { checked } });
-        await expect.element(checkbox).toHaveProperty("checked", checked);
+        if (checked) {
+          await expect.element(checkbox).toBeChecked();
+        } else {
+          await expect.element(checkbox).not.toBeChecked();
+        }
         await expect
           .poll(() => getComputedStyle(text.element()).textDecorationLine)
           .toBe(checked ? "line-through" : "none");
@@ -105,7 +105,11 @@ describe("CheckListItem", () => {
               : block,
           ),
         );
-        await expect.element(checkbox).toHaveProperty("checked", checked);
+        if (checked) {
+          await expect.element(checkbox).toBeChecked();
+        } else {
+          await expect.element(checkbox).not.toBeChecked();
+        }
       }
     });
     it("does not mutate the document when a read-only checkbox is activated", async ({
@@ -197,7 +201,13 @@ describe("CheckListItem", () => {
       await setupEditor({
         initialContent: checklist(),
         props: { ...props, editable: false },
-        outside,
+        outside: ({ children }) => (
+          <>
+            <button type="button">Before editor</button>
+            {children}
+            <button type="button">After editor</button>
+          </>
+        ),
       });
       const before = page.getByRole("button", {
         name: "Before editor",
@@ -235,9 +245,11 @@ describe("CheckListItem", () => {
             content: "Completed task",
           },
         ],
+        props,
       });
       const toggle = page.getByRole("button", {
         name: editor.dictionary.toggle_blocks.toggle_button,
+        exact: true,
       });
       await toggle.click();
       await expect.element(toggle).toHaveAttribute("aria-expanded", "true");

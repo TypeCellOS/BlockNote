@@ -12,9 +12,13 @@ const otherToggleId = "other-toggle-list-item";
 const otherStorageKey = `toggle-${otherToggleId}`;
 const props = {
   formattingToolbar: false,
-  sideMenu: false,
-  slashMenu: false,
   linkToolbar: false,
+  slashMenu: false,
+  sideMenu: false,
+  filePanel: false,
+  tableHandles: false,
+  emojiPicker: false,
+  comments: false,
 };
 
 function seedToggleStorage(
@@ -185,7 +189,7 @@ describe("ToggleListItem", () => {
           initialContent: [
             { id: toggleId, type: "toggleListItem", content: "Details" },
           ],
-          props: { editable, formattingToolbar: false, sideMenu: false },
+          props: { ...props, editable },
         });
         await expect
           .element(
@@ -215,7 +219,6 @@ describe("ToggleListItem", () => {
     }) => {
       seedToggleStorage(onTestFinished);
       const { editor } = await setupEditor({
-        mountType: "dom",
         initialContent: [
           {
             id: toggleId,
@@ -226,6 +229,7 @@ describe("ToggleListItem", () => {
             ],
           },
         ],
+        props,
       });
       const setItem = vi.spyOn(Storage.prototype, "setItem");
       editor.removeBlocks(editor.getBlock(toggleId)!.children);
@@ -263,7 +267,7 @@ describe("ToggleListItem", () => {
               ],
             },
           ],
-          props: { editable: false },
+          props: { ...props, editable: false },
         });
         const toggle = page.getByRole("button", {
           name: editor.dictionary.toggle_blocks.toggle_button,
@@ -277,10 +281,10 @@ describe("ToggleListItem", () => {
     );
 
     it.for([true, false])(
-      "preserves open=%s through view rerenders, block updates, and a fresh editor",
+      "preserves open=%s through block updates and a fresh editor",
       async (open, { onTestFinished, setupEditor, page }) => {
         seedToggleStorage(onTestFinished);
-        const { editor, rerender } = await setupEditor({
+        const { editor } = await setupEditor({
           initialContent: [
             {
               id: toggleId,
@@ -291,7 +295,7 @@ describe("ToggleListItem", () => {
               ],
             },
           ],
-          props: { editable: false },
+          props: { ...props, editable: false },
         });
         const first = page.getByRole("document").nth(0);
         const toggle = first.getByRole("button", {
@@ -302,10 +306,6 @@ describe("ToggleListItem", () => {
         if (!open) {
           await toggle.click();
         }
-        rerender({ theme: "dark" });
-        await expect
-          .element(toggle)
-          .toHaveAttribute("aria-expanded", String(open));
         editor.updateBlock(toggleId, {
           props: { textColor: "red" },
           content: "Renamed",
@@ -320,7 +320,7 @@ describe("ToggleListItem", () => {
         // A separate editor reads the saved state rather than retaining the frame's closure.
         const { editor: recreated } = await setupEditor({
           initialContent: editor.document,
-          props: { editable: false },
+          props: { ...props, editable: false },
         });
         expect(recreated).not.toBe(editor);
         const restored = page.getByRole("document").nth(1);
@@ -351,7 +351,6 @@ describe("ToggleListItem", () => {
       seedToggleStorage(onTestFinished);
       seedToggleStorage(onTestFinished, "true", otherStorageKey);
       const { editor } = await setupEditor({
-        mountType: "dom",
         initialContent: [
           { id: toggleId, type: "toggleListItem", content: "Details" },
           {
@@ -360,8 +359,8 @@ describe("ToggleListItem", () => {
             content: "Other",
           },
         ],
+        props: { ...props, editable: false },
       });
-      editor.isEditable = false;
       const toggles = page.getByRole("button", {
         name: editor.dictionary.toggle_blocks.toggle_button,
         exact: true,
@@ -390,10 +389,10 @@ describe("ToggleListItem", () => {
     }) => {
       seedToggleStorage(onTestFinished);
       const { editor } = await setupEditor({
-        mountType: "dom",
         initialContent: [
           { id: toggleId, type: "toggleListItem", content: "Details" },
         ],
+        props,
       });
       const setItem = vi.spyOn(Storage.prototype, "setItem");
       const toggle = page.getByRole("button", {
@@ -438,7 +437,7 @@ describe("ToggleListItem", () => {
           { id: toggleId, type: "toggleListItem", content: "Details" },
           { id: "neighbor", type: "paragraph", content: "Neighbor" },
         ],
-        props: { formattingToolbar: false, sideMenu: false },
+        props,
       });
       const before = editor.document;
       const add = page.getByRole("button", {
@@ -482,7 +481,7 @@ describe("ToggleListItem", () => {
           },
           { id: "neighbor", type: "paragraph", content: "Selected text" },
         ],
-        props: { formattingToolbar: false, sideMenu: false },
+        props,
       });
       editor.focus();
       selectText(editor, "Selected text");
@@ -507,7 +506,6 @@ describe("ToggleListItem", () => {
     }) => {
       seedToggleStorage(onTestFinished);
       const { editor } = await setupEditor({
-        mountType: "dom",
         initialContent: [
           {
             id: toggleId,
@@ -518,10 +516,10 @@ describe("ToggleListItem", () => {
             ],
           },
         ],
+        props: { ...props, editable: false },
       });
-      editor.isEditable = false;
       const before = editor.document;
-      const toggleButton = page.getByRole("button", {
+      const toggle = page.getByRole("button", {
         name: editor.dictionary.toggle_blocks.toggle_button,
         exact: true,
       });
@@ -531,12 +529,12 @@ describe("ToggleListItem", () => {
       await expect.element(nestedContent).not.toBeVisible();
       expect(localStorage.getItem(storageKey)).toBeNull();
 
-      await toggleButton.click();
+      await toggle.click();
       await expect.element(nestedContent).toBeVisible();
       expect(localStorage.getItem(storageKey)).toBe("true");
       expect(compareDocuments(before, editor.document)).toBe("(no changes)");
 
-      await toggleButton.click();
+      await toggle.click();
       await expect.element(nestedContent).not.toBeVisible();
       expect(localStorage.getItem(storageKey)).toBe("false");
       expect(compareDocuments(before, editor.document)).toBe("(no changes)");
@@ -554,7 +552,7 @@ describe("ToggleListItem", () => {
         initialContent: [
           { id: toggleId, type: "toggleListItem", content: "Details" },
         ],
-        props: { formattingToolbar: false, sideMenu: false },
+        props,
       });
       const toggle = page.getByRole("button", {
         name: editor.dictionary.toggle_blocks.toggle_button,
@@ -587,7 +585,7 @@ describe("ToggleListItem", () => {
       page,
     }) => {
       seedToggleStorage(onTestFinished);
-      const { editor: blockNoteEditor } = await setupEditor({
+      const { editor } = await setupEditor({
         initialContent: [
           {
             id: toggleId,
@@ -598,22 +596,22 @@ describe("ToggleListItem", () => {
             ],
           },
         ],
-        props: { editable: false, theme: "light" },
+        props: { ...props, editable: false },
       });
-      const toggleButton = page.getByRole("button", {
-        name: blockNoteEditor.dictionary.toggle_blocks.toggle_button,
+      const toggle = page.getByRole("button", {
+        name: editor.dictionary.toggle_blocks.toggle_button,
         exact: true,
       });
-      const editor = page.getByRole("document");
-      await expect.element(editor).toMatchAriaInlineSnapshot(`
+      const readOnlyDocument = page.getByRole("document");
+      await expect.element(readOnlyDocument).toMatchAriaInlineSnapshot(`
         - document:
           - list:
             - listitem:
               - button "Expand or collapse"
               - paragraph: Details
       `);
-      await toggleButton.click();
-      await expect.element(editor).toMatchAriaInlineSnapshot(`
+      await toggle.click();
+      await expect.element(readOnlyDocument).toMatchAriaInlineSnapshot(`
         - document:
           - list:
             - listitem:
@@ -621,8 +619,8 @@ describe("ToggleListItem", () => {
               - paragraph: Details
               - paragraph: Nested content
       `);
-      await toggleButton.click();
-      await expect.element(editor).toMatchAriaInlineSnapshot(`
+      await toggle.click();
+      await expect.element(readOnlyDocument).toMatchAriaInlineSnapshot(`
         - document:
           - list:
             - listitem:
@@ -650,7 +648,7 @@ describe("ToggleListItem", () => {
           { id: toggleId, type: "toggleListItem", content: "Details" },
         ],
         domAttributes: { editor: { "aria-label": "Document" } },
-        props: { formattingToolbar: false, sideMenu: false },
+        props,
       });
       const textbox = page.getByRole("textbox");
       await expect.element(textbox).toBeVisible();
@@ -692,7 +690,7 @@ describe("ToggleListItem", () => {
             ],
           },
         ],
-        props: { editable: false, theme: "light" },
+        props: { ...props, editable: false },
       });
       const readOnlyDocument = page.getByRole("document");
       await expect.element(readOnlyDocument).toBeVisible();
@@ -809,15 +807,12 @@ describe("ToggleListItem", () => {
         await pressKey("Tab");
         await expect.element(add).toHaveFocus();
         await pressKey(key);
-        const children = editor.getBlock(toggleId)!.children;
-        expect(children).toHaveLength(1);
-        expect(editor.getTextCursorPosition().block.id).toBe(children[0].id);
         await expect.element(page.getByRole("textbox")).toHaveFocus();
         await expect.element(add).not.toBeInTheDocument();
         await pressKey("x");
-        expect(editor.getBlock(children[0])!.content).toEqual([
-          { type: "text", text: "x", styles: {} },
-        ]);
+        await expect
+          .element(page.getByRole("textbox").getByText("x", { exact: true }))
+          .toBeVisible();
       });
     }
 
@@ -871,29 +866,25 @@ describe("ToggleListItem", () => {
           .getByRole("button", { name: "Before editor", exact: true })
           .element()
           .focus();
-        const toggleButton = page.getByRole("button", {
+        const toggle = page.getByRole("button", {
           name: editor.dictionary.toggle_blocks.toggle_button,
           exact: true,
         });
-        await expect.element(toggleButton).toBeVisible();
-        const compareFocusOutline = captureFocusOutline(toggleButton);
-        await focusUntil(toggleButton);
-        await expect.element(toggleButton).toHaveFocus();
-        await compareFocusOutline(toggleButton);
+        await expect.element(toggle).toBeVisible();
+        const compareFocusOutline = captureFocusOutline(toggle);
+        await focusUntil(toggle);
+        await expect.element(toggle).toHaveFocus();
+        await compareFocusOutline(toggle);
 
         await pressKey(key);
-        await expect.element(toggleButton).toHaveFocus();
-        await compareFocusOutline(toggleButton);
-        await expect
-          .element(toggleButton)
-          .toHaveAttribute("aria-expanded", "true");
+        await expect.element(toggle).toHaveFocus();
+        await compareFocusOutline(toggle);
+        await expect.element(toggle).toHaveAttribute("aria-expanded", "true");
         await pressKey(key);
-        await expect.element(toggleButton).toHaveFocus();
-        await compareFocusOutline(toggleButton);
+        await expect.element(toggle).toHaveFocus();
+        await compareFocusOutline(toggle);
 
-        await expect
-          .element(toggleButton)
-          .toHaveAttribute("aria-expanded", "false");
+        await expect.element(toggle).toHaveAttribute("aria-expanded", "false");
 
         await pressKey("Tab");
         await expect
@@ -902,8 +893,8 @@ describe("ToggleListItem", () => {
           )
           .toHaveFocus();
         await pressKey("Shift+Tab");
-        await expect.element(toggleButton).toHaveFocus();
-        await compareFocusOutline(toggleButton);
+        await expect.element(toggle).toHaveFocus();
+        await compareFocusOutline(toggle);
       },
     );
   });

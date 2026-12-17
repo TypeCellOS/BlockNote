@@ -4,7 +4,10 @@ import { defineConfig } from "vite-plus";
 // than requiring unrelated legacy tests to change in this PR.
 const componentTestFiles = [
   "packages/react/src/components/SideMenu/**/*.browser.test.tsx",
+  "packages/core/src/blocks/Code/block.browser.test.ts",
   "packages/core/src/blocks/Heading/block.browser.test.tsx",
+  "packages/core/src/blocks/ListItem/CheckListItem/block.browser.test.tsx",
+  "packages/core/src/blocks/ListItem/ToggleListItem/block.browser.test.tsx",
   "packages/react/src/components/FormattingToolbar/FormattingToolbar.browser.test.tsx",
   "packages/react/src/components/FormattingToolbar/DesktopFormattingToolbarController.browser.test.tsx",
   "packages/react/src/components/FormattingToolbar/DefaultButtons/BasicTextStyleButton.browser.test.tsx",

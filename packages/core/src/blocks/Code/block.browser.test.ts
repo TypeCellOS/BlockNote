@@ -20,9 +20,13 @@ const schema = BlockNoteSchema.create().extend({
 
 const props = {
   formattingToolbar: false,
-  sideMenu: false,
-  slashMenu: false,
   linkToolbar: false,
+  slashMenu: false,
+  sideMenu: false,
+  filePanel: false,
+  tableHandles: false,
+  emojiPicker: false,
+  comments: false,
 };
 const initialContent = [
   {
@@ -44,7 +48,7 @@ function outside({ children }: { children: ReactNode }) {
 }
 
 // Code editing shortcuts and input rules are covered in block.test.ts.
-describe("CodeBlock", () => {
+describe("Code", () => {
   describe("unit", () => {
     it.for([
       ["sh", "shellscript"],
@@ -54,11 +58,11 @@ describe("CodeBlock", () => {
       "mounts a block stored as %s and shows %s",
       async ([language, selectedLanguage], { setupEditor }) => {
         const { editor } = await setupEditor({
-          mountType: "dom",
           schema,
           initialContent: [
             { type: "codeBlock", props: { language }, content: "echo hello" },
           ],
+          props,
         });
 
         expect(editor.domElement?.querySelector("select")?.value).toBe(
@@ -85,7 +89,6 @@ describe("CodeBlock", () => {
         },
       });
       const { editor } = await setupEditor({
-        mountType: "dom",
         schema,
         initialContent: [
           {
@@ -94,6 +97,7 @@ describe("CodeBlock", () => {
             content: "package main",
           },
         ],
+        props,
       });
 
       expect(
@@ -115,7 +119,11 @@ describe("CodeBlock", () => {
             codeBlock: createCodeBlockSpec({ supportedLanguages }),
           },
         });
-        const { editor } = await setupEditor({ schema, initialContent, props });
+        const { editor } = await setupEditor({
+          schema,
+          initialContent,
+          props,
+        });
         await expect
           .element(
             page
@@ -133,7 +141,11 @@ describe("CodeBlock", () => {
       setupEditor,
       page,
     }) => {
-      const { editor } = await setupEditor({ schema, initialContent, props });
+      const { editor } = await setupEditor({
+        schema,
+        initialContent,
+        props,
+      });
       editor.updateBlock("code", {
         props: { language: "sh" },
         content: "echo updated",
@@ -179,7 +191,7 @@ describe("CodeBlock", () => {
     it.for(["js", "go"])(
       "renders a pasted %s fence and keeps its original language",
       async (language, { setupEditor }) => {
-        const { editor } = await setupEditor({ mountType: "dom", schema });
+        const { editor } = await setupEditor({ schema, props });
 
         editor.pasteMarkdown(`\`\`\`${language}\nconst a = 1;\n\`\`\``);
 
