@@ -1,7 +1,4 @@
-import type { PartialBlock } from "@blocknote/core";
-import "@blocknote/core/fonts/inter.css";
 import "../../../style.css";
-import type { ReactNode } from "react";
 import {
   afterEach,
   describe,
@@ -9,7 +6,6 @@ import {
   vi,
   type TestContext,
 } from "vite-plus/test";
-import { browserName } from "../../../../../../tests/src/utils/context.js";
 
 const toggleId = "toggle-list-item";
 const storageKey = `toggle-${toggleId}`;
@@ -39,29 +35,6 @@ function seedToggleStorage(
   write(value);
 }
 
-function emptyToggleDocument(): PartialBlock[] {
-  return [{ id: toggleId, type: "toggleListItem", content: "Details" }];
-}
-
-const toggleDocument: PartialBlock[] = [
-  {
-    id: toggleId,
-    type: "toggleListItem",
-    content: "Details",
-    children: [{ id: "child", type: "paragraph", content: "Nested content" }],
-  },
-];
-
-function outside({ children }: { children: ReactNode }) {
-  return (
-    <>
-      <button type="button">Before editor</button>
-      {children}
-      <button type="button">After editor</button>
-    </>
-  );
-}
-
 // Shared editing-keymap, indentation, and drag/drop regressions remain in
 // ToggleWrapper/toggleBlocks.browser.test.ts. This suite covers the list
 // item's controls, rendering, editor/storage integration, and accessibility.
@@ -78,7 +51,9 @@ describe("ToggleListItem", () => {
     }) => {
       seedToggleStorage(onTestFinished, "true");
       const { editor, rerender } = await setupEditor({
-        initialContent: emptyToggleDocument(),
+        initialContent: [
+          { id: toggleId, type: "toggleListItem", content: "Details" },
+        ],
         props,
       });
       const add = page.getByRole("button", {
@@ -97,7 +72,16 @@ describe("ToggleListItem", () => {
       async (editable, { onTestFinished, setupEditor, page }) => {
         seedToggleStorage(onTestFinished);
         const { editor } = await setupEditor({
-          initialContent: toggleDocument,
+          initialContent: [
+            {
+              id: toggleId,
+              type: "toggleListItem",
+              content: "Details",
+              children: [
+                { id: "child", type: "paragraph", content: "Nested content" },
+              ],
+            },
+          ],
           props: { ...props, editable },
         });
         const title = page
@@ -125,7 +109,9 @@ describe("ToggleListItem", () => {
       async (editable, { onTestFinished, setupEditor, page }) => {
         seedToggleStorage(onTestFinished);
         const { editor } = await setupEditor({
-          initialContent: emptyToggleDocument(),
+          initialContent: [
+            { id: toggleId, type: "toggleListItem", content: "Details" },
+          ],
           props: { ...props, editable },
         });
         const toggle = page.getByRole("button", {
@@ -153,7 +139,9 @@ describe("ToggleListItem", () => {
     }) => {
       seedToggleStorage(onTestFinished, "true");
       const { editor } = await setupEditor({
-        initialContent: emptyToggleDocument(),
+        initialContent: [
+          { id: toggleId, type: "toggleListItem", content: "Details" },
+        ],
         props,
       });
       const add = page.getByRole("button", {
@@ -195,7 +183,9 @@ describe("ToggleListItem", () => {
       async (editable, { onTestFinished, setupEditor, page }) => {
         seedToggleStorage(onTestFinished, "true");
         const { editor } = await setupEditor({
-          initialContent: emptyToggleDocument(),
+          initialContent: [
+            { id: toggleId, type: "toggleListItem", content: "Details" },
+          ],
           props: { editable, formattingToolbar: false, sideMenu: false },
         });
         await expect
@@ -227,7 +217,16 @@ describe("ToggleListItem", () => {
       seedToggleStorage(onTestFinished);
       const { editor } = await setupEditor({
         mountType: "dom",
-        initialContent: toggleDocument,
+        initialContent: [
+          {
+            id: toggleId,
+            type: "toggleListItem",
+            content: "Details",
+            children: [
+              { id: "child", type: "paragraph", content: "Nested content" },
+            ],
+          },
+        ],
       });
       const setItem = vi.spyOn(Storage.prototype, "setItem");
       editor.removeBlocks(editor.getBlock(toggleId)!.children);
@@ -255,7 +254,16 @@ describe("ToggleListItem", () => {
       async (saved, { onTestFinished, setupEditor, page }) => {
         seedToggleStorage(onTestFinished, saved);
         const { editor } = await setupEditor({
-          initialContent: toggleDocument,
+          initialContent: [
+            {
+              id: toggleId,
+              type: "toggleListItem",
+              content: "Details",
+              children: [
+                { id: "child", type: "paragraph", content: "Nested content" },
+              ],
+            },
+          ],
           props: { editable: false },
         });
         const toggle = page.getByRole("button", {
@@ -274,7 +282,16 @@ describe("ToggleListItem", () => {
       async (open, { onTestFinished, setupEditor, page }) => {
         seedToggleStorage(onTestFinished);
         const { editor, rerender } = await setupEditor({
-          initialContent: toggleDocument,
+          initialContent: [
+            {
+              id: toggleId,
+              type: "toggleListItem",
+              content: "Details",
+              children: [
+                { id: "child", type: "paragraph", content: "Nested content" },
+              ],
+            },
+          ],
           props: { editable: false },
         });
         const first = page.getByRole("document").nth(0);
@@ -337,7 +354,7 @@ describe("ToggleListItem", () => {
       const { editor } = await setupEditor({
         mountType: "dom",
         initialContent: [
-          ...emptyToggleDocument(),
+          { id: toggleId, type: "toggleListItem", content: "Details" },
           {
             id: otherToggleId,
             type: "toggleListItem",
@@ -375,7 +392,9 @@ describe("ToggleListItem", () => {
       seedToggleStorage(onTestFinished);
       const { editor } = await setupEditor({
         mountType: "dom",
-        initialContent: emptyToggleDocument(),
+        initialContent: [
+          { id: toggleId, type: "toggleListItem", content: "Details" },
+        ],
       });
       const setItem = vi.spyOn(Storage.prototype, "setItem");
       const toggle = page.getByRole("button", {
@@ -417,7 +436,7 @@ describe("ToggleListItem", () => {
       seedToggleStorage(onTestFinished, "true");
       const { editor } = await setupEditor({
         initialContent: [
-          ...emptyToggleDocument(),
+          { id: toggleId, type: "toggleListItem", content: "Details" },
           { id: "neighbor", type: "paragraph", content: "Neighbor" },
         ],
         props: { formattingToolbar: false, sideMenu: false },
@@ -454,7 +473,14 @@ describe("ToggleListItem", () => {
       seedToggleStorage(onTestFinished);
       const { editor } = await setupEditor({
         initialContent: [
-          ...toggleDocument,
+          {
+            id: toggleId,
+            type: "toggleListItem",
+            content: "Details",
+            children: [
+              { id: "child", type: "paragraph", content: "Nested content" },
+            ],
+          },
           { id: "neighbor", type: "paragraph", content: "Selected text" },
         ],
         props: { formattingToolbar: false, sideMenu: false },
@@ -483,7 +509,16 @@ describe("ToggleListItem", () => {
       seedToggleStorage(onTestFinished);
       const { editor } = await setupEditor({
         mountType: "dom",
-        initialContent: toggleDocument,
+        initialContent: [
+          {
+            id: toggleId,
+            type: "toggleListItem",
+            content: "Details",
+            children: [
+              { id: "child", type: "paragraph", content: "Nested content" },
+            ],
+          },
+        ],
       });
       editor.isEditable = false;
       const before = editor.document;
@@ -517,7 +552,9 @@ describe("ToggleListItem", () => {
     }) => {
       seedToggleStorage(onTestFinished);
       const { editor } = await setupEditor({
-        initialContent: emptyToggleDocument(),
+        initialContent: [
+          { id: toggleId, type: "toggleListItem", content: "Details" },
+        ],
         props: { formattingToolbar: false, sideMenu: false },
       });
       const toggle = page.getByRole("button", {
@@ -552,7 +589,16 @@ describe("ToggleListItem", () => {
     }) => {
       seedToggleStorage(onTestFinished);
       const { editor: blockNoteEditor } = await setupEditor({
-        initialContent: toggleDocument,
+        initialContent: [
+          {
+            id: toggleId,
+            type: "toggleListItem",
+            content: "Details",
+            children: [
+              { id: "child", type: "paragraph", content: "Nested content" },
+            ],
+          },
+        ],
         props: { editable: false, theme: "light" },
       });
       const toggleButton = page.getByRole("button", {
@@ -589,36 +635,43 @@ describe("ToggleListItem", () => {
 
   describe("axe", () => {
     // TODO: The shared Add block control is below the 24px axe target-size
-    // threshold in Chromium/Firefox (also documented in Heading.browser.test.tsx).
-    it.skipIf(browserName !== "webkit")(
-      "checks the editable empty toggle with its Add block action",
-      async ({ onTestFinished, setupEditor, page, runAxe }) => {
-        seedToggleStorage(onTestFinished);
-        const { editor } = await setupEditor({
-          initialContent: emptyToggleDocument(),
-          domAttributes: { editor: { "aria-label": "Document" } },
-          props: { formattingToolbar: false, sideMenu: false },
-        });
-        const textbox = page.getByRole("textbox");
-        await expect.element(textbox).toBeVisible();
-        expect((await runAxe(textbox)).violations).toEqual([]);
-        await page
-          .getByRole("button", {
-            name: editor.dictionary.toggle_blocks.toggle_button,
+    // threshold in Chromium/Firefox (also documented in Heading/block.browser.test.tsx).
+    it("checks the editable empty toggle with its Add block action", async ({
+      browserName,
+      skip,
+      onTestFinished,
+      setupEditor,
+      page,
+      runAxe,
+    }) => {
+      skip(browserName !== "webkit");
+      seedToggleStorage(onTestFinished);
+      const { editor } = await setupEditor({
+        initialContent: [
+          { id: toggleId, type: "toggleListItem", content: "Details" },
+        ],
+        domAttributes: { editor: { "aria-label": "Document" } },
+        props: { formattingToolbar: false, sideMenu: false },
+      });
+      const textbox = page.getByRole("textbox");
+      await expect.element(textbox).toBeVisible();
+      expect((await runAxe(textbox)).violations).toEqual([]);
+      await page
+        .getByRole("button", {
+          name: editor.dictionary.toggle_blocks.toggle_button,
+          exact: true,
+        })
+        .click();
+      await expect
+        .element(
+          page.getByRole("button", {
+            name: editor.dictionary.toggle_blocks.add_block_button,
             exact: true,
-          })
-          .click();
-        await expect
-          .element(
-            page.getByRole("button", {
-              name: editor.dictionary.toggle_blocks.add_block_button,
-              exact: true,
-            }),
-          )
-          .toBeVisible();
-        expect((await runAxe(textbox)).violations).toEqual([]);
-      },
-    );
+          }),
+        )
+        .toBeVisible();
+      expect((await runAxe(textbox)).violations).toEqual([]);
+    });
 
     it("checks collapsed and expanded read-only toggle list items", async ({
       onTestFinished,
@@ -630,7 +683,16 @@ describe("ToggleListItem", () => {
       const { editor } = await setupEditor({
         // Supply the host editor name so this scan tests the list item content.
         domAttributes: { editor: { "aria-label": "Document" } },
-        initialContent: toggleDocument,
+        initialContent: [
+          {
+            id: toggleId,
+            type: "toggleListItem",
+            content: "Details",
+            children: [
+              { id: "child", type: "paragraph", content: "Nested content" },
+            ],
+          },
+        ],
         props: { editable: false, theme: "light" },
       });
       const readOnlyDocument = page.getByRole("document");
@@ -660,9 +722,17 @@ describe("ToggleListItem", () => {
     }) => {
       seedToggleStorage(onTestFinished);
       const { editor } = await setupEditor({
-        initialContent: emptyToggleDocument(),
+        initialContent: [
+          { id: toggleId, type: "toggleListItem", content: "Details" },
+        ],
         props,
-        outside,
+        outside: ({ children }) => (
+          <>
+            <button type="button">Before editor</button>
+            {children}
+            <button type="button">After editor</button>
+          </>
+        ),
       });
       const toggle = page.getByRole("button", {
         name: editor.dictionary.toggle_blocks.toggle_button,
@@ -700,46 +770,56 @@ describe("ToggleListItem", () => {
     for (const key of ["Enter", "Space"]) {
       // Firefox routes Enter on the focused button into editable text instead
       // of adding a child. TODO: Remove the skip once editor key handling is fixed.
-      it(
-        `activates Add block with ${key} and returns to editing its child`,
-        {
-          skip: browserName === "firefox" && key === "Enter",
-        },
-        async ({ onTestFinished, setupEditor, page, pressKey }) => {
-          seedToggleStorage(onTestFinished);
-          const { editor } = await setupEditor({
-            initialContent: emptyToggleDocument(),
-            props,
-            outside,
-          });
-          const toggle = page.getByRole("button", {
-            name: editor.dictionary.toggle_blocks.toggle_button,
-            exact: true,
-          });
-          // Entry from editable text is still undefined (the skipped test below).
-          // Start on the toggle to exercise its existing sibling navigation.
-          await toggle.click();
-          toggle.element().focus();
-          await expect.element(toggle).toHaveFocus();
-          const add = page.getByRole("button", {
-            name: editor.dictionary.toggle_blocks.add_block_button,
-            exact: true,
-          });
-          await expect.element(add).toBeVisible();
-          await pressKey("Tab");
-          await expect.element(add).toHaveFocus();
-          await pressKey(key);
-          const children = editor.getBlock(toggleId)!.children;
-          expect(children).toHaveLength(1);
-          expect(editor.getTextCursorPosition().block.id).toBe(children[0].id);
-          await expect.element(page.getByRole("textbox")).toHaveFocus();
-          await expect.element(add).not.toBeInTheDocument();
-          await pressKey("x");
-          expect(editor.getBlock(children[0])!.content).toEqual([
-            { type: "text", text: "x", styles: {} },
-          ]);
-        },
-      );
+      it(`activates Add block with ${key} and returns to editing its child`, async ({
+        browserName,
+        skip,
+        onTestFinished,
+        setupEditor,
+        page,
+        pressKey,
+      }) => {
+        skip(browserName === "firefox" && key === "Enter");
+        seedToggleStorage(onTestFinished);
+        const { editor } = await setupEditor({
+          initialContent: [
+            { id: toggleId, type: "toggleListItem", content: "Details" },
+          ],
+          props,
+          outside: ({ children }) => (
+            <>
+              <button type="button">Before editor</button>
+              {children}
+              <button type="button">After editor</button>
+            </>
+          ),
+        });
+        const toggle = page.getByRole("button", {
+          name: editor.dictionary.toggle_blocks.toggle_button,
+          exact: true,
+        });
+        // Entry from editable text is still undefined (the skipped test below).
+        // Start on the toggle to exercise its existing sibling navigation.
+        await toggle.click();
+        toggle.element().focus();
+        await expect.element(toggle).toHaveFocus();
+        const add = page.getByRole("button", {
+          name: editor.dictionary.toggle_blocks.add_block_button,
+          exact: true,
+        });
+        await expect.element(add).toBeVisible();
+        await pressKey("Tab");
+        await expect.element(add).toHaveFocus();
+        await pressKey(key);
+        const children = editor.getBlock(toggleId)!.children;
+        expect(children).toHaveLength(1);
+        expect(editor.getTextCursorPosition().block.id).toBe(children[0].id);
+        await expect.element(page.getByRole("textbox")).toHaveFocus();
+        await expect.element(add).not.toBeInTheDocument();
+        await pressKey("x");
+        expect(editor.getBlock(children[0])!.content).toEqual([
+          { type: "text", text: "x", styles: {} },
+        ]);
+      });
     }
 
     // Keyboard access to toggle controls from within an editable block is not implemented.
@@ -769,9 +849,24 @@ describe("ToggleListItem", () => {
       ) => {
         seedToggleStorage(onTestFinished);
         const { editor } = await setupEditor({
-          initialContent: toggleDocument,
+          initialContent: [
+            {
+              id: toggleId,
+              type: "toggleListItem",
+              content: "Details",
+              children: [
+                { id: "child", type: "paragraph", content: "Nested content" },
+              ],
+            },
+          ],
           props: { ...props, editable: false },
-          outside,
+          outside: ({ children }) => (
+            <>
+              <button type="button">Before editor</button>
+              {children}
+              <button type="button">After editor</button>
+            </>
+          ),
         });
         page
           .getByRole("button", { name: "Before editor", exact: true })

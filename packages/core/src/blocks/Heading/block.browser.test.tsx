@@ -2,11 +2,9 @@ import {
   BlockNoteSchema,
   createHeadingBlockSpec,
   defaultBlockSpecs,
-  type PartialBlock,
 } from "@blocknote/core";
 import "@blocknote/core/fonts/inter.css";
 import { browserName } from "../../../../../tests/src/utils/context.js";
-import type { ReactNode } from "react";
 import {
   expect,
   describe,
@@ -40,37 +38,6 @@ function seedToggleStorage(
   write(value);
 }
 
-function emptyHeadingDocument(): PartialBlock[] {
-  return [
-    {
-      id: headingId,
-      type: "heading",
-      props: { level: 2, isToggleable: true },
-      content: "Details",
-    },
-  ];
-}
-
-const toggleHeadingDocument: PartialBlock[] = [
-  {
-    id: headingId,
-    type: "heading",
-    props: { level: 2, isToggleable: true },
-    content: "Details",
-    children: [{ type: "paragraph", content: "Nested read-only content" }],
-  },
-];
-
-function outside({ children }: { children: ReactNode }) {
-  return (
-    <>
-      <button type="button">Before editor</button>
-      {children}
-      <button type="button">After editor</button>
-    </>
-  );
-}
-
 // Editing-keymap, indentation, drag/drop, and heading-conversion shortcut
 // regressions shared with toggle lists remain in ToggleWrapper/toggleBlocks.browser.test.ts.
 // This suite owns heading/frame rendering, editor/storage integration, and controls.
@@ -87,7 +54,14 @@ describe("Heading", () => {
     }) => {
       seedToggleStorage(onTestFinished, "true");
       const { editor, rerender } = await setupEditor({
-        initialContent: emptyHeadingDocument(),
+        initialContent: [
+          {
+            id: headingId,
+            type: "heading",
+            props: { level: 2, isToggleable: true },
+            content: "Details",
+          },
+        ],
         props: { formattingToolbar: false, sideMenu: false },
       });
       const add = page.getByRole("button", {
@@ -107,7 +81,17 @@ describe("Heading", () => {
         seedToggleStorage(onTestFinished);
         const { editor } = await setupEditor({
           mountType: "dom",
-          initialContent: toggleHeadingDocument,
+          initialContent: [
+            {
+              id: headingId,
+              type: "heading",
+              props: { level: 2, isToggleable: true },
+              content: "Details",
+              children: [
+                { type: "paragraph", content: "Nested read-only content" },
+              ],
+            },
+          ],
         });
         editor.isEditable = editable;
         const heading = page.getByRole("heading", {
@@ -137,7 +121,14 @@ describe("Heading", () => {
         seedToggleStorage(onTestFinished);
         const { editor } = await setupEditor({
           mountType: "dom",
-          initialContent: emptyHeadingDocument(),
+          initialContent: [
+            {
+              id: headingId,
+              type: "heading",
+              props: { level: 2, isToggleable: true },
+              content: "Details",
+            },
+          ],
         });
         editor.isEditable = editable;
         const toggle = page.getByRole("button", {
@@ -166,7 +157,14 @@ describe("Heading", () => {
       seedToggleStorage(onTestFinished, "true");
       const { editor } = await setupEditor({
         mountType: "dom",
-        initialContent: emptyHeadingDocument(),
+        initialContent: [
+          {
+            id: headingId,
+            type: "heading",
+            props: { level: 2, isToggleable: true },
+            content: "Details",
+          },
+        ],
       });
       const add = page.getByRole("button", {
         name: editor.dictionary.toggle_blocks.add_block_button,
@@ -206,7 +204,17 @@ describe("Heading", () => {
         seedToggleStorage(onTestFinished, String(open));
         const { editor } = await setupEditor({
           mountType: "dom",
-          initialContent: toggleHeadingDocument,
+          initialContent: [
+            {
+              id: headingId,
+              type: "heading",
+              props: { level: 2, isToggleable: true },
+              content: "Details",
+              children: [
+                { type: "paragraph", content: "Nested read-only content" },
+              ],
+            },
+          ],
         });
         const toggle = page.getByRole("button", {
           name: editor.dictionary.toggle_blocks.toggle_button,
@@ -352,7 +360,14 @@ describe("Heading", () => {
       async (editable, { onTestFinished, setupEditor, page }) => {
         seedToggleStorage(onTestFinished, "true");
         const { editor } = await setupEditor({
-          initialContent: emptyHeadingDocument(),
+          initialContent: [
+            {
+              id: headingId,
+              type: "heading",
+              props: { level: 2, isToggleable: true },
+              content: "Details",
+            },
+          ],
           props: { editable, formattingToolbar: false, sideMenu: false },
         });
         await expect
@@ -384,7 +399,17 @@ describe("Heading", () => {
       seedToggleStorage(onTestFinished);
       const { editor } = await setupEditor({
         mountType: "dom",
-        initialContent: toggleHeadingDocument,
+        initialContent: [
+          {
+            id: headingId,
+            type: "heading",
+            props: { level: 2, isToggleable: true },
+            content: "Details",
+            children: [
+              { type: "paragraph", content: "Nested read-only content" },
+            ],
+          },
+        ],
       });
       const setItem = vi.spyOn(Storage.prototype, "setItem");
       editor.removeBlocks(editor.getBlock(headingId)!.children);
@@ -412,7 +437,17 @@ describe("Heading", () => {
       async (saved, { onTestFinished, setupEditor, page }) => {
         seedToggleStorage(onTestFinished, saved);
         const { editor } = await setupEditor({
-          initialContent: toggleHeadingDocument,
+          initialContent: [
+            {
+              id: headingId,
+              type: "heading",
+              props: { level: 2, isToggleable: true },
+              content: "Details",
+              children: [
+                { type: "paragraph", content: "Nested read-only content" },
+              ],
+            },
+          ],
           props: { editable: false },
         });
         const toggle = page.getByRole("button", {
@@ -431,7 +466,17 @@ describe("Heading", () => {
       async (open, { onTestFinished, setupEditor, page }) => {
         seedToggleStorage(onTestFinished);
         const { editor, rerender } = await setupEditor({
-          initialContent: toggleHeadingDocument,
+          initialContent: [
+            {
+              id: headingId,
+              type: "heading",
+              props: { level: 2, isToggleable: true },
+              content: "Details",
+              children: [
+                { type: "paragraph", content: "Nested read-only content" },
+              ],
+            },
+          ],
           props: { editable: false },
         });
         const first = page.getByRole("document").nth(0);
@@ -500,7 +545,12 @@ describe("Heading", () => {
       const { editor } = await setupEditor({
         mountType: "dom",
         initialContent: [
-          ...emptyHeadingDocument(),
+          {
+            id: headingId,
+            type: "heading",
+            props: { level: 2, isToggleable: true },
+            content: "Details",
+          },
           {
             id: otherHeadingId,
             type: "heading",
@@ -539,7 +589,14 @@ describe("Heading", () => {
       seedToggleStorage(onTestFinished);
       const { editor } = await setupEditor({
         mountType: "dom",
-        initialContent: emptyHeadingDocument(),
+        initialContent: [
+          {
+            id: headingId,
+            type: "heading",
+            props: { level: 2, isToggleable: true },
+            content: "Details",
+          },
+        ],
       });
       const setItem = vi.spyOn(Storage.prototype, "setItem");
       const toggle = page.getByRole("button", {
@@ -581,7 +638,12 @@ describe("Heading", () => {
       seedToggleStorage(onTestFinished, "true");
       const { editor } = await setupEditor({
         initialContent: [
-          ...emptyHeadingDocument(),
+          {
+            id: headingId,
+            type: "heading",
+            props: { level: 2, isToggleable: true },
+            content: "Details",
+          },
           { id: "neighbor", type: "paragraph", content: "Neighbor" },
         ],
         props: { formattingToolbar: false, sideMenu: false },
@@ -618,7 +680,15 @@ describe("Heading", () => {
       seedToggleStorage(onTestFinished);
       const { editor } = await setupEditor({
         initialContent: [
-          ...toggleHeadingDocument,
+          {
+            id: headingId,
+            type: "heading",
+            props: { level: 2, isToggleable: true },
+            content: "Details",
+            children: [
+              { type: "paragraph", content: "Nested read-only content" },
+            ],
+          },
           { id: "neighbor", type: "paragraph", content: "Selected text" },
         ],
         props: { formattingToolbar: false, sideMenu: false },
@@ -647,7 +717,17 @@ describe("Heading", () => {
       seedToggleStorage(onTestFinished);
       const { editor } = await setupEditor({
         mountType: "dom",
-        initialContent: toggleHeadingDocument,
+        initialContent: [
+          {
+            id: headingId,
+            type: "heading",
+            props: { level: 2, isToggleable: true },
+            content: "Details",
+            children: [
+              { type: "paragraph", content: "Nested read-only content" },
+            ],
+          },
+        ],
       });
       editor.isEditable = false;
       const before = editor.document;
@@ -681,7 +761,14 @@ describe("Heading", () => {
     }) => {
       seedToggleStorage(onTestFinished);
       const { editor } = await setupEditor({
-        initialContent: emptyHeadingDocument(),
+        initialContent: [
+          {
+            id: headingId,
+            type: "heading",
+            props: { level: 2, isToggleable: true },
+            content: "Details",
+          },
+        ],
         props: { formattingToolbar: false, sideMenu: false },
       });
       const toggle = page.getByRole("button", {
@@ -712,7 +799,17 @@ describe("Heading", () => {
     }) => {
       seedToggleStorage(onTestFinished);
       const { editor: blockNoteEditor } = await setupEditor({
-        initialContent: toggleHeadingDocument,
+        initialContent: [
+          {
+            id: headingId,
+            type: "heading",
+            props: { level: 2, isToggleable: true },
+            content: "Details",
+            children: [
+              { type: "paragraph", content: "Nested read-only content" },
+            ],
+          },
+        ],
         props: { editable: false, theme: "light" },
       });
       const toggleButton = page.getByRole("button", {
@@ -750,7 +847,14 @@ describe("Heading", () => {
     }) => {
       seedToggleStorage(onTestFinished);
       const { editor } = await setupEditor({
-        initialContent: emptyHeadingDocument(),
+        initialContent: [
+          {
+            id: headingId,
+            type: "heading",
+            props: { level: 2, isToggleable: true },
+            content: "Details",
+          },
+        ],
         domAttributes: { editor: { "aria-label": "Document" } },
         props: { formattingToolbar: false, sideMenu: false },
       });
@@ -822,7 +926,17 @@ describe("Heading", () => {
       const { editor } = await setupEditor({
         // Supply the host editor name so this scan tests the heading content.
         domAttributes: { editor: { "aria-label": "Document" } },
-        initialContent: toggleHeadingDocument,
+        initialContent: [
+          {
+            id: headingId,
+            type: "heading",
+            props: { level: 2, isToggleable: true },
+            content: "Details",
+            children: [
+              { type: "paragraph", content: "Nested read-only content" },
+            ],
+          },
+        ],
         props: { editable: false, theme: "light" },
       });
       const readOnlyDocument = page.getByRole("document");
@@ -852,9 +966,22 @@ describe("Heading", () => {
     }) => {
       seedToggleStorage(onTestFinished);
       const { editor } = await setupEditor({
-        initialContent: emptyHeadingDocument(),
+        initialContent: [
+          {
+            id: headingId,
+            type: "heading",
+            props: { level: 2, isToggleable: true },
+            content: "Details",
+          },
+        ],
         props: { formattingToolbar: false, sideMenu: false },
-        outside,
+        outside: ({ children }) => (
+          <>
+            <button type="button">Before editor</button>
+            {children}
+            <button type="button">After editor</button>
+          </>
+        ),
       });
       const toggle = page.getByRole("button", {
         name: editor.dictionary.toggle_blocks.toggle_button,
@@ -900,9 +1027,22 @@ describe("Heading", () => {
         async ({ onTestFinished, setupEditor, page, pressKey }) => {
           seedToggleStorage(onTestFinished);
           const { editor } = await setupEditor({
-            initialContent: emptyHeadingDocument(),
+            initialContent: [
+              {
+                id: headingId,
+                type: "heading",
+                props: { level: 2, isToggleable: true },
+                content: "Details",
+              },
+            ],
             props: { formattingToolbar: false, sideMenu: false },
-            outside,
+            outside: ({ children }) => (
+              <>
+                <button type="button">Before editor</button>
+                {children}
+                <button type="button">After editor</button>
+              </>
+            ),
           });
           const toggle = page.getByRole("button", {
             name: editor.dictionary.toggle_blocks.toggle_button,
@@ -963,9 +1103,25 @@ describe("Heading", () => {
       ) => {
         seedToggleStorage(onTestFinished);
         const { editor } = await setupEditor({
-          initialContent: toggleHeadingDocument,
+          initialContent: [
+            {
+              id: headingId,
+              type: "heading",
+              props: { level: 2, isToggleable: true },
+              content: "Details",
+              children: [
+                { type: "paragraph", content: "Nested read-only content" },
+              ],
+            },
+          ],
           props: { editable: false, theme: "light" },
-          outside,
+          outside: ({ children }) => (
+            <>
+              <button type="button">Before editor</button>
+              {children}
+              <button type="button">After editor</button>
+            </>
+          ),
         });
         const before = editor.document;
         page
