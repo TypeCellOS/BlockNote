@@ -1,6 +1,7 @@
 import { describe, expect } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
+import { SuggestionMenu } from "../../extensions/SuggestionMenu/SuggestionMenu.js";
 import { BlockNoteSchema } from "../BlockNoteSchema.js";
 import { createCodeBlockSpec } from "./block.js";
 
@@ -124,3 +125,43 @@ it.for([
     ]);
   },
 );
+
+it("opens the slash menu before leading code without a keypress", async ({
+  setupEditor,
+}) => {
+  const { editor } = await setupEditor({
+    mountType: "dom",
+    initialContent: [{ id: "code", type: "codeBlock", content: "let x = 1;" }],
+  });
+  const menu = editor.getExtension(SuggestionMenu)!;
+  menu.addSuggestionMenu({ triggerCharacter: "/" });
+  const before = editor.document;
+  editor.setTextCursorPosition("code", "start");
+  editor.focus();
+
+  await userEvent.keyboard("{ArrowUp}");
+  const input = new InputEvent("beforeinput", {
+    bubbles: true,
+    cancelable: true,
+    inputType: "insertText",
+    data: "/",
+  });
+  editor.domElement!.dispatchEvent(input);
+
+  expect(input.defaultPrevented).toBe(true);
+  await expect
+    .poll(() => menu.store.state)
+    .toMatchObject({
+      show: true,
+      triggerCharacter: "/",
+    });
+  expect(editor.document).toEqual([
+    expect.objectContaining({
+      type: "paragraph",
+      content: [{ type: "text", text: "/", styles: {} }],
+    }),
+    ...before,
+  ]);
+  expect(editor.undo()).toBe(true);
+  expect(editor.document).toEqual(before);
+});
