@@ -5651,8 +5651,8 @@ importers:
         specifier: workspace:^
         version: link:../xl-typst-exporter
       woff-lib:
-        specifier: ^0.1.0
-        version: 0.1.0
+        specifier: ^0.1.1
+        version: 0.1.1
     devDependencies:
       '@cantoo/pdf-lib':
         specifier: ^2.9.1
@@ -11507,8 +11507,8 @@ packages:
     resolution: {integrity: sha512-VZznLgtwhn+Mact9tfiwx64fA9erHH/MCXEUfB/0bX/6Fz6ny5EGTXYltMocqg4xFAQZtnO3DHWWXi8RiuN7cQ==}
     engines: {node: 18 || 20 || >=22}
 
-  brotli-lib@0.1.1:
-    resolution: {integrity: sha512-cUUWFydSRbf9NltbIcuZHJ+4SvyXb8DvEMiCV/0jEuoDYpP6OE/gpvt4tFg8C48aDZyAOHwo3usZVe1EaYEv8w==}
+  brotli-lib@0.1.2:
+    resolution: {integrity: sha512-SoVVGwmGSBIdPzeZfA9nDmKa2GZlrX3h5DW1tmTQ9M4wFuYsfigcJz/F2ohVFHkOzGnchWmxL7pOer02/dzqJw==}
     engines: {node: '>=12'}
 
   brotli@1.3.3:
@@ -15496,8 +15496,8 @@ packages:
   wildcard@1.1.2:
     resolution: {integrity: sha512-DXukZJxpHA8LuotRwL0pP1+rS6CS7FF2qStDDE1C7DDg2rLud2PXRMuEDYIPhgEezwnlHNL4c+N6MfMTjCGTng==}
 
-  woff-lib@0.1.0:
-    resolution: {integrity: sha512-jFt2m+jG5FEi9X3ituNv5thtGC5hSFSP0CGkjwt6mCO2tMWLbC3bqV7qUh1SiwYLxHnn76U92OdtXzeI4/SUOA==}
+  woff-lib@0.1.1:
+    resolution: {integrity: sha512-cU7lLFjdYBotGMIY54sSt5rnk0k9Usl8hNC1MZ/onKX/yTXwq1nrOAwJzfz8gRIs9/JScH2vXoPnngNIufnAoQ==}
     engines: {node: '>=16'}
 
   word-wrap@1.2.5:
@@ -21243,7 +21243,7 @@ snapshots:
     dependencies:
       balanced-match: 4.0.4
 
-  brotli-lib@0.1.1: {}
+  brotli-lib@0.1.2: {}
 
   brotli@1.3.3:
     dependencies:
@@ -25999,9 +25999,9 @@ snapshots:
 
   wildcard@1.1.2: {}
 
-  woff-lib@0.1.0:
+  woff-lib@0.1.1:
     dependencies:
-      brotli-lib: 0.1.1
+      brotli-lib: 0.1.2
 
   word-wrap@1.2.5: {}
 
