@@ -73,7 +73,7 @@ export function insertOrUpdateBlockForSlashMenu<
 
   let newBlock: Block<BSchema, I, S>;
 
-  const { selection } = editor.prosemirrorState;
+  const selection = editor.transact((tr) => tr.selection);
   // The menu has already removed the slash/query. With a collapsed cursor,
   // choosing an inline block type at the start converts the current block.
   // At other positions, insert a new block below without changing existing text.
