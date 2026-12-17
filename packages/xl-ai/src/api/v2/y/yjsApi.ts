@@ -77,7 +77,7 @@ export type YDocChangeResult =
        * `Y.applyUpdate` (V1) does not throw for a V2 update, and gives a
        * Y.Doc without the write.
        */
-      updateV2: Uint8Array;
+      updateV2: Uint8Array<ArrayBuffer>;
     })
   | InvalidDocumentError;
 
@@ -154,7 +154,7 @@ export function applyYDocOperations(
   editor: BlockNoteEditor<any, any, any>,
   fragment: Y.Node,
   operations: readonly BlockOperation[],
-): Uint8Array {
+): Uint8Array<ArrayBuffer> {
   const ydoc = docOf(fragment);
   const stateVector = Y.encodeStateVector(ydoc);
   const before = contentIdsOf(ydoc);
