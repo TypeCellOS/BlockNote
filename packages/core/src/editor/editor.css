@@ -124,7 +124,9 @@
 }
 
 /* table related: */
+/* Static block tables are direct children; live tables have scroll wrappers. */
 .bn-editor [data-content-type="table"] table,
+.bn-editor [data-content-type="blockTable"] > table,
 .bn-editor
   [data-content-type="blockTable"]
   > .tableWrapper
@@ -135,6 +137,7 @@
 }
 .bn-editor [data-content-type="table"] th,
 .bn-editor [data-content-type="table"] td,
+.bn-editor [data-content-type="blockTable"] > table > tbody > tr > :is(th, td),
 .bn-editor
   [data-content-type="blockTable"]
   > .tableWrapper
@@ -148,6 +151,7 @@
 }
 
 .bn-editor [data-content-type="table"] th,
+.bn-editor [data-content-type="blockTable"] > table > tbody > tr > th,
 .bn-editor
   [data-content-type="blockTable"]
   > .tableWrapper
