@@ -15,7 +15,7 @@ export const CodeKeyboardShortcutsExtension =
       return currentType === blockType && !(selection instanceof GapCursor);
     }
 
-    function moveGapBeforeCode(view: EditorView) {
+    function moveGapBeforeCode(view: EditorView, event?: InputEvent) {
       const { selection } = view.state;
       if (
         view.editable &&
@@ -28,6 +28,27 @@ export const CodeKeyboardShortcutsExtension =
         const { tr } = view.state;
         const $before = tr.doc.resolve(selection.$from.before());
         view.dispatch(tr.setSelection(new GapCursor($before)));
+        // With no keypress, WebKit can still insert at the old DOM position.
+        // Keep input rules and suggestions in the normal text input path.
+        if (
+          event?.inputType === "insertText" &&
+          event.cancelable &&
+          !event.isComposing &&
+          event.data
+        ) {
+          const text = event.data;
+          event.preventDefault();
+          const { from, to } = view.state.selection;
+          const insert = () => view.state.tr.insertText(text).scrollIntoView();
+          if (
+            !view.someProp("handleTextInput", (handle) =>
+              handle(view, from, to, text, insert),
+            )
+          ) {
+            view.dispatch(insert());
+          }
+          return true;
+        }
       }
       return false;
     }
@@ -49,11 +70,12 @@ export const CodeKeyboardShortcutsExtension =
       prosemirrorPlugins: [
         new Plugin({
           props: {
-            handleKeyPress: moveGapBeforeCode,
+            handleKeyPress: (view) => moveGapBeforeCode(view),
             handleDOMEvents: {
               // Text input can arrive without a keypress.
               beforeinput: (view, event) =>
-                event.inputType.startsWith("insert") && moveGapBeforeCode(view),
+                event.inputType.startsWith("insert") &&
+                moveGapBeforeCode(view, event),
             },
           },
         }),
