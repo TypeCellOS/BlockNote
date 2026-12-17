@@ -193,6 +193,42 @@ describe("DesktopFormattingToolbarController", () => {
   });
 
   describe("keyboard", () => {
+    it("tabs from the editor into the toolbar and through its controls", async ({
+      setupEditor,
+      selectText,
+      pressKey,
+      page,
+    }) => {
+      const { editor } = await setupEditor({
+        initialContent: [{ type: "paragraph", content: "Selected text" }],
+        props: { formattingToolbar: false, sideMenu: false },
+        children: <DesktopFormattingToolbarController />,
+      });
+      await page.getByRole("textbox").click();
+      selectText(editor, "Selected text");
+      const toolbar = page.getByRole("toolbar");
+      await expect.element(toolbar).toBeVisible();
+      const blockType = toolbar.getByRole("button", {
+        name: editor.dictionary.slash_menu.paragraph.title,
+        exact: true,
+      });
+      const bold = toolbar.getByRole("button", {
+        name: editor.dictionary.formatting_toolbar.bold.tooltip,
+        exact: true,
+      });
+      const before = editor.document;
+
+      await pressKey("Tab");
+      await expect.element(blockType).toHaveFocus();
+      await pressKey("Tab");
+      await expect.element(bold).toHaveFocus();
+      // macOS Safari can skip buttons without an explicit tabindex.
+      await expect.element(blockType).toHaveAttribute("tabindex", "0");
+      await expect.element(bold).toHaveAttribute("tabindex", "0");
+      expect(editor.getSelectedText()).toBe("Selected text");
+      expect(editor.document).toEqual(before);
+    });
+
     it("dismisses with Escape and restores editor focus without changing its selection or document", async ({
       setupEditor,
       selectText,
