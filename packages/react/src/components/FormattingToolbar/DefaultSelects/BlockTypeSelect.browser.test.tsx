@@ -438,7 +438,10 @@ describe("BlockTypeSelect", () => {
               any: [
                 {
                   id: "aria-required-children",
-                  data: { messageKey: "unallowed", values: "div[tabindex]" },
+                  data: {
+                    messageKey: "unallowed",
+                    values: "[role=presentation]",
+                  },
                 },
               ],
               all: [],
@@ -508,6 +511,31 @@ describe("BlockTypeSelect", () => {
       expect(editor.document).toEqual(before);
       expect(editor.getSelectedText()).toBe("Selected text");
     });
+    it.for(["ArrowDown", "ArrowUp"] as const)(
+      "opens its menu with %s",
+      async (key, { setupEditor, selectText, pressKey, page }) => {
+        const { editor } = await setupEditor({
+          initialContent: [{ type: "paragraph", content: "Selected text" }],
+          props: { formattingToolbar: false },
+          children: <BlockTypeSelect />,
+        });
+        selectText(editor, "Selected text");
+        const button = page.getByRole("button", {
+          name: editor.dictionary.slash_menu.paragraph.title,
+          exact: true,
+        });
+        button.element().focus();
+
+        await pressKey(key);
+
+        const menu = page.getByRole("menu");
+        await expect.element(menu).toBeVisible();
+        await expect
+          .poll(() => menu.element().contains(document.activeElement))
+          .toBe(true);
+      },
+    );
+
     it("opens, navigates, and chooses a block type from the keyboard", async ({
       setupEditor,
       selectText,

@@ -101,6 +101,19 @@ export function handleFocusNavigation<
   const pmView = editor.headless ? undefined : editor.prosemirrorView;
   const container = target.closest<HTMLElement>("[data-focus-container]");
   if (event.key === "Escape") {
+    const popup = target.closest<HTMLElement>('[role="dialog"], [role="menu"]');
+    if (popup && owner.contains(popup)) {
+      popup.addEventListener(
+        "keydown",
+        (e) => {
+          if (e.key === "Escape") {
+            e.stopPropagation();
+          }
+        },
+        { once: true },
+      );
+      return;
+    }
     if (!container || !owner.contains(container) || target === pmView?.dom) {
       return;
     }

@@ -5,7 +5,7 @@
   "tags": ["AI", "llm"],
   "dependencies": {
     "@blocknote/xl-ai": "latest",
-    "@mantine/core": "^9.0.2",
+    "@mantine/core": "^9.7.0",
     "ai": "^7.0.153"
   }
 }

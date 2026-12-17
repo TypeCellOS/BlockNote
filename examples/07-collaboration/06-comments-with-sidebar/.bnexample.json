@@ -6,6 +6,6 @@
   "dependencies": {
     "y-partykit": "^0.0.25",
     "yjs": "^13.6.33",
-    "@mantine/core": "^9.0.2"
+    "@mantine/core": "^9.7.0"
   }
 }

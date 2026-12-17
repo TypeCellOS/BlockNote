@@ -6,7 +6,7 @@ import {
 
 import { assertEmpty, mergeCSSClasses } from "@blocknote/core";
 import { ComponentProps, preventFocusOnTap } from "@blocknote/react";
-import { forwardRef } from "react";
+import { forwardRef, useState } from "react";
 import { HiChevronDown } from "react-icons/hi";
 import { EditorDirectionProvider } from "../EditorDirectionProvider.js";
 
@@ -26,6 +26,8 @@ export const ToolbarSelect = forwardRef<
 
   assertEmpty(rest);
 
+  const [opened, setOpened] = useState(false);
+
   const selectedItem = items.filter((p) => p.isSelected)[0];
 
   if (!selectedItem) {
@@ -35,6 +37,8 @@ export const ToolbarSelect = forwardRef<
   return (
     <EditorDirectionProvider element={portalElement}>
       <MantineMenu
+        opened={opened}
+        onChange={setOpened}
         withinPortal={!!portalElement}
         portalProps={portalElement ? { target: portalElement } : undefined}
         transitionProps={{
@@ -53,9 +57,21 @@ export const ToolbarSelect = forwardRef<
       >
         <MantineMenu.Target>
           <MantineButton
+            data-toolbar-toggle=""
             className="bn-toolbar-button"
             // How-to-test: without it, tapping the block type select focuses the button and closes the keyboard (covered by skinFocus, android, mantine: "opening the block type select keeps focus in the editor").
             onMouseDown={preventFocusOnTap}
+            onKeyDown={(event) => {
+              if (
+                (event.key === "ArrowDown" || event.key === "ArrowUp") &&
+                !event.ctrlKey &&
+                !event.metaKey &&
+                !event.shiftKey
+              ) {
+                event.preventDefault();
+                setOpened(true);
+              }
+            }}
             leftSection={selectedItem.icon}
             rightSection={<HiChevronDown />}
             size={"xs"}

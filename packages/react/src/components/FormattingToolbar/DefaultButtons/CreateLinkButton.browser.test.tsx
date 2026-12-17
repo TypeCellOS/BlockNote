@@ -320,6 +320,34 @@ describe("CreateLinkButton", () => {
       );
     });
 
+    it.for(["ArrowDown", "ArrowUp"] as const)(
+      "opens its popover with %s",
+      async (key, { setupEditor, selectText, pressKey, page }) => {
+        const { editor } = await setupEditor({
+          initialContent: [{ type: "paragraph", content: "Selected text" }],
+          props: { formattingToolbar: false },
+          children: <CreateLinkButton />,
+        });
+        selectText(editor, "Selected text");
+        const button = page.getByRole("button", {
+          name: editor.dictionary.formatting_toolbar.link.tooltip,
+          exact: true,
+        });
+        await expect.element(button).toBeVisible();
+        button.element().focus();
+
+        await pressKey(key);
+
+        await expect
+          .element(
+            page.getByPlaceholder(
+              editor.dictionary.link_toolbar.form.url_placeholder,
+            ),
+          )
+          .toHaveFocus();
+      },
+    );
+
     it("opens with Enter and returns focus to its trigger on Escape without editing", async ({
       setupEditor,
       selectText,

@@ -16,8 +16,8 @@ const template = (project: Project) => ({
     "@blocknote/core": "latest",
     "@blocknote/mantine": "latest",
     "@blocknote/react": "latest",
-    "@mantine/core": "^9.0.2",
-    "@mantine/hooks": "^9.0.2",
+    "@mantine/core": "^9.7.0",
+    "@mantine/hooks": "^9.7.0",
     react: "^19.2.3",
     "react-dom": "^19.2.3",
     ...(project.config.tailwind

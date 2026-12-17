@@ -1,5 +1,43 @@
 import { describe, expect } from "vite-plus/test";
+import type { Locator } from "vite-plus/test/browser";
+import type { BrowserContext } from "../../../../../tests/src/fixtures/editor.js";
 import { FormattingToolbar } from "./FormattingToolbar.js";
+
+async function arrowUntil(
+  page: BrowserContext["page"],
+  pressKey: BrowserContext["pressKey"],
+  isTarget: (locator: Locator) => boolean | Promise<boolean>,
+  direction: "forward" | "backward" = "forward",
+) {
+  const key = direction === "forward" ? "ArrowRight" : "ArrowLeft";
+  const visited = new Set<Element>();
+  if (!document.activeElement) {
+    throw new Error(`${key}: document.activeElement is null`);
+  }
+  visited.add(document.activeElement);
+
+  for (let presses = 0; presses < 100; presses++) {
+    await pressKey(key);
+    const active = document.activeElement;
+    if (!active) {
+      throw new Error(`${key}: document.activeElement is null`);
+    }
+    if (visited.has(active)) {
+      throw new Error(
+        `${key}: focus cycled or stopped moving before finding the target`,
+      );
+    }
+    visited.add(active);
+
+    const locator = page.elementLocator(active);
+    if (await isTarget(locator)) {
+      return locator;
+    }
+  }
+  throw new Error(
+    `${key}: could not find the focus target after 100 keypresses`,
+  );
+}
 
 describe("FormattingToolbar", () => {
   describe("unit", () => {
@@ -120,7 +158,7 @@ describe("FormattingToolbar", () => {
 
       await expect.element(toolbar).toBeVisible();
       toolbar.element().focus();
-      await pressKey("Tab");
+      await pressKey("Enter");
 
       await expect
         .element(
@@ -132,7 +170,7 @@ describe("FormattingToolbar", () => {
         .toHaveFocus();
       expect(editor.getSelectedText()).toBe("selected text");
 
-      await pressKey("Tab");
+      await pressKey("ArrowRight");
 
       await expect
         .element(
@@ -259,10 +297,178 @@ describe("FormattingToolbar", () => {
       await expect.element(toolbar).toHaveFocus();
     });
 
-    it("tabs forward through the default controls for Parent and wraps", async ({
+    it.for(["ArrowDown", "ArrowUp"] as const)(
+      "opens text-toolbar popups with %s and closes them on Escape without dismissing the toolbar",
+      async (key, { setupEditor, selectText, pressKey, page }) => {
+        const { editor } = await setupEditor({
+          initialContent: [{ type: "paragraph", content: "Select me" }],
+          props: { sideMenu: false },
+        });
+        editor.focus();
+        selectText(editor, "Select me");
+        const toolbar = page.getByRole("toolbar");
+        await expect.element(toolbar).toBeVisible();
+
+        const popups = [
+          {
+            name: editor.dictionary.slash_menu.paragraph.title,
+            role: "menu" as const,
+          },
+          {
+            name: editor.dictionary.formatting_toolbar.colors.tooltip,
+            role: "menu" as const,
+          },
+          {
+            name: editor.dictionary.formatting_toolbar.link.tooltip,
+            role: "dialog" as const,
+          },
+        ];
+
+        for (const { name, role } of popups) {
+          const trigger = toolbar.getByRole("button", { name, exact: true });
+          trigger.element().focus();
+
+          await pressKey(key);
+
+          const popup = page.getByRole(role);
+          await expect.element(popup).toBeVisible();
+          await expect
+            .poll(() => popup.element().contains(document.activeElement))
+            .toBe(true);
+
+          await pressKey("Escape");
+
+          await expect.element(popup).not.toBeInTheDocument();
+          await expect.element(toolbar).toBeVisible();
+          await expect.element(trigger).toHaveFocus();
+        }
+      },
+    );
+
+    it.for(["ArrowDown", "ArrowUp"] as const)(
+      "opens file-toolbar popovers with %s and closes them on Escape without dismissing the toolbar",
+      async (key, { setupEditor, pressKey, page }) => {
+        const { editor } = await setupEditor({
+          initialContent: [
+            {
+              type: "image",
+              props: {
+                url: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='100'/>",
+              },
+            },
+          ],
+          props: { sideMenu: false },
+        });
+        await page.getByRole("img").click();
+        const toolbar = page.getByRole("toolbar");
+        await expect.element(toolbar).toBeVisible();
+
+        const popovers = [
+          editor.dictionary.formatting_toolbar.file_caption.tooltip,
+          editor.dictionary.formatting_toolbar.file_replace.tooltip["image"],
+          editor.dictionary.formatting_toolbar.file_rename.tooltip["image"],
+        ];
+
+        for (const name of popovers) {
+          const trigger = toolbar.getByRole("button", { name, exact: true });
+          trigger.element().focus();
+
+          await pressKey(key);
+
+          const dialog = page.getByRole("dialog");
+          await expect.element(dialog).toBeVisible();
+          await expect
+            .poll(() => dialog.element().contains(document.activeElement))
+            .toBe(true);
+
+          await pressKey("Escape");
+
+          await expect.element(dialog).not.toBeInTheDocument();
+          await expect.element(toolbar).toBeVisible();
+          await expect.element(trigger).toHaveFocus();
+        }
+      },
+    );
+
+    it("Home and End jump to the first and last enabled controls", async ({
       setupEditor,
       selectText,
-      focusUntil,
+      pressKey,
+      page,
+    }) => {
+      const { editor } = await setupEditor({
+        initialContent: [{ type: "paragraph", content: "Select me" }],
+        props: { formattingToolbar: false },
+        children: <FormattingToolbar />,
+      });
+      selectText(editor, "Select me");
+      const toolbar = page.getByRole("toolbar");
+      const first = toolbar.getByRole("button", {
+        name: editor.dictionary.slash_menu.paragraph.title,
+        exact: true,
+      });
+      const last = toolbar.getByRole("button", {
+        name: editor.dictionary.formatting_toolbar.link.tooltip,
+        exact: true,
+      });
+      await expect.element(first).toBeVisible();
+      first.element().focus();
+
+      await pressKey("End");
+      await expect.element(last).toHaveFocus();
+
+      await pressKey("Home");
+      await expect.element(first).toHaveFocus();
+    });
+
+    it("reverses ArrowLeft and ArrowRight in RTL", async ({
+      setupEditor,
+      selectText,
+      pressKey,
+      page,
+    }) => {
+      const { editor } = await setupEditor({
+        initialContent: [{ type: "paragraph", content: "Select me" }],
+        props: {
+          formattingToolbar: false,
+          sideMenu: false,
+          style: { direction: "rtl" },
+        },
+        children: <FormattingToolbar />,
+      });
+      selectText(editor, "Select me");
+      const toolbar = page.getByRole("toolbar");
+      const paragraph = toolbar.getByRole("button", {
+        name: editor.dictionary.slash_menu.paragraph.title,
+        exact: true,
+      });
+      const bold = toolbar.getByRole("button", {
+        name: editor.dictionary.formatting_toolbar.bold.tooltip,
+        exact: true,
+      });
+      const link = toolbar.getByRole("button", {
+        name: editor.dictionary.formatting_toolbar.link.tooltip,
+        exact: true,
+      });
+
+      editor.focus();
+      await pressKey("F6");
+      await pressKey("Enter");
+      await expect.element(paragraph).toHaveFocus();
+
+      await pressKey("ArrowLeft");
+      await expect.element(bold).toHaveFocus();
+
+      await pressKey("ArrowRight");
+      await expect.element(paragraph).toHaveFocus();
+
+      await pressKey("ArrowRight");
+      await expect.element(link).toHaveFocus();
+    });
+
+    it("navigates forward with ArrowRight through the default controls for Parent and wraps", async ({
+      setupEditor,
+      selectText,
       pressKey,
       readAriaSnapshot,
       page,
@@ -282,13 +488,14 @@ describe("FormattingToolbar", () => {
       await page.getByRole("textbox").click();
       selectText(editor, "Parent");
       const toolbar = page.getByRole("toolbar");
-      await expect.element(toolbar).toBeVisible();
-      // Record each control's accessible tree in keyboard focus order,
-      // so the snapshot detects skipped controls or changes in tab order.
-      const sequence: string[] = [];
-
+      const firstControl = toolbar.getByRole("button").first();
+      await expect.element(firstControl).toBeVisible();
       toolbar.element().focus();
-      await focusUntil(async (active) => {
+      await pressKey("Enter");
+      await expect.element(firstControl).toHaveFocus();
+      const sequence = [readAriaSnapshot(firstControl)];
+
+      await arrowUntil(page, pressKey, async (active) => {
         await expect.element(active).toBeEnabled();
         sequence.push(readAriaSnapshot(active));
         return (
@@ -322,14 +529,13 @@ describe("FormattingToolbar", () => {
           - img",
         ]
       `);
-      await pressKey("Tab");
-      await expect.element(toolbar.getByRole("button").first()).toHaveFocus();
+      await pressKey("ArrowRight");
+      await expect.element(firstControl).toHaveFocus();
     });
 
-    it("tabs forward through the default controls for Child and wraps", async ({
+    it("navigates forward with ArrowRight through the default controls for Child and wraps", async ({
       setupEditor,
       selectText,
-      focusUntil,
       pressKey,
       readAriaSnapshot,
       page,
@@ -349,13 +555,14 @@ describe("FormattingToolbar", () => {
       await page.getByRole("textbox").click();
       selectText(editor, "Child");
       const toolbar = page.getByRole("toolbar");
-      await expect.element(toolbar).toBeVisible();
-      // Record each control's accessible tree in keyboard focus order,
-      // so the snapshot detects skipped controls or changes in tab order.
-      const sequence: string[] = [];
-
+      const firstControl = toolbar.getByRole("button").first();
+      await expect.element(firstControl).toBeVisible();
       toolbar.element().focus();
-      await focusUntil(async (active) => {
+      await pressKey("Enter");
+      await expect.element(firstControl).toHaveFocus();
+      const sequence = [readAriaSnapshot(firstControl)];
+
+      await arrowUntil(page, pressKey, async (active) => {
         await expect.element(active).toBeEnabled();
         sequence.push(readAriaSnapshot(active));
         return (
@@ -391,14 +598,13 @@ describe("FormattingToolbar", () => {
           - img",
         ]
       `);
-      await pressKey("Tab");
-      await expect.element(toolbar.getByRole("button").first()).toHaveFocus();
+      await pressKey("ArrowRight");
+      await expect.element(firstControl).toHaveFocus();
     });
 
-    it("tabs forward through the default controls for Sibling and wraps", async ({
+    it("navigates forward with ArrowRight through the default controls for Sibling and wraps", async ({
       setupEditor,
       selectText,
-      focusUntil,
       pressKey,
       readAriaSnapshot,
       page,
@@ -418,13 +624,14 @@ describe("FormattingToolbar", () => {
       await page.getByRole("textbox").click();
       selectText(editor, "Sibling");
       const toolbar = page.getByRole("toolbar");
-      await expect.element(toolbar).toBeVisible();
-      // Record each control's accessible tree in keyboard focus order,
-      // so the snapshot detects skipped controls or changes in tab order.
-      const sequence: string[] = [];
-
+      const firstControl = toolbar.getByRole("button").first();
+      await expect.element(firstControl).toBeVisible();
       toolbar.element().focus();
-      await focusUntil(async (active) => {
+      await pressKey("Enter");
+      await expect.element(firstControl).toHaveFocus();
+      const sequence = [readAriaSnapshot(firstControl)];
+
+      await arrowUntil(page, pressKey, async (active) => {
         await expect.element(active).toBeEnabled();
         sequence.push(readAriaSnapshot(active));
         return (
@@ -460,14 +667,13 @@ describe("FormattingToolbar", () => {
           - img",
         ]
       `);
-      await pressKey("Tab");
-      await expect.element(toolbar.getByRole("button").first()).toHaveFocus();
+      await pressKey("ArrowRight");
+      await expect.element(firstControl).toHaveFocus();
     });
 
-    it("tabs backward through the default controls for Parent and wraps", async ({
+    it("navigates backward with ArrowLeft through the default controls for Parent and wraps", async ({
       setupEditor,
       selectText,
-      focusUntil,
       pressKey,
       readAriaSnapshot,
       page,
@@ -492,17 +698,20 @@ describe("FormattingToolbar", () => {
       });
       await expect.element(lastControl).toBeVisible();
       lastControl.element().focus();
-      // Record each control's accessible tree in keyboard focus order,
-      // so the snapshot detects skipped controls or changes in tab order.
       const sequence = [readAriaSnapshot(lastControl)];
 
-      await focusUntil(async (active) => {
-        await expect.element(active).toBeEnabled();
-        sequence.push(readAriaSnapshot(active));
-        return (
-          active.element() === toolbar.getByRole("button").first().element()
-        );
-      }, "backward");
+      await arrowUntil(
+        page,
+        pressKey,
+        async (active) => {
+          await expect.element(active).toBeEnabled();
+          sequence.push(readAriaSnapshot(active));
+          return (
+            active.element() === toolbar.getByRole("button").first().element()
+          );
+        },
+        "backward",
+      );
 
       expect(sequence).toMatchInlineSnapshot(`
         [
@@ -530,14 +739,13 @@ describe("FormattingToolbar", () => {
           - text: Paragraph",
         ]
       `);
-      await pressKey("Shift+Tab");
+      await pressKey("ArrowLeft");
       await expect.element(toolbar.getByRole("button").last()).toHaveFocus();
     });
 
-    it("tabs backward through the default controls for Child and wraps", async ({
+    it("navigates backward with ArrowLeft through the default controls for Child and wraps", async ({
       setupEditor,
       selectText,
-      focusUntil,
       pressKey,
       readAriaSnapshot,
       page,
@@ -562,17 +770,20 @@ describe("FormattingToolbar", () => {
       });
       await expect.element(lastControl).toBeVisible();
       lastControl.element().focus();
-      // Record each control's accessible tree in keyboard focus order,
-      // so the snapshot detects skipped controls or changes in tab order.
       const sequence = [readAriaSnapshot(lastControl)];
 
-      await focusUntil(async (active) => {
-        await expect.element(active).toBeEnabled();
-        sequence.push(readAriaSnapshot(active));
-        return (
-          active.element() === toolbar.getByRole("button").first().element()
-        );
-      }, "backward");
+      await arrowUntil(
+        page,
+        pressKey,
+        async (active) => {
+          await expect.element(active).toBeEnabled();
+          sequence.push(readAriaSnapshot(active));
+          return (
+            active.element() === toolbar.getByRole("button").first().element()
+          );
+        },
+        "backward",
+      );
 
       expect(sequence).toMatchInlineSnapshot(`
         [
@@ -602,14 +813,13 @@ describe("FormattingToolbar", () => {
           - text: Paragraph",
         ]
       `);
-      await pressKey("Shift+Tab");
+      await pressKey("ArrowLeft");
       await expect.element(toolbar.getByRole("button").last()).toHaveFocus();
     });
 
-    it("tabs backward through the default controls for Sibling and wraps", async ({
+    it("navigates backward with ArrowLeft through the default controls for Sibling and wraps", async ({
       setupEditor,
       selectText,
-      focusUntil,
       pressKey,
       readAriaSnapshot,
       page,
@@ -634,17 +844,20 @@ describe("FormattingToolbar", () => {
       });
       await expect.element(lastControl).toBeVisible();
       lastControl.element().focus();
-      // Record each control's accessible tree in keyboard focus order,
-      // so the snapshot detects skipped controls or changes in tab order.
       const sequence = [readAriaSnapshot(lastControl)];
 
-      await focusUntil(async (active) => {
-        await expect.element(active).toBeEnabled();
-        sequence.push(readAriaSnapshot(active));
-        return (
-          active.element() === toolbar.getByRole("button").first().element()
-        );
-      }, "backward");
+      await arrowUntil(
+        page,
+        pressKey,
+        async (active) => {
+          await expect.element(active).toBeEnabled();
+          sequence.push(readAriaSnapshot(active));
+          return (
+            active.element() === toolbar.getByRole("button").first().element()
+          );
+        },
+        "backward",
+      );
 
       expect(sequence).toMatchInlineSnapshot(`
         [
@@ -674,7 +887,7 @@ describe("FormattingToolbar", () => {
           - text: Paragraph",
         ]
       `);
-      await pressKey("Shift+Tab");
+      await pressKey("ArrowLeft");
       await expect.element(toolbar.getByRole("button").last()).toHaveFocus();
     });
   });

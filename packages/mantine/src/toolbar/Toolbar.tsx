@@ -1,5 +1,5 @@
 import { focusContainerProps } from "../focusContainers.js";
-import { Flex } from "@mantine/core";
+import { Toolbar as MantineToolbar } from "@mantine/core";
 
 import { assertEmpty } from "@blocknote/core";
 import { ComponentProps } from "@blocknote/react";
@@ -25,18 +25,22 @@ export const Toolbar = forwardRef<HTMLDivElement, ToolbarProps>(
 
     return (
       <EditorDirectionProvider>
-        <Flex
+        <MantineToolbar
           {...focusContainerProps}
           className={className}
           aria-label={ariaLabel}
           ref={ref}
-          role="toolbar"
+          withBorder={false}
           onMouseEnter={onMouseEnter}
           onMouseLeave={onMouseLeave}
-          gap={variant === "action-toolbar" ? 2 : undefined}
+          style={
+            variant === "action-toolbar"
+              ? { gap: 2, flexWrap: "nowrap" }
+              : undefined
+          }
         >
           {children}
-        </Flex>
+        </MantineToolbar>
       </EditorDirectionProvider>
     );
   },

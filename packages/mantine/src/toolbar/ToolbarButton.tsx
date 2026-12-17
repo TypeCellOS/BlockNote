@@ -8,7 +8,12 @@ import {
 
 import { assertEmpty, mergeCSSClasses } from "@blocknote/core";
 import { ComponentProps, preventFocusOnTap } from "@blocknote/react";
-import { forwardRef, useState } from "react";
+import {
+  forwardRef,
+  type HTMLAttributes,
+  type KeyboardEvent,
+  useState,
+} from "react";
 
 export const TooltipContent = (props: {
   mainTooltip: string;
@@ -53,8 +58,25 @@ export const ToolbarButton = forwardRef<HTMLButtonElement, ToolbarButtonProps>(
 
     const [hideTooltip, setHideTooltip] = useState(false);
 
+    // Arrow Up/Down opens popver
+    function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+      (rest as HTMLAttributes<HTMLButtonElement>).onKeyDown?.(event);
+      if (
+        !event.defaultPrevented &&
+        (event.key === "ArrowDown" || event.key === "ArrowUp") &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.shiftKey &&
+        event.currentTarget.getAttribute("aria-expanded") === "false"
+      ) {
+        event.preventDefault();
+        event.currentTarget.click();
+      }
+    }
+
     const button = children ? (
       <MantineButton
+        data-toolbar-toggle=""
         aria-label={label}
         className={mergeCSSClasses("bn-toolbar-button", className)}
         // How-to-test: without it (here and below), tapping Bold on the mobile toolbar focuses the button and closes the keyboard (covered by skinFocus, android, mantine: "tapping a toggle button never moves focus onto it").
@@ -78,11 +100,13 @@ export const ToolbarButton = forwardRef<HTMLButtonElement, ToolbarButtonProps>(
         disabled={isDisabled || false}
         ref={ref}
         {...rest}
+        onKeyDown={handleKeyDown}
       >
         {children}
       </MantineButton>
     ) : (
       <MantineActionIcon
+        data-toolbar-toggle=""
         className={mergeCSSClasses("bn-toolbar-button", className)}
         aria-label={label}
         onMouseDown={preventFocusOnTap}
@@ -108,6 +132,7 @@ export const ToolbarButton = forwardRef<HTMLButtonElement, ToolbarButtonProps>(
         disabled={isDisabled || false}
         ref={ref}
         {...rest}
+        onKeyDown={handleKeyDown}
       >
         {icon}
       </MantineActionIcon>

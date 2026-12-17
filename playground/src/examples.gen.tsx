@@ -487,7 +487,7 @@ export const examples = {
             "Custom Schemas",
           ],
           dependencies: {
-            "@mantine/core": "^9.0.2",
+            "@mantine/core": "^9.7.0",
             "react-icons": "^5.5.0",
           } as any,
         },
@@ -1272,7 +1272,7 @@ export const examples = {
           author: "matthewlipski",
           tags: ["Intermediate", "Blocks", "Custom Schemas"],
           dependencies: {
-            "@mantine/core": "^9.0.2",
+            "@mantine/core": "^9.7.0",
             "react-icons": "^5.5.0",
           } as any,
         },
@@ -1349,7 +1349,7 @@ export const examples = {
             "Slash Menu",
           ],
           dependencies: {
-            "@mantine/core": "^9.0.2",
+            "@mantine/core": "^9.7.0",
             "react-icons": "^5.5.0",
           } as any,
           pro: true,
@@ -1379,7 +1379,7 @@ export const examples = {
             "Slash Menu",
           ],
           dependencies: {
-            "@mantine/core": "^9.0.2",
+            "@mantine/core": "^9.7.0",
             "react-icons": "^5.5.0",
           } as any,
         },
@@ -1542,7 +1542,7 @@ export const examples = {
           author: "nperez0111",
           tags: ["Intermediate", "Blocks", "Custom Schemas"],
           dependencies: {
-            "@mantine/core": "^9.0.2",
+            "@mantine/core": "^9.7.0",
             "react-icons": "^5.5.0",
           } as any,
         },
@@ -1771,7 +1771,7 @@ export const examples = {
           tags: ["Advanced", "Comments", "Collaboration"],
           dependencies: {
             "@y-sweet/react": "^0.6.3",
-            "@mantine/core": "^9.0.2",
+            "@mantine/core": "^9.7.0",
           } as any,
         },
         title: "Comments & Threads",
@@ -1794,7 +1794,7 @@ export const examples = {
           dependencies: {
             "y-partykit": "^0.0.25",
             yjs: "^13.6.33",
-            "@mantine/core": "^9.0.2",
+            "@mantine/core": "^9.7.0",
           } as any,
         },
         title: "Threads Sidebar",
@@ -2114,7 +2114,7 @@ export const examples = {
           tags: ["AI", "llm"],
           dependencies: {
             "@blocknote/xl-ai": "latest",
-            "@mantine/core": "^9.0.2",
+            "@mantine/core": "^9.7.0",
             ai: "^7.0.153",
           } as any,
         },
@@ -2137,7 +2137,7 @@ export const examples = {
           tags: ["AI", "llm"],
           dependencies: {
             "@blocknote/xl-ai": "latest",
-            "@mantine/core": "^9.0.2",
+            "@mantine/core": "^9.7.0",
             ai: "^7.0.153",
           } as any,
         },
@@ -2160,7 +2160,7 @@ export const examples = {
           tags: ["AI", "llm"],
           dependencies: {
             "@blocknote/xl-ai": "latest",
-            "@mantine/core": "^9.0.2",
+            "@mantine/core": "^9.7.0",
             ai: "^7.0.153",
             "react-icons": "^5.5.0",
           } as any,
@@ -2184,7 +2184,7 @@ export const examples = {
           tags: ["AI", "llm"],
           dependencies: {
             "@blocknote/xl-ai": "latest",
-            "@mantine/core": "^9.0.2",
+            "@mantine/core": "^9.7.0",
             ai: "^7.0.153",
             "prosemirror-view": "^1.42.5",
             "y-partykit": "^0.0.25",
@@ -2210,7 +2210,7 @@ export const examples = {
           tags: ["AI", "llm"],
           dependencies: {
             "@blocknote/xl-ai": "latest",
-            "@mantine/core": "^9.0.2",
+            "@mantine/core": "^9.7.0",
           } as any,
         },
         title: "AI manual execution",
@@ -2233,7 +2233,7 @@ export const examples = {
           dependencies: {
             "@ai-sdk/groq": "^4.0.70",
             "@blocknote/xl-ai": "latest",
-            "@mantine/core": "^9.0.2",
+            "@mantine/core": "^9.7.0",
             ai: "^7.0.153",
           } as any,
         },
@@ -2256,7 +2256,7 @@ export const examples = {
           tags: ["AI", "llm"],
           dependencies: {
             "@blocknote/xl-ai": "latest",
-            "@mantine/core": "^9.0.2",
+            "@mantine/core": "^9.7.0",
             ai: "^7.0.153",
           } as any,
         },

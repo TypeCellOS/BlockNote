@@ -428,7 +428,10 @@ describe("ColorStyleButton", () => {
               any: [
                 {
                   id: "aria-required-children",
-                  data: { messageKey: "unallowed", values: "div[tabindex]" },
+                  data: {
+                    messageKey: "unallowed",
+                    values: "[role=presentation]",
+                  },
                 },
               ],
               all: [],
@@ -481,6 +484,31 @@ describe("ColorStyleButton", () => {
       await expect.element(button).toHaveFocus();
       await compareFocusOutline(button);
     });
+
+    it.for(["ArrowDown", "ArrowUp"] as const)(
+      "opens its menu with %s",
+      async (key, { setupEditor, selectText, pressKey, page }) => {
+        const { editor } = await setupEditor({
+          initialContent: [{ type: "paragraph", content: "Selected text" }],
+          props: viewProps,
+          children: <ColorStyleButton />,
+        });
+        selectText(editor, "Selected text");
+        const button = page.getByRole("button", {
+          name: editor.dictionary.formatting_toolbar.colors.tooltip,
+          exact: true,
+        });
+        button.element().focus();
+
+        await pressKey(key);
+
+        const menu = page.getByRole("menu");
+        await expect.element(menu).toBeVisible();
+        await expect
+          .poll(() => menu.element().contains(document.activeElement))
+          .toBe(true);
+      },
+    );
 
     it("chooses a color with the keyboard and returns focus to the editor", async ({
       setupEditor,
