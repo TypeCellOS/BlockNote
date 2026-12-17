@@ -72,7 +72,11 @@ export const LinkToolbarController = (props: {
     }
 
     const textCursorCallback = () => {
-      const textCursorLink = linkToolbar.getLinkAtSelection();
+      // The view can detach before React cleans up these subscriptions.
+      // Check the live DOM element before resolving a link to its anchor.
+      const textCursorLink = editor.domElement
+        ? linkToolbar.getLinkAtSelection()
+        : undefined;
       if (!textCursorLink) {
         setLink(undefined);
 

@@ -322,6 +322,34 @@ describe("LinkToolbarController", () => {
       expect(editor.document).toEqual(before);
     });
 
+    it("handles document changes while the editor view is remounting", async ({
+      setupEditor,
+      selectText,
+      page,
+    }) => {
+      const { editor, rerender } = await setupEditor({
+        initialContent,
+        props: viewProps,
+        children: controller,
+      });
+      selectText(editor, "Linked").collapseToEnd();
+      const toolbar = page.getByRole("toolbar");
+      await expect.element(toolbar).toBeVisible();
+
+      // Change another block while the caret stays inside the link.
+      const unsubscribe = editor.onUnmount(() => {
+        editor.updateBlock("plain", { content: "Updated text" });
+      });
+      rerender({ editable: false });
+      unsubscribe();
+      await expect.element(page.getByText("Updated text")).toBeVisible();
+      await expect.element(toolbar).not.toBeInTheDocument();
+
+      rerender({ editable: true });
+      selectText(editor, "Other").collapseToEnd();
+      await expect.element(toolbar).toBeVisible();
+    });
+
     it("stays closed for a read-only selection and closes when editing is disabled", async ({
       setupEditor,
       selectText,
