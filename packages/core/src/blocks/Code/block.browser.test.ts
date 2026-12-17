@@ -1,6 +1,8 @@
 import { createElement, type ReactNode } from "react";
 import { describe, expect } from "vite-plus/test";
+import { userEvent } from "vite-plus/test/browser";
 
+import { SuggestionMenu } from "../../extensions/SuggestionMenu/SuggestionMenu.js";
 import { BlockNoteSchema } from "../BlockNoteSchema.js";
 import type { CodeBlockOptions } from "./CodeBlockOptions.js";
 import { createCodeBlockSpec } from "./block.js";
@@ -460,4 +462,76 @@ describe("CodeBlock", () => {
       }, "backward");
     });
   });
+});
+
+it.for([
+  ["Intro", "Intro"],
+  ["标题", "标题"],
+  ["{Enter}Intro", "Intro"],
+  ["{Shift>}{Enter}{/Shift}Intro", "Intro"],
+] as const)(
+  "inserts text above a leading code block with ArrowUp then %s",
+  async ([keys, text], { setupEditor }) => {
+    const { editor } = await setupEditor({
+      mountType: "dom",
+      initialContent: [
+        { id: "code", type: "codeBlock", content: "let x = 1;" },
+      ],
+    });
+    const before = editor.document;
+    editor.setTextCursorPosition("code", "start");
+    editor.focus();
+
+    await userEvent.keyboard("{ArrowUp}");
+    expect(editor.document).toEqual(before);
+    await userEvent.keyboard(keys);
+
+    expect(editor.document).toEqual([
+      expect.objectContaining({
+        type: "paragraph",
+        content: [{ type: "text", text, styles: {} }],
+      }),
+      ...before,
+    ]);
+  },
+);
+
+it("opens the slash menu before leading code without a keypress", async ({
+  setupEditor,
+}) => {
+  const { editor } = await setupEditor({
+    mountType: "dom",
+    initialContent: [{ id: "code", type: "codeBlock", content: "let x = 1;" }],
+  });
+  const menu = editor.getExtension(SuggestionMenu)!;
+  menu.addSuggestionMenu({ triggerCharacter: "/" });
+  const before = editor.document;
+  editor.setTextCursorPosition("code", "start");
+  editor.focus();
+
+  await userEvent.keyboard("{ArrowUp}");
+  const input = new InputEvent("beforeinput", {
+    bubbles: true,
+    cancelable: true,
+    inputType: "insertText",
+    data: "/",
+  });
+  editor.domElement!.dispatchEvent(input);
+
+  expect(input.defaultPrevented).toBe(true);
+  await expect
+    .poll(() => menu.store.state)
+    .toMatchObject({
+      show: true,
+      triggerCharacter: "/",
+    });
+  expect(editor.document).toEqual([
+    expect.objectContaining({
+      type: "paragraph",
+      content: [{ type: "text", text: "/", styles: {} }],
+    }),
+    ...before,
+  ]);
+  expect(editor.undo()).toBe(true);
+  expect(editor.document).toEqual(before);
 });
