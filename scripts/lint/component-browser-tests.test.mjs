@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { after, test } from "node:test";
 
@@ -29,6 +29,7 @@ writeFileSync(
 
 function lint(code, filename = "Button.browser.test.tsx") {
   const path = join(directory, filename);
+  mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, code);
   const result = spawnSync(
     "vp",
@@ -107,6 +108,14 @@ void test("owner is the full filename stem, not an imported symbol", () => {
       "NestBlockButtons.browser.test.tsx",
     )[0],
     /NestBlockButtons/,
+  );
+  assert.deepEqual(
+    lint(owner(group("unit"), "Heading"), "Heading/block.browser.test.tsx"),
+    [],
+  );
+  assert.match(
+    lint(owner(group("unit"), "block"), "Heading/block.browser.test.tsx")[0],
+    /Heading/,
   );
 });
 
