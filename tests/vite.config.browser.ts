@@ -84,7 +84,6 @@ const LOCAL_BROWSER_FILES = [
   "../packages/core/src/extensions/ListAccessibility/ListAccessibility.browser.test.ts",
   "../packages/core/src/extensions/LiveAnnouncer/LiveAnnouncer.browser.test.ts",
   "../packages/core/src/extensions/SuggestionMenu/SuggestionMenu.browser.test.ts",
-  "../packages/core/src/yjs/extensions/YCursorPlugin.browser.test.ts",
   "../packages/math-block/src/inlineContent/sourcePopup.browser.test.tsx",
   "../packages/react/src/blocks/File/block.browser.test.tsx",
   "../packages/react/src/components/Comments/ThreadsSidebar.browser.test.tsx",
