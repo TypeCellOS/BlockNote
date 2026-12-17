@@ -114,6 +114,8 @@ it.for([
     reverse: true,
     expected: [
       "table",
+      "second-row",
+      "second-cell",
       "nested",
       "inner-b",
       "inner-a",
@@ -121,8 +123,6 @@ it.for([
       "first",
       "child-b",
       "child-a",
-      "second-cell",
-      "second-row",
       "table-child-b",
       "table-child-a",
       "simple",

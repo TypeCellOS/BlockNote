@@ -5,6 +5,7 @@ import { CellSelection } from "prosemirror-tables";
 import { Transform } from "prosemirror-transform";
 import type { EditorView } from "prosemirror-view";
 
+import { normalizeImportedTables } from "../../../blocks/Table/normalizeImportedTables.js";
 import { repairBlockTableCellBodies } from "../../../blocks/Table/repairBlockTableCellBodies.js";
 import type { BlockNoteEditor } from "../../../editor/BlockNoteEditor.js";
 import {
@@ -67,7 +68,11 @@ function fragmentToExternalHTML<
           // Keep the selected blocks' nesting inside the cell, without the
           // table wrapper that would treat a partial block as a whole cell.
           const start = $from.start(depth);
-          selectedFragment = node.slice(from - start, to - start, true).content;
+          // A text selection can end partway through a nested rowspan.
+          const clipped = node.slice(from - start, to - start, true);
+          selectedFragment = normalizeImportedTables(
+            node.copy(clipped.content),
+          ).content;
           break;
         }
         // Don't treat a selection across nested cells as text in the outer cell.

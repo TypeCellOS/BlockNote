@@ -696,9 +696,16 @@ export const TableHandlesExtension = createExtension(({ editor }) => {
 
   function getHandleTarget(index: number, axis: "row" | "column") {
     const target = getHoveredTarget(axis);
-    return index === target?.targetCell[axis === "row" ? "row" : "col"]
-      ? target
-      : undefined;
+    if (!target) {
+      return;
+    }
+    return {
+      ...target,
+      targetCell: {
+        ...target.targetCell,
+        [axis === "row" ? "row" : "col"]: index,
+      },
+    };
   }
 
   function getReorderSource(axis: Axis) {
