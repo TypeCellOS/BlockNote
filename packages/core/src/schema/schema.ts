@@ -68,8 +68,7 @@ export class CustomBlockNoteSchema<
   private readonly opts: SchemaSpecs;
 
   constructor(opts: SchemaSpecs) {
-    // Both builder methods mutate these maps. Keep defaults and caller-owned
-    // maps isolated while sharing the individual specs.
+    // Keep defaults and caller-owned maps isolated while sharing individual specs.
     this.opts = {
       blockSpecs: { ...opts.blockSpecs },
       inlineContentSpecs: { ...opts.inlineContentSpecs },
@@ -82,7 +81,7 @@ export class CustomBlockNoteSchema<
       blockSchema,
       inlineContentSchema,
       styleSchema,
-    } = this.init();
+    } = this.init(this.opts);
     this.blockSpecs = blockSpecs;
     this.styleSpecs = styleSpecs;
     this.styleSchema = styleSchema;
@@ -91,7 +90,7 @@ export class CustomBlockNoteSchema<
     this.inlineContentSchema = inlineContentSchema;
   }
 
-  private init(): {
+  private init(specs: SchemaSpecs): {
     blockSpecs: InitializedBlockSpecs<BSchema>;
     blockSchema: BSchema;
     inlineContentSpecs: InlineContentSpecs;
@@ -101,9 +100,9 @@ export class CustomBlockNoteSchema<
   } {
     const getPriority = sortByDependencies(
       Object.entries({
-        ...this.opts.blockSpecs,
-        ...this.opts.inlineContentSpecs,
-        ...this.opts.styleSpecs,
+        ...specs.blockSpecs,
+        ...specs.inlineContentSpecs,
+        ...specs.styleSpecs,
       }).map(([key, val]) => ({
         key: key,
         runsBefore: val.implementation?.runsBefore ?? [],
@@ -112,10 +111,10 @@ export class CustomBlockNoteSchema<
 
     // Validation runs before the nodes are built, so the misconfigurations
     // ProseMirror cannot report on its own surface as clear errors.
-    validateChildrenConfigs(this.opts.blockSpecs);
+    validateChildrenConfigs(specs.blockSpecs);
 
     const blockSpecs = Object.fromEntries(
-      Object.entries(this.opts.blockSpecs).map(([key, blockSpec]) => {
+      Object.entries(specs.blockSpecs).map(([key, blockSpec]) => {
         return [
           key,
           addNodeAndExtensionsToSpec(
@@ -129,7 +128,7 @@ export class CustomBlockNoteSchema<
     ) as InitializedBlockSpecs<BSchema>;
 
     const inlineContentSpecs = Object.fromEntries(
-      Object.entries(this.opts.inlineContentSpecs).map(
+      Object.entries(specs.inlineContentSpecs).map(
         ([key, inlineContentSpec]) => {
           // Case for text and links.
           if (typeof inlineContentSpec.config !== "object") {
@@ -153,7 +152,7 @@ export class CustomBlockNoteSchema<
     ) as InlineContentSpecs;
 
     const styleSpecs = Object.fromEntries(
-      Object.entries(this.opts.styleSpecs).map(([key, styleSpec]) => [
+      Object.entries(specs.styleSpecs).map(([key, styleSpec]) => [
         key,
         {
           ...styleSpec,
@@ -183,6 +182,13 @@ export class CustomBlockNoteSchema<
     };
   }
 
+  private update(specs: SchemaSpecs) {
+    // A rejected change must not leak into the next builder call.
+    const initialized = this.init(specs);
+    Object.assign(this.opts, specs);
+    Object.assign(this, initialized);
+  }
+
   /**
    * Removes the named specs in place. Use the returned schema for its narrowed types.
    * The built-in `text` and `link` inline specs are required.
@@ -196,16 +202,24 @@ export class CustomBlockNoteSchema<
     inlineContentSpecs?: readonly InlineName[];
     styleSpecs?: readonly StyleName[];
   }) {
-    for (const name of opts.blockSpecs ?? []) {
-      delete this.opts.blockSpecs[name];
+    function without<T extends object>(specs: T, names?: readonly string[]) {
+      if (!names?.length) {
+        return specs;
+      }
+      const next = { ...specs };
+      for (const name of names) {
+        Reflect.deleteProperty(next, name);
+      }
+      return next;
     }
-    for (const name of opts.inlineContentSpecs ?? []) {
-      delete this.opts.inlineContentSpecs[name];
-    }
-    for (const name of opts.styleSpecs ?? []) {
-      delete this.opts.styleSpecs[name];
-    }
-    Object.assign(this, this.init());
+    this.update({
+      blockSpecs: without(this.opts.blockSpecs, opts.blockSpecs),
+      inlineContentSpecs: without(
+        this.opts.inlineContentSpecs,
+        opts.inlineContentSpecs,
+      ),
+      styleSpecs: without(this.opts.styleSpecs, opts.styleSpecs),
+    });
     return this as CustomBlockNoteSchema<
       Omit<BSchema, BlockName>,
       Omit<ISchema, InlineName>,
@@ -252,10 +266,14 @@ export class CustomBlockNoteSchema<
           [K in keyof AdditionalStyleSpecs]: AdditionalStyleSpecs[K]["config"];
         }
   > {
-    Object.assign(this.opts.blockSpecs, opts.blockSpecs);
-    Object.assign(this.opts.inlineContentSpecs, opts.inlineContentSpecs);
-    Object.assign(this.opts.styleSpecs, opts.styleSpecs);
-    Object.assign(this, this.init());
+    this.update({
+      blockSpecs: { ...this.opts.blockSpecs, ...opts.blockSpecs },
+      inlineContentSpecs: {
+        ...this.opts.inlineContentSpecs,
+        ...opts.inlineContentSpecs,
+      },
+      styleSpecs: { ...this.opts.styleSpecs, ...opts.styleSpecs },
+    });
 
     return this as any;
   }
