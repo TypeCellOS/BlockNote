@@ -587,6 +587,8 @@ NESTED BLOCKS
   position: absolute;
   top: 8px;
   left: 18px;
+  /* Keep taps above the scrollable <pre> on iOS Safari. */
+  z-index: 1;
 
   font-size: 0.8em;
   color: white;
@@ -698,7 +700,11 @@ NESTED BLOCKS
 .bn-inline-content-section
   .bn-preview-with-source-popup[data-open="true"]
   .bn-source-block-popup {
-  width: 300px;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  z-index: calc(var(--bn-ui-base-z-index, 0) + 15);
+  width: min(300px, 100vw - 16px);
 }
 
 .bn-code-block-source-popup-body {
@@ -1016,7 +1022,10 @@ NESTED BLOCKS
 }
 
 /* PLACEHOLDERS*/
-.bn-block-content:has(.ProseMirror-trailingBreak:only-child):after {
+/* React node views inherit the decorated wrapper's text on the block itself. */
+.bn-has-placeholder.bn-block-content::after,
+.bn-has-placeholder > .bn-block-content::after {
+  content: var(--bn-placeholder);
   font-style: italic;
   /* Removes text cursor offset. */
   margin-inline: -2px;

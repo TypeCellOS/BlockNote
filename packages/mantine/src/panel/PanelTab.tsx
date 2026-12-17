@@ -1,4 +1,4 @@
-import { assertEmpty } from "@blocknote/core";
+import { assertEmpty, mergeCSSClasses } from "@blocknote/core";
 import { ComponentProps } from "@blocknote/react";
 import { forwardRef } from "react";
 
@@ -11,7 +11,7 @@ export const PanelTab = forwardRef<
   assertEmpty(rest);
 
   return (
-    <div className={className} ref={ref}>
+    <div className={mergeCSSClasses("bn-tab-panel", className)} ref={ref}>
       {children}
     </div>
   );

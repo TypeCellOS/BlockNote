@@ -38,19 +38,7 @@
     "content": [
       {
         "styles": {},
-        "text": "Underscores ",
-        "type": "text",
-      },
-      {
-        "styles": {
-          "italic": true,
-        },
-        "text": "here",
-        "type": "text",
-      },
-      {
-        "styles": {},
-        "text": " and ~tildes~ and [brackets]",
+        "text": "Underscores _here_ and ~tildes~ and [brackets]",
         "type": "text",
       },
     ],

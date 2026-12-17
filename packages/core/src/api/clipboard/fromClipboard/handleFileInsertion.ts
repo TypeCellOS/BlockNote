@@ -1,5 +1,5 @@
 import { Block, PartialBlock } from "../../../blocks/defaultBlocks.js";
-import type { BlockNoteEditor } from "../../../editor/BlockNoteEditor";
+import type { BlockNoteEditor } from "../../../editor/BlockNoteEditor.js";
 import {
   BlockSchema,
   InlineContentSchema,

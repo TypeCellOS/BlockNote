@@ -18,7 +18,17 @@ export const Table = (
   data: TableContent<InlineContentSchema>,
   t: Exporter<any, any, any, any, ParagraphChild, any, any>,
 ) => {
-  const DEFAULT_COLUMN_WIDTH = 120;
+  const toTwips = (pixels: number) => pixels * 0.75 * 20;
+  const defaultWidthInTwips = toTwips(120);
+  const columnWidths = data.columnWidths?.length
+    ? Array.from(data.columnWidths, (width) => {
+        if (width === undefined) {
+          return undefined;
+        }
+        const twips = toTwips(width);
+        return twips >= 0 && Number.isFinite(twips) ? twips : undefined;
+      })
+    : undefined;
 
   // If headerRows is 1, then the first row is a header row
   const headerRows = new Array(data.headerRows ?? 0).fill(true);
@@ -27,16 +37,13 @@ export const Table = (
 
   return new DocxTable({
     layout: "autofit",
-    columnWidths: data.columnWidths.map(
-      (w) =>
-        (w ?? DEFAULT_COLUMN_WIDTH) * /* to points */ 0.75 * /* to twips */ 20,
-    ),
+    columnWidths: columnWidths?.map((width) => width ?? defaultWidthInTwips),
     rows: data.rows.map((row, rowIndex) => {
       const isHeaderRow = headerRows[rowIndex];
       return new TableRow({
         tableHeader: isHeaderRow,
         children: row.cells.map((c, colIndex) => {
-          const width = data.columnWidths?.[colIndex];
+          const width = columnWidths?.[colIndex];
           const cell = mapTableCell(c);
           const isHeaderColumn = headerCols[colIndex];
 
@@ -44,7 +51,7 @@ export const Table = (
             width: width
               ? {
                   // The type is twentieths of a point (dxa)
-                  size: width * 0.75 * 20,
+                  size: width,
                   type: "dxa",
                 }
               : undefined,

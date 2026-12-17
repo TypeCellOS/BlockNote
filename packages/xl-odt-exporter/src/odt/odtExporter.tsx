@@ -15,8 +15,55 @@ import { getImageDimensions } from "../imageDimensions.js";
 import { BlobReader, BlobWriter, TextReader, ZipWriter } from "@zip.js/zip.js";
 import { Fragment } from "react";
 import { renderToString } from "react-dom/server";
+import { type FontSource, readTrueTypeFace } from "./fontSource.js";
 import stylesXml from "./template/styles.xml?raw";
 import { keyODTNodes } from "./util/keyODTNodes.js";
+
+/** Static TrueType faces that may be embedded in the document. */
+export type OdtFont = {
+  name: string;
+  regular: FontSource;
+  bold?: FontSource;
+  italic?: FontSource;
+  boldItalic?: FontSource;
+};
+
+export type OdtExporterOptions = Partial<ExporterOptions> & {
+  /** Body family in BlockNote's styles. Defaults to Inter 18pt. */
+  fontFamily?: string;
+  /** Code family in BlockNote's styles. Defaults to Geist Mono. */
+  monoFontFamily?: string;
+  /** Families to embed instead of the bundled set. Names must be unique. */
+  fonts?: readonly OdtFont[];
+};
+
+type FontFace = {
+  name: string;
+  fileName: string;
+  data: Blob;
+  weight?: "normal" | "bold";
+  style?: "normal" | "italic";
+};
+
+const defaultBodyFamily = "Inter 18pt";
+const defaultMonoFamily = "Geist Mono";
+const fontVariants = {
+  regular: { weight: "normal", style: "normal" },
+  bold: { weight: "bold", style: "normal" },
+  italic: { weight: "normal", style: "italic" },
+  boldItalic: { weight: "bold", style: "italic" },
+} as const satisfies Record<
+  keyof Omit<OdtFont, "name">,
+  Pick<FontFace, "weight" | "style">
+>;
+
+function escapeFontName(name: string): string {
+  return name
+    .replaceAll("&", "&amp;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+}
 
 export class ODTExporter<
   B extends BlockSchema,
@@ -58,7 +105,9 @@ export class ODTExporter<
   private styleCounter = 0;
   private readonly registeredStyleNames = new Map<string, string>();
 
-  public readonly options: ExporterOptions;
+  private readonly fontFamily: string;
+  public readonly monoFontFamily: string;
+  private readonly fonts: readonly OdtFont[] | undefined;
 
   constructor(
     schema: BlockNoteSchema<B, I, S>,
@@ -71,7 +120,7 @@ export class ODTExporter<
       Record<string, string>,
       React.ReactNode
     >["mappings"],
-    options?: Partial<ExporterOptions>,
+    options?: OdtExporterOptions,
   ) {
     const defaults = {
       colors: COLORS_DEFAULT,
@@ -80,30 +129,67 @@ export class ODTExporter<
       resolveFileUrl: corsProxyResolveFileUrl,
     } satisfies Partial<ExporterOptions>;
 
-    super(schema, mappings, { ...defaults, ...options });
-    this.options = { ...defaults, ...options };
+    const { fontFamily, monoFontFamily, fonts, ...exporterOptions } =
+      options ?? {};
+    super(schema, mappings, { ...defaults, ...exporterOptions });
+    this.fontFamily = fontFamily ?? defaultBodyFamily;
+    this.monoFontFamily = monoFontFamily ?? defaultMonoFamily;
+    this.fonts = fonts;
   }
 
-  protected async loadFonts() {
-    const interFont = await loadFileBuffer(
-      await import("../../../../shared/assets/fonts/inter/Inter_18pt-Regular.ttf"),
-    );
-    const geistMonoFont = await loadFileBuffer(
-      await import("../../../../shared/assets/fonts/GeistMono-Regular.ttf"),
-    );
+  protected async loadFonts(): Promise<FontFace[]> {
+    async function load(
+      name: string,
+      fileName: string,
+      variant: keyof typeof fontVariants,
+      module: Promise<{ default: string }>,
+    ): Promise<FontFace> {
+      const data = await loadFileBuffer(await module);
+      return {
+        name,
+        fileName,
+        data: new Blob(
+          [data instanceof ArrayBuffer ? data : new Uint8Array(data)],
+          {
+            type: "font/ttf",
+          },
+        ),
+        ...fontVariants[variant],
+      };
+    }
 
-    return [
-      {
-        name: "Inter 18pt",
-        fileName: "Inter_18pt-Regular.ttf",
-        data: new Blob([interFont as ArrayBuffer], { type: "font/ttf" }),
-      },
-      {
-        name: "Geist Mono",
-        fileName: "GeistMono-Regular.ttf",
-        data: new Blob([geistMonoFont as ArrayBuffer], { type: "font/ttf" }),
-      },
-    ];
+    return Promise.all([
+      load(
+        defaultBodyFamily,
+        "Inter_18pt-Regular.ttf",
+        "regular",
+        import("../../../../shared/assets/fonts/inter/Inter_18pt-Regular.ttf"),
+      ),
+      load(
+        defaultBodyFamily,
+        "Inter_18pt-Bold.ttf",
+        "bold",
+        import("../../../../shared/assets/fonts/inter/Inter_18pt-Bold.ttf"),
+      ),
+      load(
+        defaultBodyFamily,
+        "Inter_18pt-Italic.ttf",
+        "italic",
+        import("../../../../shared/assets/fonts/inter/Inter_18pt-Italic.ttf"),
+      ),
+      load(
+        defaultBodyFamily,
+        "Inter_18pt-BoldItalic.ttf",
+        "boldItalic",
+        import("../../../../shared/assets/fonts/inter/Inter_18pt-BoldItalic.ttf"),
+      ),
+      load(
+        defaultMonoFamily,
+        "GeistMono-Regular.ttf",
+        "regular",
+        import("../../../../shared/assets/fonts/GeistMono-Regular.ttf"),
+      ),
+    ]);
   }
 
   public transformStyledText(styledText: StyledText<S>): React.ReactNode {
@@ -203,12 +289,71 @@ export class ODTExporter<
       // Detect and remove XML namespaces (already defined in the root element)
       return stringifiedDoc.replace(xmlNamespacesRegEx, "<$1$2>");
     };
+    const customFonts = this.fonts ?? [];
+    const names = new Set<string>();
+    for (const { name } of customFonts) {
+      if (names.has(name)) {
+        throw new Error(
+          `ODT: duplicate font family "${name}". Provide one entry per family.`,
+        );
+      }
+      names.add(name);
+    }
+    const fonts = this.fonts === undefined ? await this.loadFonts() : [];
+    for (const [index, font] of customFonts.entries()) {
+      for (const variant of [
+        "regular",
+        "bold",
+        "italic",
+        "boldItalic",
+      ] as const) {
+        const data = font[variant];
+        if (data) {
+          const bytes = await readTrueTypeFace(data, font.name, variant);
+          fonts.push({
+            name: font.name,
+            fileName: `blocknote-${index}-${variant}.ttf`,
+            data: new Blob([new Uint8Array(bytes)], { type: "font/ttf" }),
+            ...fontVariants[variant],
+          });
+        }
+      }
+    }
     const blockContent = keyODTNodes(await this.transformBlocks(blocks));
     const styles = Array.from(this.automaticStyles, ([name, style]) => (
       <Fragment key={name}>{style}</Fragment>
     ));
     const pictures = Array.from(this.pictures.values());
-    const fonts = await this.loadFonts();
+    const fontFamilies = new Map<string, FontFace[]>(
+      [this.fontFamily, this.monoFontFamily].map((name) => [name, []]),
+    );
+    for (const font of fonts) {
+      const faces = fontFamilies.get(font.name);
+      if (faces) {
+        faces.push(font);
+      } else {
+        fontFamilies.set(font.name, [font]);
+      }
+    }
+    const fontDeclarations = Array.from(fontFamilies, ([name, faces]) => (
+      <style:font-face key={name} style:name={name} svg:font-family={name}>
+        {faces.length > 0 && (
+          <svg:font-face-src>
+            {faces.map((face) => (
+              <svg:font-face-uri
+                key={face.fileName}
+                xlink:href={`Fonts/${face.fileName}`}
+                xlink:type="simple"
+                loext:font-style={face.style ?? "normal"}
+                loext:font-weight={face.weight ?? "normal"}
+              >
+                <svg:font-face-format svg:string="truetype" />
+              </svg:font-face-uri>
+            ))}
+          </svg:font-face-src>
+        )}
+      </style:font-face>
+    ));
     const header = xmlOptionToString(options?.header || "");
     const footer = xmlOptionToString(options?.footer || "");
 
@@ -225,29 +370,7 @@ export class ODTExporter<
         xmlns:loext="urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0"
         office:version="1.3"
       >
-        <office:font-face-decls>
-          {fonts.map((font) => {
-            return (
-              <style:font-face
-                key={font.name}
-                style:name={font.name}
-                svg:font-family={font.name}
-                style:font-pitch="variable"
-              >
-                <svg:font-face-src>
-                  <svg:font-face-uri
-                    xlink:href={`Fonts/${font.fileName}`}
-                    xlink:type="simple"
-                    loext:font-style="normal"
-                    loext:font-weight="normal"
-                  >
-                    <svg:font-face-format svg:string="truetype" />
-                  </svg:font-face-uri>
-                </svg:font-face-src>
-              </style:font-face>
-            );
-          })}
-        </office:font-face-decls>
+        <office:font-face-decls>{fontDeclarations}</office:font-face-decls>
         <office:automatic-styles>{styles}</office:automatic-styles>
         {(header || footer) && (
           <office:master-styles>
@@ -308,7 +431,7 @@ export class ODTExporter<
         {fonts.map((font) => {
           return (
             <manifest:file-entry
-              key={font.name}
+              key={font.fileName}
               manifest:media-type="application/x-font-ttf"
               manifest:full-path={`Fonts/${font.fileName}`}
             />
@@ -346,9 +469,31 @@ export class ODTExporter<
 
     const contentXml = renderToString(content);
     const manifestXml = renderToString(manifestNode);
+    const generatedNames = new Set(
+      Array.from(fontFamilies.keys(), escapeFontName),
+    );
+    const resolvedStylesXml = stylesXml
+      .replace(
+        /<style:font-face style:name="([^"]+)"[^>]*\/>\s*/g,
+        (declaration, name) => (generatedNames.has(name) ? "" : declaration),
+      )
+      .replace(
+        /\b(style:font-name(?:-asian|-complex)?|fo:font-family)="(Inter 18pt|Geist Mono)"/g,
+        (_match, attribute, family) => {
+          const name =
+            family === defaultBodyFamily
+              ? this.fontFamily
+              : this.monoFontFamily;
+          return `${attribute}="${escapeFontName(name)}"`;
+        },
+      )
+      .replace(
+        "<office:font-face-decls>",
+        (openingTag) => openingTag + renderToString(<>{fontDeclarations}</>),
+      );
 
     void zipWriter.add("content.xml", new TextReader(contentXml));
-    void zipWriter.add("styles.xml", new TextReader(stylesXml));
+    void zipWriter.add("styles.xml", new TextReader(resolvedStylesXml));
     void zipWriter.add("META-INF/manifest.xml", new TextReader(manifestXml));
     fonts.forEach((font) => {
       void zipWriter.add(`Fonts/${font.fileName}`, new BlobReader(font.data));

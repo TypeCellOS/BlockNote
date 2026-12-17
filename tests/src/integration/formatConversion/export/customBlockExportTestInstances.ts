@@ -132,21 +132,6 @@ export const exportCases: ReactExportCase[] = [
     ],
   },
   {
-    name: "reactImage/noPreview",
-    content: [
-      {
-        type: "image",
-        props: {
-          name: "example",
-          url: "exampleURL",
-          caption: "Caption",
-          showPreview: false,
-          previewWidth: 256,
-        },
-      },
-    ],
-  },
-  {
     name: "reactImage/nested",
     content: [
       {

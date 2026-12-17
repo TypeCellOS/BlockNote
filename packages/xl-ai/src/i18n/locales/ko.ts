@@ -1,4 +1,4 @@
-import type { AIDictionary } from "../dictionary";
+import type { AIDictionary } from "../dictionary.js";
 
 export const ko: AIDictionary = {
   formatting_toolbar: {

@@ -24,7 +24,6 @@
       "backgroundColor": "default",
       "caption": "",
       "name": "inline",
-      "showPreview": true,
       "textAlignment": "left",
       "url": "https://example.com/img.png",
     },

@@ -71,13 +71,23 @@ export function getLanguageId(
   options: CodeBlockOptions,
   languageName: string,
 ): string | undefined {
+  const { supportedLanguages } = options;
+  if (!supportedLanguages) {
+    return undefined;
+  }
+  if (Object.hasOwn(supportedLanguages, languageName)) {
+    return languageName;
+  }
+
   const normalizedLanguage = languageName.trim().toLowerCase();
-  return Object.entries(options.supportedLanguages ?? {}).find(
-    ([id, { aliases }]) => {
-      return (
-        id.toLowerCase() === normalizedLanguage ||
-        aliases?.some((alias) => alias.toLowerCase() === normalizedLanguage)
-      );
-    },
-  )?.[0];
+  const languages = Object.entries(supportedLanguages);
+  return (
+    languages.find(([id]) => id.toLowerCase() === normalizedLanguage)?.[0] ??
+    languages.find(([, { aliases }]) =>
+      aliases?.some((alias) => alias.toLowerCase() === normalizedLanguage),
+    )?.[0] ??
+    languages.find(
+      ([, { name }]) => name.toLowerCase() === normalizedLanguage,
+    )?.[0]
+  );
 }

@@ -517,7 +517,10 @@ describe("markdown, list items", () => {
         await write(
           setupEditor,
           [bullet("A"), { id: "E", type: "bulletListItem" }, bullet("C")],
-          (text) => replaceOnce(text, "* \n", "  *\n"),
+          // The space after the marker is the form of an empty list item that
+          // the export writes. Without it, the parser of core reads the line
+          // as more text of the paragraph "A".
+          (text) => replaceOnce(text, "* \n", "  * \n"),
         )
       ).shape,
     ).toBe("A[E] C");

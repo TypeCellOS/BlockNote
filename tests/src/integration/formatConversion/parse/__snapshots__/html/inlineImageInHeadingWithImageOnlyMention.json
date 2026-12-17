@@ -28,7 +28,6 @@
       "backgroundColor": "default",
       "caption": "",
       "name": "Photo",
-      "showPreview": true,
       "textAlignment": "left",
       "url": "https://example.com/photo.png",
     },

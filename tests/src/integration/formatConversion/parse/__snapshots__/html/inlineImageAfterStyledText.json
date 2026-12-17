@@ -36,7 +36,6 @@
       "backgroundColor": "default",
       "caption": "",
       "name": "The menu",
-      "showPreview": true,
       "textAlignment": "left",
       "url": "https://example.com/menu.png",
     },

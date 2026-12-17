@@ -6,7 +6,9 @@ import {
   PartialBlock,
 } from "@blocknote/core";
 import { de } from "@blocknote/core/locales";
+import { readFileSync } from "node:fs";
 import { testDocument } from "../../../../tests/src/fixtures/exporters/testDocument.js";
+import { unreadableFontBlob } from "../../../../tests/src/fixtures/exporters/unreadableFont.js";
 import {
   BlobReader,
   Entry,
@@ -29,7 +31,10 @@ import { docxDefaultSchemaMappings } from "./defaultSchema/index.js";
 import { DOCXExporter } from "./docxExporter.js";
 import { createDOCXParagraph } from "./mapping.js";
 import { ColumnBlock, ColumnListBlock } from "@blocknote/xl-multi-column";
-import { readDocumentImages } from "./imageRelationships.testUtil.js";
+import {
+  readDocumentImages,
+  readExportedImages,
+} from "./imageRelationships.testUtil.js";
 
 const schema = BlockNoteSchema.create();
 const fullDocumentSchema = BlockNoteSchema.create({
@@ -61,6 +66,60 @@ function getZIPEntryContent(entries: Entry[], fileName: string) {
 }
 
 describe("exporter", () => {
+  it("rejects a TrueType table that points past the font file", async () => {
+    const regular = readFileSync(
+      new URL(
+        "../../../../shared/assets/fonts/GeistMono-Regular.ttf",
+        import.meta.url,
+      ),
+    );
+    regular.writeUInt32BE(regular.length + 4, 20);
+    const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
+      fonts: [{ name: "Geist Mono", regular }],
+    });
+    await expect(exporter.toBlob([])).rejects.toThrow(
+      "Invalid TrueType table directory.",
+    );
+  });
+
+  it("identifies an unreadable face in the export error", async () => {
+    const regular = await unreadableFontBlob();
+    const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
+      fonts: [{ name: "Marianne", regular }],
+    });
+    await expect(exporter.toBlob([])).rejects.toMatchObject({
+      name: "FontEmbeddingError",
+      family: "Marianne",
+      face: "regular",
+      message: expect.stringContaining("Could not read the font file."),
+    });
+  });
+
+  it("rejects duplicate custom font families before reading their faces", async () => {
+    const font = { name: "Marianne", regular: new Blob([]) };
+    const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
+      fonts: [font, font],
+    });
+    await expect(exporter.toBlob([])).rejects.toThrow(
+      'duplicate font family "Marianne"',
+    );
+  });
+
+  it("fails export when a supplied face is a webfont", async () => {
+    const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
+      fonts: [
+        { name: "Marianne", regular: new Blob(["wOF2"], { type: "font/ttf" }) },
+      ],
+    });
+    await expect(exporter.toBlob([])).rejects.toMatchObject({
+      name: "FontEmbeddingError",
+      message: expect.stringContaining("Marianne regular: WOFF2"),
+    });
+    await expect(exporter.toBlob([], xmlOnlyOptions)).resolves.toBeInstanceOf(
+      Blob,
+    );
+  });
+
   it(
     "should export a document",
     { timeout: 10000 },
@@ -80,12 +139,114 @@ describe("exporter", () => {
       const zip = new ZipReader(new BlobReader(blob));
       const entries = await zip.getEntries();
 
+      const fontTable = await getZIPEntryContent(entries, "word/fontTable.xml");
+      const inter = fontTable.match(
+        /<w:font w:name="Inter 18pt">.*?<\/w:font>/,
+      )?.[0];
+      for (const variant of ["Regular", "Bold", "Italic", "BoldItalic"]) {
+        expect(inter).toContain(`<w:embed${variant} `);
+      }
+      const geist = fontTable.match(
+        /<w:font w:name="Geist Mono">.*?<\/w:font>/,
+      )?.[0];
+      expect(geist).toContain("<w:embedRegular ");
+      expect(
+        entries.filter((entry) => entry.filename.endsWith(".odttf")),
+      ).toHaveLength(5);
+
       await expect(
         prettify(await getZIPEntryContent(entries, "word/document.xml")),
       ).toMatchFileSnapshot("__snapshots__/basic/document.xml");
       await expect(
         prettify(await getZIPEntryContent(entries, "word/styles.xml")),
       ).toMatchFileSnapshot(await stylesSnapshotPath("basic"));
+    },
+  );
+
+  it("keeps a grid track for each invalid or missing column width", async ({
+    partialBlocksToBlocksForTesting,
+    testResolveFileUrl,
+  }) => {
+    const [table] = partialBlocksToBlocksForTesting(schema, [
+      {
+        type: "table",
+        content: {
+          type: "tableContent",
+          rows: [
+            {
+              cells: [
+                { type: "tableCell", props: { colspan: 8 }, content: "Header" },
+              ],
+            },
+            { cells: ["A", "B", "C", "D", "E", "F", "G", "H"] },
+          ],
+        },
+      },
+    ]);
+    if (table.type !== "table") {
+      throw new Error("expected a table");
+    }
+    const widths = [80, NaN, Infinity, -Infinity, -48, 0];
+    widths[7] = 104.5; // Leave a hole at index 6.
+    Object.freeze(widths);
+    table.content.columnWidths = widths;
+    const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
+      resolveFileUrl: testResolveFileUrl,
+    });
+    const blob = await exporter.toBlob([table], xmlOnlyOptions);
+    const zip = new ZipReader(new BlobReader(blob));
+    const xml = await getZIPEntryContent(
+      await zip.getEntries(),
+      "word/document.xml",
+    );
+    await zip.close();
+    expect(
+      Array.from(xml.matchAll(/<w:gridCol w:w="([^"]+)"\/>/g), ([, w]) => w),
+    ).toEqual(["1200", "1800", "1800", "1800", "1800", "0", "1800", "1567"]);
+    expect(xml).toContain('<w:gridSpan w:val="8"/>');
+  });
+
+  it.each(["blob", "arrayBuffer", "uint8Array"] as const)(
+    "selects installed families independently of embedded families supplied as %s",
+    async (source) => {
+      const geist = new Uint8Array(
+        readFileSync(
+          new URL(
+            "../../../../shared/assets/fonts/GeistMono-Regular.ttf",
+            import.meta.url,
+          ),
+        ),
+      );
+      const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
+        fontFamily: "Geist Mono",
+        monoFontFamily: "Code & Mono",
+        fonts: [
+          {
+            name: "Geist Mono",
+            regular: {
+              blob: new Blob([geist]),
+              arrayBuffer: geist.buffer,
+              uint8Array: geist,
+            }[source],
+          },
+        ],
+      });
+      const zip = new ZipReader(new BlobReader(await exporter.toBlob([])));
+      try {
+        const entries = await zip.getEntries();
+        const styles = await getZIPEntryContent(entries, "word/styles.xml");
+        const fonts = await getZIPEntryContent(entries, "word/fontTable.xml");
+        expect(styles).toContain('w:ascii="Geist Mono"');
+        expect(styles).toContain('w:ascii="Code &amp; Mono"');
+        expect(fonts).not.toContain("Code &amp; Mono");
+        expect(fonts).not.toContain("Inter 18pt");
+        expect(
+          entries.filter((entry) => entry.filename.endsWith(".odttf")),
+        ).toHaveLength(1);
+        expect(fonts.match(/<w:font w:name="Geist Mono">/g)).toHaveLength(1);
+      } finally {
+        await zip.close();
+      }
     },
   );
 
@@ -121,6 +282,94 @@ describe("exporter", () => {
         (entry) => !entry.directory && entry.filename.startsWith("word/media/"),
       ),
     ).toHaveLength(2);
+  });
+
+  it("embeds native images with their actual formats and pixel aspect ratios", async ({
+    partialBlocksToBlocksForTesting,
+  }) => {
+    const png = Uint8Array.from(
+      Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAABgAAAAMCAYAAAB4MH11AAAAJUlEQVR4nGN8KKn8n4EEIP/8LiMp6plIUUwOGLVg1IJRC4aDBQAHagQYwFnk8gAAAABJRU5ErkJggg==",
+        "base64",
+      ),
+    );
+    const svg = new TextEncoder().encode(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0, 0,  24, 12"><rect width="12" height="12"/></svg>',
+    );
+    // 24×12 JPEG with EXIF orientation 6 (90° clockwise).
+    const jpeg = Uint8Array.from(
+      Buffer.from(
+        "/9j/4AAQSkZJRgABAQAAAQABAAD/4QAiRXhpZgAATU0AKgAAAAgAAQESAAMAAAABAAYAAAAAAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAAMABgBAREA/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAA/AIYAP//Z",
+        "base64",
+      ),
+    );
+    // 24×12 BMP with a BITMAPCOREHEADER (16-bit dimensions).
+    const bmp = Uint8Array.from(
+      Buffer.from(
+        "Qk1QAAAAAAAAACAAAAAMAAAAGAAMAAEAAQAAAAD///8AAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wA=",
+        "base64",
+      ),
+    );
+    const sources = new Map([
+      ["first", png],
+      ["second", svg],
+      ["third", jpeg],
+      ["fourth", bmp],
+    ]);
+    const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
+      // Neither the file name nor the Blob's MIME type is reliable.
+      resolveFileUrl: async (url) =>
+        new Blob([sources.get(url)!], { type: "image/gif" }),
+    });
+
+    const docx = await exporter.toBlob(
+      partialBlocksToBlocksForTesting(schema, [
+        { type: "image", props: { url: "first", previewWidth: 96 } },
+        { type: "image", props: { url: "second", previewWidth: 96 } },
+        { type: "image", props: { url: "third", previewWidth: 96 } },
+        { type: "image", props: { url: "fourth", previewWidth: 96 } },
+      ]),
+      xmlOnlyOptions,
+    );
+    const { images, relationships, document } = await readExportedImages(docx);
+
+    expect(images).toEqual([png, expect.any(Uint8Array), svg, jpeg, bmp]);
+    expect(relationships.match(/Target="media\/[^"]+\.png"/g)).toHaveLength(2);
+    expect(relationships).toMatch(/Target="media\/[^"]+\.svg"/);
+    expect(relationships).toMatch(/Target="media\/[^"]+\.jpg"/);
+    expect(relationships).toMatch(/Target="media\/[^"]+\.bmp"/);
+    expect(document.match(/<wp:extent cx="914400" cy="457200"/g)).toHaveLength(
+      4,
+    );
+  });
+
+  it("links to WebP when exporting headlessly without a converted image", async ({
+    partialBlocksToBlocksForTesting,
+  }) => {
+    const url = "https://example.test/image.webp";
+    const webp = Uint8Array.from(
+      Buffer.from(
+        "UklGRigAAABXRUJQVlA4TBsAAAAvF8ACEA8wGRM+I/Mf8BASEB74v1a3IKL/kQwA",
+        "base64",
+      ),
+    );
+    const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
+      resolveFileUrl: async () => new Blob([webp], { type: "image/webp" }),
+    });
+
+    const docx = await exporter.toBlob(
+      partialBlocksToBlocksForTesting(schema, [
+        { type: "image", props: { url, name: "Example", caption: "Caption" } },
+      ]),
+      xmlOnlyOptions,
+    );
+    const { images, relationships, document } = await readExportedImages(docx);
+
+    expect(images).toEqual([]);
+    expect(relationships).toContain(`Target="${url}" TargetMode="External"`);
+    expect(document).toContain("<w:hyperlink");
+    expect(document).toContain(">Example</w:t>");
+    expect(document).toContain(">Caption</w:t>");
   });
 
   it(

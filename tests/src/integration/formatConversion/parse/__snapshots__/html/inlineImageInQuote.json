@@ -23,7 +23,6 @@
       "backgroundColor": "default",
       "caption": "",
       "name": "A diagram",
-      "showPreview": true,
       "textAlignment": "left",
       "url": "https://example.com/diagram.png",
     },

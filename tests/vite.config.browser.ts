@@ -75,20 +75,46 @@ const LOCAL_BROWSER_FILES = [
   "src/integration/formatConversion/exportParseEquality/fileLinks.browser.test.ts",
   "src/integration/formatConversion/markdown.browser.test.ts",
   "../packages/core/src/api/clipboard/fromClipboard/officeHTML.browser.test.ts",
+  "../packages/core/src/api/clipboard/fromClipboard/pasteExtension.browser.test.ts",
   "../packages/core/src/api/exporters/markdown/htmlToMarkdown.browser.test.ts",
+  "../packages/core/src/blocks/Code/block.browser.test.ts",
+  "../packages/core/src/blocks/ListItem/CheckListItem/block.browser.test.ts",
   "../packages/core/src/editor/managers/EventManager.browser.test.ts",
   "../packages/core/src/extensions/FormattingToolbar/FormattingToolbar.browser.test.ts",
   "../packages/core/src/extensions/ListAccessibility/ListAccessibility.browser.test.ts",
+  "../packages/core/src/extensions/LiveAnnouncer/LiveAnnouncer.browser.test.ts",
   "../packages/core/src/extensions/SuggestionMenu/SuggestionMenu.browser.test.ts",
+  "../packages/math-block/src/inlineContent/sourcePopup.browser.test.tsx",
   "../packages/react/src/blocks/File/block.browser.test.tsx",
   "../packages/react/src/components/Comments/ThreadsSidebar.browser.test.tsx",
+  "../packages/react/src/components/FilePanel/FilePanel.browser.test.tsx",
+  "../packages/react/src/components/FilePanel/FilePanelController.browser.test.tsx",
+  "../packages/react/src/components/FormattingToolbar/DefaultButtons/AddCommentButton.browser.test.tsx",
+  "../packages/react/src/components/FormattingToolbar/DefaultButtons/AddTiptapCommentButton.browser.test.tsx",
+  "../packages/react/src/components/FormattingToolbar/DefaultButtons/FileCaptionButton.browser.test.tsx",
+  "../packages/react/src/components/FormattingToolbar/DefaultButtons/FileDeleteButton.browser.test.tsx",
+  "../packages/react/src/components/FormattingToolbar/DefaultButtons/FileDownloadButton.browser.test.tsx",
+  "../packages/react/src/components/FormattingToolbar/DefaultButtons/FilePreviewButton.browser.test.tsx",
+  "../packages/react/src/components/FormattingToolbar/DefaultButtons/FileRenameButton.browser.test.tsx",
+  "../packages/react/src/components/FormattingToolbar/DefaultButtons/FileReplaceButton.browser.test.tsx",
+  "../packages/react/src/components/FormattingToolbar/DefaultButtons/TableCellMergeButton.browser.test.tsx",
   "../packages/react/src/components/FormattingToolbar/DefaultButtons/BasicTextStyleButton.browser.test.tsx",
   "../packages/react/src/components/FormattingToolbar/DefaultButtons/ColorStyleButton.browser.test.tsx",
   "../packages/react/src/components/FormattingToolbar/DefaultButtons/CreateLinkButton.browser.test.tsx",
   "../packages/react/src/components/FormattingToolbar/DefaultButtons/TextAlignButton.browser.test.tsx",
+  "../packages/react/src/components/FormattingToolbar/MobileFormattingToolbarController.browser.test.tsx",
+  "../packages/react/src/components/LinkToolbar/DefaultButtons/DeleteLinkButton.browser.test.tsx",
+  "../packages/react/src/components/LinkToolbar/DefaultButtons/EditLinkButton.browser.test.tsx",
+  "../packages/react/src/components/LinkToolbar/DefaultButtons/OpenLinkButton.browser.test.tsx",
+  "../packages/react/src/components/LinkToolbar/LinkToolbar.browser.test.tsx",
+  "../packages/react/src/components/LinkToolbar/LinkToolbarController.browser.test.tsx",
+  "../packages/react/src/components/SuggestionMenu/SuggestionMenu.browser.test.tsx",
+  "../packages/react/src/components/SuggestionMenu/SuggestionMenuController.browser.test.tsx",
+  "../packages/react/src/components/SuggestionMenu/SuggestionMenuWrapper.browser.test.tsx",
   "../packages/react/src/hooks/useSelectedBlocks.browser.test.tsx",
   "../packages/react/src/schema/ReactBlockSpec.browser.test.tsx",
   "../packages/react/src/components/Versioning/VersioningSidebar.browser.test.tsx",
+  "../packages/xl-docx-exporter/src/docx/docxExporter.browser.test.ts",
   // The text lens: conversions and Y.Doc writes, without screenshots, file
   // snapshots, clipboard or mobile input. Check a new lens file before it
   // uses such a feature.
@@ -137,7 +163,7 @@ export default defineConfig(
       optimizeDeps: {
         // Vitest already scans the browser test and setup entry points, even
         // for filtered runs. Keep discovery enabled for transitive imports.
-        // Prebundle React's entry points and the late TipTap import explicitly:
+        // Prebundle React, the late TipTap import, and the comments CRDT explicitly:
         // a reload after the editor mounts can split React across optimizer
         // generations in the same iframe.
         include: [
@@ -147,6 +173,7 @@ export default defineConfig(
           "react/jsx-runtime",
           "react/jsx-dev-runtime",
           "@tiptap/pm/transform",
+          "@y/y",
         ],
       },
       resolve: {

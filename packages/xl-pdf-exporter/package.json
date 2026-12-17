@@ -9,7 +9,7 @@
     "directory": "packages/xl-pdf-exporter"
   },
   "license": "GPL-3.0 OR PROPRIETARY",
-  "version": "0.57.0",
+  "version": "0.58.0",
   "files": [
     "dist",
     "types",
@@ -54,6 +54,11 @@
       "import": "./dist/blocknote-xl-pdf-exporter.js",
       "default": "./dist/blocknote-xl-pdf-exporter.js"
     },
+    "./font": {
+      "types": "./types/src/font/index.d.ts",
+      "import": "./dist/font.js",
+      "default": "./dist/font.js"
+    },
     "./react-pdf": {
       "types": "./types/src/react-pdf/index.d.ts",
       "import": "./dist/react-pdf.js",
@@ -71,7 +76,8 @@
     "@blocknote/core": "workspace:^",
     "@blocknote/xl-multi-column": "workspace:^",
     "@blocknote/xl-typst-exporter": "workspace:^",
-    "@blocknote/xl-typst-compiler": "workspace:^"
+    "@blocknote/xl-typst-compiler": "workspace:^",
+    "woff-lib": "^0.1.1"
   },
   "devDependencies": {
     "@types/react": "^19.2.3",

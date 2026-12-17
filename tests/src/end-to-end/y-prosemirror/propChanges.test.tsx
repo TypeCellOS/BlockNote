@@ -167,9 +167,7 @@ test("suggestion mode: resize image (previewWidth)", async () => {
 
   editor.replaceBlocks(editor.document, imageWidth.initial);
   await sync();
-  // Default `alt=""` on the image makes it decorative, so
-  // `getByRole("img")` doesn't see it. Poll on the prop having
-  // landed in the editor instead.
+  // Wait for the image source to reach the editor before enabling suggestions.
   await expect
     .poll(() => (editor.document[0]?.props as { url?: string })?.url)
     .toBe(IMG_SRC_BASE);
@@ -231,9 +229,7 @@ test("suggestion mode: change image source", async () => {
 
   editor.replaceBlocks(editor.document, imageSource.initial);
   await sync();
-  // Default `alt=""` on the image makes it decorative, so
-  // `getByRole("img")` doesn't see it. Poll on the prop having
-  // landed in the editor instead.
+  // Wait for the image source to reach the editor before enabling suggestions.
   await expect
     .poll(() => (editor.document[0]?.props as { url?: string })?.url)
     .toBe(IMG_SRC_BASE);

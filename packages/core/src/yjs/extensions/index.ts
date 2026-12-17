@@ -1,6 +1,6 @@
 import type { Awareness } from "y-protocols/awareness";
 import type * as Y from "yjs";
-import type { BlockNoteEditorOptions } from "../../editor/BlockNoteEditor";
+import type { BlockNoteEditorOptions } from "../../editor/BlockNoteEditor.js";
 import {
   createExtension,
   type ExtensionOptions,

@@ -9,9 +9,9 @@ import type {
   PartialTableContent,
   StyleSchema,
   StyledText,
-} from "../../schema";
+} from "../../schema/index.js";
 
-import type { PartialBlock } from "../../blocks/defaultBlocks";
+import type { PartialBlock } from "../../blocks/defaultBlocks.js";
 import {
   isPartialLinkInlineContent,
   isStyledTextInlineContent,

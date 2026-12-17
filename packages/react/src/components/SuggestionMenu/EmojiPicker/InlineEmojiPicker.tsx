@@ -403,7 +403,7 @@ export function InlineEmojiPicker(props: {
       key={locale}
       ref={rootRef}
       id="bn-suggestion-menu"
-      className="bn-frimousse-picker"
+      className="bn-frimousse-picker bn-inline-emoji-picker"
       locale={locale}
       columns={EMOJI_PICKER_COLUMNS}
       resolveEmojiData={resolveEmojiData}

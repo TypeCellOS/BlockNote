@@ -70,7 +70,7 @@ describe("Check Image Block and Toolbar functionality", () => {
     expect(editor.document).toMatchObject([
       {
         type: "image",
-        props: { name: "", url: "", showPreview: true },
+        props: { name: "", url: "" },
         children: [],
       },
       { type: "paragraph", content: [], children: [] },
@@ -122,7 +122,6 @@ describe("Check Image Block and Toolbar functionality", () => {
     expect(editor.document).toMatchObject([
       {
         ...EMBEDDED_IMAGE[0],
-        props: { ...EMBEDDED_IMAGE[0].props, showPreview: true },
         children: [],
       },
       trailingParagraph,

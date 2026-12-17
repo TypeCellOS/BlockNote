@@ -11,7 +11,7 @@
     "directory": "packages/math-block"
   },
   "license": "MPL-2.0",
-  "version": "0.57.0",
+  "version": "0.58.0",
   "files": [
     "dist",
     "types",
@@ -117,7 +117,7 @@
     "rimraf": "^5.0.10",
     "typescript": "^7.0.2",
     "vite-plus": "catalog:",
-    "xml-formatter": "^3.6.7",
+    "xml-formatter": "^3.7.1",
     "@blocknote/xl-typst-exporter": "workspace:^",
     "tex2typst": "^0.6.2"
   },

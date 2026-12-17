@@ -49,11 +49,67 @@ describe("htmlToMarkdown", () => {
     "<ul><li><p>Item</p><p>First<br># second</p></li></ul>",
     "<ul><li><p>Item</p><p>First<br>* second</p></li></ul>",
     "<p>First<br># second</p>",
+    '<p><a href="https://example.com/draft.pdf">_draft_ ~~pending~~</a></p>',
     "<table><thead><tr><th>Header</th></tr></thead><tbody><tr><td>a\\<br>b</td></tr></tbody></table>",
     '<p><a href="https://example.com/my file&gt;v.pdf">link</a></p>',
     '<pre><code data-language="js`extra">code</code></pre>',
   ])("round-trips %s", (html) => {
     expect(markdownToHtml(htmlToMarkdown(html))).toBe(html);
+  });
+
+  it("keeps literal punctuation in a standalone link label", () => {
+    const markdown = htmlToMarkdown(
+      '<a href="https://example.com/draft.pdf">_draft_</a>',
+    );
+
+    expect(markdownToHtml(markdown)).toBe(
+      '<p><a href="https://example.com/draft.pdf">_draft_</a></p>',
+    );
+  });
+
+  // Unescaped, the text would come back as a quote, heading, list or divider.
+  it.each([
+    ["<p>&gt;10% of orders failed</p>", "\\>10% of orders failed\n"],
+    ["<p>2024. Revenue grew</p>", "2024\\. Revenue grew\n"],
+    ["<p>2) Revenue grew</p>", "2\\) Revenue grew\n"],
+    ["<p># of orders: 12</p>", "\\# of orders: 12\n"],
+    ["<p>- 5 items</p>", "\\- 5 items\n"],
+    ["<p>+ 5 items</p>", "\\+ 5 items\n"],
+    ["<p>---</p>", "\\---\n"],
+    ["<p>-- -</p>", "\\-- -\n"],
+    [
+      "<blockquote><p>2024. Revenue grew</p></blockquote>",
+      "> 2024\\. Revenue grew\n",
+    ],
+    [
+      "<ul><li><p>&gt;10% of orders failed</p></li></ul>",
+      "* \\>10% of orders failed\n",
+    ],
+    [
+      "<ul><li><p>Item</p><p># of orders: 12</p></li></ul>",
+      "* Item\n\n  \\# of orders: 12\n",
+    ],
+  ])("escapes the block marker at the start of %s", (html, markdown) => {
+    expect(htmlToMarkdown(html)).toBe(markdown);
+    expect(markdownToHtml(markdown)).toBe(html);
+  });
+
+  it.each([
+    ["<blockquote><p>Quote</p></blockquote>", "> Quote\n"],
+    ["<h2>Heading</h2>", "## Heading\n"],
+    ["<ol><li><p>Item</p></li></ol>", "1. Item\n"],
+    [
+      "<p>Up 10% &gt; 5% in 2024. # - + 1)</p>",
+      "Up 10% > 5% in 2024. # - + 1)\n",
+    ],
+    ["<p>#hashtag</p>", "#hashtag\n"],
+    ["<p>-5</p>", "-5\n"],
+    ["<p>+5</p>", "+5\n"],
+    ["<p>2024.5</p>", "2024.5\n"],
+    ["<p>--- x</p>", "--- x\n"],
+  ])("leaves %s without block marker escapes", (html, markdown) => {
+    expect(htmlToMarkdown(html)).toBe(markdown);
+    expect(markdownToHtml(markdown)).toBe(html);
   });
 
   // In the active document, an element of the HTML can load a resource and

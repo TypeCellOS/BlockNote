@@ -11,7 +11,7 @@
     "directory": "packages/xl-ai"
   },
   "license": "GPL-3.0 OR PROPRIETARY",
-  "version": "0.57.0",
+  "version": "0.58.0",
   "files": [
     "dist",
     "types",
@@ -116,7 +116,7 @@
     "@types/node": "22.13.13",
     "@types/react": "^19.2.3",
     "@types/react-dom": "^19.2.3",
-    "@vitejs/plugin-react": "^6.0.1",
+    "@vitejs/plugin-react": "^6.3.1",
     "@y/prosemirror": "^2.0.0-15",
     "@y/y": "^14.0.0-rc.26",
     "glob": "^10.5.0",

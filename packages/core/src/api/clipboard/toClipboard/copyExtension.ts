@@ -18,6 +18,7 @@ import {
   contentNodeToInlineContent,
   contentNodeToTableContent,
 } from "../../nodeConversions/nodeToBlock.js";
+import { markBlockNoteClipboardHTML } from "../clipboardHTML.js";
 
 function fragmentToExternalHTML<
   BSchema extends BlockSchema,
@@ -231,7 +232,10 @@ const copyToClipboard = <
   // TODO: Writing to other MIME types not working in Safari for
   //  some reason.
   event.clipboardData!.setData("blocknote/html", clipboardHTML);
-  event.clipboardData!.setData("text/html", externalHTML);
+  event.clipboardData!.setData(
+    "text/html",
+    markBlockNoteClipboardHTML(externalHTML),
+  );
   event.clipboardData!.setData("text/plain", markdown);
 };
 

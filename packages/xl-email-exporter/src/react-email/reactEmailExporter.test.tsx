@@ -1,4 +1,4 @@
-import { afterEach, describe, it, expect, vi } from "vite-plus/test";
+import { afterEach, describe, expect, vi } from "vite-plus/test";
 import { ReadableByteStreamController as PolyfillController } from "web-streams-polyfill";
 import { ReactEmailExporter } from "./reactEmailExporter.jsx";
 import { reactEmailDefaultSchemaMappings } from "./defaultSchema/index.js";
@@ -395,6 +395,43 @@ describe("react email exporter", () => {
     const html = await exporter.toReactEmailDocument(mixedListDocument as any);
 
     expect(html).toMatchSnapshot("__snapshots__/reactEmailExporterMixedLists");
+  });
+
+  it("preserves the start of top-level and nested ordered lists", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor({
+      initialContent: [
+        {
+          type: "numberedListItem",
+          props: { start: 5 },
+          content: "Outer list item",
+          children: [
+            {
+              type: "numberedListItem",
+              props: { start: 8 },
+              content: "Nested list item",
+            },
+            { type: "numberedListItem", content: "Continued nested item" },
+          ],
+        },
+        { type: "numberedListItem", content: "Continued outer item" },
+        { type: "paragraph", content: "List separator" },
+        { type: "numberedListItem", content: "Default start" },
+      ],
+    });
+    const exporter = new ReactEmailExporter(
+      editor.schema,
+      reactEmailDefaultSchemaMappings,
+    );
+
+    const html = await exporter.toReactEmailDocument(editor.document);
+
+    expect(html.match(/<ol start="\d+"/g)).toEqual([
+      '<ol start="5"',
+      '<ol start="8"',
+      '<ol start="1"',
+    ]);
   });
 
   it("should handle document with custom body styles", async () => {
