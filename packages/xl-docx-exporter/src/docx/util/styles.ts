@@ -17,5 +17,14 @@ export function docxPaletteColor(
   kind: "background" | "text",
 ) {
   const color = colors[name]?.[kind];
-  return color ? color.slice(1) : undefined;
+  if (color) {
+    return color.slice(1);
+  }
+  if (/^#[a-f\d]{6}$/i.test(name)) {
+    return name.slice(1);
+  }
+  if (/^#[a-f\d]{3}$/i.test(name)) {
+    return name.slice(1).replace(/./g, "$&$&");
+  }
+  return undefined;
 }

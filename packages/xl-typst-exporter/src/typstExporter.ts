@@ -232,28 +232,25 @@ export class TypstExporter<
     nestingLevel = 0,
     context: "document" | "tableCell" = "document",
   ): Promise<string[]> {
-    // Typst cannot break the page from inside a table cell. Unwrap stock
-    // page breaks before grouping lists so they don't split a run of items.
-    if (
-      context === "tableCell" &&
-      Object.is(
-        this.mappings.blockMapping.pageBreak,
-        typstBlockMappingForDefaultSchema.pageBreak,
-      )
-    ) {
-      function unwrapPageBreaks(blocks: Block<B, I, S>[]): Block<B, I, S>[] {
-        return blocks.flatMap((block) =>
-          block.type === "pageBreak"
-            ? unwrapPageBreaks(block.children)
-            : [block],
-        );
-      }
-      blocks = unwrapPageBreaks(blocks);
-    }
     const out: string[] = [];
     let i = 0;
     while (i < blocks.length) {
       const b = blocks[i];
+      // Suppress pagination inside cells, but preserve list boundaries.
+      if (
+        context === "tableCell" &&
+        b.type === "pageBreak" &&
+        Object.is(
+          this.mappings.blockMapping.pageBreak,
+          typstBlockMappingForDefaultSchema.pageBreak,
+        )
+      ) {
+        out.push(
+          ...(await this.transformBlocks(b.children, nestingLevel, context)),
+        );
+        i++;
+        continue;
+      }
       const kind = LIST_KIND[b.type];
 
       if (kind) {

@@ -1,3 +1,4 @@
+import { tableColumnCount } from "@blocknote/core";
 import {
   type BlockNoDefaults,
   type BlockSchema,
@@ -32,7 +33,11 @@ export const Table = (
   availableWidth?: number,
 ) => {
   const explicitWidths = data.columnWidths?.length
-    ? Array.from(data.columnWidths, columnWidthInTwips)
+    ? Array.from(data.columnWidths, (width) =>
+        availableWidth !== undefined && width === 0
+          ? undefined
+          : columnWidthInTwips(width),
+      )
     : undefined;
   // If headerRows is 1, then the first row is a header row
   const headerRows = new Array(data.headerRows ?? 0).fill(true);
@@ -122,12 +127,7 @@ export async function renderBlockTable<
   ) => Promise<(Paragraph | DocxTable)[]>,
   availableWidth?: number,
 ) {
-  const colCount = Math.max(
-    data.columnWidths?.length ?? 0,
-    ...data.rows.map((row) =>
-      row.cells.reduce((count, cell) => count + (cell.props.colspan ?? 1), 0),
-    ),
-  );
+  const colCount = tableColumnCount(data.rows.map((row) => row.cells));
   const columnWidths = fittedColumnWidths(
     Array.from(
       { length: colCount },
@@ -160,7 +160,7 @@ export async function renderBlockTable<
       const fill =
         backgroundColor === "default"
           ? undefined
-          : colors[backgroundColor]?.background.slice(1);
+          : docxPaletteColor(colors, backgroundColor, "background");
       const options = {
         width: { size: width, type: "dxa" as const },
         columnSpan: cell.props.colspan,
@@ -173,7 +173,7 @@ export async function renderBlockTable<
           textAlignment,
           textColor,
           header: rowIndex < headerRows || column < headerCols,
-          width: width - 2 * HORIZONTAL_MARGIN,
+          width: Math.max(1, width - 2 * HORIZONTAL_MARGIN),
         }),
       });
       // docx's rowSpan expansion inserts into partially populated rows. Place
