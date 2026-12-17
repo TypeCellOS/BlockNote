@@ -6,8 +6,13 @@ import {
   type ExtensionOptions,
 } from "../../editor/BlockNoteExtension.js";
 import type { BlockNoteEditor } from "../../editor/BlockNoteEditor.js";
-import { BLOCK_LEVEL_SUGGESTION_GROUP } from "../../pm-nodes/suggestionMarks.js";
+import {
+  BLOCK_LEVEL_SUGGESTION_GROUP,
+  customAttributionDOMAttributes,
+  type CustomAttributions,
+} from "../../pm-nodes/suggestionMarks.js";
 import { NON_FORMATTING_MARK_GROUP } from "../../schema/markGroups.js";
+import { UnreachableCaseError } from "../../util/typescript.js";
 import {
   fallbackColorForUserId,
   userColorPalette,
@@ -64,10 +69,18 @@ export const resolveAttributionMarkClassName = (
       ? result
       : result[target];
 
-/** The upstream attribute mark stores authors separately for each changed property. */
+/**
+ * The upstream attribute mark stores authors separately for each changed
+ * property, with the custom attributions of the change (see
+ * `mapAttributionToMark`).
+ */
 export type AttributeChanges = Record<
   string,
-  { userIds: string[]; timestamp: number | null }
+  {
+    userIds: string[];
+    timestamp: number | null;
+    customAttributions?: CustomAttributions;
+  }
 >;
 
 export function getAttributeChanges(mark: PMMark): AttributeChanges {
@@ -186,6 +199,18 @@ const createAttributionMarkView =
       dom.dataset["type"] = "modification";
       dom.dataset["format"] = JSON.stringify(format);
     }
+    // The custom attributions of the change: all of them as JSON for the
+    // tooltip (see `AttributionExtension`), and one attribute each for the CSS
+    // of an app (see `customAttributionDOMAttributes`).
+    const customAttributions = shownCustomAttributions(type, mark, changes);
+    if (Object.keys(customAttributions).length > 0) {
+      dom.dataset["customAttributions"] = JSON.stringify(customAttributions);
+      for (const [name, value] of Object.entries(
+        customAttributionDOMAttributes(customAttributions),
+      )) {
+        dom.setAttribute(name, value);
+      }
+    }
 
     // Optional app-provided override: `y-attributed-format` is exposed as
     // `"format"`. When a class is returned it's applied to the content element
@@ -277,6 +302,39 @@ const createAttributionMarkView =
     };
   };
 
+/**
+ * The custom attributions of the change that a mark shows (see
+ * `mapAttributionToMark`). For a change of attributes: the custom
+ * attributions that each shown attribute change has with the same value, so
+ * that a mark does not name a source that made only a part of the change. A
+ * format change has none: Yjs gives a format change only its authors.
+ */
+function shownCustomAttributions(
+  type: "insert" | "delete" | "modification" | "attrs",
+  mark: PMMark,
+  changes: AttributeChanges,
+): CustomAttributions {
+  switch (type) {
+    case "insert":
+    case "delete":
+      return mark.attrs["customAttributions"] ?? {};
+    case "modification":
+      return {};
+    case "attrs": {
+      const [first = {}, ...others] = Object.values(changes).map(
+        (change) => change.customAttributions ?? {},
+      );
+      return Object.fromEntries(
+        Object.entries(first).filter(([name, value]) =>
+          others.every((other) => other[name] === value),
+        ),
+      );
+    }
+    default:
+      throw new UnreachableCaseError(type);
+  }
+}
+
 export const YAttributedInsertion = Mark.create<{
   getAttributionMarkClassName?: GetAttributionMarkClassName;
 }>({
@@ -292,6 +350,8 @@ export const YAttributedInsertion = Mark.create<{
   addAttributes() {
     return {
       userIds: { default: null },
+      // The custom attributions of the change (see `mapAttributionToMark`).
+      customAttributions: { default: null },
     };
   },
   addMarkView() {
@@ -319,6 +379,8 @@ export const YAttributedDeletion = Mark.create<{
   addAttributes() {
     return {
       userIds: { default: null },
+      // The custom attributions of the change (see `mapAttributionToMark`).
+      customAttributions: { default: null },
     };
   },
   addMarkView() {

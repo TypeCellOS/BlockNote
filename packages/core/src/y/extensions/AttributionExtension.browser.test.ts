@@ -269,4 +269,126 @@ describe("AttributionExtension user loading", () => {
       editor.getExtension(AttributionExtension)!.store.state,
     ).toMatchObject({ attributes: ["textAlignment"], users: ["alice"] });
   });
+  it("gives the custom attributions of a hovered change to the tooltip", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await createEditor(setupEditor);
+    editor.replaceBlocks(editor.document, [{ content: "hello" }]);
+    const markType = editor.pmSchema.marks["y-attributed-insert"];
+    editor.transact((tr) =>
+      tr.addMark(
+        3,
+        8,
+        markType.create({
+          userIds: ["alice"],
+          customAttributions: { source: "ai" },
+        }),
+      ),
+    );
+
+    const mark = editor.domElement!.querySelector<HTMLElement>("ins")!;
+    expect(mark.dataset["attributionSource"]).toBe("ai");
+    mark.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    expect(
+      editor.getExtension(AttributionExtension)!.store.state,
+    ).toMatchObject({
+      modificationType: "insert",
+      users: ["alice"],
+      customAttributions: { source: "ai" },
+    });
+  });
+
+  it("gives the tooltip each custom attribution as the mark has it, also one that has no CSS attribute", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await createEditor(setupEditor);
+    editor.replaceBlocks(editor.document, [{ content: "hello" }]);
+    const markType = editor.pmSchema.marks["y-attributed-insert"];
+    // The browser makes the names of DOM attributes lowercase, and a name
+    // with a dot cannot be part of one.
+    const customAttributions = { aiModel: "m1", "ai.run": "r1" };
+    editor.transact((tr) =>
+      tr.addMark(
+        3,
+        8,
+        markType.create({ userIds: ["alice"], customAttributions }),
+      ),
+    );
+
+    const mark = editor.domElement!.querySelector<HTMLElement>("ins")!;
+    mark.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    expect(
+      editor.getExtension(AttributionExtension)!.store.state
+        ?.customAttributions,
+    ).toEqual(customAttributions);
+  });
+
+  it("names the source of an attribute change only when each shown change has it", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await createEditor(setupEditor);
+    editor.replaceBlocks(editor.document, [
+      { type: "paragraph", content: "hello" },
+    ]);
+    const markType = editor.pmSchema.marks["y-attributed-attrs"];
+    function sourceOf(
+      backgroundSource: Record<string, string>,
+    ): string | undefined {
+      editor.transact((tr) =>
+        tr.addNodeMark(
+          2,
+          markType.create({
+            changes: {
+              textAlignment: {
+                userIds: ["alice"],
+                timestamp: null,
+                customAttributions: { source: "ai" },
+              },
+              backgroundColor: {
+                userIds: ["alice"],
+                timestamp: null,
+                customAttributions: backgroundSource,
+              },
+            },
+          }),
+        ),
+      );
+      return editor.domElement!.querySelector<HTMLElement>("[data-attributes]")!
+        .dataset["attributionSource"];
+    }
+
+    expect(sourceOf({})).toBeUndefined();
+    expect(sourceOf({ source: "ai" })).toBe("ai");
+  });
+
+  it("shows the inner change, not the outer change of the same author, when only the inner change has custom attributions", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await createEditor(setupEditor);
+    editor.replaceBlocks(editor.document, [{ content: "hello" }]);
+    const markType = editor.pmSchema.marks["y-attributed-insert"];
+    // Alice inserts the block, and an AI inserts its text for Alice.
+    editor.transact((tr) => {
+      tr.addNodeMark(2, markType.create({ userIds: ["alice"] }));
+      tr.addMark(
+        3,
+        8,
+        markType.create({
+          userIds: ["alice"],
+          customAttributions: { source: "ai" },
+        }),
+      );
+    });
+
+    const text = editor.domElement!.querySelector<HTMLElement>(
+      "ins[data-inline='true']",
+    )!;
+    text.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    expect(
+      editor.getExtension(AttributionExtension)!.store.state,
+    ).toMatchObject({
+      contentType: "inline-content",
+      customAttributions: { source: "ai" },
+    });
+  });
 });

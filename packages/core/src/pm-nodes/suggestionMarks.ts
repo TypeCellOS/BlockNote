@@ -41,3 +41,35 @@ export function suggestionMarks(editor: Editor | undefined): string {
   });
   return hasAttributionMark ? BLOCK_LEVEL_SUGGESTION_GROUP : "";
 }
+
+/**
+ * The attributions of a change besides its authors, by name: for example
+ * `{ source: "ai" }` for a change that an AI made for its author. A store of
+ * Yjs keeps them on the change (see `mapAttributionToMark`). A value is a
+ * string, as YHub stores it.
+ */
+export type CustomAttributions = Record<string, string>;
+
+/**
+ * The DOM attributes of the custom attributions of a change, only for the
+ * CSS of an app: `data-attribution-<name>` for each custom attribution whose
+ * name has only ASCII letters, digits, `_` and `-`. The wrapper of a
+ * suggestion mark and the box of its tooltip have them. The attributes are
+ * not a copy of the data: the browser makes their names lowercase, and other
+ * names have none.
+ */
+export function customAttributionDOMAttributes(
+  customAttributions: CustomAttributions,
+): Record<`data-${string}`, string> {
+  return Object.fromEntries(
+    Object.entries(customAttributions)
+      .filter(([name]) => CUSTOM_ATTRIBUTION_NAME.test(name))
+      .map(([name, value]) => [`${CUSTOM_ATTRIBUTION_PREFIX}${name}`, value]),
+  );
+}
+
+/** The prefix of the DOM attribute of a custom attribution. */
+const CUSTOM_ATTRIBUTION_PREFIX = "data-attribution-";
+
+/** A name of a custom attribution that can be part of a DOM attribute name. */
+const CUSTOM_ATTRIBUTION_NAME = /^[\w-]+$/;
