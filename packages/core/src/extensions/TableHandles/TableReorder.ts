@@ -250,6 +250,12 @@ export const TableReorderExtension = createExtension(({ editor }) => {
       Array.from(strip.offsets, (offset) => strip.grid.tableStart + offset),
       event,
     );
+    // Attaching a custom element in the preview can synchronously edit the table.
+    if (!canUseSource()) {
+      unsubscribe();
+      image?.remove();
+      return;
+    }
     signal.addEventListener(
       "abort",
       () => {
