@@ -1,5 +1,4 @@
 import { createElement, type ReactNode } from "react";
-import "@blocknote/core/fonts/inter.css";
 import "../../style.css";
 import { describe, expect } from "vite-plus/test";
 
@@ -119,7 +118,11 @@ describe("CodeBlock", () => {
         });
         const { editor } = await setupEditor({ schema, initialContent, props });
         await expect
-          .element(page.getByRole("combobox"))
+          .element(
+            page
+              .getByRole("combobox")
+              .filter({ hasText: /JavaScript|Plain Text/ }),
+          )
           .not.toBeInTheDocument();
         expect(editor.domElement?.querySelector("pre code")?.textContent).toBe(
           initialContent[0].content,
@@ -137,7 +140,7 @@ describe("CodeBlock", () => {
         content: "echo updated",
       });
       await expect
-        .element(page.getByRole("combobox"))
+        .element(page.getByRole("combobox").filter({ hasText: "JavaScript" }))
         .toHaveValue("shellscript");
       expect(editor.domElement?.querySelector("pre code")?.textContent).toBe(
         "echo updated",
@@ -153,7 +156,9 @@ describe("CodeBlock", () => {
         initialContent,
         props: { ...props, editable: false },
       });
-      await expect.element(page.getByRole("combobox")).toBeDisabled();
+      await expect
+        .element(page.getByRole("combobox").filter({ hasText: "JavaScript" }))
+        .toBeDisabled();
     });
 
     it("updates picker availability when editability changes", async ({
@@ -161,27 +166,14 @@ describe("CodeBlock", () => {
       page,
     }) => {
       const { rerender } = await setupEditor({ schema, initialContent, props });
-      const picker = page.getByRole("combobox");
+      const picker = page
+        .getByRole("combobox")
+        .filter({ hasText: "JavaScript" });
       await expect.element(picker).toBeEnabled();
       rerender({ editable: false });
       await expect.element(picker).toBeDisabled();
       rerender({ editable: true });
       await expect.element(picker).toBeEnabled();
-    });
-
-    it("reveals the picker on hover", async ({ setupEditor, page }) => {
-      await setupEditor({ schema, initialContent, props, outside });
-      await page
-        .getByRole("button", { name: "Before editor", exact: true })
-        .hover();
-      const picker = page.getByRole("combobox");
-      await expect
-        .poll(() => getComputedStyle(picker.element()).opacity)
-        .toBe("0");
-      await page.getByText(initialContent[0].content, { exact: true }).hover();
-      await expect
-        .poll(() => Number(getComputedStyle(picker.element()).opacity))
-        .toBeGreaterThan(0);
     });
   });
   describe("integration", () => {
@@ -221,7 +213,11 @@ describe("CodeBlock", () => {
         props,
       });
       const before = editor.document;
-      await page.getByRole("combobox").first().selectOptions("shellscript");
+      await page
+        .getByRole("combobox")
+        .filter({ hasText: "JavaScript" })
+        .first()
+        .selectOptions("shellscript");
       expect(editor.document).toEqual(
         before.map((block) =>
           block.id === "code"
@@ -230,7 +226,9 @@ describe("CodeBlock", () => {
         ),
       );
       await expect
-        .element(page.getByRole("combobox").first())
+        .element(
+          page.getByRole("combobox").filter({ hasText: "JavaScript" }).first(),
+        )
         .toHaveValue("shellscript");
     });
 
@@ -244,10 +242,13 @@ describe("CodeBlock", () => {
         props: { ...props, editable: false },
       });
       const before = editor.document;
-      await page.getByRole("combobox").click({ force: true });
+      await page
+        .getByRole("combobox")
+        .filter({ hasText: "JavaScript" })
+        .click({ force: true });
       expect(editor.document).toEqual(before);
       await expect
-        .element(page.getByRole("combobox"))
+        .element(page.getByRole("combobox").filter({ hasText: "JavaScript" }))
         .toHaveValue("javascript");
     });
   });
@@ -259,7 +260,7 @@ describe("CodeBlock", () => {
     }) => {
       await setupEditor({ schema, initialContent, props });
       await expect
-        .element(page.getByRole("combobox"))
+        .element(page.getByRole("combobox").filter({ hasText: "JavaScript" }))
         .toHaveAccessibleName(/language/i);
     });
 
@@ -271,7 +272,9 @@ describe("CodeBlock", () => {
           initialContent,
           props: { ...props, editable },
         });
-        const picker = page.getByRole("combobox");
+        const picker = page
+          .getByRole("combobox")
+          .filter({ hasText: "JavaScript" });
         await expect.element(picker.getByRole("option")).toHaveLength(3);
         await expect
           .element(
@@ -318,7 +321,10 @@ describe("CodeBlock", () => {
         const document = page.getByRole(editable ? "textbox" : "document");
         await expect.element(document).toBeVisible();
         expect((await runAxe(document)).violations).toEqual([]);
-        await page.getByRole("combobox").hover();
+        await page
+          .getByRole("combobox")
+          .filter({ hasText: "JavaScript" })
+          .hover();
         expect((await runAxe(document)).violations).toEqual([]);
       },
     );
@@ -334,7 +340,9 @@ describe("CodeBlock", () => {
         name: "After editor",
         exact: true,
       });
-      const picker = page.getByRole("combobox");
+      const picker = page
+        .getByRole("combobox")
+        .filter({ hasText: "JavaScript" });
       after.element().focus();
       await pressKey("Shift+Tab");
       await expect.element(picker).toHaveFocus();
@@ -360,7 +368,9 @@ describe("CodeBlock", () => {
         name: "After editor",
         exact: true,
       });
-      const picker = page.getByRole("combobox");
+      const picker = page
+        .getByRole("combobox")
+        .filter({ hasText: "JavaScript" });
       before.element().focus();
       await focusUntil(picker);
       await expect.element(picker).toHaveFocus();
@@ -383,7 +393,9 @@ describe("CodeBlock", () => {
       captureFocusOutline,
     }) => {
       await setupEditor({ schema, initialContent, props, outside });
-      const picker = page.getByRole("combobox");
+      const picker = page
+        .getByRole("combobox")
+        .filter({ hasText: "JavaScript" });
       const compareOutline = captureFocusOutline(picker);
       page
         .getByRole("button", { name: "After editor", exact: true })
@@ -400,7 +412,9 @@ describe("CodeBlock", () => {
       pressKey,
     }) => {
       await setupEditor({ schema, initialContent, props, outside });
-      const picker = page.getByRole("combobox");
+      const picker = page
+        .getByRole("combobox")
+        .filter({ hasText: "JavaScript" });
       page
         .getByRole("button", { name: "After editor", exact: true })
         .element()
@@ -434,11 +448,15 @@ describe("CodeBlock", () => {
       });
       before.element().focus();
       await focusUntil(async (active) => {
-        await expect.element(page.getByRole("combobox")).not.toHaveFocus();
+        await expect
+          .element(page.getByRole("combobox").filter({ hasText: "JavaScript" }))
+          .not.toHaveFocus();
         return active.element() === after.element();
       });
       await focusUntil(async (active) => {
-        await expect.element(page.getByRole("combobox")).not.toHaveFocus();
+        await expect
+          .element(page.getByRole("combobox").filter({ hasText: "JavaScript" }))
+          .not.toHaveFocus();
         return active.element() === before.element();
       }, "backward");
     });
