@@ -49,7 +49,7 @@ export type YDocMergedOperationsResult =
 export type YDocMergedChangeResult =
   | (MergedInFragment & {
       /** The Yjs update of the write, as a V2 update (see `YDocChangeResult`). */
-      updateV2: Uint8Array;
+      updateV2: Uint8Array<ArrayBuffer>;
     })
   | InvalidDocumentError
   | ConflictError
