@@ -298,3 +298,79 @@ for (const skin of SKINS) {
     });
   });
 }
+
+describe("Clicking a link in the editor", () => {
+  it.for(["Control", "Meta"] as const)(
+    "opens the link in a new tab on %s+click without opening the link toolbar",
+    async (modifier, { setupEditor }) => {
+      const { editor } = await setupEditor({
+        skin: "mantine",
+        initialContent: [
+          {
+            type: "paragraph",
+            content: [
+              { type: "text", text: "before ", styles: {} },
+              { type: "link", href: ORIGINAL_URL, content: "Example" },
+              { type: "text", text: " after", styles: {} },
+            ],
+          },
+        ],
+      });
+      const open = vi.spyOn(window, "open").mockReturnValue(null);
+      try {
+        const link = await waitForSelector(LINK_SELECTOR);
+        const content =
+          editor.domElement?.querySelector<HTMLElement>(".bn-inline-content");
+        if (!content) {
+          throw new Error("Missing fixture paragraph");
+        }
+        editor.focus();
+        await window.__blockNoteWaitForEditorFocus();
+        // Select the text before the link so both selection endpoints are
+        // observable in the DOM.
+        document
+          .getSelection()
+          ?.setBaseAndExtent(
+            ...textPosition(content, 0),
+            ...textPosition(content, 6),
+          );
+        await expect.poll(() => editor.getSelectedText()).toBe("before");
+        const selectionBefore = document.getSelection();
+        const endpointsBefore = {
+          anchorNode: selectionBefore?.anchorNode,
+          anchorOffset: selectionBefore?.anchorOffset,
+          focusNode: selectionBefore?.focusNode,
+          focusOffset: selectionBefore?.focusOffset,
+        };
+
+        await userEvent.keyboard(`{${modifier}>}`);
+        try {
+          await userEvent.click(link);
+        } finally {
+          await userEvent.keyboard(`{/${modifier}}`);
+        }
+        expect(open).toHaveBeenCalledTimes(1);
+        expect(open).toHaveBeenCalledWith(`${ORIGINAL_URL}/`, "_blank");
+        // The modifier click must not move or extend the selection into
+        // the link, or open its toolbar.
+        const selectionAfter = document.getSelection();
+        expect({
+          anchorNode: selectionAfter?.anchorNode,
+          anchorOffset: selectionAfter?.anchorOffset,
+          focusNode: selectionAfter?.focusNode,
+          focusOffset: selectionAfter?.focusOffset,
+        }).toEqual(endpointsBefore);
+        await expect
+          .poll(() => document.querySelector(".bn-link-toolbar"))
+          .toBeNull();
+
+        // A plain click keeps the existing behavior and opens the link.
+        await userEvent.click(link);
+        expect(open).toHaveBeenCalledTimes(2);
+        expect(open).toHaveBeenLastCalledWith(`${ORIGINAL_URL}/`, "_blank");
+      } finally {
+        open.mockRestore();
+      }
+    },
+  );
+});
