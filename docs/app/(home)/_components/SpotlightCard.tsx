@@ -27,7 +27,7 @@ export const SpotlightCard: React.FC<{
       ref={divRef}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
-      className={`relative overflow-hidden rounded-2xl border border-stone-200 bg-white ${className}`}
+      className={`border-fd-border bg-fd-card relative overflow-hidden rounded-2xl border ${className}`}
     >
       <div
         className="pointer-events-none absolute -inset-px opacity-0 transition duration-300"

@@ -66,6 +66,8 @@ type ToolbarSelectType = {
    * gets it.
    */
   preventFocusOnOpen?: boolean;
+  /** Called during the capture phase of a click on the trigger. */
+  onTriggerClick?: () => void;
 };
 
 type MenuButtonType = {

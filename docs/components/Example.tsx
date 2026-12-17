@@ -5,6 +5,7 @@ import { DynamicCodeBlock } from "fumadocs-ui/components/dynamic-codeblock";
 import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 import { useTheme } from "next-themes";
 import dynamic from "next/dynamic";
+import { useMemo } from "react";
 import { AiFillGithub } from "react-icons/ai";
 import { SiStackblitz } from "react-icons/si";
 
@@ -54,16 +55,18 @@ function ExampleDemoBar(props: { exampleData: ExampleData }) {
 }
 
 function ExampleDemo(props: { exampleData: ExampleData }) {
-  const Component = dynamic(
+  const { exampleGroupName, exampleName } = props.exampleData;
+  // Keep the live editor mounted when its theme changes.
+  const Component = useMemo(
     () =>
-      import(
-        "./example/generated/components/" +
-          props.exampleData.exampleGroupName +
-          "/" +
-          props.exampleData.exampleName +
-          "/index"
+      dynamic(
+        () =>
+          import(
+            `./example/generated/components/${exampleGroupName}/${exampleName}/index`
+          ),
+        { ssr: false },
       ),
-    { ssr: false },
+    [exampleGroupName, exampleName],
   );
 
   const { resolvedTheme } = useTheme();
@@ -72,7 +75,7 @@ function ExampleDemo(props: { exampleData: ExampleData }) {
     <div className="not-prose bg-fd-secondary border-fd-border flex h-[600px] flex-col rounded-xl border">
       <ExampleDemoBar exampleData={props.exampleData} />
       <div className="bg-fd-background flex h-0 flex-1 flex-col overflow-hidden rounded-xl p-1">
-        <div className="border-fd-border bg-fd-secondary h-0 flex-1 overflow-auto rounded-lg border">
+        <div className="editor-surface border-fd-border bg-fd-secondary h-0 flex-1 overflow-auto rounded-lg border">
           <BlockNoteContext.Provider
             value={{
               colorSchemePreference:
