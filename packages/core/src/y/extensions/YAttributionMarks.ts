@@ -79,7 +79,7 @@ export type AttributeChanges = Record<
   {
     userIds: string[];
     timestamp: number | null;
-    customAttributions?: CustomAttributions | null;
+    customAttributions?: CustomAttributions;
   }
 >;
 
@@ -209,7 +209,7 @@ const createAttributionMarkView =
     if (type === "modification") {
       dom.dataset["format"] = JSON.stringify(format);
     }
-    if (customAttributions !== null && Object.keys(customAttributions).length) {
+    if (Object.keys(customAttributions).length > 0) {
       // For the tooltip (see `AttributionExtension`): all of them, exactly.
       // The `data-attribution-<name>` attributes are only for CSS.
       dom.dataset["customAttributions"] = JSON.stringify(customAttributions);
@@ -254,25 +254,20 @@ function shownCustomAttributions(
   type: "insert" | "delete" | "modification" | "attrs",
   mark: PMMark,
   changes: AttributeChanges,
-): CustomAttributions | null {
+): CustomAttributions {
   switch (type) {
     case "insert":
     case "delete":
-      return mark.attrs["customAttributions"] ?? null;
+      return mark.attrs["customAttributions"] ?? {};
     case "modification":
-      return null;
+      return {};
     case "attrs": {
-      const [first, ...others] = Object.values(changes).map(
+      const [first = {}, ...others] = Object.values(changes).map(
         (change) => change.customAttributions ?? {},
       );
-      if (first === undefined) {
-        return null;
-      }
       return Object.fromEntries(
         Object.entries(first).filter(([name, value]) =>
-          others.every(
-            (other) => JSON.stringify(other[name]) === JSON.stringify(value),
-          ),
+          others.every((other) => other[name] === value),
         ),
       );
     }

@@ -47,9 +47,14 @@ function parseCustomAttributions(json: string | undefined): CustomAttributions {
   if (
     typeof customAttributions !== "object" ||
     customAttributions === null ||
-    Array.isArray(customAttributions)
+    Array.isArray(customAttributions) ||
+    !Object.values(customAttributions).every(
+      (value) => typeof value === "string",
+    )
   ) {
-    throw new Error("The custom attributions of a mark are not an object");
+    throw new Error(
+      "The custom attributions of a mark are not an object of strings",
+    );
   }
   return customAttributions as CustomAttributions;
 }

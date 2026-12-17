@@ -357,10 +357,19 @@ describe("mapAttributionToMark", () => {
   });
 
   it("gives null custom attributions to a change without them", () => {
+    // y-prosemirror uses its own value for a changed node attribute.
     expect(mapAttributionToMark(null, { insert: ["user-1"] })).toEqual({
       "y-attributed-insert": { userIds: ["user-1"], customAttributions: null },
-      // The value of y-prosemirror for a changed node attribute.
-      "y-attributed-attrs": { userIds: ["user-1"], timestamp: null },
     });
+  });
+
+  it("keeps only the custom attributions with a string value", () => {
+    expect(
+      mapAttributionToMark(null, {
+        insert: ["user-1"],
+        "insert:source": "ai",
+        "insert:run": 5,
+      })["y-attributed-insert"],
+    ).toEqual({ userIds: ["user-1"], customAttributions: { source: "ai" } });
   });
 });

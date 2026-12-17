@@ -58,10 +58,10 @@ export type SuggestionMarkKind =
 /**
  * The attributions of a change besides its authors, by name: for example
  * `{ source: "ai" }` for a change that an AI made for its author. A store of
- * Yjs keeps them on the change (see `mapAttributionToMark`). The values are
- * JSON values.
+ * Yjs keeps them on the change (see `mapAttributionToMark`). A value is a
+ * string, as YHub stores it.
  */
-export type CustomAttributions = Record<string, unknown>;
+export type CustomAttributions = Record<string, string>;
 
 /**
  * The DOM of a suggestion mark, with the look of core (the suggestion rules
@@ -83,7 +83,7 @@ export type CustomAttributions = Record<string, unknown>;
 export function createSuggestionMarkDOM(options: {
   kind: SuggestionMarkKind;
   inline: boolean;
-  customAttributions?: CustomAttributions | null;
+  customAttributions?: CustomAttributions;
   className?: string;
   deletedLabel?: string;
 }): { dom: HTMLElement; contentDOM: HTMLElement } {
@@ -100,7 +100,7 @@ export function createSuggestionMarkDOM(options: {
     dom.dataset["type"] = kind;
   }
   for (const [name, value] of Object.entries(
-    customAttributionDOMAttributes(options.customAttributions),
+    customAttributionDOMAttributes(options.customAttributions ?? {}),
   )) {
     dom.setAttribute(name, value);
   }
@@ -142,21 +142,18 @@ export function createSuggestionMarkDOM(options: {
 /**
  * The DOM attributes of the custom attributions of a change, only for the
  * CSS of an app: `data-attribution-<name>` for each custom attribution whose
- * name has only letters, digits, `_` and `-`. A string value goes as it is, a
- * different value as JSON. The wrapper of a suggestion mark and the box of
- * its tooltip have them. The attributes are not a copy of the data: the
- * browser makes their names lowercase, and other names have none.
+ * name has only ASCII letters, digits, `_` and `-`. The wrapper of a
+ * suggestion mark and the box of its tooltip have them. The attributes are
+ * not a copy of the data: the browser makes their names lowercase, and other
+ * names have none.
  */
 export function customAttributionDOMAttributes(
-  customAttributions: CustomAttributions | null | undefined,
+  customAttributions: CustomAttributions,
 ): Record<`data-${string}`, string> {
   return Object.fromEntries(
-    Object.entries(customAttributions ?? {})
+    Object.entries(customAttributions)
       .filter(([name]) => CUSTOM_ATTRIBUTION_NAME.test(name))
-      .map(([name, value]) => [
-        `${CUSTOM_ATTRIBUTION_PREFIX}${name}`,
-        typeof value === "string" ? value : JSON.stringify(value),
-      ]),
+      .map(([name, value]) => [`${CUSTOM_ATTRIBUTION_PREFIX}${name}`, value]),
   );
 }
 

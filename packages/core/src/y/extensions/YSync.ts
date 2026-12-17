@@ -46,6 +46,7 @@ function isInitialBlockNoteDoc<
       content.length === 0)
   );
 }
+
 /**
  * Maps a Y attribution to BlockNote's `y-attributed-*` mark attrs.
  *
@@ -63,12 +64,11 @@ function isInitialBlockNoteDoc<
  * `AttributionExtension` applies colors as a decoration layer that can
  * update independently of the mark representation.
  *
- * The custom attributions are the attributions of the store besides the
- * authors and the times. A store keeps a custom attribution of a change as
- * `<kind>:<name>`, for example `insert:source` (YHub: the
- * `customAttributions` of a connection), thus an insertion keeps the
- * `insert:` ones and a deletion the `delete:` ones. Yjs gives a format change
- * only its authors.
+ * The custom attributions of a change are its attributions
+ * `insert:<name>` and `delete:<name>` with a string value, for example
+ * `insert:source` (YHub: the `customAttributions` of a connection). An
+ * insertion keeps the `insert:` ones and a deletion the `delete:` ones. Yjs
+ * gives a format change only its authors.
  */
 export const mapAttributionToMark = (
   format: Record<string, unknown> | null,
@@ -107,20 +107,20 @@ export const mapAttributionToMark = (
   }
 
   // A changed attribute of a node: y-prosemirror uses this value for the
-  // attribute in the `changes` of `y-attributed-attrs`. It is the value of
-  // y-prosemirror (`defaultMapAttrAttribution`), with the custom
-  // attributions if the change has them.
+  // attribute in the `changes` of `y-attributed-attrs`. Without it,
+  // y-prosemirror uses `defaultMapAttrAttribution`. This value is that value
+  // with the custom attributions.
   const attributeChange = attribution.insert ? "insert" : "delete";
   const attributeUserIds = attribution[attributeChange];
-  if (attributeUserIds) {
-    const customAttributions = customAttributionsOf(
-      attribution,
-      attributeChange,
-    );
+  const attributeCustomAttributions = customAttributionsOf(
+    attribution,
+    attributeChange,
+  );
+  if (attributeUserIds && attributeCustomAttributions !== null) {
     out["y-attributed-attrs"] = {
       userIds: [...attributeUserIds],
       timestamp: attribution.insertAt ?? attribution.deleteAt ?? null,
-      ...(customAttributions !== null && { customAttributions }),
+      customAttributions: attributeCustomAttributions,
     };
   }
 
@@ -129,17 +129,19 @@ export const mapAttributionToMark = (
 
 /**
  * The custom attributions of the insertion or of the deletion of a change:
- * its attributions `<kind>:<name>`, by name. `null` for none, the default of
- * the attribute of the mark.
+ * its attributions `<kind>:<name>` with a string value, by name. `null` for
+ * none, the default of the attribute of the mark.
  */
 function customAttributionsOf(
   attribution: Record<string, unknown>,
   kind: "insert" | "delete",
 ): CustomAttributions | null {
   const prefix = `${kind}:`;
-  const entries = Object.entries(attribution)
-    .filter(([name]) => name.startsWith(prefix))
-    .map(([name, value]) => [name.slice(prefix.length), value] as const);
+  const entries = Object.entries(attribution).flatMap(([name, value]) =>
+    name.startsWith(prefix) && typeof value === "string"
+      ? [[name.slice(prefix.length), value] as const]
+      : [],
+  );
   return entries.length === 0 ? null : Object.fromEntries(entries);
 }
 
