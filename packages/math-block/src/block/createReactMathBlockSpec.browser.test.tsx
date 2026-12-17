@@ -295,6 +295,54 @@ describe("Math block source popup keyboard handling", () => {
     });
   });
 
+  describe("deleting a block with an empty source", () => {
+    async function setupEmpty(setupEditor: SetupEditor) {
+      await setup(setupEditor, [
+        { id: "math", type: "mathBlock", content: "" },
+        { id: "after", type: "paragraph", content: "after" },
+      ]);
+    }
+
+    /** Clicks the preview, which opens the source popup on the empty source. */
+    async function openEmptySource() {
+      const preview = previewRoot()?.querySelector<HTMLElement>(
+        ".bn-preview-container",
+      );
+      if (!preview) {
+        throw new Error("Math preview did not render");
+      }
+
+      await userEvent.click(preview);
+      await expectPopup(true);
+    }
+
+    it("Delete removes the block instead of joining the next block into it", async ({
+      setupEditor,
+    }) => {
+      await setupEmpty(setupEditor);
+      await openEmptySource();
+
+      // Joining the next block into the empty source would drop its text, as
+      // the source can't hold styles.
+      expect(pressKey("Delete")).toBe(true);
+      expect(editor.document.map((block) => block.id)).toEqual(["after"]);
+      expect(editor.getBlock("after")?.content).toEqual([
+        { type: "text", text: "after", styles: {} },
+      ]);
+    });
+
+    it("Backspace removes the block too", async ({ setupEditor }) => {
+      await setupEmpty(setupEditor);
+      await openEmptySource();
+
+      expect(pressKey("Backspace")).toBe(true);
+      expect(editor.document.map((block) => block.id)).toEqual(["after"]);
+      expect(editor.getBlock("after")?.content).toEqual([
+        { type: "text", text: "after", styles: {} },
+      ]);
+    });
+  });
+
   describe("at the document edges", () => {
     it("ArrowLeft with no previous block defers to the default", async ({
       setupEditor,

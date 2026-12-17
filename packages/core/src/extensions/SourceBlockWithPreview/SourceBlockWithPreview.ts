@@ -150,20 +150,34 @@ export const SourceBlockWithPreviewExtension = createExtension(
         });
         signal.addEventListener("abort", unsubscribeSelectionChange);
 
-        // While the popup is closed, prevents editing of the (hidden) source. Handled here rather
-        // than in `keyboardShortcuts` as it needs to match any text-input key, which a keymap
-        // can't express.
+        // Prevents editing of the hidden source while the popup is closed, and
+        // removes the block when its source is empty. Handled here rather than
+        // in `keyboardShortcuts` as it needs to match any text-input key, which
+        // a keymap can't express.
         const handleKeyDown = (event: KeyboardEvent) => {
           if (!editor.isEditable) {
             return;
           }
 
           const { block } = editor.getTextCursorPosition();
-          if (!blockHasPreview(block) || store.state.popupOpen === block.id) {
+          if (!blockHasPreview(block)) {
             return;
           }
 
-          if (event.key === "Backspace" || event.key === "Delete") {
+          const editing = store.state.popupOpen === block.id;
+          const deleting = event.key === "Backspace" || event.key === "Delete";
+          // Deleting in a visible source is left to ProseMirror. An empty
+          // source has nothing to delete there, and a forward delete would join
+          // the next block into the `text*` source, losing that block's text -
+          // so an empty source removes the block, as a closed popup does.
+          const sourceEmpty =
+            editor.prosemirrorView?.state.selection.$from.parent.content
+              .size === 0;
+          if (editing && (!deleting || !sourceEmpty)) {
+            return;
+          }
+
+          if (deleting) {
             event.preventDefault();
             event.stopImmediatePropagation();
             editor.removeBlocks([block.id]);
@@ -172,8 +186,9 @@ export const SourceBlockWithPreviewExtension = createExtension(
           }
 
           if (
-            (event.key.length === 1 && !event.ctrlKey && !event.metaKey) ||
-            event.key === "Tab"
+            !editing &&
+            ((event.key.length === 1 && !event.ctrlKey && !event.metaKey) ||
+              event.key === "Tab")
           ) {
             event.preventDefault();
             event.stopImmediatePropagation();
