@@ -73,6 +73,84 @@ describe("CommentsExtension", () => {
     },
   });
 
+  it("keeps a thread's resolved state when undoing the last text edit", async ({
+    commentedEditor: { editor, threadId },
+  }) => {
+    const { threadStore } = editor.getExtension(CommentsExtension)!;
+    const anchor = () => editor.domElement!.querySelector(".bn-thread-mark");
+    const text = () => editor.getBlock("target")!.content;
+    const initialText = text();
+    editor.setTextCursorPosition("target", "end");
+    editor.insertInlineContent("!");
+    const editedText = text();
+    await threadStore.resolveThread({ threadId });
+    expect(anchor()?.getAttribute("data-orphan")).toBe("true");
+
+    expect(editor.undo()).toBe(true);
+    expect(text()).toEqual(initialText);
+    expect(anchor()?.getAttribute("data-orphan")).toBe("true");
+    expect(editor.redo()).toBe(true);
+    expect(text()).toEqual(editedText);
+    expect(anchor()?.getAttribute("data-orphan")).toBe("true");
+  });
+
+  it.for(["before", "after"] as const)(
+    "keeps a text edit made %s a thread update in the same undo group",
+    async (order, { commentedEditor: { editor, threadId } }) => {
+      const { threadStore } = editor.getExtension(CommentsExtension)!;
+      const text = () => editor.getBlock("target")!.content;
+      const initialText = text();
+      editor.setTextCursorPosition("target", "end");
+      await editor.transact(() => {
+        if (order === "before") {
+          editor.insertInlineContent("!");
+        }
+        const resolved = threadStore.resolveThread({ threadId });
+        if (order === "after") {
+          editor.insertInlineContent("!");
+        }
+        return resolved;
+      });
+      expect(text()).not.toEqual(initialText);
+      expect(editor.undo()).toBe(true);
+      expect(text()).toEqual(initialText);
+      expect(
+        editor
+          .domElement!.querySelector(".bn-thread-mark")
+          ?.getAttribute("data-orphan"),
+      ).toBe("true");
+    },
+  );
+
+  it("does not dispatch when a batch leaves the thread active", async ({
+    commentedEditor: { editor, threadId },
+    onTestFinished,
+  }) => {
+    const { threadStore } = editor.getExtension(CommentsExtension)!;
+    let transactions = 0;
+    const record = () => {
+      transactions++;
+    };
+    editor._tiptapEditor.on("transaction", record);
+    onTestFinished(() => {
+      editor._tiptapEditor.off("transaction", record);
+    });
+
+    await editor.transact(() =>
+      Promise.all([
+        threadStore.resolveThread({ threadId }),
+        threadStore.unresolveThread({ threadId }),
+      ]),
+    );
+    await threadStore.addComment({ threadId, comment: { body: "A reply" } });
+    expect(transactions).toBe(0);
+    expect(
+      editor
+        .domElement!.querySelector(".bn-thread-mark")
+        ?.hasAttribute("data-orphan"),
+    ).toBe(false);
+  });
+
   it("doesn't put comment marks or thread IDs on the clipboard", ({
     commentedEditor: { editor, threadId },
   }) => {
