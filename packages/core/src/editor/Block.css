@@ -700,7 +700,11 @@ NESTED BLOCKS
 .bn-inline-content-section
   .bn-preview-with-source-popup[data-open="true"]
   .bn-source-block-popup {
-  width: 300px;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  z-index: calc(var(--bn-ui-base-z-index, 0) + 15);
+  width: min(300px, 100vw - 16px);
 }
 
 .bn-code-block-source-popup-body {

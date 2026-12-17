@@ -58,6 +58,15 @@
   position: relative;
 }
 
+/* Outside inline content, such as on a divider or across a block selection,
+   the remote cursor becomes a layout item and takes a row of its own. Out of
+   the flow, it adds no height. The caret shows at the block's top start
+   corner, or between blocks. */
+.bn-editor .bn-block > .bn-collaboration-cursor__base,
+.bn-editor .bn-block-group > .bn-collaboration-cursor__base {
+  position: absolute;
+}
+
 .bn-editor .bn-collaboration-cursor__base .bn-collaboration-cursor__caret {
   position: absolute;
   width: 2px;
