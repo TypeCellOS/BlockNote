@@ -148,7 +148,7 @@ describe("react email exporter", () => {
       /<th scope="col"[^>]* colSpan="2"[^>]*><p[^>]*><span>Column header<\/span>/i,
     );
     expect(html).toMatch(
-      /<td[^>]*background:inherit;[^>]*color:inherit;[^>]* colSpan="2"[^>]*><p[^>]*><span>Body after rowspan<\/span>/i,
+      /<td[^>]*background:#aabbcc;[^>]*color:#123456;[^>]* colSpan="2"[^>]*><p[^>]*><span>Body after rowspan<\/span>/i,
     );
     expect(html).toMatch(
       /<th scope="row"[^>]*><p[^>]*><span>Row header<\/span>/,

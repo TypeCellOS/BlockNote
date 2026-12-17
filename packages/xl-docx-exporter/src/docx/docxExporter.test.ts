@@ -257,7 +257,8 @@ describe("exporter", () => {
       ...docxDefaultSchemaMappings,
       blockMapping: {
         ...docxDefaultSchemaMappings.blockMapping,
-        blockTable: (...args) => stockMapping(...args),
+        blockTable: (block, ...args) =>
+          stockMapping({ ...block, content: { ...block.content } }, ...args),
       },
     });
     const delegatedBlob = await delegating.toBlob(

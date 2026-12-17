@@ -1,3 +1,4 @@
+import { tableColumnCount } from "@blocknote/core";
 import {
   BlockFromConfig,
   type BlockSchema,
@@ -264,14 +265,7 @@ async function renderTable<Cell extends { props: TableCellProps }>(
   availableWidth?: number,
 ) {
   const rich = table.type === "blockTableContent";
-  const colCount =
-    table.columnWidths.length ||
-    Math.max(
-      1,
-      ...rows.map((cells) =>
-        cells.reduce((n, cell) => n + (cell.props.colspan ?? 1), 0),
-      ),
-    );
+  const colCount = tableColumnCount(rows);
   const explicitWidths = Array.from(
     { length: colCount },
     (_, col) => (table.columnWidths[col] ?? 0) * 0.75,

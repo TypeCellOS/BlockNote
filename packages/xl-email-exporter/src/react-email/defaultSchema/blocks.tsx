@@ -174,6 +174,17 @@ function EmailTableCell({
   textStyles: ReactEmailTextStyles;
   children: React.ReactNode;
 }) {
+  function color(value: string, kind: "text" | "background") {
+    if (value === "default") {
+      return "inherit";
+    }
+    return (
+      colors[value]?.[kind] ??
+      (/^#(?:[a-f\d]{3,4}|[a-f\d]{6}|[a-f\d]{8})$/i.test(value)
+        ? value
+        : "inherit")
+    );
+  }
   const CellTag = header ? "th" : "td";
   return (
     <CellTag
@@ -181,16 +192,10 @@ function EmailTableCell({
       style={{
         border: "1px solid #ddd",
         padding: "8px 12px",
-        background:
-          cell.backgroundColor !== "default"
-            ? (colors[cell.backgroundColor]?.background ?? "inherit")
-            : "inherit",
+        background: color(cell.backgroundColor, "background"),
         fontWeight: header ? "bold" : undefined,
         textAlign: cell.textAlignment || "left",
-        color:
-          cell.textColor !== "default"
-            ? (colors[cell.textColor]?.text ?? "inherit")
-            : "inherit",
+        color: color(cell.textColor, "text"),
         ...defaultReactEmailTextStyles.tableCell.style,
         ...textStyles.tableCell?.style,
       }}
