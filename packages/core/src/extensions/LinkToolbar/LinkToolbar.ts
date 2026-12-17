@@ -3,6 +3,10 @@ import { createExtension } from "../../editor/BlockNoteExtension.js";
 
 export const LinkToolbarExtension = createExtension(({ editor }) => {
   function getLinkElementAtPos(pos: number) {
+    if (!editor.domElement) {
+      return null;
+    }
+
     let currentNode = editor.prosemirrorView.nodeDOM(pos);
     while (currentNode && currentNode.parentElement) {
       if (currentNode.nodeName === "A") {
