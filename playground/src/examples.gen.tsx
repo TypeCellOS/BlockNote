@@ -1256,6 +1256,30 @@ export const examples = {
         readme:
           '> **Deprecated:** this example uses the react-pdf based exporter\n> (`@blocknote/xl-pdf-exporter/react-pdf`), which is deprecated and will be\n> removed after a few releases. Use the Typst-based `PDFExporter` instead -\n> see the "Exporting documents to PDF (PDF/UA)" example - which\n> produces accessible, tagged PDF/UA-1 output.\n\nThis example exports the current document (all blocks) as a PDF file and downloads it to your computer.\n\n**Try it out:** Edit the document and click "Download .pdf" at the top to download the PDF file.',
       },
+      {
+        projectSlug: "weavon-format-conversions",
+        fullSlug: "interoperability/weavon-format-conversions",
+        pathFromRoot:
+          "examples/05-interoperability/13-weavon-format-conversions",
+        config: {
+          playground: true,
+          docs: true,
+          author: "nperez0111",
+          tags: ["Basic", "Blocks", "Import/Export"],
+          dependencies: {
+            "@blocknote/import-export": "workspace:*",
+            dompurify: "^3.5.1",
+          } as any,
+          stackBlitz: false,
+        },
+        title: "Importing and Exporting Documents",
+        group: {
+          pathFromRoot: "examples/05-interoperability",
+          slug: "interoperability",
+        },
+        readme:
+          "This example uses `@blocknote/import-export` to convert PDF, DOCX, Typst, ODT, and Notion documents in the browser. Notion imports accept a ZIP, Markdown, or HTML export; exporting for Notion produces a Markdown file that you can import into Notion.\n\n**Try it out:** Choose a format and a file to open it in the editor, make a change, then export and download the result.\n\n- [Importing HTML](/docs/features/import/html)\n- [Exporting to HTML](/docs/features/export/html)",
+      },
     ],
   },
   "custom-schema": {
