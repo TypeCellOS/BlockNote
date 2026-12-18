@@ -1422,17 +1422,17 @@ export const examples = {
         pathFromRoot: "examples/06-custom-schema/06-block-table",
         config: {
           playground: true,
-          docs: false,
+          docs: true,
           author: "nperez0111",
-          tags: ["Blocks", "Custom Schemas"],
+          tags: ["Advanced", "Blocks", "Custom Schemas"],
         },
-        title: "Block Tables",
+        title: "Images in Table Cells",
         group: {
           pathFromRoot: "examples/06-custom-schema",
           slug: "custom-schema",
         },
         readme:
-          "This example opts into block tables, whose cells can contain ordinary blocks such as headings, lists, and checklists.\n\n**Try it out:** Edit the checklist, press Tab or Shift+Tab from a text cursor to move between cells, or drag a column boundary to resize it.\n\n**Relevant Docs:**\n\n- [Custom Schemas](/docs/features/custom-schemas)",
+          "This photo review table uses `blockTable` so each photo and its title can share a cell. The cell's `content` contains an `image` block followed by a `paragraph` block.\n\n**Try it out:** Edit the title below a photo, then press Tab to move to its review notes. Check off “Edits approved” when you're done.\n\n**Relevant Docs:**\n\n- [Block Tables](/docs/features/blocks/tables#block-tables)\n- [Custom Schemas](/docs/features/custom-schemas)",
       },
       {
         projectSlug: "configuring-blocks",

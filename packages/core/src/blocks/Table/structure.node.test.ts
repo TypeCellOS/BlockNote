@@ -1,19 +1,19 @@
 import { assert, expect } from "vite-plus/test";
 import type {} from "../../../../../tests/vitestSetup.node-fixtures.js";
-import { blockTable, TableBlockSchema } from "../block-table.js";
-import { defaultBlockSpecs } from "../defaultBlocks.js";
+import { blockTable } from "../block-table.js";
+import { BlockNoteSchema } from "../BlockNoteSchema.js";
 import { resolveGrid } from "./grid.js";
 import { deleteRowsOrColumns, insertColumn, insertRow } from "./structure.js";
 import { TableBehaviorExtension } from "./TableBehaviorExtension.js";
 
-const schema = TableBlockSchema.create({
-  blockSpecs: { ...defaultBlockSpecs, blockTable },
-});
+const schema = BlockNoteSchema.create().extend({ blockSpecs: { blockTable } });
 
 it.for([false, true])(
   "gives split and inserted cells addressable paragraph IDs (mixed schema: %s)",
   async (mixed, { setupEditor }) => {
-    const blockOnlySchema = TableBlockSchema.create();
+    const blockOnlySchema = BlockNoteSchema.create()
+      .except({ blockSpecs: ["table"] })
+      .extend({ blockSpecs: { blockTable } });
     const initialContent = [
       {
         id: "table",

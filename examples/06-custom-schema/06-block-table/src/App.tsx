@@ -1,44 +1,19 @@
-import { defaultBlockSpecs } from "@blocknote/core/blocks";
-import {
-  blockTable,
-  TableBlockSchema,
-} from "@blocknote/core/blocks/block-table";
+import { blockTable } from "@blocknote/core/blocks/block-table";
+import { BlockNoteSchema } from "@blocknote/core";
 import "@blocknote/core/fonts/inter.css";
 import { BlockNoteView } from "@blocknote/mantine";
 import "@blocknote/mantine/style.css";
 import { useCreateBlockNote } from "@blocknote/react";
 
-const schema = TableBlockSchema.create({
-  blockSpecs: { ...defaultBlockSpecs, blockTable },
-});
+const schema = BlockNoteSchema.create()
+  .except({ blockSpecs: ["table"] })
+  .extend({ blockSpecs: { blockTable } });
 
 const initialContent: (typeof schema.PartialBlock)[] = [
   {
-    type: "paragraph",
-    content:
-      "Compare inline content in the simple table with editable blocks in the block table. Use Tab or Shift+Tab to move between cells, or drag a column boundary to resize it.",
-  },
-  {
     type: "heading",
     props: { level: 2 },
-    content: "Simple table",
-  },
-  {
-    type: "table",
-    content: {
-      type: "tableContent",
-      columnWidths: [240, 240],
-      headerRows: 1,
-      rows: [
-        { cells: ["Plan", "Progress"] },
-        { cells: ["Launch", "Outline ready"] },
-      ],
-    },
-  },
-  {
-    type: "heading",
-    props: { level: 2 },
-    content: "Block table",
+    content: "Photo review",
   },
   {
     type: "blockTable",
@@ -51,11 +26,11 @@ const initialContent: (typeof schema.PartialBlock)[] = [
           cells: [
             {
               type: "blockTableCell",
-              content: [{ type: "paragraph", content: "Plan" }],
+              content: [{ type: "paragraph", content: "Photo" }],
             },
             {
               type: "blockTableCell",
-              content: [{ type: "paragraph", content: "Progress" }],
+              content: [{ type: "paragraph", content: "Review notes" }],
             },
           ],
         },
@@ -65,36 +40,56 @@ const initialContent: (typeof schema.PartialBlock)[] = [
               type: "blockTableCell",
               content: [
                 {
-                  type: "paragraph",
-                  content: "Launch",
+                  type: "image",
+                  props: {
+                    url: "https://images.unsplash.com/photo-1470770841072-f978cf4d019e?w=480&h=300&fit=crop",
+                    name: "Mountain lake",
+                    previewWidth: 200,
+                  },
                 },
-                {
-                  type: "bulletListItem",
-                  content: "Draft the announcement",
-                },
-                { type: "bulletListItem", content: "Pick a launch date" },
+                { type: "paragraph", content: "Mountain lake" },
               ],
             },
             {
               type: "blockTableCell",
               content: [
+                { type: "paragraph", content: "Use for the cover." },
                 {
                   type: "checkListItem",
                   props: { checked: true },
-                  content: "Outline ready",
+                  content: "Crop approved",
                 },
-                { type: "checkListItem", content: "Copy reviewed" },
+              ],
+            },
+          ],
+        },
+        {
+          cells: [
+            {
+              type: "blockTableCell",
+              content: [
+                {
+                  type: "image",
+                  props: {
+                    url: "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=480&h=300&fit=crop",
+                    name: "Sunlight through trees",
+                    previewWidth: 200,
+                  },
+                },
+                { type: "paragraph", content: "Forest trail" },
+              ],
+            },
+            {
+              type: "blockTableCell",
+              content: [
+                { type: "paragraph", content: "Brighten the shadows." },
+                { type: "checkListItem", content: "Edits approved" },
               ],
             },
           ],
         },
       ],
     },
-  },
-  {
-    type: "paragraph",
-    content:
-      "This paragraph is outside both tables. Hover it to see the ordinary block side menu.",
   },
 ];
 

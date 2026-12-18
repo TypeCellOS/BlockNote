@@ -3,13 +3,17 @@ import { CellSelection, TableMap } from "prosemirror-tables";
 import { assert, expect } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { getNodeById } from "../../../api/nodeUtil.js";
-import { blockTable, TableBlockSchema } from "../../../blocks/block-table.js";
-import { defaultBlockSpecs } from "../../../blocks/defaultBlocks.js";
+import { blockTable } from "../../../blocks/block-table.js";
+import { BlockNoteSchema } from "../../../blocks/BlockNoteSchema.js";
 import { markBlockNoteClipboardHTML } from "../clipboardHTML.js";
 
-const mixedSchema = TableBlockSchema.create({
-  blockSpecs: { ...defaultBlockSpecs, blockTable },
+const mixedSchema = BlockNoteSchema.create().extend({
+  blockSpecs: { blockTable },
 });
+
+const blockOnlySchema = BlockNoteSchema.create()
+  .except({ blockSpecs: ["table"] })
+  .extend({ blockSpecs: { blockTable } });
 
 function dispatchClipboard(
   root: HTMLElement,
@@ -40,7 +44,7 @@ it("pastes simple table cells as paragraphs into a block-table-only editor", asy
   });
   const { editor } = await setupEditor({
     mountType: "dom",
-    schema: TableBlockSchema.create(),
+    schema: blockOnlySchema,
   });
 
   source.transact((tr) => tr.setSelection(NodeSelection.create(tr.doc, 1)));
@@ -64,7 +68,7 @@ it("recovers inline content when pasting a block table into a simple-table-only 
   const { editor: source } = await setupEditor({
     mountType: "dom",
     trailingBlock: false,
-    schema: TableBlockSchema.create(),
+    schema: blockOnlySchema,
     initialContent: [
       {
         type: "blockTable",
@@ -94,9 +98,7 @@ it("recovers inline content when pasting a block table into a simple-table-only 
   const { editor } = await setupEditor({ mountType: "dom" });
   const { editor: mixed } = await setupEditor({
     mountType: "dom",
-    schema: TableBlockSchema.create({
-      blockSpecs: { ...defaultBlockSpecs, blockTable },
-    }),
+    schema: mixedSchema,
   });
 
   source.transact((tr) => tr.setSelection(NodeSelection.create(tr.doc, 1)));
@@ -174,7 +176,7 @@ it.for(["rich-only", "mixed", "smaller selection"] as const)(
     const pasteIntoSelection = destination === "smaller selection";
     const { editor: source } = await setupEditor({
       mountType: "dom",
-      schema: TableBlockSchema.create(),
+      schema: blockOnlySchema,
       initialContent: [
         {
           type: "blockTable",
@@ -212,13 +214,11 @@ it.for(["rich-only", "mixed", "smaller selection"] as const)(
       destination === "rich-only"
         ? await setupEditor({
             mountType: "dom",
-            schema: TableBlockSchema.create(),
+            schema: blockOnlySchema,
           })
         : await setupEditor({
             mountType: "dom",
-            schema: TableBlockSchema.create({
-              blockSpecs: { ...defaultBlockSpecs, blockTable },
-            }),
+            schema: mixedSchema,
             initialContent: pasteIntoSelection ? [targetTable] : undefined,
           });
     const target = editor.getBlock("target");
@@ -275,12 +275,9 @@ it.for(["rich-only", "mixed", "smaller selection"] as const)(
 it("copies a clipped merged rich cell as a blank cell in both clipboard formats", async ({
   setupEditor,
 }) => {
-  const schema = TableBlockSchema.create({
-    blockSpecs: { ...defaultBlockSpecs, blockTable },
-  });
   const { editor: source } = await setupEditor({
     mountType: "dom",
-    schema,
+    schema: mixedSchema,
     initialContent: [
       {
         type: "blockTable",
@@ -307,7 +304,10 @@ it("copies a clipped merged rich cell as a blank cell in both clipboard formats"
     const html = clipboard.getData(format);
     expect(html).toContain('data-content-type="blockTable"');
     expect(html).not.toContain("Clipped");
-    const { editor } = await setupEditor({ mountType: "dom", schema });
+    const { editor } = await setupEditor({
+      mountType: "dom",
+      schema: mixedSchema,
+    });
     const paste = new DataTransfer();
     paste.setData(format, html);
     dispatchClipboard(editor.domElement!, "paste", paste);
@@ -468,7 +468,7 @@ it("retains cell-level bold on text when pasting spreadsheet HTML into a rich-on
 }) => {
   const { editor } = await setupEditor({
     mountType: "dom",
-    schema: TableBlockSchema.create(),
+    schema: blockOnlySchema,
   });
   const clipboard = new DataTransfer();
   clipboard.setData(

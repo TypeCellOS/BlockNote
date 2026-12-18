@@ -1,12 +1,10 @@
 import { assert, expect } from "vite-plus/test";
 import type {} from "../../../../../tests/vitestSetup.node-fixtures.js";
-import { blockTable, TableBlockSchema } from "../block-table.js";
-import { defaultBlockSpecs } from "../defaultBlocks.js";
+import { blockTable } from "../block-table.js";
+import { BlockNoteSchema } from "../BlockNoteSchema.js";
 import { TableBehaviorExtension } from "./TableBehaviorExtension.js";
 
-const schema = TableBlockSchema.create({
-  blockSpecs: { ...defaultBlockSpecs, blockTable },
-});
+const schema = BlockNoteSchema.create().extend({ blockSpecs: { blockTable } });
 
 it("resizes both table families without replacing surviving cells", async ({
   setupEditor,
@@ -373,7 +371,9 @@ it("fills the first inserted row with empty paragraphs in a block-only schema", 
   setupEditor,
 }) => {
   const { editor } = await setupEditor({
-    schema: TableBlockSchema.create(),
+    schema: BlockNoteSchema.create()
+      .except({ blockSpecs: ["table"] })
+      .extend({ blockSpecs: { blockTable } }),
     initialContent: [
       {
         id: "blocks",
