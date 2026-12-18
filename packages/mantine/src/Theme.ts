@@ -191,6 +191,7 @@ export type Theme = Partial<{
     }>;
     root: Partial<{
       fontFamily: string;
+      focusRingColor: string;
     }>;
     badge: Partial<{
       background: string;
@@ -288,6 +289,7 @@ export type Theme = Partial<{
     sideMenu: Partial<{
       hoverBackground: string;
       iconColor: string;
+      radius: string;
     }>;
     panel: Partial<{
       background: string;
@@ -399,6 +401,7 @@ export type Theme = Partial<{
       color: string;
       indentGuideColor: string;
       placeholderColor: string;
+      focusRingColor: string;
     }>;
   }>;
 }>;

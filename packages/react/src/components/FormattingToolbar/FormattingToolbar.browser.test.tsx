@@ -890,5 +890,90 @@ describe("FormattingToolbar", () => {
       await pressKey("ArrowLeft");
       await expect.element(toolbar.getByRole("button").last()).toHaveFocus();
     });
+
+    it("uses the theme focus ring color on toolbar items without clipping inside the toolbar", async ({
+      setupEditor,
+      selectText,
+      pressKey,
+      page,
+    }) => {
+      const focusRingColor = "rgb(255, 0, 128)";
+      const { editor } = await setupEditor({
+        initialContent: [
+          {
+            type: "paragraph",
+            content: [{ type: "text", text: "Bold", styles: { bold: true } }],
+          },
+        ],
+        props: {
+          formattingToolbar: false,
+          sideMenu: false,
+          theme: { focusRing: { color: focusRingColor } },
+        },
+        children: <FormattingToolbar />,
+      });
+      editor.focus();
+      selectText(editor, "Bold");
+
+      const toolbar = page.getByRole("toolbar");
+      const paragraph = toolbar.getByRole("button", {
+        name: editor.dictionary.slash_menu.paragraph.title,
+        exact: true,
+      });
+      const bold = toolbar.getByRole("button", {
+        name: editor.dictionary.formatting_toolbar.bold.tooltip,
+        exact: true,
+      });
+      await expect.element(paragraph).toBeVisible();
+
+      await pressKey("F6");
+      await expect.element(toolbar).toHaveFocus();
+      expect(toolbar.element().matches(":focus-visible")).toBe(true);
+      expect(getComputedStyle(toolbar.element()).outlineStyle).toBe("solid");
+      expect(getComputedStyle(toolbar.element()).outlineColor).toBe(
+        focusRingColor,
+      );
+
+      await pressKey("Enter");
+      await expect.element(paragraph).toHaveFocus();
+
+      function assertUnclippedFocusRing(target: Locator) {
+        const buttonEl = target.element();
+        const toolbarEl = toolbar.element();
+        const buttonStyle = getComputedStyle(buttonEl);
+        const toolbarStyle = getComputedStyle(toolbarEl);
+        const outlineWidth = Number.parseFloat(buttonStyle.outlineWidth);
+        const outlineOffset = Number.parseFloat(buttonStyle.outlineOffset);
+        expect(buttonEl.matches(":focus-visible")).toBe(true);
+        expect(buttonStyle.outlineStyle).toBe("solid");
+        expect(buttonStyle.outlineColor).toBe(focusRingColor);
+        expect(outlineWidth).toBeGreaterThan(0);
+
+        // Chrome clips `.bn-toolbar` overflow at the toolbar's padding box.
+        const toolbarRect = toolbarEl.getBoundingClientRect();
+        const buttonRect = buttonEl.getBoundingClientRect();
+        const extent = outlineWidth + outlineOffset;
+        expect(buttonRect.left - extent).toBeGreaterThanOrEqual(
+          toolbarRect.left + Number.parseFloat(toolbarStyle.borderLeftWidth),
+        );
+        expect(buttonRect.right + extent).toBeLessThanOrEqual(
+          toolbarRect.right - Number.parseFloat(toolbarStyle.borderRightWidth),
+        );
+        expect(buttonRect.top - extent).toBeGreaterThanOrEqual(
+          toolbarRect.top + Number.parseFloat(toolbarStyle.borderTopWidth),
+        );
+        expect(buttonRect.bottom + extent).toBeLessThanOrEqual(
+          toolbarRect.bottom -
+            Number.parseFloat(toolbarStyle.borderBottomWidth),
+        );
+      }
+
+      assertUnclippedFocusRing(paragraph);
+
+      await pressKey("ArrowRight");
+      await expect.element(bold).toHaveFocus();
+      await expect.element(bold).toHaveAttribute("data-selected");
+      assertUnclippedFocusRing(bold);
+    });
   });
 });

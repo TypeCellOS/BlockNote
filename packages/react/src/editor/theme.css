@@ -19,7 +19,7 @@
   --bn-text-color-muted: oklch(51.4% 0 0);
   --bn-border-color: oklch(95% 0 0);
   --bn-border-color-strong: oklch(51.4% 0 0);
-  --bn-focus-ring-color: oklch(51.4% 0 0);
+  --bn-focus-ring-color: oklch(50.5% 0.11 235);
   --bn-font-family-default:
     "Inter", "Inter fallback", "SF Pro Display", -apple-system,
     BlinkMacSystemFont, "Open Sans", "Segoe UI", "Roboto", "Oxygen", "Ubuntu",
@@ -76,7 +76,7 @@
   --bn-text-color-muted: oklch(71.5% 0 0);
   --bn-border-color: oklch(20% 0 0);
   --bn-border-color-strong: oklch(71.5% 0 0);
-  --bn-focus-ring-color: oklch(71.5% 0 0);
+  --bn-focus-ring-color: oklch(75% 0.1 235);
   --bn-shadow-default: 0 4px 12px oklch(17% 0 0);
   --bn-shadow-subtle: 0 2px 6px oklch(20% 0 0);
   --bn-text-color-gray: oklch(71.5% 0 0);
@@ -179,6 +179,7 @@
   --bn-suggestion-menu-loader-color: var(--bn-text-color-muted);
   --bn-side-menu-hover-background: var(--bn-background-color-hovered);
   --bn-side-menu-icon-color: var(--bn-text-color-muted);
+  --bn-side-menu-radius: var(--bn-radius-small);
   --bn-panel-background: var(--bn-background-color-menu);
   --bn-panel-border: 1px solid var(--bn-border-color);
   --bn-panel-radius: var(--bn-radius-medium);
@@ -257,11 +258,13 @@
   --bn-column-border-color: var(--bn-border-color);
   --bn-column-resize-color: var(--bn-border-color-strong);
   --bn-root-font-family: var(--bn-font-family-default);
+  --bn-root-focus-ring-color: var(--bn-focus-ring-color);
   --bn-editor-font-family: var(--bn-font-family-default);
   --bn-editor-background: var(--bn-background-color-editor);
   --bn-editor-radius: var(--bn-radius-large);
   --bn-editor-color: var(--bn-text-color-primary);
   --bn-editor-indent-guide-color: var(--bn-border-color-strong);
+  --bn-editor-focus-ring-color: var(--bn-focus-ring-color);
   --bn-scroll-highlight-background: color-mix(
     in srgb,
     var(--bn-text-color-blue) 14%,

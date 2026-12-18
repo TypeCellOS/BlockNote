@@ -51,7 +51,7 @@ export const lightDefaultTheme = {
     colorStrong: "oklch(51.4% 0 0)",
   },
   focusRing: {
-    color: "oklch(51.4% 0 0)",
+    color: "oklch(50.5% 0.11 235)",
   },
   fontFamily: {
     default:
@@ -130,7 +130,7 @@ export const darkDefaultTheme = {
     colorStrong: "oklch(71.5% 0 0)",
   },
   focusRing: {
-    color: "oklch(71.5% 0 0)",
+    color: "oklch(75% 0.1 235)",
   },
   fontFamily: {
     default:

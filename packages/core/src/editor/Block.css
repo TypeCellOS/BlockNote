@@ -192,9 +192,28 @@ NESTED BLOCKS
    v3's preflight is unlayered and still wins; the styling docs show the
    override. The typst exporter mirrors the underline in its `show link` rule
    (packages/xl-typst-exporter/src/typstExporter.ts). */
+:where(.bn-editor [data-focus-container]):focus-visible {
+  outline: 2px solid var(--bn-editor-focus-ring-color, oklch(50.5% 0.11 235));
+  outline-offset: 2px;
+}
+
+:where(.bn-editor [data-focus-container]):focus-visible:where(.dark, .dark *) {
+  outline-color: var(--bn-editor-focus-ring-color, oklch(75% 0.1 235));
+}
+
 :where(.bn-editor a) {
   color: revert;
   text-decoration: revert;
+}
+
+:where(.bn-editor a):focus-visible {
+  border-radius: 2px;
+  outline: 2px solid var(--bn-editor-focus-ring-color, oklch(50.5% 0.11 235));
+  outline-offset: 2px;
+}
+
+:where(.bn-editor a):focus-visible:where(.dark, .dark *) {
+  outline-color: var(--bn-editor-focus-ring-color, oklch(75% 0.1 235));
 }
 
 /* NESTED BLOCK ANIMATIONS (change in indent) */
@@ -433,6 +452,20 @@ NESTED BLOCKS
   width: 12px;
 }
 
+.bn-block-content[data-content-type="checkListItem"]
+  > div
+  > input:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid var(--bn-editor-focus-ring-color, oklch(50.5% 0.11 235));
+  outline-offset: 1px;
+}
+
+.bn-block-content[data-content-type="checkListItem"]
+  > div
+  > input:focus-visible:where(.dark, .dark *) {
+  outline-color: var(--bn-editor-focus-ring-color, oklch(75% 0.1 235));
+}
+
 .bn-block-content[data-content-type="checkListItem"][data-checked="true"]
   .bn-inline-content {
   text-decoration: line-through;
@@ -546,6 +579,21 @@ NESTED BLOCKS
   background-color: var(--bn-toggle-control-hover-background, #efefef);
 }
 
+.bn-toggle-button:focus-visible {
+  outline: 2px solid var(--bn-editor-focus-ring-color, oklch(50.5% 0.11 235));
+  outline-offset: -2px;
+}
+
+.bn-toggle-add-block-button:focus-visible {
+  outline: 2px solid var(--bn-editor-focus-ring-color, oklch(50.5% 0.11 235));
+  outline-offset: 2px;
+}
+
+.bn-toggle-button:focus-visible:where(.dark, .dark *),
+.bn-toggle-add-block-button:focus-visible:where(.dark, .dark *) {
+  outline-color: var(--bn-editor-focus-ring-color, oklch(75% 0.1 235));
+}
+
 /* Keep the marker on the group so it inherits through attribution wrappers
    between the group and its blocks. Each group resets it, so a list nested
    under a paragraph starts with a disc again. */
@@ -624,7 +672,6 @@ NESTED BLOCKS
   outline: none !important;
 }
 .bn-block-content[data-content-type="codeBlock"] > div > select {
-  outline: none !important;
   appearance: none;
   user-select: none;
   border: none;
@@ -649,6 +696,13 @@ NESTED BLOCKS
 .bn-block-content[data-content-type="codeBlock"] > div > select:focus {
   opacity: 0.5;
   transition-delay: 0.1s;
+}
+
+.bn-block-content[data-content-type="codeBlock"] > div > select:focus-visible {
+  border-radius: 4px;
+  opacity: 1;
+  outline: 2px solid var(--bn-editor-focus-ring-color, oklch(75% 0.1 235));
+  outline-offset: 2px;
 }
 
 /* CODE BLOCK PREVIEW */
@@ -688,6 +742,16 @@ NESTED BLOCKS
 
 .bn-preview-container {
   cursor: pointer;
+}
+
+.bn-preview-container:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--bn-editor-focus-ring-color, oklch(50.5% 0.11 235));
+  outline-offset: 2px;
+}
+
+.bn-preview-container:focus-visible:where(.dark, .dark *) {
+  outline-color: var(--bn-editor-focus-ring-color, oklch(75% 0.1 235));
 }
 
 .bn-block-content .bn-preview-container {
@@ -834,6 +898,15 @@ NESTED BLOCKS
     rgb(29, 78, 216)
   );
   color: var(--bn-source-confirm-button-hover-color, white);
+}
+
+.bn-code-block-source-popup-ok-button:focus-visible {
+  outline: 2px solid var(--bn-editor-focus-ring-color, oklch(50.5% 0.11 235));
+  outline-offset: 2px;
+}
+
+.bn-code-block-source-popup-ok-button:focus-visible:where(.dark, .dark *) {
+  outline-color: var(--bn-editor-focus-ring-color, oklch(75% 0.1 235));
 }
 
 .bn-preview-with-source-popup:has(.bn-preview-placeholder) {

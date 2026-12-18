@@ -286,9 +286,7 @@ describe("CreateLinkButton", () => {
       await expect.element(button).toHaveFocus();
     });
 
-    // Our Mantine form-popover CSS removes the input border, and there is no
-    // replacement keyboard focus outline (blocknoteStyles.css).
-    it.fails("shows a visible keyboard focus indicator on the URL field", async ({
+    it("shows a visible keyboard focus indicator on the URL field", async ({
       setupEditor,
       selectText,
       pressKey,

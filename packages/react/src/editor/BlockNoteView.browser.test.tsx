@@ -1,5 +1,7 @@
 import {
+  BlockNoteSchema,
   COLORS_DEFAULT,
+  createCodeBlockSpec,
   defaultBlockSpecs,
   isDOMHTMLElement,
   type PartialBlock,
@@ -770,10 +772,9 @@ if (!screenReader) {
       },
     );
 
-    it("outlines the editor body on mouse and keyboard focus", async ({
+    it("does not outline the editor body on mouse or keyboard focus", async ({
       setupEditor,
       pressKey,
-      captureFocusOutline,
     }) => {
       await renderTestEditor(
         setupEditor,
@@ -781,16 +782,17 @@ if (!screenReader) {
         { sideMenu: false },
       );
       const body = page.getByRole("textbox");
-      const compareOutline = captureFocusOutline(body);
       await pressKey("Tab");
       await expect.element(body).toHaveFocus();
-      await compareOutline();
-
-      page.getByRole("checkbox").element().focus();
       await expect.element(body).toHaveStyle({ outlineStyle: "none" });
+      const rootStyle = getComputedStyle(body.element().closest(".bn-root")!);
+      expect(rootStyle.getPropertyValue("--bn-focus-ring-color")).toBe(
+        rootStyle.getPropertyValue("--bn-selection-color"),
+      );
+
       await page.getByText("Task", { exact: true }).click();
       await expect.element(body).toHaveFocus();
-      await compareOutline();
+      await expect.element(body).toHaveStyle({ outlineStyle: "none" });
     });
 
     it("read-only editor: Tab reaches inline links and leaves the editor", async ({
@@ -818,8 +820,7 @@ if (!screenReader) {
       await expect.element(link).toHaveFocus();
     });
 
-    // Focused inline links do not yet have a suitable visual focus indicator.
-    it.skip("read-only editor: inline links show a visible keyboard focus indicator", async ({
+    it("read-only editor: inline links show a visible keyboard focus indicator", async ({
       captureFocusOutline,
       focusUntil,
       setupEditor,
@@ -834,6 +835,124 @@ if (!screenReader) {
       const compareFocusOutline = captureFocusOutline(link);
       await focusUntil(link);
       await compareFocusOutline(link);
+    });
+
+    it("uses the theme focus ring color on interactive blocks and UI", async ({
+      focusUntil,
+      pressKey,
+      selectText,
+      setupEditor,
+    }) => {
+      const focusRingColor = "rgb(255, 0, 128)";
+      const theme = { focusRing: { color: focusRingColor } };
+      await resizeViewportForTest(1280, 900);
+
+      function assertThemeOutline(target: Element) {
+        const style = getComputedStyle(target);
+        expect(target.matches(":focus-visible")).toBe(true);
+        expect(style.outlineStyle).toBe("solid");
+        expect(Number.parseFloat(style.outlineWidth)).toBeGreaterThan(0);
+        expect(style.outlineColor).toBe(focusRingColor);
+      }
+
+      const { editor } = await setupEditor({
+        schema: BlockNoteSchema.create({
+          blockSpecs: {
+            ...defaultBlockSpecs,
+            codeBlock: createCodeBlockSpec({
+              supportedLanguages: {
+                text: { name: "Plain Text" },
+                typescript: { name: "TypeScript" },
+              },
+            }),
+          },
+        }),
+        initialContent: [
+          {
+            id: "toggle",
+            type: "heading",
+            props: { isToggleable: true },
+            content: "Toggle heading",
+          },
+          { id: "task", type: "checkListItem", content: "Task" },
+          { id: "code", type: "codeBlock", content: "const x = 1;" },
+          { id: "para", type: "paragraph", content: "Select link text" },
+        ],
+        props: { sideMenu: false, theme },
+        outside: ({ children }) => (
+          <main style={{ maxWidth: 900, margin: "80px auto", padding: 24 }}>
+            <button type="button">Before editor</button>
+            {children}
+            <button type="button">After editor</button>
+          </main>
+        ),
+      });
+
+      const body = page.getByRole("textbox");
+      await expect.element(body).toBeVisible();
+
+      await focusUntil(body);
+      await expect.element(body).toHaveFocus();
+      expect(getComputedStyle(body.element()).outlineStyle).toBe("none");
+
+      // Toggle chevron and Add block button.
+      editor.setTextCursorPosition("toggle");
+      await pressKey("F6");
+      const toggle = page.getByRole("button", {
+        name: editor.dictionary.toggle_blocks.toggle_button,
+        exact: true,
+      });
+      await expect.element(toggle).toHaveFocus();
+      assertThemeOutline(toggle.element());
+
+      await pressKey("Enter");
+      const addBlock = page.getByRole("button", {
+        name: editor.dictionary.toggle_blocks.add_block_button,
+        exact: true,
+      });
+      await expect.element(addBlock).toBeVisible();
+      await pressKey("Tab");
+      await expect.element(toggle).toHaveFocus();
+      await pressKey("F6");
+      await expect.element(addBlock).toHaveFocus();
+      assertThemeOutline(addBlock.element());
+
+      // CheckListItem checkbox.
+      editor.setTextCursorPosition("task");
+      editor.focus();
+      await pressKey("F6");
+      const checkbox = page.getByRole("checkbox");
+      await expect.element(checkbox).toHaveFocus();
+      assertThemeOutline(checkbox.element());
+
+      // CodeBlock language `<select>`.
+      editor.setTextCursorPosition("code");
+      editor.focus();
+      await pressKey("F6");
+      const languageSelect = page.getByRole("combobox");
+      await expect.element(languageSelect).toHaveFocus();
+      assertThemeOutline(languageSelect.element());
+      expect(getComputedStyle(languageSelect.element()).opacity).toBe("1");
+
+      // Form popover URL input inside formatting toolbar.
+      editor.focus();
+      selectText(editor, "Select link text");
+      const toolbar = page.getByRole("toolbar");
+      await expect.element(toolbar).toBeVisible();
+      await pressKey("F6");
+      await pressKey("Enter");
+      await pressKey("End");
+      const linkButton = toolbar.getByRole("button", {
+        name: editor.dictionary.formatting_toolbar.link.tooltip,
+        exact: true,
+      });
+      await expect.element(linkButton).toHaveFocus();
+      await pressKey("Enter");
+      const urlInput = page.getByPlaceholder(
+        editor.dictionary.link_toolbar.form.url_placeholder,
+      );
+      await expect.element(urlInput).toHaveFocus();
+      assertThemeOutline(urlInput.element());
     });
 
     // Read-only file/media blocks cannot be selected through the page tab order.

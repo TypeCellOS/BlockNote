@@ -1,7 +1,22 @@
 @import url("@blocknote/react/style.css");
 
-.bn-mantine .bn-editor:focus {
-  outline: 2px solid oklch(51.4% 0 0);
+:where(.bn-mantine [data-focus-container]:not(.bn-editor)):focus-visible {
+  outline: 2px solid var(--bn-root-focus-ring-color);
+  outline-offset: 2px;
+}
+
+.bn-mantine .mantine-focus-auto:focus-visible {
+  outline: 2px solid var(--bn-root-focus-ring-color);
+  outline-offset: 2px;
+}
+
+.bn-mantine .mantine-Chip-input:focus-visible + .mantine-Chip-label {
+  outline-color: var(--bn-root-focus-ring-color);
+}
+
+.bn-mantine .mantine-TextInput-input:focus-visible,
+.bn-mantine .mantine-FileInput-input:focus-visible {
+  outline: 2px solid var(--bn-root-focus-ring-color);
   outline-offset: -2px;
 }
 
@@ -69,6 +84,10 @@
   border: none;
   border-radius: var(--bn-menu-item-radius);
   color: var(--bn-menu-item-color);
+}
+
+.bn-mantine .bn-menu-item.mantine-Menu-item:focus-visible {
+  outline-offset: -2px;
 }
 
 .bn-mantine .bn-menu-item.mantine-Menu-item[aria-selected="true"],
@@ -188,6 +207,18 @@
 
 .bn-mantine .bn-toolbar:empty {
   display: none;
+}
+
+/* Mantine's default `outline-offset: 2px` protrudes 4px outward, which clips
+   against `.bn-toolbar`'s `padding: 2px` under `overflow-x: auto` in Chrome. */
+.bn-mantine
+  .bn-toolbar
+  :is(.bn-toolbar-button, .mantine-focus-auto):focus-visible {
+  outline: 2px solid var(--bn-root-focus-ring-color);
+  outline-offset: -1px;
+  position: relative;
+  scroll-margin-inline: 2px;
+  z-index: 1;
 }
 
 .bn-toolbar-button.mantine-Button-root,
@@ -473,11 +504,13 @@ on touch devices (e.g. the mobile formatting toolbar). */
 /* Side Menu styling */
 .bn-mantine .bn-side-menu {
   background-color: transparent;
+  border-radius: var(--bn-side-menu-radius);
   overflow: visible;
 }
 
 .bn-side-menu-button.mantine-UnstyledButton-root {
   background-color: transparent;
+  border-radius: var(--bn-side-menu-radius);
 }
 
 .bn-side-menu-button.mantine-UnstyledButton-root:hover {
@@ -508,6 +541,10 @@ on touch devices (e.g. the mobile formatting toolbar). */
   padding: 2px;
   width: 500px;
   max-width: 100vw;
+}
+
+.bn-mantine .bn-panel .mantine-Tabs-tab:focus-visible {
+  outline-offset: -2px;
 }
 
 .bn-mantine .bn-panel .bn-tab-panel {
@@ -877,7 +914,7 @@ we just don't display it in CSS instead. */
 }
 
 .bn-mantine .bn-snapshot:has(> .bn-snapshot-preview:focus-visible) {
-  outline: 2px solid var(--mantine-primary-color-filled);
+  outline: 2px solid var(--bn-root-focus-ring-color);
   outline-offset: 2px;
 }
 
@@ -963,7 +1000,7 @@ we just don't display it in CSS instead. */
 }
 
 .bn-mantine .bn-snapshot-name-sizer > .bn-snapshot-name:focus-within {
-  border-color: var(--mantine-primary-color-filled);
+  border-color: var(--bn-root-focus-ring-color);
   outline: none;
   text-decoration: none;
 }
