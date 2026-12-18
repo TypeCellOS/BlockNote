@@ -3,7 +3,6 @@ import { TextSelection } from "prosemirror-state";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
-import "../../style.css";
 import { getNodeById } from "../../api/nodeUtil.js";
 import { BlockNoteEditor } from "../../editor/BlockNoteEditor.js";
 import { getDefaultSlashMenuItems } from "../../extensions/SuggestionMenu/getDefaultSlashMenuItems.js";

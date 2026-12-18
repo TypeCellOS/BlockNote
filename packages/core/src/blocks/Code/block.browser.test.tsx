@@ -1,4 +1,3 @@
-import { createElement, type ReactNode } from "react";
 import { describe, expect } from "vite-plus/test";
 
 import { BlockNoteSchema } from "../BlockNoteSchema.js";
@@ -20,31 +19,17 @@ const schema = BlockNoteSchema.create().extend({
 
 const props = {
   formattingToolbar: false,
-  sideMenu: false,
-  slashMenu: false,
   linkToolbar: false,
+  slashMenu: false,
+  sideMenu: false,
+  filePanel: false,
+  tableHandles: false,
+  emojiPicker: false,
+  comments: false,
 };
-const initialContent = [
-  {
-    id: "code",
-    type: "codeBlock" as const,
-    props: { language: "javascript" },
-    content: "const a = 1;\nconsole.log(a);",
-  },
-];
-
-function outside({ children }: { children: ReactNode }) {
-  return createElement(
-    "div",
-    null,
-    createElement("button", { type: "button" }, "Before editor"),
-    children,
-    createElement("button", { type: "button" }, "After editor"),
-  );
-}
 
 // Code editing shortcuts and input rules are covered in block.test.ts.
-describe("CodeBlock", () => {
+describe("Code", () => {
   describe("unit", () => {
     it.for([
       ["sh", "shellscript"],
@@ -54,11 +39,11 @@ describe("CodeBlock", () => {
       "mounts a block stored as %s and shows %s",
       async ([language, selectedLanguage], { setupEditor }) => {
         const { editor } = await setupEditor({
-          mountType: "dom",
           schema,
           initialContent: [
             { type: "codeBlock", props: { language }, content: "echo hello" },
           ],
+          props,
         });
 
         expect(editor.domElement?.querySelector("select")?.value).toBe(
@@ -85,7 +70,6 @@ describe("CodeBlock", () => {
         },
       });
       const { editor } = await setupEditor({
-        mountType: "dom",
         schema,
         initialContent: [
           {
@@ -94,6 +78,7 @@ describe("CodeBlock", () => {
             content: "package main",
           },
         ],
+        props,
       });
 
       expect(
@@ -115,7 +100,18 @@ describe("CodeBlock", () => {
             codeBlock: createCodeBlockSpec({ supportedLanguages }),
           },
         });
-        const { editor } = await setupEditor({ schema, initialContent, props });
+        const { editor } = await setupEditor({
+          schema,
+          initialContent: [
+            {
+              id: "code",
+              type: "codeBlock",
+              props: { language: "javascript" },
+              content: "const a = 1;\nconsole.log(a);",
+            },
+          ],
+          props,
+        });
         await expect
           .element(
             page
@@ -124,7 +120,7 @@ describe("CodeBlock", () => {
           )
           .not.toBeInTheDocument();
         expect(editor.domElement?.querySelector("pre code")?.textContent).toBe(
-          initialContent[0].content,
+          "const a = 1;\nconsole.log(a);",
         );
       },
     );
@@ -133,7 +129,18 @@ describe("CodeBlock", () => {
       setupEditor,
       page,
     }) => {
-      const { editor } = await setupEditor({ schema, initialContent, props });
+      const { editor } = await setupEditor({
+        schema,
+        initialContent: [
+          {
+            id: "code",
+            type: "codeBlock",
+            props: { language: "javascript" },
+            content: "const a = 1;\nconsole.log(a);",
+          },
+        ],
+        props,
+      });
       editor.updateBlock("code", {
         props: { language: "sh" },
         content: "echo updated",
@@ -152,7 +159,14 @@ describe("CodeBlock", () => {
     }) => {
       await setupEditor({
         schema,
-        initialContent,
+        initialContent: [
+          {
+            id: "code",
+            type: "codeBlock",
+            props: { language: "javascript" },
+            content: "const a = 1;\nconsole.log(a);",
+          },
+        ],
         props: { ...props, editable: false },
       });
       await expect
@@ -164,7 +178,18 @@ describe("CodeBlock", () => {
       setupEditor,
       page,
     }) => {
-      const { rerender } = await setupEditor({ schema, initialContent, props });
+      const { rerender } = await setupEditor({
+        schema,
+        initialContent: [
+          {
+            id: "code",
+            type: "codeBlock",
+            props: { language: "javascript" },
+            content: "const a = 1;\nconsole.log(a);",
+          },
+        ],
+        props,
+      });
       const picker = page
         .getByRole("combobox")
         .filter({ hasText: "JavaScript" });
@@ -179,7 +204,7 @@ describe("CodeBlock", () => {
     it.for(["js", "go"])(
       "renders a pasted %s fence and keeps its original language",
       async (language, { setupEditor }) => {
-        const { editor } = await setupEditor({ mountType: "dom", schema });
+        const { editor } = await setupEditor({ schema, props });
 
         editor.pasteMarkdown(`\`\`\`${language}\nconst a = 1;\n\`\`\``);
 
@@ -200,7 +225,12 @@ describe("CodeBlock", () => {
         schema,
         initialContent: [
           { id: "before", type: "paragraph", content: "Before" },
-          ...initialContent,
+          {
+            id: "code",
+            type: "codeBlock",
+            props: { language: "javascript" },
+            content: "const a = 1;\nconsole.log(a);",
+          },
           {
             id: "other-code",
             type: "codeBlock",
@@ -237,7 +267,14 @@ describe("CodeBlock", () => {
     }) => {
       const { editor } = await setupEditor({
         schema,
-        initialContent,
+        initialContent: [
+          {
+            id: "code",
+            type: "codeBlock",
+            props: { language: "javascript" },
+            content: "const a = 1;\nconsole.log(a);",
+          },
+        ],
         props: { ...props, editable: false },
       });
       const before = editor.document;
@@ -253,11 +290,22 @@ describe("CodeBlock", () => {
   });
   describe("aria", () => {
     // TODO: createLanguageSelect does not label the select.
-    it.skip("gives the language picker an accessible name", async ({
+    it.fails("gives the language picker an accessible name", async ({
       setupEditor,
       page,
     }) => {
-      await setupEditor({ schema, initialContent, props });
+      await setupEditor({
+        schema,
+        initialContent: [
+          {
+            id: "code",
+            type: "codeBlock",
+            props: { language: "javascript" },
+            content: "const a = 1;\nconsole.log(a);",
+          },
+        ],
+        props,
+      });
       await expect
         .element(page.getByRole("combobox").filter({ hasText: "JavaScript" }))
         .toHaveAccessibleName(/language/i);
@@ -268,7 +316,14 @@ describe("CodeBlock", () => {
       async (editable, { setupEditor, page }) => {
         await setupEditor({
           schema,
-          initialContent,
+          initialContent: [
+            {
+              id: "code",
+              type: "codeBlock",
+              props: { language: "javascript" },
+              content: "const a = 1;\nconsole.log(a);",
+            },
+          ],
           props: { ...props, editable },
         });
         const picker = page
@@ -300,7 +355,14 @@ describe("CodeBlock", () => {
       });
       await setupEditor({
         schema,
-        initialContent,
+        initialContent: [
+          {
+            id: "code",
+            type: "codeBlock",
+            props: { language: "javascript" },
+            content: "const a = 1;\nconsole.log(a);",
+          },
+        ],
         props,
         domAttributes: { editor: { "aria-label": "Document" } },
       });
@@ -308,12 +370,19 @@ describe("CodeBlock", () => {
     });
     // TODO: The picker has no accessible name; the editable target is also
     // only 15px high in Chromium, below the 24px minimum.
-    it.skip.for([true, false])(
+    it.fails.for([true, false])(
       "checks the code block and language picker with editable=%s",
       async (editable, { setupEditor, page, runAxe }) => {
         await setupEditor({
           schema,
-          initialContent,
+          initialContent: [
+            {
+              id: "code",
+              type: "codeBlock",
+              props: { language: "javascript" },
+              content: "const a = 1;\nconsole.log(a);",
+            },
+          ],
           props: { ...props, editable },
           domAttributes: { editor: { "aria-label": "Document" } },
         });
@@ -334,7 +403,25 @@ describe("CodeBlock", () => {
       page,
       pressKey,
     }) => {
-      await setupEditor({ schema, initialContent, props, outside });
+      await setupEditor({
+        schema,
+        initialContent: [
+          {
+            id: "code",
+            type: "codeBlock",
+            props: { language: "javascript" },
+            content: "const a = 1;\nconsole.log(a);",
+          },
+        ],
+        props,
+        outside: ({ children }) => (
+          <>
+            <button type="button">Before editor</button>
+            {children}
+            <button type="button">After editor</button>
+          </>
+        ),
+      });
       const after = page.getByRole("button", {
         name: "After editor",
         exact: true,
@@ -352,13 +439,31 @@ describe("CodeBlock", () => {
       await expect.element(after).toHaveFocus();
     });
     // TODO: Tab is consumed by code indentation before reaching the picker.
-    it.skip("allows forward and backward traversal through the picker and exit", async ({
+    it.fails("allows forward and backward traversal through the picker and exit", async ({
       setupEditor,
       page,
       focusUntil,
       pressKey,
     }) => {
-      await setupEditor({ schema, initialContent, props, outside });
+      await setupEditor({
+        schema,
+        initialContent: [
+          {
+            id: "code",
+            type: "codeBlock",
+            props: { language: "javascript" },
+            content: "const a = 1;\nconsole.log(a);",
+          },
+        ],
+        props,
+        outside: ({ children }) => (
+          <>
+            <button type="button">Before editor</button>
+            {children}
+            <button type="button">After editor</button>
+          </>
+        ),
+      });
       const before = page.getByRole("button", {
         name: "Before editor",
         exact: true,
@@ -385,13 +490,31 @@ describe("CodeBlock", () => {
     });
 
     // TODO: Block.css removes the select outline, including keyboard focus.
-    it.skip("shows a visible keyboard focus indicator", async ({
+    it.fails("shows a visible keyboard focus indicator", async ({
       setupEditor,
       page,
       focusUntil,
       captureFocusOutline,
     }) => {
-      await setupEditor({ schema, initialContent, props, outside });
+      await setupEditor({
+        schema,
+        initialContent: [
+          {
+            id: "code",
+            type: "codeBlock",
+            props: { language: "javascript" },
+            content: "const a = 1;\nconsole.log(a);",
+          },
+        ],
+        props,
+        outside: ({ children }) => (
+          <>
+            <button type="button">Before editor</button>
+            {children}
+            <button type="button">After editor</button>
+          </>
+        ),
+      });
       const picker = page
         .getByRole("combobox")
         .filter({ hasText: "JavaScript" });
@@ -405,12 +528,30 @@ describe("CodeBlock", () => {
     });
 
     // TODO: Changing language replaces the select and drops focus to body.
-    it.skip("selects a language with the keyboard and keeps focus on the picker", async ({
+    it.fails("selects a language with the keyboard and keeps focus on the picker", async ({
       setupEditor,
       page,
       pressKey,
     }) => {
-      await setupEditor({ schema, initialContent, props, outside });
+      await setupEditor({
+        schema,
+        initialContent: [
+          {
+            id: "code",
+            type: "codeBlock",
+            props: { language: "javascript" },
+            content: "const a = 1;\nconsole.log(a);",
+          },
+        ],
+        props,
+        outside: ({ children }) => (
+          <>
+            <button type="button">Before editor</button>
+            {children}
+            <button type="button">After editor</button>
+          </>
+        ),
+      });
       const picker = page
         .getByRole("combobox")
         .filter({ hasText: "JavaScript" });
@@ -433,9 +574,22 @@ describe("CodeBlock", () => {
     }) => {
       await setupEditor({
         schema,
-        initialContent,
+        initialContent: [
+          {
+            id: "code",
+            type: "codeBlock",
+            props: { language: "javascript" },
+            content: "const a = 1;\nconsole.log(a);",
+          },
+        ],
         props: { ...props, editable: false },
-        outside,
+        outside: ({ children }) => (
+          <>
+            <button type="button">Before editor</button>
+            {children}
+            <button type="button">After editor</button>
+          </>
+        ),
       });
       const before = page.getByRole("button", {
         name: "Before editor",
