@@ -26,7 +26,7 @@ See the table below for a summary of the formats we support and their lossiness:
 | **Standard HTML (`blocksToHTMLLossy`)**                                   | ✅ (lossy) | ✅ (lossy) | ❌                   |
 | **Markdown (`blocksToMarkdownLossy`)**                                    | ✅ (lossy) | ✅ (lossy) | ❌                   |
 | **[PDF](/docs/features/export/pdf)** (`@blocknote/xl-pdf-exporter`)       | ❌         | ✅         | ✅                   |
-| **[DOCX](/docs/features/export/docx)** (`@blocknote/xl-docx-exporter`)    | ❌         | ✅         | ✅                   |
+| **DOCX**                                                                  | [✅ (lossy)](/docs/features/import/docx) | [✅](/docs/features/export/docx) | Export only |
 | **[ODT](/docs/features/export/odt)** (`@blocknote/xl-odt-exporter`)       | ❌         | ✅         | ✅                   |
 | **[Email](/docs/features/export/email)** (`@blocknote/xl-email-exporter`) | ❌         | ✅         | ✅                   |
 | **[Typst](/docs/features/export/typst)** (`@blocknote/xl-typst-exporter`) | ❌         | ✅         | ✅                   |
@@ -237,12 +237,14 @@ export default function App() {
 }
 ```
 
+## DOCX
+
+Use [`@blocknote/docx-importer`](/docs/features/import/docx) to import Word documents and [`@blocknote/xl-docx-exporter`](/docs/features/export/docx) to export them.
+
 ## Export Only
 
 BlockNote can also export to these additional formats:
 
-- DOCX
-  - Via the [`@blocknote/xl-docx-exporter` package](/docs/features/export/docx)
 - PDF
   - Via the [`@blocknote/xl-pdf-exporter` package](/docs/features/export/pdf)
 - ODT

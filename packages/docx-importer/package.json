@@ -1,0 +1,51 @@
+{
+  "name": "@blocknote/docx-importer",
+  "version": "0.57.0",
+  "description": "Browser WebAssembly DOCX import for BlockNote, powered by DocSpec.",
+  "homepage": "https://github.com/TypeCellOS/BlockNote",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TypeCellOS/BlockNote.git",
+    "directory": "packages/docx-importer"
+  },
+  "license": "MPL-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "source": "src/index.ts",
+  "types": "./types/src/index.d.ts",
+  "main": "./dist/blocknote-docx-importer.js",
+  "exports": {
+    ".": {
+      "types": "./types/src/index.d.ts",
+      "default": "./dist/blocknote-docx-importer.js"
+    },
+    "./pkg": {
+      "types": "./pkg/blocknote_docspec_wasm.d.ts",
+      "default": "./pkg/blocknote_docspec_wasm.js"
+    },
+    "./wasm": "./pkg/blocknote_docspec_wasm_bg.wasm"
+  },
+  "files": [
+    "dist",
+    "types",
+    "pkg/blocknote_docspec_wasm.js",
+    "pkg/blocknote_docspec_wasm.d.ts",
+    "pkg/blocknote_docspec_wasm_bg.wasm",
+    "pkg/blocknote_docspec_wasm_bg.wasm.d.ts",
+    "rust/Cargo.lock",
+    "rust/Cargo.toml",
+    "rust/rust-toolchain.toml",
+    "rust/src"
+  ],
+  "peerDependencies": {
+    "@blocknote/core": "workspace:^"
+  },
+  "devDependencies": {
+    "@blocknote/core": "workspace:^",
+    "@types/node": "22.13.13",
+    "docx": "^9.9.0",
+    "typescript": "^7.0.2",
+    "vite-plus": "catalog:",
+    "wasm-pack": "^0.15.0"
+  }
+}

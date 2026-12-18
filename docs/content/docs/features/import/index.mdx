@@ -6,10 +6,11 @@ imageTitle: Importing Content
 
 # Importing Content
 
-There are two main paths to importing content into BlockNote:
+You can import content into BlockNote from these formats:
 
-- **HTML**: (Recommended) Import HTML content into BlockNote.
-- **Markdown**: Import Markdown content into BlockNote.
+- **[HTML](/docs/features/import/html)**: The recommended format for migrating from other editors.
+- **[Markdown](/docs/features/import/markdown)**: Import Markdown text.
+- **[DOCX](/docs/features/import/docx)**: Open Microsoft Word documents as editable blocks.
 
 ## Migrating Between Editors
 
@@ -29,7 +30,7 @@ Choose the strategy that best fits your specific needs and constraints.
 
 ### Importing to BlockNote
 
-The recommended approach for importing content into BlockNote is to convert your source content to HTML first, then use `editor.tryParseHTMLToBlocks`:
+For formats without a dedicated importer, convert your source content to HTML first, then use `editor.tryParseHTMLToBlocks`:
 
 ```tsx
 const existingContent = "<p>This is a paragraph.</p>";
