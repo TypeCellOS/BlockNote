@@ -33,29 +33,76 @@ BASIC STYLES
 }
 
 /* Draws the selection highlight (border + translucent fill) as an overlay on
-   top of the element's content */
-.bn-block-content.ProseMirror-selectednode > *::after,
-.ProseMirror-selectednode > .bn-block-content > *::after,
-.bn-block-content .ProseMirror-selectednode::after,
-.bn-inline-content .ProseMirror-selectednode::after,
+   top of the element's content when the editor body or editor UI has focus */
+.bn-editor:focus .bn-block-content.ProseMirror-selectednode > *::after,
+.bn-editor:focus .ProseMirror-selectednode > .bn-block-content > *::after,
+.bn-editor:focus .bn-block-content .ProseMirror-selectednode::after,
+.bn-editor:focus .bn-inline-content .ProseMirror-selectednode::after,
+.bn-editor[data-ui-focused="true"]
+  .bn-block-content.ProseMirror-selectednode
+  > *::after,
+.bn-editor[data-ui-focused="true"]
+  .ProseMirror-selectednode
+  > .bn-block-content
+  > *::after,
+.bn-editor[data-ui-focused="true"]
+  .bn-block-content
+  .ProseMirror-selectednode::after,
+.bn-editor[data-ui-focused="true"]
+  .bn-inline-content
+  .ProseMirror-selectednode::after,
 .bn-block-outer[data-drop-target="true"]::after {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: 4px;
+  pointer-events: none;
+}
+
+.bn-editor:focus .bn-block-content.ProseMirror-selectednode > *::after,
+.bn-editor:focus .ProseMirror-selectednode > .bn-block-content > *::after,
+.bn-editor:focus .bn-block-content .ProseMirror-selectednode::after,
+.bn-block-outer[data-drop-target="true"]::after {
   background-color: var(
     --bn-block-selection-background,
     rgb(100 160 255 / 0.08)
   );
   box-shadow: inset 0 0 0 4px
     var(--bn-block-selection-border-color, rgb(100 160 255 / 0.3));
-  pointer-events: none;
 }
 
-.bn-inline-content .ProseMirror-selectednode::after {
+.bn-editor:focus .bn-inline-content .ProseMirror-selectednode::after {
   background-color: var(
     --bn-inline-selection-background,
     rgb(100 160 255 / 0.3)
+  );
+  box-shadow: none;
+}
+
+.bn-editor[data-ui-focused="true"]
+  .bn-block-content.ProseMirror-selectednode
+  > *::after,
+.bn-editor[data-ui-focused="true"]
+  .ProseMirror-selectednode
+  > .bn-block-content
+  > *::after,
+.bn-editor[data-ui-focused="true"]
+  .bn-block-content
+  .ProseMirror-selectednode::after {
+  background-color: var(
+    --bn-block-selection-unfocused-background,
+    rgb(128 128 128 / 0.08)
+  );
+  box-shadow: inset 0 0 0 4px
+    var(--bn-block-selection-unfocused-border-color, rgb(128 128 128 / 0.3));
+}
+
+.bn-editor[data-ui-focused="true"]
+  .bn-inline-content
+  .ProseMirror-selectednode::after {
+  background-color: var(
+    --bn-inline-selection-unfocused-background,
+    rgb(128 128 128 / 0.3)
   );
   box-shadow: none;
 }
@@ -939,7 +986,10 @@ NESTED BLOCKS
 
 .bn-editor[contenteditable="true"] [data-file-block] .bn-add-file-button:hover,
 [data-file-block] .bn-file-name-with-icon:hover,
-.ProseMirror-selectednode .bn-file-name-with-icon {
+.bn-editor:focus .ProseMirror-selectednode .bn-file-name-with-icon,
+.bn-editor[data-ui-focused="true"]
+  .ProseMirror-selectednode
+  .bn-file-name-with-icon {
   background-color: var(
     --bn-file-placeholder-hover-background,
     rgb(225, 225, 225)
@@ -950,7 +1000,12 @@ NESTED BLOCKS
   [data-file-block]
   .bn-add-file-button:hover:where(.dark, .dark *),
 [data-file-block] .bn-file-name-with-icon:hover:where(.dark, .dark *),
-.ProseMirror-selectednode .bn-file-name-with-icon:where(.dark, .dark *) {
+.bn-editor:focus
+  .ProseMirror-selectednode
+  .bn-file-name-with-icon:where(.dark, .dark *),
+.bn-editor[data-ui-focused="true"]
+  .ProseMirror-selectednode
+  .bn-file-name-with-icon:where(.dark, .dark *) {
   background-color: var(
     --bn-file-placeholder-hover-background,
     rgb(90, 90, 90)

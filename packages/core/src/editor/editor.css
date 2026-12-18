@@ -11,6 +11,19 @@
   --N40: #dfe1e6; /* Light neutral used for subtle borders and text on dark background */
 }
 
+.bn-editor:not(:focus) *:not(input):not(textarea)::selection,
+.bn-editor:not(:focus)::selection {
+  background-color: transparent;
+}
+
+.bn-editor:focus:not(.ProseMirror-hideselection) *::selection,
+.bn-editor:focus:not(.ProseMirror-hideselection)::selection {
+  background-color: var(
+    --bn-inline-selection-background,
+    rgb(100 160 255 / 0.3)
+  );
+}
+
 .bn-comment-editor {
   width: 100%;
   padding: 0;
@@ -145,6 +158,21 @@
   min-width: var(--default-cell-min-width) !important;
 }
 
+.bn-editor .selectedCell::after {
+  background: transparent;
+}
+
+.bn-editor:focus .selectedCell::after {
+  background: var(--bn-inline-selection-background, rgb(100 160 255 / 0.3));
+}
+
+.bn-editor[data-ui-focused="true"] .selectedCell::after {
+  background: var(
+    --bn-inline-selection-unfocused-background,
+    rgb(128 128 128 / 0.3)
+  );
+}
+
 .prosemirror-dropcursor-block {
   transition-property: top, bottom;
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
@@ -159,7 +187,10 @@
 For the ShowSelectionPlugin
 */
 [data-show-selection] {
-  background-color: highlight;
+  background-color: var(
+    --bn-inline-selection-unfocused-background,
+    rgb(128 128 128 / 0.3)
+  );
   padding: 2px 0;
 }
 

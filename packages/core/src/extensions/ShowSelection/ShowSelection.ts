@@ -1,5 +1,6 @@
-import { Plugin, PluginKey } from "prosemirror-state";
+import { NodeSelection, Plugin, PluginKey } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
+import { isTableCellSelection } from "../../blocks/defaultBlockTypeGuards.js";
 import {
   createExtension,
   createStore,
@@ -7,30 +8,89 @@ import {
 
 const PLUGIN_KEY = new PluginKey(`blocknote-show-selection`);
 
+export type EditorFocusState = "none" | "body" | "ui";
+
 /**
- * Plugin that shows adds a decoration around the current selection
- * This can be used to highlight the current selection in the UI even when the
- * text editor is not focused.
+ * Plugin that tracks editor vs. editor-UI focus so selections remain highlighted
+ * in grey while an editor UI element has focus, and hidden when focus leaves
+ * the editor completely.
  */
 export const ShowSelectionExtension = createExtension(({ editor }) => {
-  const store = createStore(
-    { enabledSet: new Set<string>() },
+  const store = createStore<{ editorFocus: EditorFocusState }>(
+    { editorFocus: "none" },
     {
       onUpdate() {
         editor.transact((tr) => tr.setMeta(PLUGIN_KEY, {}));
       },
     },
   );
+
+  function setEditorFocus(editorFocus: EditorFocusState) {
+    if (store.state.editorFocus !== editorFocus) {
+      store.setState({ editorFocus });
+    }
+  }
+
   return {
     key: "showSelection",
     store,
+    mount() {
+      setEditorFocus(
+        editor.isFocused()
+          ? "body"
+          : editor.isFocused({ includeEditorUI: true })
+            ? "ui"
+            : "none",
+      );
+
+      const unsubBody = editor.onFocusChange(
+        (_editor, { focused }) => {
+          if (focused) {
+            setEditorFocus("body");
+          } else if (store.state.editorFocus === "body") {
+            // Defer to onFocusChangeWithinUI to transition to "none" once focus
+            // settles, since UI focus transitions keep includeEditorUI true and
+            // do not re-emit onFocusChangeWithinUI.
+            setEditorFocus("ui");
+          }
+        },
+        { includeEditorUI: false },
+      );
+
+      const unsubUI = editor.onFocusChange(
+        (_editor, { focused }) => {
+          if (!focused) {
+            setEditorFocus("none");
+          } else if (store.state.editorFocus === "none") {
+            setEditorFocus(editor.isFocused() ? "body" : "ui");
+          }
+        },
+        { includeEditorUI: true },
+      );
+
+      return () => {
+        unsubBody();
+        unsubUI();
+      };
+    },
     prosemirrorPlugins: [
       new Plugin({
         key: PLUGIN_KEY,
         props: {
+          attributes: (): Record<string, string> => {
+            if (store.state.editorFocus === "ui") {
+              return { "data-ui-focused": "true" };
+            }
+            return {};
+          },
           decorations: (state) => {
             const { doc, selection } = state;
-            if (store.state.enabledSet.size === 0) {
+            if (
+              store.state.editorFocus !== "ui" ||
+              selection.empty ||
+              selection instanceof NodeSelection ||
+              isTableCellSelection(selection)
+            ) {
               return DecorationSet.empty;
             }
             const dec = Decoration.inline(selection.from, selection.to, {
@@ -42,20 +102,8 @@ export const ShowSelectionExtension = createExtension(({ editor }) => {
       }),
     ],
     /**
-     * Show or hide the selection decoration
-     *
-     * @param shouldShow - Whether to show the selection decoration
-     * @param key - The key of the selection to show or hide,
-     * this is necessary to prevent disabling ShowSelection from one place
-     * will interfere with other parts of the code that need to show the selection decoration
-     * (e.g.: CreateLinkButton and AIExtension)
+     * @deprecated Selection visibility is now managed automatically from editor focus state.
      */
-    showSelection(shouldShow: boolean, key: string) {
-      store.setState({
-        enabledSet: shouldShow
-          ? new Set([...store.state.enabledSet, key])
-          : new Set([...store.state.enabledSet].filter((k) => k !== key)),
-      });
-    },
+    showSelection(_shouldShow: boolean, _key: string) {},
   } as const;
 });

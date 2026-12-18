@@ -51,6 +51,8 @@
   --bn-error-color: oklch(50.5% 0.11 35);
   --bn-error-background: oklch(93% 0.04 35);
   --bn-accent-color: oklch(50.5% 0.11 235);
+  --bn-selection-color: oklch(50.5% 0.11 235);
+  --bn-selection-unfocused-color: oklch(51.4% 0 0);
   --bn-warning-color: oklch(50.5% 0.11 95);
   --bn-success-color: oklch(50.5% 0.11 135);
   --bn-success-background: oklch(93% 0.04 135);
@@ -99,6 +101,8 @@
   --bn-error-color: oklch(75% 0.1 35);
   --bn-error-background: oklch(34% 0.08 35);
   --bn-accent-color: oklch(75% 0.1 235);
+  --bn-selection-color: oklch(75% 0.1 235);
+  --bn-selection-unfocused-color: oklch(71.5% 0 0);
   --bn-warning-color: oklch(75% 0.1 95);
   --bn-success-color: oklch(75% 0.1 135);
   --bn-success-background: oklch(34% 0.08 135);
@@ -271,17 +275,32 @@
   --bn-editor-placeholder-color: var(--bn-text-color-muted);
   --bn-block-selection-background: color-mix(
     in srgb,
-    var(--bn-accent-color) 8%,
+    var(--bn-selection-color) 8%,
     transparent
   );
   --bn-block-selection-border-color: color-mix(
     in srgb,
-    var(--bn-accent-color) 30%,
+    var(--bn-selection-color) 30%,
+    transparent
+  );
+  --bn-block-selection-unfocused-background: color-mix(
+    in srgb,
+    var(--bn-selection-unfocused-color) 8%,
+    transparent
+  );
+  --bn-block-selection-unfocused-border-color: color-mix(
+    in srgb,
+    var(--bn-selection-unfocused-color) 30%,
     transparent
   );
   --bn-inline-selection-background: color-mix(
     in srgb,
-    var(--bn-accent-color) 30%,
+    var(--bn-selection-color) 30%,
+    transparent
+  );
+  --bn-inline-selection-unfocused-background: color-mix(
+    in srgb,
+    var(--bn-selection-unfocused-color) 30%,
     transparent
   );
   --bn-toggle-button-color: var(--bn-text-color-primary);

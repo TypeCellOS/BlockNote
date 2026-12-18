@@ -67,6 +67,10 @@ export type Theme = Partial<{
   accent: Partial<{
     color: string;
   }>;
+  selection: Partial<{
+    color: string;
+    unfocusedColor: string;
+  }>;
   error: Partial<{
     color: string;
     background: string;
@@ -142,10 +146,13 @@ export type Theme = Partial<{
     }>;
     inlineSelection: Partial<{
       background: string;
+      unfocusedBackground: string;
     }>;
     blockSelection: Partial<{
       background: string;
       borderColor: string;
+      unfocusedBackground: string;
+      unfocusedBorderColor: string;
     }>;
     sourceError: Partial<{
       color: string;

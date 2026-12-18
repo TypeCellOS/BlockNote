@@ -76,6 +76,10 @@ export const lightDefaultTheme = {
   accent: {
     color: "oklch(50.5% 0.11 235)",
   },
+  selection: {
+    color: "oklch(50.5% 0.11 235)",
+    unfocusedColor: "oklch(51.4% 0 0)",
+  },
   error: {
     color: "oklch(50.5% 0.11 35)",
     background: "oklch(93% 0.04 35)",
@@ -150,6 +154,10 @@ export const darkDefaultTheme = {
   },
   accent: {
     color: "oklch(75% 0.1 235)",
+  },
+  selection: {
+    color: "oklch(75% 0.1 235)",
+    unfocusedColor: "oklch(71.5% 0 0)",
   },
   error: {
     color: "oklch(75% 0.1 35)",
