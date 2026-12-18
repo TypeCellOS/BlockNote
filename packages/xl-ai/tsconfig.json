@@ -23,7 +23,11 @@
     "types": ["node"]
   },
   "include": ["src"],
-  "exclude": ["src/**/*.test.*"],
+  "exclude": [
+    "src/**/*.test.*",
+    "src/api/v2/testUtil/**",
+    "src/api/v2/benchmarks/largeDocuments.bench.ts"
+  ],
   "references": [
     {
       "path": "../core"

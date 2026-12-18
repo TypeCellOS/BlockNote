@@ -21,22 +21,180 @@ export function htmlToMarkdown(html: string): string {
   // globally available in Node.js.
   const container = detachedDoc().createElement("div");
   container.innerHTML = html;
-  const result = serializeChildren(container, {
-    indent: "",
-    inListItem: false,
-  });
+  nestListItemChildren(container);
+  const result = serializeChildren(container, { indent: "" });
   return result.trim() + "\n";
 }
 
 /** A serialized hard break: a backslash at the end of the line. */
 const HARD_BREAK = "\\\n";
 
+// ─── List Item Children ──────────────────────────────────────────────────────
+
+/**
+ * The external HTML exporter puts only the nested lists at the start of the
+ * children of a list item into its `<li>`. It puts the other children (for
+ * example a paragraph) after the list, with a `data-nesting-level` attribute.
+ * Markdown can nest these children in the list item, so move each one back
+ * into its `<li>`. If they stay after the list, the markdown loses the
+ * nesting.
+ */
+function nestListItemChildren(container: Element) {
+  // Only a parent that has a nested block that is not a list item can have
+  // children to move.
+  const parents = new Set<Element>();
+  for (const block of Array.from(
+    container.querySelectorAll("[data-nesting-level]:not(li)"),
+  )) {
+    if (block.parentElement) {
+      parents.add(block.parentElement);
+    }
+  }
+  for (const parent of parents) {
+    nestChildren(parent);
+  }
+}
+
+/**
+ * Take all the children of `parent` out, then put each one back in its place:
+ * in the list item that is its parent, in the list before it (for a list that
+ * the exporter split), or in `parent` again.
+ */
+function nestChildren(parent: Element) {
+  // This is one pass that only removes the first child and appends. In jsdom
+  // (on a server), the time to move a node grows with the number of nodes
+  // before it, and each change of a parent updates its `childNodes` list if
+  // code has read that list. Thus a move of each child from its position is
+  // slow for a large document.
+  const children: ChildNode[] = [];
+  while (parent.firstChild) {
+    children.push(parent.firstChild);
+    parent.firstChild.remove();
+  }
+  for (const child of children) {
+    if (child.nodeType !== 1 /* Node.ELEMENT_NODE */) {
+      parent.append(child);
+      continue;
+    }
+    const element = child as Element;
+    const blocks = isListElement(element)
+      ? splitListAtLevelChanges(element)
+      : [element];
+    for (const block of blocks) {
+      const listItem = findParentListItem(parent, getNestingLevel(block));
+      appendBlock(listItem ?? parent, block);
+    }
+  }
+}
+
+/**
+ * The external HTML exporter adds a list item to the list before it, also if
+ * that list is from the children of a list item and has a higher nesting
+ * level. Returns the list in parts, split where the nesting level changes, so
+ * that each part has one nesting level. The first part is the list itself.
+ */
+function splitListAtLevelChanges(list: Element): Element[] {
+  const items = childElements(list);
+  const levels = items.map((item) => getNestingLevel(item));
+  const parts = [list];
+  if (levels.every((level) => level === levels[0])) {
+    return parts;
+  }
+  // As in `nestChildren`: take all the list items out, then append each one.
+  list.textContent = "";
+  items.forEach((item, index) => {
+    if (index > 0 && levels[index] !== levels[index - 1]) {
+      parts.push(list.ownerDocument.createElement(list.tagName));
+    }
+    parts[parts.length - 1].append(item);
+  });
+  return parts;
+}
+
+/**
+ * Find the list item that is the parent of the next block of `parent`, for a
+ * block with the given nesting level. This is the last list item with a lower
+ * nesting level, in the list at the end of `parent` or in the nested lists at
+ * its end. Returns `undefined` if `parent` does not end with a list, or if
+ * the block is not a child of a list item of that list.
+ */
+function findParentListItem(
+  parent: Element,
+  level: number,
+): Element | undefined {
+  let listItem: Element | undefined;
+  let list = parent.lastElementChild;
+  while (list && isListElement(list)) {
+    const lastItem: Element | null = list.lastElementChild;
+    if (
+      !lastItem ||
+      lastItem.tagName !== "LI" ||
+      getNestingLevel(lastItem) >= level
+    ) {
+      break;
+    }
+    listItem = lastItem;
+    list = lastItem.lastElementChild;
+  }
+  return listItem;
+}
+
+/**
+ * Append a block to its parent. The exporter split a list where the children
+ * of a list item came between its list items. Without these children between
+ * them, the two lists are one list again: join them, so that a numbered list
+ * continues its numbers. A numbered list with its own start is a different
+ * list (see `serializeList`).
+ */
+function appendBlock(parent: Element, block: Element) {
+  const previous = parent.lastElementChild;
+  if (
+    previous &&
+    isListElement(block) &&
+    previous.tagName === block.tagName &&
+    !block.hasAttribute("start")
+  ) {
+    while (block.firstChild) {
+      previous.append(block.firstChild);
+    }
+  } else {
+    parent.append(block);
+  }
+}
+
+function isListElement(element: Element): boolean {
+  return element.tagName === "UL" || element.tagName === "OL";
+}
+
+/**
+ * The nesting level of a block in the external HTML. For a list, this is the
+ * nesting level of its first list item. A block without the attribute, or
+ * with a value that is not a number, has the nesting level 0.
+ */
+function getNestingLevel(element: Element): number {
+  const block = isListElement(element) ? element.firstElementChild : element;
+  const level = parseInt(block?.getAttribute("data-nesting-level") ?? "", 10);
+  return Number.isNaN(level) ? 0 : level;
+}
+
+/** Returns the child elements of an element. */
+function childElements(element: Element): Element[] {
+  // A walk over the siblings is linear. In jsdom (on a server), the time of
+  // each indexed access to `children` grows with the number of children, so
+  // `Array.from(element.children)` is slow for an element with many children.
+  const result: Element[] = [];
+  for (
+    let child = element.firstElementChild;
+    child !== null;
+    child = child.nextElementSibling
+  ) {
+    result.push(child);
+  }
+  return result;
+}
+
 interface SerializeContext {
   indent: string; // current indentation prefix for list nesting
-  // True when the current node is being serialized as continuation content
-  // of a parent list item. Used to suppress trailing blank lines that would
-  // otherwise turn the parent list into a "loose" list.
-  inListItem: boolean;
 }
 
 // ─── Main Serializer ─────────────────────────────────────────────────────────
@@ -111,10 +269,12 @@ function serializeNode(node: Node, ctx: SerializeContext): string {
 
 function serializeParagraph(el: HTMLElement, ctx: SerializeContext): string {
   const content = escapeBlockStart(serializeBlockText(el));
-  if (ctx.inListItem) {
-    return content;
-  }
-  return ctx.indent + content + "\n\n";
+  // Each line has the indent. In a list item, a line after a hard break is
+  // not in the list item without it. An empty line stays empty.
+  const lines = content
+    .split("\n")
+    .map((line) => (line ? ctx.indent + line : line));
+  return lines.join("\n") + "\n\n";
 }
 
 function serializeHeading(el: HTMLElement, ctx: SerializeContext): string {
@@ -130,8 +290,8 @@ function serializeHeading(el: HTMLElement, ctx: SerializeContext): string {
 
 function serializeBlockquote(el: HTMLElement, ctx: SerializeContext): string {
   const parts: string[] = [];
-  const innerCtx: SerializeContext = { indent: "", inListItem: false };
-  for (const child of Array.from(el.children)) {
+  const innerCtx: SerializeContext = { indent: "" };
+  for (const child of childElements(el)) {
     const tag = child.tagName.toLowerCase();
     if (tag === "p") {
       parts.push(escapeBlockStart(serializeBlockText(child)));
@@ -239,9 +399,9 @@ function serializeList(el: HTMLElement, ctx: SerializeContext): string {
   let result = "";
   if (ordered && el.previousElementSibling?.tagName.toLowerCase() === "ol") {
     // A blank line alone would join these lists and lose the second start.
-    result = (ctx.inListItem ? "\n" : "") + ctx.indent + "<!-- -->\n\n";
+    result = ctx.indent + "<!-- -->\n\n";
   }
-  const items = Array.from(el.children).filter(
+  const items = childElements(el).filter(
     (child) => child.tagName.toLowerCase() === "li",
   );
   const startNum = ordered ? parseInt(el.getAttribute("start") || "1", 10) : 1;
@@ -250,12 +410,9 @@ function serializeList(el: HTMLElement, ctx: SerializeContext): string {
     result += serializeListItem(item, marker, ctx);
   }
 
-  // Separate top-level lists from the next block. Inside an item, the blank
-  // line could turn the parent list into a loose list.
-  if (!ctx.inListItem) {
-    result += "\n";
-  }
-  return result;
+  // Trailing blank line separates the list from the next block. For a list
+  // that is nested in a list item, `serializeListItem` removes it.
+  return result + "\n";
 }
 
 function serializeListItem(
@@ -263,16 +420,17 @@ function serializeListItem(
   marker: string,
   ctx: SerializeContext,
 ): string {
-  const children = Array.from(el.children);
   let checkbox: HTMLInputElement | null = null;
   let details: Element | null = null;
   let firstContentEl: Element | null = null;
 
-  for (const child of children) {
+  for (const child of childElements(el)) {
     const tag = child.tagName.toLowerCase();
     if (tag === "input" && (child as HTMLInputElement).type === "checkbox") {
       checkbox = child as HTMLInputElement;
-    } else if (tag === "details") {
+    } else if (tag === "details" && child === el.firstElementChild) {
+      // The `<details>` of a toggle list item is the first child of the
+      // `<li>`. A `<details>` after it is a child block (a toggle heading).
       details = child;
     } else if (!firstContentEl && (tag === "p" || tag === "span")) {
       firstContentEl = child;
@@ -301,55 +459,48 @@ function serializeListItem(
 
   // Serialize child content (nested lists, continuation paragraphs, etc.)
   const childIndent = ctx.indent + " ".repeat(markerWidth);
-  const childCtx: SerializeContext = { indent: childIndent, inListItem: true };
+  const childCtx: SerializeContext = { indent: childIndent };
 
-  // For toggle items, also serialize children inside the details element
-  if (details) {
-    for (const child of Array.from(details.children)) {
-      if (child === summary) {
-        continue;
-      }
-      const childTag = child.tagName.toLowerCase();
-      if (childTag === "p") {
-        result += serializeListContinuation(child, childIndent);
-      } else {
-        result += serializeNode(child, childCtx);
-      }
-    }
-  }
-
+  // For toggle items, the children inside the details element come first
+  const children = details
+    ? [...childElements(details), ...childElements(el)]
+    : childElements(el);
+  let afterMarkerOrList = true;
   for (const child of children) {
     const childTag = child.tagName.toLowerCase();
 
-    // The marker line and task checkbox have already been handled.
-    if (child === (details ?? firstContentEl) || childTag === "input") {
+    // The marker line, the summary and the task checkbox have already been
+    // handled.
+    if (
+      child === (details ?? firstContentEl) ||
+      child === summary ||
+      childTag === "input"
+    ) {
       continue;
     }
 
-    // Nested lists and other block content
-    if (childTag === "ul" || childTag === "ol") {
-      // Nested list flows directly under the parent marker — no blank line.
-      result += serializeNode(child, childCtx);
-    } else if (childTag === "p") {
-      result += serializeListContinuation(child, childIndent);
-    } else {
-      // Other block-level children (code blocks, blockquotes, etc.) already
-      // emit their own separating newlines; prefix with a blank line so they
-      // are recognized as separate blocks.
-      result += "\n" + serializeNode(child, childCtx);
+    // Each block serializer ends its block with a blank line. Remove it, so
+    // that the list stays tight.
+    const block = serializeNode(child, childCtx).replace(/\n+$/, "");
+    if (block === "") {
+      continue;
     }
+    // A nested list flows directly under the marker line, and directly under
+    // a nested list before it. Each other child needs a blank line before
+    // it: without it, a parser reads the child as a part of the block before
+    // it (a paragraph as more text, a list after raw HTML as more HTML). A
+    // numbered list after a numbered list starts with a separator (see
+    // `serializeList`), which also needs a blank line before it.
+    const isList = childTag === "ul" || childTag === "ol";
+    const startsWithSeparator =
+      childTag === "ol" &&
+      child.previousElementSibling?.tagName.toLowerCase() === "ol";
+    const flows = isList && afterMarkerOrList && !startsWithSeparator;
+    result += (flows ? "" : "\n") + block + "\n";
+    afterMarkerOrList = isList;
   }
 
   return result;
-}
-
-function serializeListContinuation(el: Element, indent: string): string {
-  // Separate the paragraph from the marker line and keep every line in the item.
-  const content = escapeBlockStart(serializeBlockText(el)).replaceAll(
-    "\n",
-    "\n" + indent,
-  );
-  return "\n" + indent + content + "\n";
 }
 
 // ─── Table Serializer ────────────────────────────────────────────────────────
@@ -638,7 +789,7 @@ function serializeDetails(el: HTMLElement, ctx: SerializeContext): string {
   if (heading) {
     let result = serializeHeading(heading as HTMLElement, ctx);
     // Also serialize non-summary children of details
-    for (const child of Array.from(el.children)) {
+    for (const child of childElements(el)) {
       if (child !== summary) {
         result += serializeNode(child, ctx);
       }
@@ -655,6 +806,7 @@ function serializeDetails(el: HTMLElement, ctx: SerializeContext): string {
 function serializeInlineContent(el: Element, inTable = false): string {
   let result = "";
 
+  removeNewlineBeforeLineBreaks(el);
   mergeAdjacentItalicElements(el);
 
   for (const child of Array.from(el.childNodes)) {
@@ -735,6 +887,34 @@ function serializeInlineContent(el: Element, inTable = false): string {
   }
 
   return result;
+}
+
+/**
+ * Removes the newline at the end of the text that is directly before each
+ * `<br>` child of the element. A `\r\n` in the text of a block is one line
+ * break. In the external HTML, it is a `\r` at the end of a text node and
+ * then a `<br>` (the `\n` is a hard break), and the HTML parse in
+ * `htmlToMarkdown` reads the `\r` as a newline. Written before the hard
+ * break, this newline is a second line break, and two of these pairs give a
+ * blank line: the markdown parser then reads two blocks. The nodes are in the
+ * serializer's own copy of the document, so the change has no other effect.
+ */
+function removeNewlineBeforeLineBreaks(parent: Element) {
+  for (const child of Array.from(parent.children)) {
+    if (child.tagName.toLowerCase() !== "br") {
+      continue;
+    }
+    // The text can be at the end of a styled run or of inline code, as in
+    // `<strong>a\r</strong><br>`. The search goes only into the node before
+    // the `<br>`, so it does not leave the element.
+    let node = child.previousSibling;
+    while (node?.lastChild) {
+      node = node.lastChild;
+    }
+    if (node?.nodeType === 3 /* Node.TEXT_NODE */) {
+      node.textContent = (node.textContent || "").replace(/\n$/, "");
+    }
+  }
 }
 
 // Merge siblings in the temporary export DOM before serializing their children.

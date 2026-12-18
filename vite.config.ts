@@ -160,6 +160,11 @@ export default defineConfig({
         specifier: "./scripts/lint/component-browser-tests.mjs",
       },
       { name: "blocknote", specifier: "./scripts/css-variable-plugin.mjs" },
+      // The rules of the text lens (packages/xl-ai/src/api/v2). FOLLOW-UP
+      // (later): use them outside the lens too.
+      { name: "lens", specifier: "./packages/xl-ai/lint/lensPlugin.js" },
+      // The order of the declarations in a file (the text lens).
+      { name: "perfectionist", specifier: "eslint-plugin-perfectionist" },
       { name: "blocknote-dom", specifier: "./scripts/lint/detached-doc.mjs" },
     ],
     options: {
@@ -262,6 +267,84 @@ export default defineConfig({
               ],
             },
           ],
+        },
+      },
+      {
+        // The text lens: each module imports only modules before it (see its
+        // README), and the size of a function has limits. A function above a
+        // limit has a disable comment with the reason.
+        files: ["packages/xl-ai/src/api/v2/**/*.ts"],
+        rules: {
+          "import/no-cycle": "error",
+          // A file imports a file of a different folder only through the
+          // index.ts of that folder. A file in a folder above is not in a
+          // different folder ("!../../*": `model.ts` from `util/blocks/`).
+          // The patterns are gitignore patterns: oxlint ignores a `regex`
+          // with a lookahead, without an error.
+          "no-restricted-imports": [
+            "error",
+            {
+              patterns: [
+                {
+                  group: ["./*/**", "../**/*/*", "!**/index.js", "!../../*"],
+                  message:
+                    "Import the index.js of the folder. It has the API of the folder for the other folders.",
+                },
+                {
+                  group: ["**/*.test", "**/*.test.*"],
+                  message: "Production code must not import test files.",
+                },
+              ],
+            },
+          ],
+          // An export of a file is in the index.ts of its folder (the API of
+          // the folder), or it has @internal in its doc comment, never both.
+          // Thus, a reader of a file sees the API of the folder. oxlint has
+          // no rule for it (no `no-unused-modules`; the version of
+          // eslint-plugin-import fails in oxlint), and knip does not know
+          // folders: it finds only the exports that no other file uses (see
+          // the README, "Rules of the code").
+          "lens/folder-api": "error",
+          // The order of the declarations in a file: first the exports, then
+          // the declarations without an export. In a group, the order stays
+          // (`unsorted`): a caller before the functions that it calls. The
+          // rule does not move variables (`const`, `let`): a variable starts
+          // a new part of the file, and the rule sorts each part.
+          "perfectionist/sort-modules": [
+            "error",
+            {
+              type: "unsorted",
+              customGroups: [{ groupName: "exported", modifiers: ["export"] }],
+              groups: ["exported", "unknown"],
+            },
+          ],
+          // Among the exports: the API of the folder (the names in its
+          // index.ts) before the @internal exports. sort-modules cannot
+          // see the difference: the two are `export` in the syntax tree.
+          "lens/api-before-internal": "error",
+          complexity: ["error", 15],
+          "max-depth": ["error", 4],
+          "max-lines-per-function": [
+            "error",
+            { max: 80, skipBlankLines: true, skipComments: true },
+          ],
+        },
+      },
+      {
+        files: [
+          "packages/xl-ai/src/api/v2/**/*.test.ts",
+          "packages/xl-ai/src/api/v2/benchmarks/**",
+          "packages/xl-ai/src/api/v2/testUtil/**",
+        ],
+        // Tests can use the exports of each file.
+        rules: {
+          "no-restricted-imports": "off",
+          "lens/folder-api": "off",
+          "perfectionist/sort-modules": "off",
+          "lens/api-before-internal": "off",
+          complexity: "off",
+          "max-depth": "off",
+          "max-lines-per-function": "off",
         },
       },
       {
