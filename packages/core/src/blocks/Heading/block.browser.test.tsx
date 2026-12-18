@@ -10,6 +10,7 @@ import {
   vi,
   type TestContext,
 } from "vite-plus/test";
+import { server } from "vite-plus/test/browser";
 
 const headingId = "read-only-toggle-heading";
 const storageKey = `toggle-${headingId}`;
@@ -840,47 +841,43 @@ describe("Heading", () => {
     // TODO: Add block has no minimum height (Block.css), so its target is
     // under 24px in Chromium/Firefox. WebKit meets the threshold.
     // https://dequeuniversity.com/rules/axe/4.13/target-size
-    it("checks the editable empty toggle with its Add block action", async ({
-      browserName,
-      skip,
-      onTestFinished,
-      setupEditor,
-      page,
-      runAxe,
-    }) => {
-      skip(browserName !== "webkit");
-      seedToggleStorage(onTestFinished);
-      const { editor } = await setupEditor({
-        initialContent: [
-          {
-            id: headingId,
-            type: "heading",
-            props: { level: 2, isToggleable: true },
-            content: "Details",
-          },
-        ],
-        domAttributes: { editor: { "aria-label": "Document" } },
-        props,
-      });
-      const textbox = page.getByRole("textbox");
-      await expect.element(textbox).toBeVisible();
-      expect((await runAxe(textbox)).violations).toEqual([]);
-      await page
-        .getByRole("button", {
-          name: editor.dictionary.toggle_blocks.toggle_button,
-          exact: true,
-        })
-        .click();
-      await expect
-        .element(
-          page.getByRole("button", {
-            name: editor.dictionary.toggle_blocks.add_block_button,
+    it(
+      "checks the editable empty toggle with its Add block action",
+      { fails: server.browser !== "webkit" },
+      async ({ onTestFinished, setupEditor, page, runAxe }) => {
+        seedToggleStorage(onTestFinished);
+        const { editor } = await setupEditor({
+          initialContent: [
+            {
+              id: headingId,
+              type: "heading",
+              props: { level: 2, isToggleable: true },
+              content: "Details",
+            },
+          ],
+          domAttributes: { editor: { "aria-label": "Document" } },
+          props,
+        });
+        const textbox = page.getByRole("textbox");
+        await expect.element(textbox).toBeVisible();
+        expect((await runAxe(textbox)).violations).toEqual([]);
+        await page
+          .getByRole("button", {
+            name: editor.dictionary.toggle_blocks.toggle_button,
             exact: true,
-          }),
-        )
-        .toBeVisible();
-      expect((await runAxe(textbox)).violations).toEqual([]);
-    });
+          })
+          .click();
+        await expect
+          .element(
+            page.getByRole("button", {
+              name: editor.dictionary.toggle_blocks.add_block_button,
+              exact: true,
+            }),
+          )
+          .toBeVisible();
+        expect((await runAxe(textbox)).violations).toEqual([]);
+      },
+    );
 
     it("checks collapsed and expanded read-only headings", async ({
       onTestFinished,
@@ -984,59 +981,55 @@ describe("Heading", () => {
 
     for (const key of ["Enter", "Space"]) {
       // Firefox routes Enter on the focused button into editable text instead
-      // of adding a child. TODO: Remove the skip once editor key handling is fixed.
-      it(`activates Add block with ${key} and returns to editing its child`, async ({
-        browserName,
-        skip,
-        onTestFinished,
-        setupEditor,
-        page,
-        pressKey,
-      }) => {
-        skip(browserName === "firefox" && key === "Enter");
-        seedToggleStorage(onTestFinished);
-        const { editor } = await setupEditor({
-          initialContent: [
-            {
-              id: headingId,
-              type: "heading",
-              props: { level: 2, isToggleable: true },
-              content: "Details",
-            },
-          ],
-          props,
-          outside: ({ children }) => (
-            <>
-              <button type="button">Before editor</button>
-              {children}
-              <button type="button">After editor</button>
-            </>
-          ),
-        });
-        const toggle = page.getByRole("button", {
-          name: editor.dictionary.toggle_blocks.toggle_button,
-          exact: true,
-        });
-        // Entry from editable text is still undefined (the skipped test below).
-        // Start on the toggle to exercise its existing sibling navigation.
-        await toggle.click();
-        toggle.element().focus();
-        await expect.element(toggle).toHaveFocus();
-        const add = page.getByRole("button", {
-          name: editor.dictionary.toggle_blocks.add_block_button,
-          exact: true,
-        });
-        await expect.element(add).toBeVisible();
-        await pressKey("Tab");
-        await expect.element(add).toHaveFocus();
-        await pressKey(key);
-        await expect.element(page.getByRole("textbox")).toHaveFocus();
-        await expect.element(add).not.toBeInTheDocument();
-        await pressKey("x");
-        await expect
-          .element(page.getByRole("textbox").getByText("x", { exact: true }))
-          .toBeVisible();
-      });
+      // of adding a child. TODO: Remove fails once editor key handling is fixed.
+      it(
+        `activates Add block with ${key} and returns to editing its child`,
+        { fails: server.browser === "firefox" && key === "Enter" },
+        async ({ onTestFinished, setupEditor, page, pressKey }) => {
+          seedToggleStorage(onTestFinished);
+          const { editor } = await setupEditor({
+            initialContent: [
+              {
+                id: headingId,
+                type: "heading",
+                props: { level: 2, isToggleable: true },
+                content: "Details",
+              },
+            ],
+            props,
+            outside: ({ children }) => (
+              <>
+                <button type="button">Before editor</button>
+                {children}
+                <button type="button">After editor</button>
+              </>
+            ),
+          });
+          const toggle = page.getByRole("button", {
+            name: editor.dictionary.toggle_blocks.toggle_button,
+            exact: true,
+          });
+          // Entry from editable text is still undefined (the skipped test below).
+          // Start on the toggle to exercise its existing sibling navigation.
+          await toggle.click();
+          toggle.element().focus();
+          await expect.element(toggle).toHaveFocus();
+          const add = page.getByRole("button", {
+            name: editor.dictionary.toggle_blocks.add_block_button,
+            exact: true,
+          });
+          await expect.element(add).toBeVisible();
+          await pressKey("Tab");
+          await expect.element(add).toHaveFocus();
+          await pressKey(key);
+          await expect.element(page.getByRole("textbox")).toHaveFocus();
+          await expect.element(add).not.toBeInTheDocument();
+          await pressKey("x");
+          await expect
+            .element(page.getByRole("textbox").getByText("x", { exact: true }))
+            .toBeVisible();
+        },
+      );
     }
 
     // Toggle headings represent interactive blocks in this accessibility vertical slice.

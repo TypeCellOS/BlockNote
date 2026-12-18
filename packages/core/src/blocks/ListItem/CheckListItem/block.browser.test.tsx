@@ -132,7 +132,7 @@ describe("CheckListItem", () => {
   });
   describe("aria", () => {
     // TODO: The checkbox has no label or association with the task text.
-    it.skip("names the checkbox using the task text", async ({
+    it.fails("names the checkbox using the task text", async ({
       setupEditor,
       page,
     }) => {
@@ -160,7 +160,7 @@ describe("CheckListItem", () => {
   });
   describe("axe", () => {
     // TODO: Axe reports label and target-size violations for the 12px-wide checkbox.
-    it.skip.for([false, true])(
+    it.fails.for([false, true])(
       "checks the checkbox in checked=%s state",
       async (checked, { setupEditor, page, runAxe }) => {
         await setupEditor({ initialContent: checklist(checked), props });
@@ -178,7 +178,7 @@ describe("CheckListItem", () => {
       // editor body, UI elements, and interactive block controls is updated.
     });
     // TODO: Updating checked replaces the focused input and sends focus to body.
-    it.skip("toggles with Space while retaining checkbox focus", async ({
+    it.fails("toggles with Space while retaining checkbox focus", async ({
       setupEditor,
       page,
       pressKey,
