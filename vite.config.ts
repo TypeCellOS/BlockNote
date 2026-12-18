@@ -16,6 +16,10 @@ const componentTestFiles = [
   "packages/react/src/components/FormattingToolbar/DefaultButtons/NestBlockButtons.browser.test.tsx",
   "packages/react/src/components/FormattingToolbar/DefaultButtons/TextAlignButton.browser.test.tsx",
   "packages/react/src/components/FormattingToolbar/DefaultSelects/BlockTypeSelect.browser.test.tsx",
+  "packages/xl-ai-lenses/src/react/components/AIMenu/AIMenu.browser.test.tsx",
+  "packages/xl-ai-lenses/src/react/components/AIMenu/AIMenuController.browser.test.tsx",
+  "packages/xl-ai-lenses/src/react/components/FormattingToolbar/AIToolbarButton.browser.test.tsx",
+  "packages/xl-ai-lenses/src/react/components/ReviewPanel/ReviewPanel.browser.test.tsx",
 ];
 const testIdRestriction = {
   property: "getByTestId",
@@ -83,6 +87,13 @@ export default defineConfig({
         cwd: "tests",
         cache: false,
       },
+      // The evals of the document agent, with real models (needs
+      // AI_GATEWAY_API_KEY). See packages/xl-ai-lenses/src/evals.
+      eval: {
+        command: "vp test -c vite.config.browser.ts --mode evals --run",
+        cwd: "tests",
+        cache: false,
+      },
       "e2e:updateSnaps": {
         command: "bash tests/docker-run.sh -e CI=1 -- --run --update=true",
         cache: false,
@@ -138,6 +149,7 @@ export default defineConfig({
       "./packages/server-util/vite.config.ts",
       "./packages/shadcn/vite.config.ts",
       "./packages/xl-ai/vite.config.ts",
+      "./packages/xl-ai-lenses/vite.config.ts",
       "./packages/xl-ai-server/vite.config.ts",
       "./packages/xl-docx-exporter/vite.config.ts",
       "./packages/xl-email-exporter/vite.config.ts",
@@ -273,9 +285,16 @@ export default defineConfig({
         // The text lens: each module imports only modules before it (see its
         // README), and the size of a function has limits. A function above a
         // limit has a disable comment with the reason.
-        files: ["packages/xl-ai/src/api/v2/**/*.ts"],
+        // The document agent (`xl-ai-lenses`) has the same rules.
+        files: [
+          "packages/xl-ai/src/api/v2/**/*.ts",
+          "packages/xl-ai-lenses/src/**/*.{ts,tsx}",
+        ],
         rules: {
-          "import/no-cycle": "error",
+          // Also through type imports: the default of oxlint ignores them.
+          // With the index rule below, it also finds a cycle between two
+          // folders.
+          "import/no-cycle": ["error", { ignoreTypes: false }],
           // A file imports a file of a different folder only through the
           // index.ts of that folder. A file in a folder above is not in a
           // different folder ("!../../*": `model.ts` from `util/blocks/`).
@@ -331,10 +350,73 @@ export default defineConfig({
         },
       },
       {
+        // The part of the document agent that the chat route of a server
+        // loads (the entry point `./server`): the definitions, also those of
+        // each toolkit. It has no code of an editor: it imports no BlockNote
+        // package, and no file of the package outside this part. This rule
+        // replaces the import rule of the block above for these files.
+        files: [
+          "packages/xl-ai-lenses/src/definitions/**/*.ts",
+          "packages/xl-ai-lenses/src/*/definitions/**/*.ts",
+          "packages/xl-ai-lenses/src/proposal/log.ts",
+          "packages/xl-ai-lenses/src/server.ts",
+        ],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            {
+              patterns: [
+                {
+                  group: ["@blocknote/**"],
+                  message:
+                    "A chat route loads this file: it must import no BlockNote package.",
+                },
+                {
+                  group: [
+                    "./*/**",
+                    "../**",
+                    "./index.js",
+                    "!./definitions/index.js",
+                    "!./*/definitions/index.js",
+                    "!../../definitions/index.js",
+                    "!./proposal/log.js",
+                  ],
+                  message:
+                    "A chat route loads this file: it imports only the files of the folders `definitions` (also of a toolkit), and `proposal/log.js`.",
+                },
+                {
+                  group: ["**/*.test", "**/*.test.*"],
+                  message: "Production code must not import test files.",
+                },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        // The document agent: no ternary in a ternary (see "Keep ternaries
+        // small" in AGENTS.md), and `await` in the place of `then`, `catch`
+        // and `finally`. The rules are also for the tests.
+        // TODO: enable `no-nested-ternary` for the full repository (move it
+        // to the `rules` above). On 2026-11-24 it gave 94 reports there, 17
+        // of them in the text lens.
+        files: ["packages/xl-ai-lenses/src/**/*.{ts,tsx}"],
+        plugins: ["promise"],
+        rules: {
+          "no-nested-ternary": "error",
+          // `strict`: also in an expression with `await`.
+          "promise/prefer-await-to-then": ["error", { strict: true }],
+        },
+      },
+      {
         files: [
           "packages/xl-ai/src/api/v2/**/*.test.ts",
           "packages/xl-ai/src/api/v2/benchmarks/**",
           "packages/xl-ai/src/api/v2/testUtil/**",
+          "packages/xl-ai-lenses/src/**/*.test.{ts,tsx}",
+          "packages/xl-ai-lenses/src/testUtil*.{ts,tsx}",
+          // The evals are test code: no entry point of the package has them.
+          "packages/xl-ai-lenses/src/evals/**",
         ],
         // Tests can use the exports of each file.
         rules: {
@@ -458,7 +540,13 @@ export default defineConfig({
       // - examples/ has 91 separate tsconfigs that each spin up a tsgolint
       //   instance, adding ~20s to the type-aware pass; it's demo code.
       "docs/**",
-      "examples/**",
+      // Each example but the one of the document agent: its code is the
+      // reference for an app of `@blocknote/xl-ai-lenses`.
+      "examples/*/*/**",
+      "!examples/09-ai/10-document-agent-ai-elements/src/",
+      "!examples/09-ai/10-document-agent-ai-elements/src/**",
+      // The shadcn components that the example copied (see its README).
+      "examples/09-ai/10-document-agent-ai-elements/src/components/ui/**",
       "playground/**",
       "tests/nextjs-test-app/**",
       "fumadocs/**",
@@ -493,6 +581,9 @@ export default defineConfig({
       "packages/core/src/api/clipboard/fromClipboard/fixtures/*.html",
       "**/*.mdx",
       "pnpm-lock.yaml",
+      // Made by a test of the evals of xl-ai-lenses, which compares the page
+      // with this file.
+      "packages/xl-ai-lenses/src/evals/CASES.md",
     ],
   },
 });
