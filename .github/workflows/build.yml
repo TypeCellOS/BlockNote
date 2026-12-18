@@ -183,7 +183,8 @@ jobs:
       # (named per browser+shard so they don't collide); the `merge-reports` job
       # stitches every browser's shards into one HTML report afterwards.
       - name: Run e2e tests (${{ matrix.browser }} ${{ matrix.shardIndex }}/${{ matrix.shardTotal }})
-        run: HOME=/root vp test -c vite.config.browser.ts --run --browser ${{ matrix.browser }} --shard=${{ matrix.shardIndex }}/${{ matrix.shardTotal }} --reporter=default --reporter=blob --outputFile.blob=blob-report/blob-${{ matrix.browser }}-${{ matrix.shardIndex }}.json
+        id: browser-tests
+        run: HOME=/root vp test -c vite.config.browser.ts --run --browser ${{ matrix.browser }} --shard=${{ matrix.shardIndex }}/${{ matrix.shardTotal }} --reporter=default --reporter=blob --outputFile.blob=blob-report/blob-${{ matrix.browser }}-${{ matrix.shardIndex }}.json --reporter=json --outputFile.json=shard-results.json
         env:
           BLOCKNOTE_E2E_GROUP: non-pdf
         working-directory: tests
@@ -206,6 +207,15 @@ jobs:
           # silently uploads nothing ("No files were found").
           include-hidden-files: true
           retention-days: 7
+
+      - name: Show failures in ${{ matrix.browser }} shard ${{ matrix.shardIndex }}
+        if: ${{ !cancelled() && steps.browser-tests.outcome == 'failure' && hashFiles('tests/shard-results.json') != '' }}
+        continue-on-error: true
+        uses: Mattbusel/throng/actions/test-summary@69e2d5cf2851b01e128ba7d803cd875d8e492606
+        with:
+          report: tests/shard-results.json
+          token: ""
+          comment: "false"
 
   e2e-pdf:
     # Only these two files load the compiled WASM. All other browser coverage
