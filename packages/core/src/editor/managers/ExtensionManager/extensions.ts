@@ -80,9 +80,17 @@ export function getDefaultTiptapExtensions(
 
     // marks:
     ...(Object.values(editor.schema.styleSpecs).map((styleSpec) => {
-      return styleSpec.implementation.mark.configure({
-        editor: editor,
-      });
+      const { type } = styleSpec.config;
+      const { excludes, mark } = styleSpec.implementation;
+      const registeredExcludes = excludes?.filter((name) =>
+        Object.hasOwn(editor.schema.styleSchema, name),
+      );
+      // An extra extend() changes what the original mark's callbacks see as their parent.
+      const styleMark =
+        registeredExcludes === undefined
+          ? mark
+          : mark.extend({ excludes: [type, ...registeredExcludes].join(" ") });
+      return styleMark.configure({ editor });
     }) as any[]),
 
     TextColorExtension,
