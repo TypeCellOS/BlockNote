@@ -296,7 +296,7 @@ describe("Image", () => {
     );
 
     // TODO: Omit `name` leaves <img> without an alt attribute (image-alt).
-    it.skip("checks an image block without name", async ({
+    it.fails("checks an image block without name", async ({
       setupEditor,
       page,
       runAxe,

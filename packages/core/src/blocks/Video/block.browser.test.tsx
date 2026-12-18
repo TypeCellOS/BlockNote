@@ -22,7 +22,7 @@ async function waitForVideoReady(video: HTMLVideoElement) {
 describe("Video", () => {
   describe("unit", () => {
     // TODO: Video rendering does not set an alt attribute from props.name.
-    it.skip("renders native video controls, alt text, figcaption, and width", async ({
+    it.fails("renders native video controls, alt text, figcaption, and width", async ({
       setupEditor,
       page,
     }) => {
@@ -80,7 +80,7 @@ describe("Video", () => {
     });
 
     // TODO: Video rendering does not set an alt attribute from props.name.
-    it.skip("updates video attributes and caption when block props change", async ({
+    it.fails("updates video attributes and caption when block props change", async ({
       setupEditor,
       page,
     }) => {

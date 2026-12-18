@@ -22,7 +22,7 @@ async function waitForAudioReady(audio: HTMLAudioElement) {
 describe("Audio", () => {
   describe("unit", () => {
     // TODO: Audio rendering does not set an alt attribute from props.name.
-    it.skip("renders native audio controls, alt text, and figcaption", async ({
+    it.fails("renders native audio controls, alt text, and figcaption", async ({
       setupEditor,
       page,
     }) => {
@@ -75,7 +75,7 @@ describe("Audio", () => {
     });
 
     // TODO: Audio rendering does not set an alt attribute from props.name.
-    it.skip("updates audio attributes and caption when block props change", async ({
+    it.fails("updates audio attributes and caption when block props change", async ({
       setupEditor,
       page,
     }) => {
