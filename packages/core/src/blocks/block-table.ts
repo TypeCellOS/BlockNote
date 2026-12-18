@@ -3,6 +3,10 @@ import { createExtension } from "../editor/BlockNoteExtension.js";
 import { BLOCK_GROUP_CHILD_GROUP } from "../schema/blocks/children.js";
 import { createBlockSpecFromTiptapNode } from "../schema/index.js";
 import tableExtensions, { TableNode, tablePropSchema } from "./Table/block.js";
+export {
+  migrateTablesToBlockTables,
+  migrateProseMirrorTablesToBlockTables,
+} from "./Table/migrateTables.js";
 
 const TiptapBlockTable = TableNode.extend({
   name: "blockTable",
