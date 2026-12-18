@@ -1,9 +1,9 @@
 # Component browser test structure
 
 `component-browser-tests.mjs` is a local Oxlint JavaScript plugin, loaded by
-`vite.config.ts`. The explicit file list in `vite.config.ts` covers the FormattingToolbar and
-Heading browser suites. Older component suites must be migrated before adding
-them to that list.
+`vite.config.ts`. The `componentTestFiles` list in `vite.config.ts` covers the
+FormattingToolbar, SideMenu, and migrated core block browser suites. Older
+component suites must be migrated before adding them to that list.
 
 - Exactly one top-level owner `describe`, named after the full filename before
   `.browser.test.tsx` (or `.ts`), or the parent directory name when the file is
