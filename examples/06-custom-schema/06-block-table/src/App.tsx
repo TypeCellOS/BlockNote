@@ -97,7 +97,12 @@ export default function App() {
   const editor = useCreateBlockNote({
     schema,
     initialContent,
-    tables: { headers: true },
+    tables: {
+      splitCells: true,
+      cellBackgroundColor: true,
+      cellTextColor: true,
+      headers: true,
+    },
   });
   return <BlockNoteView editor={editor} />;
 }
