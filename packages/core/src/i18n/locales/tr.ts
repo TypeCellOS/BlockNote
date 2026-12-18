@@ -262,6 +262,12 @@ export const tr = {
     },
   },
   formatting_toolbar: {
+    image_preview: {
+      open: "Görseli büyüt",
+      zoom_in: "Yakınlaştır",
+      zoom_out: "Uzaklaştır",
+      close: "Kapat",
+    },
     bold: {
       tooltip: "Kalın",
       secondary_tooltip: "Mod+B",

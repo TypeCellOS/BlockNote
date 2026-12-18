@@ -1,4 +1,5 @@
 import { Components } from "@blocknote/react";
+import { Modal } from "./modal/Modal.js";
 
 import { Form } from "./form/Form.js";
 import { TextInput } from "./form/TextInput.js";
@@ -93,6 +94,7 @@ export const components: Components = {
     Root: AttributionTooltip,
   },
   Generic: {
+    Modal: { Root: Modal },
     Badge: {
       Root: Badge,
       Group: BadgeGroup,

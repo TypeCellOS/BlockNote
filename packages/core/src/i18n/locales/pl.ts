@@ -249,6 +249,12 @@ export const pl: Dictionary = {
   },
 
   formatting_toolbar: {
+    image_preview: {
+      open: "Powiększ obraz",
+      zoom_in: "Powiększ",
+      zoom_out: "Pomniejsz",
+      close: "Zamknij",
+    },
     bold: {
       tooltip: "Pogrubienie",
       secondary_tooltip: "Mod+B",

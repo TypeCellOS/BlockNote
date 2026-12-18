@@ -256,6 +256,12 @@ export const sk = {
     },
   },
   formatting_toolbar: {
+    image_preview: {
+      open: "Zväčšiť obrázok",
+      zoom_in: "Priblížiť",
+      zoom_out: "Oddialiť",
+      close: "Zavrieť",
+    },
     bold: {
       tooltip: "Tučné",
       secondary_tooltip: "Mod+B",

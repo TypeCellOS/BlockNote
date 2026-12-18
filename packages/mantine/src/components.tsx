@@ -1,4 +1,5 @@
 import { Components } from "@blocknote/react";
+import { Modal } from "./modal/Modal.js";
 import { Badge, BadgeGroup } from "./badge/Badge.js";
 import { Card, CardSection, ExpandSectionsPrompt } from "./comments/Card.js";
 import { Comment } from "./comments/Comment.js";
@@ -77,6 +78,7 @@ export const components: Components = {
     ExtendButton: ExtendButton,
   },
   Generic: {
+    Modal: { Root: Modal },
     Badge: {
       Root: Badge,
       Group: BadgeGroup,

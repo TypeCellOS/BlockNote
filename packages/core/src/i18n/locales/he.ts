@@ -258,6 +258,12 @@ export const he: Dictionary = {
     },
   },
   formatting_toolbar: {
+    image_preview: {
+      open: "הגדלת תמונה",
+      zoom_in: "הגדלה",
+      zoom_out: "הקטנה",
+      close: "סגירה",
+    },
     bold: {
       tooltip: "מודגש",
       secondary_tooltip: "Ctrl+B",

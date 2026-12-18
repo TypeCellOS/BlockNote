@@ -323,6 +323,12 @@ export const uz: Dictionary = {
   },
 
   formatting_toolbar: {
+    image_preview: {
+      open: "Rasmni kattalashtirish",
+      zoom_in: "Kattalashtirish",
+      zoom_out: "Kichraytirish",
+      close: "Yopish",
+    },
     bold: { tooltip: "Qalin", secondary_tooltip: "Mod+B" },
     italic: { tooltip: "Kursiv", secondary_tooltip: "Mod+I" },
     underline: { tooltip: "Tagi chizilgan", secondary_tooltip: "Mod+U" },

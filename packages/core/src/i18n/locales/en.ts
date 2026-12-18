@@ -260,6 +260,12 @@ export const en = {
   },
 
   formatting_toolbar: {
+    image_preview: {
+      open: "Expand image",
+      zoom_in: "Zoom in",
+      zoom_out: "Zoom out",
+      close: "Close",
+    },
     bold: {
       tooltip: "Bold",
       secondary_tooltip: "Mod+B",
