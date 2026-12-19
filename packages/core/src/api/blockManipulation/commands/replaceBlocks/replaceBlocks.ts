@@ -62,7 +62,9 @@ export function removeAndInsertBlocks<
   const stepsBefore = tr.steps.length;
   const mapPos = (pos: number) => tr.mapping.slice(stepsBefore).map(pos);
 
-  tr.doc.descendants((node, pos) => {
+  const originalDoc = tr.doc;
+
+  originalDoc.descendants((node, pos) => {
     // Skips traversing nodes after all target blocks have been removed.
     if (idsOfBlocksToRemove.size === 0) {
       return false;
@@ -83,7 +85,25 @@ export function removeAndInsertBlocks<
     removedBlocks.push(nodeToBlock(node, tr.doc));
     idsOfBlocksToRemove.delete(nodeId);
 
-    if (blocksToInsert.length > 0 && nodeId === idOfFirstBlock) {
+    // Descendants of this block are removed along with it, so they are
+    // accounted for here (this walk doesn't descend into removed blocks).
+    // Without this, listing a block together with one of its descendants
+    // would report the descendant as missing. If the descendant was listed
+    // first, it is also where the new blocks go.
+    let insertsHere = nodeId === idOfFirstBlock;
+    node.descendants((descendant) => {
+      if (idsOfBlocksToRemove.size === 0) {
+        return false;
+      }
+      if (descendant.type.isInGroup("bnBlock")) {
+        const descendantId = getNodeId(descendant, originalDoc);
+        idsOfBlocksToRemove.delete(descendantId);
+        insertsHere ||= descendantId === idOfFirstBlock;
+      }
+      return true;
+    });
+
+    if (blocksToInsert.length > 0 && insertsHere) {
       tr.insert(mapPos(pos), nodesToInsert);
     }
 
