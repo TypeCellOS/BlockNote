@@ -311,3 +311,83 @@ describe("Test replaceBlocks on a transaction that already has steps", () => {
     );
   });
 });
+
+describe("Test replaceBlocks when a block and its descendants are both targeted", () => {
+  function topLevelIdsWithout(ids: string[]): string[] {
+    return getEditor()
+      .document.map((block) => block.id)
+      .filter((id) => !ids.includes(id));
+  }
+
+  it("Removes a block listed together with its nested child", () => {
+    const editor = getEditor();
+    const expected = topLevelIdsWithout(["paragraph-with-children"]);
+
+    editor.removeBlocks(["paragraph-with-children", "nested-paragraph-0"]);
+
+    expect(editor.document.map((block) => block.id)).toEqual(expected);
+    expect(editor.getBlock("paragraph-with-children")).toBeUndefined();
+    expect(editor.getBlock("nested-paragraph-0")).toBeUndefined();
+    expect(editor.getBlock("double-nested-paragraph-0")).toBeUndefined();
+  });
+
+  it("Removes a nested child listed before its ancestors", () => {
+    const editor = getEditor();
+    const expected = topLevelIdsWithout(["paragraph-with-children"]);
+
+    editor.removeBlocks([
+      "double-nested-paragraph-0",
+      "nested-paragraph-0",
+      "paragraph-with-children",
+    ]);
+
+    expect(editor.document.map((block) => block.id)).toEqual(expected);
+  });
+
+  it("Replaces a block and its nested child with new blocks", () => {
+    const editor = getEditor();
+    const before = editor.document.map((block) => block.id);
+
+    editor.replaceBlocks(
+      ["paragraph-with-children", "nested-paragraph-0"],
+      [{ id: "replacement", type: "paragraph", content: "Replacement" }],
+    );
+
+    expect(editor.document.map((block) => block.id)).toEqual(
+      before.map((id) =>
+        id === "paragraph-with-children" ? "replacement" : id,
+      ),
+    );
+  });
+
+  it("Inserts the new blocks when the first listed block is a nested child", () => {
+    const editor = getEditor();
+    const before = editor.document.map((block) => block.id);
+
+    editor.replaceBlocks(
+      ["nested-paragraph-0", "paragraph-with-children"],
+      [{ id: "replacement", type: "paragraph", content: "Replacement" }],
+    );
+
+    expect(editor.document.map((block) => block.id)).toEqual(
+      before.map((id) =>
+        id === "paragraph-with-children" ? "replacement" : id,
+      ),
+    );
+  });
+
+  it("Leaves the document unchanged when an ID cannot be found", () => {
+    const editor = getEditor();
+    const before = editor.document;
+
+    expect(() =>
+      editor.removeBlocks([
+        "paragraph-with-children",
+        "nested-paragraph-0",
+        "does-not-exist",
+      ]),
+    ).toThrow(/could not be found in the editor: does-not-exist$/);
+
+    expect(editor.document).toEqual(before);
+  });
+});
