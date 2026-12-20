@@ -236,11 +236,13 @@ describe("Code", () => {
         });
       expect(editor.document).toEqual([
         expect.objectContaining({
+          id: expect.any(String),
           type: "paragraph",
           content: [{ type: "text", text: "/", styles: {} }],
         }),
         ...before,
       ]);
+      expect(editor.document[0].id).not.toBe("code");
       expect(editor.undo()).toBe(true);
       expect(editor.document).toEqual(before);
     });
@@ -445,8 +447,8 @@ describe("Code", () => {
     it.for([
       ["Intro", "Intro"],
       ["标题", "标题"],
-      ["{Enter}Intro", "Intro"],
-      ["{Shift>}{Enter}{/Shift}Intro", "Intro"],
+      ["{Enter}", "Intro"],
+      ["{Shift>}{Enter}{/Shift}", "Intro"],
     ] as const)(
       "inserts text above a leading code block with ArrowUp then %s",
       async ([keys, text], { setupEditor }) => {
@@ -464,13 +466,23 @@ describe("Code", () => {
         expect(editor.document).toEqual(before);
         await userEvent.keyboard(keys);
 
+        if (keys.includes("{Enter}")) {
+          expect(editor.document).toEqual([
+            expect.objectContaining({ type: "paragraph", content: [] }),
+            ...before,
+          ]);
+          await userEvent.keyboard(text);
+        }
+
         expect(editor.document).toEqual([
           expect.objectContaining({
+            id: expect.any(String),
             type: "paragraph",
             content: [{ type: "text", text, styles: {} }],
           }),
           ...before,
         ]);
+        expect(editor.document[0].id).not.toBe("code");
       },
     );
 
