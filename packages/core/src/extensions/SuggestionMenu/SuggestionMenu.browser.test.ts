@@ -137,4 +137,37 @@ describe("SuggestionMenu", () => {
         .openSuggestionMenu("/", { deleteTriggerCharacter: true }),
     ).not.toThrow();
   });
+
+  // Without a typed trigger character the whole block is decorated. Wrapping it
+  // would take it out of its parent, and out of any layout set on the parent's
+  // direct children.
+  it("keeps the block in place when opened without typing a trigger", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor({
+      mountType: "dom",
+      initialContent: [{ id: "paragraph", type: "paragraph" }],
+    });
+    const menu = editor.getExtension(SuggestionMenu)!;
+    menu.addSuggestionMenu({ triggerCharacter: "/" });
+    editor.setTextCursorPosition("paragraph");
+    const block = editor.domElement!.querySelector(
+      '.bn-block-outer[data-id="paragraph"]',
+    )!;
+    const parent = block.parentElement;
+
+    menu.openSuggestionMenu("/");
+
+    await expect.poll(() => menu.store.state).toMatchObject({ show: true });
+    expect(block.isConnected).toBe(true);
+    expect(block.parentElement).toBe(parent);
+    // The menu is still anchored to the block.
+    expect(menu.store.state!.referencePos).toEqual(
+      block.getBoundingClientRect().toJSON(),
+    );
+
+    menu.closeMenu();
+
+    expect(block.className).not.toContain("bn-suggestion-decorator");
+  });
 });
