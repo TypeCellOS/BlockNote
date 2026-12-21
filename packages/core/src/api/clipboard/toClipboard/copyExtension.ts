@@ -32,10 +32,10 @@ function fragmentToExternalHTML<
   S extends StyleSchema,
 >(
   view: EditorView,
-  selection: Selection,
   selectedFragment: Fragment,
   editor: BlockNoteEditor<BSchema, I, S>,
 ) {
+  const selection = getSelectionToCopy(view.state, editor);
   let isWithinBlockContent = false;
   const isWithinTable = selection instanceof CellSelection;
 
@@ -172,29 +172,27 @@ export function selectedFragmentToHTML<
 >(
   view: EditorView,
   editor: BlockNoteEditor<BSchema, I, S>,
-  selection?: Selection,
 ): {
   clipboardHTML: string;
   externalHTML: string;
   markdown: string;
 } {
-  selection ??= view.state.selection;
-
   // Checks if a `blockContent` node is being copied and expands
   // the selection to the parent `blockContainer` node. This is
   // for the use-case in which only a block without content is
   // selected, e.g. an image block.
   if (
-    "node" in selection &&
-    (selection.node as Node).type.spec.group === "blockContent"
+    "node" in view.state.selection &&
+    (view.state.selection.node as Node).type.spec.group === "blockContent"
   ) {
     editor.transact((tr) =>
       tr.setSelection(
         new NodeSelection(tr.doc.resolve(view.state.selection.from - 1)),
       ),
     );
-    selection = view.state.selection;
   }
+
+  const selection = getSelectionToCopy(view.state, editor);
 
   // Strip internal annotations from the copied content, not the source document.
   function removeIgnoredMarks(fragment: Fragment): Fragment {
@@ -225,7 +223,6 @@ export function selectedFragmentToHTML<
 
   const externalHTML = fragmentToExternalHTML<BSchema, I, S>(
     view,
-    selection,
     selectedSlice.content,
     editor,
   );
@@ -246,13 +243,16 @@ export function selectedFragmentToHTML<
   return { clipboardHTML, externalHTML, markdown };
 }
 
-const checkIfSelectionInNonEditableBlock = (selectionToCopy: Selection) => {
+const checkIfSelectionInNonEditableBlock = (
+  view: EditorView,
+  editor: BlockNoteEditor<any, any, any>,
+) => {
   // Use ProseMirror's internal selection state to check for empty selection.
   // window.getSelection() returns null or a collapsed selection inside Shadow
   // DOM (Firefox, Safari, and Chromium edge cases), causing this guard to
   // misfire and silently skip clipboard writes. The ProseMirror selection is
   // always accurate regardless of DOM mode.
-  if (selectionToCopy.empty) {
+  if (getSelectionToCopy(view.state, editor).empty) {
     return true;
   }
 
@@ -287,7 +287,6 @@ const copyToClipboard = <
   editor: BlockNoteEditor<BSchema, I, S>,
   view: EditorView,
   event: ClipboardEvent,
-  selection: Selection,
 ) => {
   // Stops the default browser copy behaviour.
   event.preventDefault();
@@ -296,7 +295,6 @@ const copyToClipboard = <
   const { clipboardHTML, externalHTML, markdown } = selectedFragmentToHTML(
     view,
     editor,
-    selection,
   );
 
   // TODO: Writing to other MIME types not working in Safari for
@@ -324,29 +322,27 @@ export const createCopyToClipboardExtension = <
           props: {
             handleDOMEvents: {
               copy(view, event) {
-                const selection = getSelectionToCopy(view.state, editor);
-                if (checkIfSelectionInNonEditableBlock(selection)) {
+                if (checkIfSelectionInNonEditableBlock(view, editor)) {
                   return true;
                 }
 
-                copyToClipboard(editor, view, event, selection);
+                copyToClipboard(editor, view, event);
                 // Prevent default PM handler to be called
                 return true;
               },
               cut(view, event) {
-                const selection = getSelectionToCopy(view.state, editor);
-                if (checkIfSelectionInNonEditableBlock(selection)) {
+                if (checkIfSelectionInNonEditableBlock(view, editor)) {
                   return true;
                 }
-                const adjusted = selection !== view.state.selection;
 
-                copyToClipboard(editor, view, event, selection);
+                copyToClipboard(editor, view, event);
                 if (view.editable) {
-                  const tr = view.state.tr;
-                  if (adjusted) {
-                    tr.setSelection(selection);
-                  }
-                  view.dispatch(tr.deleteSelection());
+                  // Deletes the same range that was copied.
+                  view.dispatch(
+                    view.state.tr
+                      .setSelection(getSelectionToCopy(view.state, editor))
+                      .deleteSelection(),
+                  );
                 }
                 // Prevent default PM handler to be called
                 return true;
