@@ -1,4 +1,5 @@
 import { expect, vi } from "vite-plus/test";
+import { userEvent } from "vite-plus/test/browser";
 import * as Y from "yjs";
 
 import { withCollaboration } from "../yjs/index.js";
@@ -141,3 +142,57 @@ it("onBeforeChange", async ({ setupEditor }) => {
     ]
   `);
 });
+
+// New blocks get their ID after `onBeforeChange`, so `getChanges` sees them
+// without one.
+it.for([
+  {
+    action: "Enter in a line",
+    cursor: 5,
+    keys: "{Enter}",
+    result: ["On", "e", "Two"],
+  },
+  {
+    action: "Enter at the start of a line",
+    cursor: 3,
+    keys: "{Enter}",
+    result: ["", "One", "Two"],
+  },
+  {
+    action: "deleting everything",
+    cursor: 3,
+    keys: "{ControlOrMeta>}aa{/ControlOrMeta}{Backspace}",
+    result: [""],
+  },
+])(
+  "onBeforeChange can read the changes of $action",
+  async ({ cursor, keys, result }, { setupEditor }) => {
+    const { editor } = await setupEditor({
+      mountType: "dom",
+      initialContent: [
+        { id: "one", type: "paragraph", content: "One" },
+        { id: "two", type: "paragraph", content: "Two" },
+      ],
+      trailingBlock: false,
+    });
+    const types = new Set<string>();
+    editor.onBeforeChange(({ getChanges }) => {
+      getChanges().forEach((change) => types.add(change.type));
+    });
+    editor.focus();
+    editor._tiptapEditor.commands.setTextSelection(cursor);
+
+    await userEvent.keyboard(keys);
+
+    await expect
+      .poll(() =>
+        editor.document.map((block) =>
+          (block.content as { text: string }[])
+            .map(({ text }) => text)
+            .join(""),
+        ),
+      )
+      .toEqual(result);
+    expect(types).toContain("insert");
+  },
+);
