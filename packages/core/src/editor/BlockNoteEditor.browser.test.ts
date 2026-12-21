@@ -196,3 +196,28 @@ it.for([
     expect(types).toContain("insert");
   },
 );
+
+it("onBeforeChange reports a new block once, and can't stop it getting an ID", async ({
+  setupEditor,
+}) => {
+  const { editor } = await setupEditor({
+    mountType: "dom",
+    initialContent: [{ id: "one", type: "paragraph", content: "One" }],
+    trailingBlock: false,
+  });
+  const types: string[] = [];
+  editor.onBeforeChange(({ getChanges }) => {
+    const changes = getChanges().map((change) => change.type);
+    types.push(...changes);
+    return !changes.includes("delete");
+  });
+  editor.focus();
+  editor._tiptapEditor.commands.setTextSelection(5);
+
+  await userEvent.keyboard("{Enter}");
+
+  await expect.poll(() => editor.document).toHaveLength(2);
+  expect(types).toEqual(["insert", "update"]);
+  // Only found if the block in the editor has this ID.
+  expect(editor.getBlock(editor.document[1].id)).toBeDefined();
+});
