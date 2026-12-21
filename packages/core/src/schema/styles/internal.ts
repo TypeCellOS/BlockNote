@@ -73,12 +73,12 @@ export function createInternalStyleSpec<T extends StyleConfig>(
   config: T,
   implementation: StyleImplementation<T>,
   extensions?: (Extension | ExtensionFactoryInstance)[],
-) {
+): StyleSpec<T> {
   return {
     config,
     implementation,
     extensions,
-  } satisfies StyleSpec<T>;
+  };
 }
 
 export function createStyleSpecFromTipTapMark<
