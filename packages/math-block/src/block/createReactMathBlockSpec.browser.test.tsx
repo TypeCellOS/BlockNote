@@ -386,6 +386,39 @@ describe("Math block source popup keyboard handling", () => {
     });
   });
 
+  describe("copying (#3503)", () => {
+    it.for([false, true])(
+      "copies the whole block from a collapsed selection in its source (popup open: %s)",
+      async (open, { setupEditor, dispatchClipboardEvent }) => {
+        await setup(setupEditor, [
+          { id: "math", type: "mathBlock", content: "a^2" },
+          { id: "after", type: "paragraph", content: "after" },
+        ]);
+        editor.setTextCursorPosition("math", "end");
+        if (open) {
+          pressKey("Enter");
+        }
+        await expectPopup(open);
+
+        const clipboard = new DataTransfer();
+        expect(
+          dispatchClipboardEvent(editor.domElement!, "copy", clipboard)
+            .defaultPrevented,
+        ).toBe(true);
+        editor.setTextCursorPosition("after", "end");
+        dispatchClipboardEvent(editor.domElement!, "paste", clipboard);
+
+        expect(
+          editor.document.map((block) => [block.type, block.content]),
+        ).toEqual([
+          ["mathBlock", [{ type: "text", text: "a^2", styles: {} }]],
+          ["paragraph", [{ type: "text", text: "after", styles: {} }]],
+          ["mathBlock", [{ type: "text", text: "a^2", styles: {} }]],
+        ]);
+      },
+    );
+  });
+
   describe("clicking the OK button", () => {
     it("closes the popup", async ({ setupEditor }) => {
       await setup(setupEditor, [

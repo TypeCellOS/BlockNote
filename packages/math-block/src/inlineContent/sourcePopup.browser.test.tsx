@@ -2,10 +2,11 @@ import "@blocknote/core/style.css";
 
 import { BlockNoteSchema, createExtension } from "@blocknote/core";
 import { SourceInlineContentWithPreviewExtension } from "@blocknote/core/extensions";
-import { Plugin } from "prosemirror-state";
+import { Plugin, TextSelection } from "prosemirror-state";
 import { flushSync } from "react-dom";
 import { describe, expect, vi } from "vite-plus/test";
 
+import type { SetupEditor } from "../../../../tests/src/commands/browser/setupEditor.js";
 import { createReactInlineMathSpec } from "./createReactMathInlineContentSpec.js";
 
 const schema = BlockNoteSchema.create().extend({
@@ -310,4 +311,116 @@ it("tracks inline source popups through the editor API", async ({
   expect(store.state.selected).toBeUndefined();
   editor.isEditable = true;
   expect(store.state.selected).toBe(selected);
+});
+
+describe("copying an equation (#3503)", () => {
+  const content = ["ab ", { type: "math" as const, content: "x^2" }, " cd"];
+  // "ab " spans 3-6, the equation 6-11 (its source 7-10), and " cd" 11-14.
+
+  async function setup(setupEditor: SetupEditor) {
+    return setupEditor({
+      skin: "raw",
+      schema,
+      trailingBlock: false,
+      initialContent: [{ type: "paragraph", content }],
+    });
+  }
+
+  function select(
+    editor: typeof schema.BlockNoteEditor,
+    anchor: number,
+    head: number,
+  ) {
+    editor.transact((tr) =>
+      tr.setSelection(TextSelection.create(tr.doc, anchor, head)),
+    );
+  }
+
+  it("copies the whole equation after clicking it", async ({
+    setupEditor,
+    userEvent,
+    dispatchClipboardEvent,
+  }) => {
+    const { editor, rootNode } = await setup(setupEditor);
+    await userEvent.click(
+      rootNode.querySelector<HTMLElement>(".bn-preview-container")!,
+    );
+    await expect.poll(() => editor.isFocused()).toBe(true);
+    // Clicking leaves a collapsed selection in the equation's source.
+    expect(editor.prosemirrorState.selection.empty).toBe(true);
+
+    const clipboard = new DataTransfer();
+    expect(
+      dispatchClipboardEvent(editor.domElement!, "copy", clipboard)
+        .defaultPrevented,
+    ).toBe(true);
+    expect(clipboard.getData("text/plain")).toContain("x^2");
+
+    editor.setTextCursorPosition(editor.document[0], "end");
+    dispatchClipboardEvent(editor.domElement!, "paste", clipboard);
+    expect(editor.document[0].content).toEqual([
+      { type: "text", text: "ab ", styles: {} },
+      { type: "math", props: {}, content: "x^2" },
+      { type: "text", text: " cd", styles: {} },
+      { type: "math", props: {}, content: "x^2" },
+    ]);
+  });
+
+  it("cuts the whole equation after clicking it", async ({
+    setupEditor,
+    userEvent,
+    dispatchClipboardEvent,
+  }) => {
+    const { editor, rootNode } = await setup(setupEditor);
+    await userEvent.click(
+      rootNode.querySelector<HTMLElement>(".bn-preview-container")!,
+    );
+    await expect.poll(() => editor.isFocused()).toBe(true);
+
+    dispatchClipboardEvent(editor.domElement!, "cut", new DataTransfer());
+    expect(editor.document[0].content).toEqual([
+      { type: "text", text: "ab  cd", styles: {} },
+    ]);
+  });
+
+  it.for([
+    { anchor: 7, head: 14, pasted: [{ type: "math" }, " cd"] },
+    { anchor: 10, head: 14, pasted: [{ type: "math" }, " cd"] },
+    { anchor: 3, head: 9, pasted: ["ab ", { type: "math" }] },
+  ])(
+    "copies the whole equation when only one end ($anchor-$head) is in its source",
+    async (
+      { anchor, head, pasted },
+      { setupEditor, dispatchClipboardEvent },
+    ) => {
+      const { editor } = await setup(setupEditor);
+      select(editor, anchor, head);
+
+      const clipboard = new DataTransfer();
+      dispatchClipboardEvent(editor.domElement!, "copy", clipboard);
+      editor.replaceBlocks(editor.document, [{ type: "paragraph" }]);
+      editor.setTextCursorPosition(editor.document[0], "end");
+      dispatchClipboardEvent(editor.domElement!, "paste", clipboard);
+
+      expect(editor.document[0].content).toEqual(
+        pasted.map((item) =>
+          typeof item === "string"
+            ? { type: "text", text: item, styles: {} }
+            : { type: "math", props: {}, content: "x^2" },
+        ),
+      );
+    },
+  );
+
+  it("copies only the selected text within the source", async ({
+    setupEditor,
+    dispatchClipboardEvent,
+  }) => {
+    const { editor } = await setup(setupEditor);
+    select(editor, 7, 9);
+
+    const clipboard = new DataTransfer();
+    dispatchClipboardEvent(editor.domElement!, "copy", clipboard);
+    expect(clipboard.getData("text/plain")).toBe("x^\n");
+  });
 });
