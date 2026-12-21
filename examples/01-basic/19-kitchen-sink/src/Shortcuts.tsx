@@ -68,10 +68,6 @@ export function Shortcuts() {
       <summary className="kitchen-sink-shortcuts-summary">
         Keyboard shortcuts
       </summary>
-      <p className="kitchen-sink-shortcuts-help">
-        Mod means Command on macOS and Control on Windows/Linux. Input patterns
-        are typed into the editor.
-      </p>
       <div className="kitchen-sink-shortcuts-table-scroll">
         <table className="kitchen-sink-shortcuts-table">
           <caption>Editor keyboard shortcuts</caption>
