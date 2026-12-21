@@ -62,9 +62,7 @@ export function removeAndInsertBlocks<
   const stepsBefore = tr.steps.length;
   const mapPos = (pos: number) => tr.mapping.slice(stepsBefore).map(pos);
 
-  const originalDoc = tr.doc;
-
-  originalDoc.descendants((node, pos) => {
+  tr.doc.descendants((node, pos) => {
     // Skips traversing nodes after all target blocks have been removed.
     if (idsOfBlocksToRemove.size === 0) {
       return false;
@@ -96,7 +94,10 @@ export function removeAndInsertBlocks<
         return false;
       }
       if (descendant.type.isInGroup("bnBlock")) {
-        const descendantId = getNodeId(descendant, originalDoc);
+        const descendantId = getNodeId(
+          descendant,
+          tr.docs[stepsBefore] ?? tr.doc,
+        );
         idsOfBlocksToRemove.delete(descendantId);
         insertsHere ||= descendantId === idOfFirstBlock;
       }
