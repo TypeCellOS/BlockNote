@@ -33,6 +33,7 @@ export function matchesBlockTypeShortcutModifiers(
  * and US-International). `prosemirror-keymap` skips its `keyCode` fallback
  * whenever `event.key.length !== 1`, so `"Dead"` never matches there.
  */
+
 export function createDeadKeyShortcutPlugin(
   handlers: Readonly<Record<string, () => boolean>>,
 ): Plugin {
