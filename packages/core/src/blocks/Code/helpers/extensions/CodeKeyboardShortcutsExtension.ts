@@ -1,9 +1,8 @@
-import { Plugin } from "prosemirror-state";
 import type { BlockNoteEditor } from "../../../../editor/BlockNoteEditor.js";
 import { createExtension } from "../../../../editor/BlockNoteExtension.js";
 import {
+  createDeadKeyShortcutPlugin,
   getBlockTypeShortcut,
-  matchesBlockTypeShortcutModifiers,
 } from "../../../blockTypeShortcuts.js";
 import { CodeBlockOptions, getLanguageId } from "../../CodeBlockOptions.js";
 
@@ -31,22 +30,8 @@ export const CodeKeyboardShortcutsExtension =
     createExtension(({ editor }) => ({
       key,
       prosemirrorPlugins: [
-        new Plugin({
-          props: {
-            handleKeyDown: (_view, event) => {
-              // On dead-key layouts (e.g. Dutch / US-International), the
-              // browser can report `event.key === "Dead"`, which makes
-              // prosemirror-keymap skip its `keyCode` fallback.
-              if (
-                event.key === "Dead" &&
-                event.code === "Backquote" &&
-                matchesBlockTypeShortcutModifiers(event)
-              ) {
-                return convertToCodeBlock(editor, blockType);
-              }
-              return false;
-            },
-          },
+        createDeadKeyShortcutPlugin({
+          Backquote: () => convertToCodeBlock(editor, blockType),
         }),
       ],
       keyboardShortcuts: {

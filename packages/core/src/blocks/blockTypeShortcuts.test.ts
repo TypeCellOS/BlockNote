@@ -145,6 +145,21 @@ describe("Block-type shortcuts", () => {
     },
   );
 
+  it("converts paragraph into heading level 6 on Dead + Digit6", ({
+    editor,
+  }) => {
+    editor.setTextCursorPosition("test-paragraph", "end");
+    pressHeadlessKey(editor, {
+      key: "Dead",
+      code: "Digit6",
+      keyCode: 54,
+      ...blockTypeModifiers(),
+    });
+
+    expect(editor.document[0].type).toBe("heading");
+    expect((editor.document[0].props as { level: number }).level).toBe(6);
+  });
+
   it("matches all slash menu badges to the platform block-type shortcuts", ({
     editor,
   }) => {
