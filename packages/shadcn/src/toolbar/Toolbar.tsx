@@ -171,6 +171,7 @@ export const ToolbarSelect = forwardRef<
     portalElement,
     // Base UI has no `initialFocus` on Select; see lib/preventFocusOnOpen.ts.
     preventFocusOnOpen,
+    onTriggerClick,
     ...rest
   } = props;
 
@@ -205,6 +206,7 @@ export const ToolbarSelect = forwardRef<
           className={"bn-toolbar-button border-none"}
           // How-to-test: without it, tapping the block type select focuses the button and closes the keyboard (covered by skinFocus, android, shadcn: "opening the block type select keeps focus in the editor").
           onMouseDown={preventFocusOnTap}
+          onClickCapture={onTriggerClick}
         >
           <ShadCNComponents.Select.SelectValue />
         </ShadCNComponents.Select.SelectTrigger>

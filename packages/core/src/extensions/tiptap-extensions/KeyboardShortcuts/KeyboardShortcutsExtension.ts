@@ -115,27 +115,49 @@ export const KeyboardShortcutsExtension = Extension.create<{
             beforeinput(view, event) {
               const window = view.dom.ownerDocument.defaultView;
               if (
+                !window ||
                 !view.editable ||
                 !event.cancelable ||
-                event.isComposing ||
-                event.inputType !== "insertText" ||
-                event.data !== "\n" ||
-                !window ||
-                !/Android.*Chrome\//i.test(window.navigator.userAgent)
+                event.isComposing
               ) {
                 return false;
               }
 
-              // Android IMEs can commit Enter as text without a keydown.
-              // ProseMirror's DOM fallback skips it after a previously
-              // dispatched key, so route this commit through the Enter keymap.
-              const enter = new window.KeyboardEvent("keydown", {
-                key: "Enter",
-                keyCode: 13,
+              // Some input methods delete without a Backspace keydown.
+              // Route empty paragraphs through the keymap before native
+              // deletion reaches the preceding block's text (#2035).
+              let key: "Backspace" | "Enter";
+              if (event.inputType === "deleteContentBackward") {
+                const { selection } = view.state;
+                if (
+                  view.composing ||
+                  !(selection instanceof TextSelection) ||
+                  selection.$cursor?.parent.type.name !== "paragraph" ||
+                  selection.$cursor.parent.content.size !== 0 ||
+                  getBlockInfoFromSelection(view.state).children
+                ) {
+                  return false;
+                }
+                key = "Backspace";
+              } else if (
+                event.inputType === "insertText" &&
+                event.data === "\n" &&
+                /Android.*Chrome\//i.test(window.navigator.userAgent)
+              ) {
+                // Android IMEs can commit Enter as text without a keydown.
+                // ProseMirror's DOM fallback skips it after a dispatched key.
+                key = "Enter";
+              } else {
+                return false;
+              }
+
+              const keydown = new window.KeyboardEvent("keydown", {
+                key,
+                keyCode: key === "Backspace" ? 8 : 13,
               });
               if (
                 !view.someProp("handleKeyDown", (handler) =>
-                  handler(view, enter),
+                  handler(view, keydown),
                 )
               ) {
                 return false;

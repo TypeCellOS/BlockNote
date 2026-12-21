@@ -157,6 +157,34 @@ describe("Inline math source popup", () => {
     await expectPopup(false);
   });
 
+  it("keeps the source anchored below a paragraph equation while typing", async ({
+    setupEditor,
+  }) => {
+    await mountExample(setupEditor);
+    const preview = previewRoot().querySelector<HTMLElement>(
+      ".bn-preview-container",
+    )!;
+    const popup = previewRoot().querySelector<HTMLElement>(
+      ".bn-source-block-popup",
+    )!;
+    await userEvent.click(preview);
+    await userEvent.keyboard("+1");
+    await expect
+      .poll(() => popup.querySelector("code")?.textContent)
+      .toBe("a^2+1");
+    await expect
+      .poll(() => {
+        const anchor = preview.getBoundingClientRect();
+        const source = popup.getBoundingClientRect();
+        return (
+          source.top >= anchor.bottom &&
+          source.left <= anchor.right &&
+          source.right >= anchor.left
+        );
+      })
+      .toBe(true);
+  });
+
   it("opens the popup when the cursor moves into the source", async ({
     setupEditor,
     selectText,

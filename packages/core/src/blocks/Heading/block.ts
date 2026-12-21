@@ -1,6 +1,7 @@
 import { BlockNoteEditor } from "../../editor/BlockNoteEditor.js";
 import { createExtension } from "../../editor/BlockNoteExtension.js";
 import { createBlockConfig, createBlockSpec } from "../../schema/index.js";
+import { getBlockTypeShortcut } from "../blockTypeShortcuts.js";
 import {
   addDefaultPropsExternalHTML,
   defaultProps,
@@ -208,10 +209,12 @@ export const createHeadingBlockSpec = createBlockSpec(
     createExtension({
       key: "heading-shortcuts",
       keyboardShortcuts: Object.fromEntries(
-        levels.map((level) => [
-          `Mod-Alt-${level}`,
-          createHeadingKeyboardShortcut(level, allowToggleHeadings),
-        ]) ?? [],
+        levels
+          .filter((level) => level >= 1 && level <= 6)
+          .map((level) => [
+            getBlockTypeShortcut(String(level)),
+            createHeadingKeyboardShortcut(level, allowToggleHeadings),
+          ]),
       ),
       inputRules: levels.map((level) => ({
         find: new RegExp(`^(#{${level}})\\s$`),

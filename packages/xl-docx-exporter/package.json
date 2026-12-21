@@ -9,7 +9,7 @@
     "directory": "packages/xl-docx-exporter"
   },
   "license": "GPL-3.0 OR PROPRIETARY",
-  "version": "0.57.0",
+  "version": "0.58.0",
   "files": [
     "dist",
     "types",
@@ -69,7 +69,7 @@
     "@blocknote/core": "workspace:^",
     "@blocknote/xl-multi-column": "workspace:^",
     "buffer": "^6.0.3",
-    "docx": "^9.9.0",
+    "docx": "^9.10.0",
     "image-meta": "^0.2.2"
   },
   "devDependencies": {
@@ -81,7 +81,7 @@
     "rimraf": "^5.0.10",
     "typescript": "^7.0.2",
     "vite-plus": "catalog:",
-    "xml-formatter": "^3.6.7"
+    "xml-formatter": "^3.7.1"
   },
   "peerDependencies": {
     "react": "^18.0 || ^19.0 || >= 19.0.0-rc",

@@ -24,6 +24,7 @@ import {
   loadDefaultBodyFonts,
   loadDefaultEmojiFont,
 } from "./pdfua/defaultFonts.js";
+import type { FontSource } from "./pdfua/fontSource.js";
 
 /**
  * {@link PDFExporter}'s options: everything the *exporter* is (like the
@@ -48,23 +49,25 @@ export type PdfExporterOptions = TypstExporterOptions & {
    */
   wasm?: TypstCompileOptions["wasm"];
   /**
-   * The body fonts (as bytes, or a promise of them) the exporter's
+   * The body font files (or a promise of them) the exporter's
    * `fontFamily` / `monoFontFamily` names resolve against. Defaults to the
    * bundled set matching the editor; to *extend* it, spread the exported
    * loader: `loadDefaultBodyFonts().then((f) => [...f, myCjkFont])`.
    * Typst selects fonts by the family name embedded in each file's own
    * name table; a referenced-but-missing family surfaces as an
    * `unknown font family` entry in the result's `compileWarnings`.
+   * Supply TTF, OTF, or TTC files. Unusable font files fail the export
+   * with `compileErrors`.
    */
-  fonts: Uint8Array[] | Promise<Uint8Array[]>;
+  fonts: readonly FontSource[] | Promise<readonly FontSource[]>;
   /**
-   * An emoji-capable font (or fonts) as bytes, or a promise of them -
+   * An emoji-capable font file (or files), or a promise of them -
    * what {@link TypstExporterOptions.emojiFontFamily} resolves against.
    * Defaults (independently of {@link fonts}) to the bundled Noto Color
    * Emoji. Browsers give the compiler no access to OS fonts, so without
    * one emoji render as missing glyphs (and fail PDF/UA).
    */
-  emojiFont: Uint8Array | Uint8Array[] | Promise<Uint8Array | Uint8Array[]>;
+  emojiFont: FontSource | FontSource[] | Promise<FontSource | FontSource[]>;
 };
 
 /**
@@ -183,8 +186,8 @@ export class PDFExporter<
   I extends InlineContentSchema,
 > extends TypstExporter<B, S, I> {
   private readonly wasm: TypstCompileOptions["wasm"];
-  private readonly fonts: Promise<Uint8Array[]>;
-  private readonly emojiFont: Promise<Uint8Array | Uint8Array[]>;
+  private readonly fonts: Promise<readonly FontSource[]> | undefined;
+  private readonly emojiFont: Promise<FontSource | FontSource[]> | undefined;
 
   public constructor(
     schema: BlockNoteSchema<B, I, S>,
@@ -217,19 +220,16 @@ export class PDFExporter<
     // supplied value (including an explicit `[]` for none) takes over. The
     // independence keeps the bytes consistent with the constructor's
     // independent `emojiFontFamily` default: custom body fonts don't
-    // silently drop emoji support, and vice versa. Values may be promises
-    // (the constructor stays sync); they resolve on first export.
-    this.fonts =
-      fonts === undefined ? loadDefaultBodyFonts() : Promise.resolve(fonts);
+    // silently drop emoji support, and vice versa. Bundled fonts start
+    // loading only when toPDF needs them.
+    this.fonts = fonts === undefined ? undefined : Promise.resolve(fonts);
     this.emojiFont =
-      emojiFont === undefined
-        ? loadDefaultEmojiFont()
-        : Promise.resolve(emojiFont);
+      emojiFont === undefined ? undefined : Promise.resolve(emojiFont);
     // A caller-supplied promise may reject before the first export awaits
     // it; these no-op handlers keep that from surfacing as an unhandled
     // rejection (the export still rejects with the real error).
-    this.fonts.catch(() => {});
-    this.emojiFont.catch(() => {});
+    this.fonts?.catch(() => {});
+    this.emojiFont?.catch(() => {});
   }
 
   /**
@@ -285,7 +285,10 @@ export class PDFExporter<
         );
       }
     }
-    const [fonts, emojiFont] = await Promise.all([this.fonts, this.emojiFont]);
+    const [fonts, emojiFont] = await Promise.all([
+      this.fonts ?? loadDefaultBodyFonts(),
+      this.emojiFont ?? loadDefaultEmojiFont(),
+    ]);
     const resolved: TypstCompileOptions = {
       wasm: this.wasm,
       fonts,

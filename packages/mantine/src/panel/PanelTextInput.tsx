@@ -1,6 +1,6 @@
 import { TextInput as MantineTextInput } from "@mantine/core";
 
-import { assertEmpty } from "@blocknote/core";
+import { assertEmpty, mergeCSSClasses } from "@blocknote/core";
 import { ComponentProps, useAutoFocus, useMergeRefs } from "@blocknote/react";
 import { forwardRef } from "react";
 
@@ -27,7 +27,7 @@ export const PanelTextInput = forwardRef<
     <MantineTextInput
       size={"xs"}
       data-test={"embed-input"}
-      className={className}
+      className={mergeCSSClasses("bn-panel-text-input", className)}
       ref={mergedRef}
       value={value}
       placeholder={placeholder}

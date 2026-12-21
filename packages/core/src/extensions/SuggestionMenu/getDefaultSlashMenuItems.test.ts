@@ -1,5 +1,6 @@
 import { describe, expect } from "vite-plus/test";
 
+import { installHeadlessPlugins } from "../testHeadlessEditor.js";
 import { insertOrUpdateBlockForSlashMenu } from "./getDefaultSlashMenuItems.js";
 
 describe("slash-menu block conversion (#2236)", () => {
@@ -129,4 +130,31 @@ describe("slash-menu block conversion (#2236)", () => {
       { type: "text", text: "Existing text", styles: {} },
     ]);
   });
+});
+
+it("uses the cursor position set inside a transaction (#3536)", async ({
+  setupEditor,
+}) => {
+  const { editor } = await setupEditor({
+    initialContent: [
+      { id: "source", type: "paragraph", content: "Existing text" },
+    ],
+  });
+  installHeadlessPlugins(editor);
+  editor.setTextCursorPosition("source", "end");
+  const before = editor.document;
+
+  editor.transact(() => {
+    editor.setTextCursorPosition("source", "start");
+    const quote = insertOrUpdateBlockForSlashMenu(editor, { type: "quote" });
+    editor.updateBlock(quote, { props: { backgroundColor: "blue" } });
+  });
+
+  expect(editor.document[0]).toMatchObject({
+    id: "source",
+    type: "quote",
+    props: { backgroundColor: "blue" },
+  });
+  expect(editor.undo()).toBe(true);
+  expect(editor.document).toEqual(before);
 });

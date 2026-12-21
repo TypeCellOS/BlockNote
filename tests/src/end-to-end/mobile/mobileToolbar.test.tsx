@@ -61,6 +61,68 @@ afterEach(async () => {
 });
 
 describe("Mobile formatting toolbar", () => {
+  it.for([
+    { location: "in the middle of the document", lineCount: 40 },
+    { location: "at the end of the document", lineCount: 21 },
+  ])(
+    "keeps the next line above the toolbar $location",
+    async ({ lineCount }, { setupEditor }) => {
+      const { editor } = await setupEditor({
+        initialContent: Array.from({ length: lineCount }, (_, i) => ({
+          id: `line-${i}`,
+          type: "paragraph" as const,
+          content: `Line ${i}`,
+        })),
+        outside: ({ children }) => (
+          <>
+            {/* The docs layout also applies Tailwind's min-h-screen. */}
+            <style>{".min-h-screen { min-height: 100vh; }"}</style>
+            <div
+              className="bn-scroll-container min-h-screen"
+              data-test="pinned-scroller"
+            >
+              <div
+                className="bn-scroll-container"
+                style={{
+                  position: "static",
+                  height: "auto",
+                  overflowY: "visible",
+                }}
+              >
+                {children}
+              </div>
+            </div>
+          </>
+        ),
+      });
+      await focusOnEditor();
+      editor.setTextCursorPosition("line-20", "end");
+      await page.viewport(VIEWPORT_WIDTH, KEYBOARD_OPEN);
+      const toolbar = await waitForSelector(MOBILE_TOOLBAR_SELECTOR);
+      const scroller = await waitForSelector('[data-test="pinned-scroller"]');
+      const line = await waitForSelector(
+        '[data-id="line-20"] .bn-inline-content',
+      );
+      scroller.scrollTop +=
+        line.getBoundingClientRect().bottom -
+        toolbar.getBoundingClientRect().top +
+        8;
+
+      await userEvent.keyboard("{Enter}Visible");
+
+      const { block } = editor.getTextCursorPosition();
+      expect(block.content).toEqual([
+        { type: "text", text: "Visible", styles: {} },
+      ]);
+      const nextLine = await waitForSelector(
+        `[data-id="${block.id}"] .bn-inline-content`,
+      );
+      expect(nextLine.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        toolbar.getBoundingClientRect().top,
+      );
+    },
+  );
+
   // Without the publisher count in `useVirtualKeyboard`, the `--bn-vv-*`
   // properties stay on `<html>` after the last editor unmounts, pinning a
   // `bn-scroll-container` to the keyboard-open height on the next page
@@ -92,16 +154,26 @@ describe("Mobile formatting toolbar", () => {
   it("tapping away from the editor with the keyboard open leaves no formatting toolbar", async ({
     setupEditor,
   }) => {
-    await setupEditor();
+    await setupEditor({
+      outside: ({ children }) => (
+        <div className="bn-scroll-container">{children}</div>
+      ),
+    });
     await focusOnEditor();
     await userEvent.keyboard("Mobile toolbar");
     await userEvent.keyboard("{Shift>}{Home}{/Shift}");
 
     await page.viewport(VIEWPORT_WIDTH, KEYBOARD_OPEN);
     await waitForSelector(MOBILE_TOOLBAR_SELECTOR);
+    const scroller = await waitForSelector(".bn-scroll-container");
+    const toolbarOpenHeight = scroller.clientHeight;
 
-    // A tap on the page body blurs the editor, then the keyboard closes.
+    // The toolbar gives space back as soon as the editor blurs, even before
+    // the keyboard finishes closing.
     (document.activeElement as HTMLElement).blur();
+    await expect
+      .poll(() => scroller.clientHeight)
+      .toBeGreaterThan(toolbarOpenHeight);
     await page.viewport(VIEWPORT_WIDTH, KEYBOARD_CLOSED);
     await settleFrames();
 

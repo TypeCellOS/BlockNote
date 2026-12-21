@@ -1,5 +1,6 @@
 import { createExtension } from "../../../editor/BlockNoteExtension.js";
 import { createBlockConfig, createBlockSpec } from "../../../schema/index.js";
+import { getBlockTypeShortcut } from "../../blockTypeShortcuts.js";
 import {
   addDefaultPropsExternalHTML,
   defaultProps,
@@ -142,7 +143,7 @@ export const createCheckListItemBlockSpec = createBlockSpec(
     createExtension({
       key: "check-list-item-shortcuts",
       keyboardShortcuts: {
-        "Mod-Shift-9": ({ editor }) => {
+        [getBlockTypeShortcut("9")]: ({ editor }) => {
           const cursorPosition = editor.getTextCursorPosition();
 
           if (

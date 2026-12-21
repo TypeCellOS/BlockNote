@@ -1,0 +1,51 @@
+body {
+  margin: 0;
+  overflow: hidden;
+}
+#root {
+  position: fixed;
+  inset: 0;
+  padding-top: 16px;
+  transform-origin: 0 174px;
+}
+#peer {
+  position: fixed;
+  left: 120vw;
+  top: 0;
+  width: 700px;
+}
+#pointer {
+  position: fixed;
+  display: none;
+  pointer-events: none;
+  z-index: 2147483647;
+  filter: drop-shadow(0 1px 2px #0007);
+  transform-origin: 3px 3px;
+}
+.bn-container {
+  font-family: Inter, sans-serif;
+}
+#root .bn-editor {
+  padding-inline: 30px;
+  font-size: 18px;
+}
+.bn-editor [data-content-type="heading"] {
+  line-height: 1.28;
+}
+#root.ai-select {
+  padding-top: 64px;
+}
+#root.ai-select .bn-editor {
+  padding-inline: 20px;
+  font-size: 15px;
+}
+#root.batteries-included .bn-editor {
+  padding-inline: 46px;
+  font-size: 17px;
+}
+#root.dragdrop {
+  padding-top: 8px;
+}
+#root.dragdrop .bn-editor {
+  padding-inline: 49px;
+}

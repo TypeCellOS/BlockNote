@@ -566,6 +566,33 @@ function outline(blocks: any[]): any[] {
 }
 
 describe("KeyboardShortcutsExtension Backspace", () => {
+  it("merges an empty paragraph on backward deletion without a Backspace keydown", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor({
+      mountType: "dom",
+      initialContent: [
+        { id: "first", type: "paragraph", content: "First line" },
+        { id: "second", type: "paragraph" },
+      ],
+    });
+    editor.setTextCursorPosition("second", "start");
+    editor.focus();
+
+    editor.domElement!.dispatchEvent(
+      new InputEvent("beforeinput", {
+        bubbles: true,
+        cancelable: true,
+        inputType: "deleteContentBackward",
+      }),
+    );
+
+    expect(editor.document.map((block) => block.id)).toEqual(["first"]);
+    expect(editor.getBlock("first")?.content).toEqual([
+      { type: "text", text: "First line", styles: {} },
+    ]);
+  });
+
   // The block above isn't rich text, but its last child is: the text joins
   // that child, as after any block with children.
   it("merges into the last child of a block above whose own content isn't inline", async ({

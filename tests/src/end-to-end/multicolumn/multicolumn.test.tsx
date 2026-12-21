@@ -81,6 +81,40 @@ async function setupColumns(setupEditor: SetupEditor, after?: string) {
 }
 
 describe("Check Multi-Column Behaviour", () => {
+  it("moves an empty paragraph into the preceding column on Backspace beforeinput", async ({
+    setupEditor,
+  }) => {
+    const { editor, right } = await setupColumns(setupEditor, "Temporary text");
+    const [trailing] = editor.insertBlocks(
+      [{ id: "trailing", type: "paragraph" }],
+      right.children.at(-1)!,
+      "after",
+    );
+    editor.updateBlock("after", { content: [] });
+    editor.focus();
+    editor.setTextCursorPosition("after", "start");
+    const editable = await waitForSelector(".bn-editor");
+
+    editable.dispatchEvent(
+      new InputEvent("beforeinput", {
+        bubbles: true,
+        cancelable: true,
+        inputType: "deleteContentBackward",
+      }),
+    );
+
+    expect(editor.document.map((block) => block.id)).toEqual([
+      "intro",
+      "columns",
+    ]);
+    expect(
+      editor
+        .getBlock(right.id)
+        ?.children.slice(-2)
+        .map((block) => block.id),
+    ).toEqual([trailing.id, "after"]);
+  });
+
   it("Check Delete before column", async ({ setupEditor }) => {
     const { editor, intro, list, left, middle, right } =
       await setupColumns(setupEditor);
