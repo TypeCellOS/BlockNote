@@ -5,6 +5,7 @@ import {
   pressHeadlessKey,
   typeText as typeString,
 } from "../../extensions/testHeadlessEditor.js";
+import { isAppleOS } from "../../util/browser.js";
 
 function pressKey(
   editor: BlockNoteEditor,
@@ -198,7 +199,9 @@ describe("Code block input rule", () => {
 });
 
 describe("Code block keyboard shortcut", () => {
-  const onMac = /Mac/.test(globalThis.navigator?.platform ?? "");
+  const modifiers = isAppleOS()
+    ? { metaKey: true, altKey: true }
+    : { ctrlKey: true, shiftKey: true };
 
   const it = globalThis.it.extend<{ editor: BlockNoteEditor }>({
     editor: async ({ setupEditor }, use) => {
@@ -220,11 +223,11 @@ describe("Code block keyboard shortcut", () => {
     },
   });
 
-  it("converts the current block into a codeBlock on Mod-Alt-c", ({
+  it("converts the current block into a codeBlock on the platform shortcut", ({
     editor,
   }) => {
     editor.setTextCursorPosition("test-paragraph", "end");
-    pressKey(editor, "c", { ctrlKey: !onMac, metaKey: onMac, altKey: true });
+    pressKey(editor, "`", modifiers);
 
     const block = editor.document[0];
     expect(block.type).toBe("codeBlock");
@@ -235,9 +238,25 @@ describe("Code block keyboard shortcut", () => {
     ]);
   });
 
-  it("ignores Mod-Alt-c in a block without inline content", ({ editor }) => {
+  it("converts the current block into a codeBlock on Dead + Backquote", ({
+    editor,
+  }) => {
+    editor.setTextCursorPosition("test-paragraph", "end");
+    pressHeadlessKey(editor, {
+      key: "Dead",
+      code: "Backquote",
+      keyCode: 192,
+      ...modifiers,
+    });
+
+    expect(editor.document[0].type).toBe("codeBlock");
+  });
+
+  it("ignores the platform shortcut in a block without inline content", ({
+    editor,
+  }) => {
     editor.setTextCursorPosition("test-image");
-    pressKey(editor, "c", { ctrlKey: !onMac, metaKey: onMac, altKey: true });
+    pressKey(editor, "`", modifiers);
 
     expect(editor.document[1].type).toBe("image");
   });

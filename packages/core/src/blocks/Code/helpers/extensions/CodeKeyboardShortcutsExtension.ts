@@ -1,27 +1,57 @@
+import { Plugin } from "prosemirror-state";
+import type { BlockNoteEditor } from "../../../../editor/BlockNoteEditor.js";
 import { createExtension } from "../../../../editor/BlockNoteExtension.js";
+import {
+  getBlockTypeShortcut,
+  matchesBlockTypeShortcutModifiers,
+} from "../../../blockTypeShortcuts.js";
 import { CodeBlockOptions, getLanguageId } from "../../CodeBlockOptions.js";
+
+function convertToCodeBlock(
+  editor: BlockNoteEditor<any, any, any>,
+  blockType: string,
+): boolean {
+  const cursorPosition = editor.getTextCursorPosition();
+
+  if (
+    editor.schema.blockSchema[cursorPosition.block.type].content !== "inline"
+  ) {
+    return false;
+  }
+
+  editor.updateBlock(cursorPosition.block, {
+    type: blockType,
+    props: {},
+  });
+  return true;
+}
 
 export const CodeKeyboardShortcutsExtension =
   (options: CodeBlockOptions) => (key: string, blockType: string) =>
-    createExtension({
+    createExtension(({ editor }) => ({
       key,
+      prosemirrorPlugins: [
+        new Plugin({
+          props: {
+            handleKeyDown: (_view, event) => {
+              // On dead-key layouts (e.g. Dutch / US-International), the
+              // browser can report `event.key === "Dead"`, which makes
+              // prosemirror-keymap skip its `keyCode` fallback.
+              if (
+                event.key === "Dead" &&
+                event.code === "Backquote" &&
+                matchesBlockTypeShortcutModifiers(event)
+              ) {
+                return convertToCodeBlock(editor, blockType);
+              }
+              return false;
+            },
+          },
+        }),
+      ],
       keyboardShortcuts: {
-        "Mod-Alt-c": ({ editor }) => {
-          const cursorPosition = editor.getTextCursorPosition();
-
-          if (
-            editor.schema.blockSchema[cursorPosition.block.type].content !==
-            "inline"
-          ) {
-            return false;
-          }
-
-          editor.updateBlock(cursorPosition.block, {
-            type: blockType,
-            props: {},
-          });
-          return true;
-        },
+        [getBlockTypeShortcut("`")]: ({ editor }) =>
+          convertToCodeBlock(editor, blockType),
         Delete: ({ editor }) => {
           return editor.transact((tr) => {
             const { block } = editor.getTextCursorPosition();
@@ -138,4 +168,4 @@ export const CodeKeyboardShortcutsExtension =
           },
         },
       ],
-    });
+    }))();
