@@ -1,5 +1,9 @@
 import { assertEmpty } from "@blocknote/core";
-import { ComponentProps, useDictionary } from "@blocknote/react";
+import {
+  CommentTimestamp,
+  ComponentProps,
+  useDictionary,
+} from "@blocknote/react";
 import { Avatar, Group, Skeleton, Text } from "@mantine/core";
 import { forwardRef } from "react";
 
@@ -7,10 +11,10 @@ const AuthorInfo = forwardRef<
   HTMLDivElement,
   Pick<
     ComponentProps["Comments"]["Comment"],
-    "authorInfo" | "timeString" | "edited"
+    "authorInfo" | "timestamp" | "edited"
   >
 >((props, _ref) => {
-  const { authorInfo, timeString, edited, ...rest } = props;
+  const { authorInfo, timestamp, edited, ...rest } = props;
   const dict = useDictionary();
 
   assertEmpty(rest, false);
@@ -40,7 +44,8 @@ const AuthorInfo = forwardRef<
       <Text fz="sm" fw={"bold"}>
         {authorInfo.username}
         <Text fz="xs" c="dimmed" span ml={"xs"}>
-          {timeString} {edited && `(${dict.comments.edited})`}
+          <CommentTimestamp timestamp={timestamp} />{" "}
+          {edited && `(${dict.comments.edited})`}
         </Text>
       </Text>
     </Group>
@@ -55,7 +60,7 @@ export const Comment = forwardRef<
     className,
     showActions,
     authorInfo: _authorInfo,
-    timeString: _timeString,
+    timestamp: _timestamp,
     edited: _edited,
     actions,
     emojiPickerOpen,

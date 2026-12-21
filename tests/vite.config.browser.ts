@@ -88,6 +88,7 @@ const LOCAL_BROWSER_FILES = [
   "../packages/core/src/extensions/SuggestionMenu/SuggestionMenu.browser.test.ts",
   "../packages/math-block/src/inlineContent/sourcePopup.browser.test.tsx",
   "../packages/react/src/blocks/File/block.browser.test.tsx",
+  "../packages/react/src/components/Comments/Comment.browser.test.tsx",
   "../packages/react/src/components/Comments/ThreadsSidebar.browser.test.tsx",
   "../packages/react/src/components/FilePanel/FilePanel.browser.test.tsx",
   "../packages/react/src/components/FilePanel/FilePanelController.browser.test.tsx",
