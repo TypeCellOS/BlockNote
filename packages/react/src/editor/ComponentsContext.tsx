@@ -231,7 +231,8 @@ export type ComponentProps = {
       className?: string;
       children?: ReactNode;
       authorInfo: "loading" | User;
-      timeString: string;
+      /** When the comment was created or the thread was resolved. */
+      timestamp: Date;
       edited: boolean;
       actions?: ReactNode;
       showActions?: boolean | "hover";
