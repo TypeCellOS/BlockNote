@@ -1,7 +1,10 @@
 import { BlockNoteEditor } from "../../editor/BlockNoteEditor.js";
 import { createExtension } from "../../editor/BlockNoteExtension.js";
 import { createBlockConfig, createBlockSpec } from "../../schema/index.js";
-import { getBlockTypeShortcut } from "../blockTypeShortcuts.js";
+import {
+  createDeadKeyShortcutPlugin,
+  getBlockTypeShortcut,
+} from "../blockTypeShortcuts.js";
 import {
   addDefaultPropsExternalHTML,
   defaultProps,
@@ -206,25 +209,45 @@ export const createHeadingBlockSpec = createBlockSpec(
     levels = HEADING_LEVELS,
     allowToggleHeadings = true,
   }: HeadingOptions = {}) => [
-    createExtension({
-      key: "heading-shortcuts",
-      keyboardShortcuts: Object.fromEntries(
-        levels
-          .filter((level) => level >= 1 && level <= 6)
-          .map((level) => [
+    createExtension(({ editor }) => {
+      const handlers = levels
+        .filter((level) => level >= 1 && level <= 6)
+        .map(
+          (level) =>
+            [
+              level,
+              createHeadingKeyboardShortcut(level, allowToggleHeadings),
+            ] as const,
+        );
+
+      return {
+        key: "heading-shortcuts",
+        prosemirrorPlugins: [
+          createDeadKeyShortcutPlugin(
+            Object.fromEntries(
+              handlers.map(([level, handler]) => [
+                `Digit${level}`,
+                () => handler({ editor }),
+              ]),
+            ),
+          ),
+        ],
+        keyboardShortcuts: Object.fromEntries(
+          handlers.map(([level, handler]) => [
             getBlockTypeShortcut(String(level)),
-            createHeadingKeyboardShortcut(level, allowToggleHeadings),
+            handler,
           ]),
-      ),
-      inputRules: levels.map((level) => ({
-        find: new RegExp(`^(#{${level}})\\s$`),
-        replace({ match }: { match: RegExpMatchArray }) {
-          return {
-            type: "heading",
-            props: regularHeadingProps(match[1].length, allowToggleHeadings),
-          };
-        },
-      })),
-    }),
+        ),
+        inputRules: levels.map((level) => ({
+          find: new RegExp(`^(#{${level}})\\s$`),
+          replace({ match }: { match: RegExpMatchArray }) {
+            return {
+              type: "heading",
+              props: regularHeadingProps(match[1].length, allowToggleHeadings),
+            };
+          },
+        })),
+      };
+    })(),
   ],
 );

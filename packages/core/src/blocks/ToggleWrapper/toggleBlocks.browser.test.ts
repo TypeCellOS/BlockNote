@@ -1029,7 +1029,11 @@ describe("toggle heading turned into a regular heading (BLO-959)", () => {
   it("with the heading keyboard shortcut", async () => {
     mount(toggleHeading());
 
-    await press(`{${MOD}>}{Alt>}2{/Alt}{/${MOD}}`, {
+    const shortcut =
+      MOD === "Meta"
+        ? "{Meta>}{Alt>}2{/Alt}{/Meta}"
+        : "{Control>}{Shift>}2{/Shift}{/Control}";
+    await press(shortcut, {
       block: "t",
       placement: "end",
     });

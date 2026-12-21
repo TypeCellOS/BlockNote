@@ -1,3 +1,4 @@
+import { Plugin } from "prosemirror-state";
 import { isAppleOS } from "../util/browser.js";
 
 /**
@@ -24,4 +25,27 @@ export function matchesBlockTypeShortcutModifiers(
     : Boolean(
         event.ctrlKey && event.shiftKey && !event.altKey && !event.metaKey,
       );
+}
+
+/**
+ * Handles `event.key === "Dead"` fallback for block-type shortcuts whose key
+ * is a dead key on international layouts (e.g. `6`/`^` and `` ` ``/`~` on Dutch
+ * and US-International). `prosemirror-keymap` skips its `keyCode` fallback
+ * whenever `event.key.length !== 1`, so `"Dead"` never matches there.
+ */
+export function createDeadKeyShortcutPlugin(
+  handlers: Readonly<Record<string, () => boolean>>,
+): Plugin {
+  return new Plugin({
+    props: {
+      handleKeyDown: (_view, event) => {
+        if (event.key !== "Dead" || !matchesBlockTypeShortcutModifiers(event)) {
+          return false;
+        }
+        return Object.hasOwn(handlers, event.code)
+          ? handlers[event.code]()
+          : false;
+      },
+    },
+  });
 }
