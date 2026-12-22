@@ -1,86 +1,41 @@
-import { Extension } from "@tiptap/core";
-import { GapCursor } from "@tiptap/pm/gapcursor";
-import { Plugin, type Selection } from "prosemirror-state";
 import { findTable } from "prosemirror-tables";
-import { type EditorView } from "prosemirror-view";
-
 import { createExtension } from "../../../../editor/BlockNoteExtension.js";
 import { CodeBlockOptions, getLanguageId } from "../../CodeBlockOptions.js";
 
 export const CodeKeyboardShortcutsExtension =
-  (options: CodeBlockOptions) => (key: string, blockType: string) => {
-    // At a gap getTextCursorPosition() returns the adjacent block,
-    // even though its shortcuts shouldn't handle the key.
-    function isCodeSelection(selection: Selection, currentType: string) {
-      return currentType === blockType && !(selection instanceof GapCursor);
-    }
-
-    function moveGapBeforeCode(view: EditorView, event?: InputEvent) {
-      const { selection } = view.state;
-      if (
-        view.editable &&
-        selection instanceof GapCursor &&
-        selection.$from.parent.type.name === "blockContainer" &&
-        selection.$from.nodeAfter?.type.name === blockType
-      ) {
-        // The gap is inside the blockContainer. Typing there would
-        // give the new paragraph the code block's ID.
-        const { tr } = view.state;
-        const $before = tr.doc.resolve(selection.$from.before());
-        view.dispatch(tr.setSelection(new GapCursor($before)));
-        // With no keypress, WebKit can still insert at the old DOM position.
-        // Keep input rules and suggestions in the normal text input path.
-        if (
-          event?.inputType === "insertText" &&
-          event.cancelable &&
-          !event.isComposing &&
-          event.data
-        ) {
-          const text = event.data;
-          event.preventDefault();
-          const { from, to } = view.state.selection;
-          const insert = () => view.state.tr.insertText(text).scrollIntoView();
-          if (
-            !view.someProp("handleTextInput", (handle) =>
-              handle(view, from, to, text, insert),
-            )
-          ) {
-            view.dispatch(insert());
-          }
-          return true;
-        }
-      }
-      return false;
-    }
-
-    return createExtension({
+  (options: CodeBlockOptions) => (key: string, blockType: string) =>
+    createExtension({
       key,
-      // Enter inserts a newline inside code. Let the arrow keys reach the
-      // gap before the block even when there's no paragraph above it.
-      tiptapExtensions: [
-        Extension.create({
-          name: "codeBlockGapCursor",
-          extendNodeSchema(extension) {
-            return extension.name === blockType
-              ? { createGapCursor: true }
-              : {};
-          },
-        }),
-      ],
-      prosemirrorPlugins: [
-        new Plugin({
-          props: {
-            handleKeyPress: (view) => moveGapBeforeCode(view),
-            handleDOMEvents: {
-              // Text input can arrive without a keypress.
-              beforeinput: (view, event) =>
-                event.inputType.startsWith("insert") &&
-                moveGapBeforeCode(view, event),
-            },
-          },
-        }),
-      ],
       keyboardShortcuts: {
+        ArrowUp: ({ editor, event }) =>
+          editor.transact((tr) => {
+            const { $from, empty } = tr.selection;
+            if (
+              $from.parent.type.name !== blockType ||
+              !empty ||
+              $from.parentOffset !== 0 ||
+              event.isComposing ||
+              !editor.isEditable ||
+              !("paragraph" in editor.schema.blockSchema)
+            ) {
+              return false;
+            }
+
+            const { block, prevBlock, parentBlock } =
+              editor.getTextCursorPosition();
+            if (prevBlock || parentBlock) {
+              return false;
+            }
+
+            const [paragraph] = editor.insertBlocks(
+              [{ type: "paragraph" }],
+              block,
+              "before",
+            );
+            editor.setTextCursorPosition(paragraph, "start");
+            tr.scrollIntoView();
+            return true;
+          }),
         "Mod-Alt-c": ({ editor }) => {
           const cursorPosition = editor.getTextCursorPosition();
 
@@ -100,7 +55,7 @@ export const CodeKeyboardShortcutsExtension =
         Delete: ({ editor }) => {
           return editor.transact((tr) => {
             const { block } = editor.getTextCursorPosition();
-            if (!isCodeSelection(tr.selection, block.type)) {
+            if (block.type !== blockType) {
               return false;
             }
             const { $from } = tr.selection;
@@ -131,7 +86,7 @@ export const CodeKeyboardShortcutsExtension =
               return false;
             }
             const { block } = editor.getTextCursorPosition();
-            if (isCodeSelection(tr.selection, block.type)) {
+            if (block.type === blockType) {
               // TODO should probably only tab when at a line start or already tabbed in
               tr.insertText("  ");
               return true;
@@ -143,7 +98,7 @@ export const CodeKeyboardShortcutsExtension =
         Enter: ({ editor }) => {
           return editor.transact((tr) => {
             const { block, nextBlock } = editor.getTextCursorPosition();
-            if (!isCodeSelection(tr.selection, block.type)) {
+            if (block.type !== blockType) {
               return false;
             }
             const { $from } = tr.selection;
@@ -180,9 +135,9 @@ export const CodeKeyboardShortcutsExtension =
           });
         },
         "Shift-Enter": ({ editor }) => {
-          return editor.transact((tr) => {
+          return editor.transact(() => {
             const { block } = editor.getTextCursorPosition();
-            if (!isCodeSelection(tr.selection, block.type)) {
+            if (block.type !== blockType) {
               return false;
             }
 
@@ -223,4 +178,3 @@ export const CodeKeyboardShortcutsExtension =
         },
       ],
     });
-  };
