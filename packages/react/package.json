@@ -83,6 +83,7 @@
     "@tiptap/pm": "^3.31.4",
     "@tiptap/react": "^3.31.4",
     "frimousse": "^0.4.0",
+    "prosemirror-gapcursor": "^1.4.1",
     "react-fast-compare": "^3.2.3",
     "use-sync-external-store": "1.6.0"
   },

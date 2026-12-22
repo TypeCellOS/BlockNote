@@ -7,6 +7,7 @@ describe("resolveBlockMeta", () => {
     expect(resolveBlockMeta(undefined, {})).toEqual({
       selectable: true,
       code: false,
+      gapCursor: false,
       defining: true,
       isolating: true,
       draggable: true,
@@ -23,11 +24,23 @@ describe("resolveBlockMeta", () => {
     ).toEqual({
       selectable: false,
       code: true,
+      gapCursor: true,
       defining: true,
       isolating: false,
       draggable: true,
       highlight,
     });
+  });
+
+  it("enables gaps for previews and contentless blocks and respects overrides", () => {
+    expect(resolveBlockMeta({ hasPreview: true }, {}).gapCursor).toBe(true);
+    expect(resolveBlockMeta(undefined, { content: "none" }).gapCursor).toBe(
+      true,
+    );
+    expect(
+      resolveBlockMeta({ gapCursor: false, code: true }, {}).gapCursor,
+    ).toBe(false);
+    expect(resolveBlockMeta({ gapCursor: true }, {}).gapCursor).toBe(true);
   });
 
   it("decides a layout block's node flags itself", () => {

@@ -1,4 +1,4 @@
-import { GapCursor } from "@tiptap/pm/gapcursor";
+import { GapCursor } from "prosemirror-gapcursor";
 import type { Node } from "prosemirror-model";
 import { TextSelection } from "prosemirror-state";
 import { CellSelection, mergeCells, tableEditing } from "prosemirror-tables";

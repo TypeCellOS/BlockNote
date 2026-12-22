@@ -70,6 +70,13 @@ export interface BlockConfigMeta<
   isolating?: boolean;
 
   /**
+   * Request a gap cursor next to this block when the other side also permits
+   * one. Defaults to true for code, previews and contentless blocks.
+   * Atomic and isolating nodes remain gap boundaries in ProseMirror.
+   */
+  gapCursor?: boolean;
+
+  /**
    * Whether this block type gets a side menu drag handle (and can be dragged
    * by it). Applies to any block type, layout block or not: e.g. a
    * "locked" block can opt out of dragging entirely. A block that opts out is
@@ -119,7 +126,12 @@ export type ResolvedBlockConfigMeta<
   Required<
     Pick<
       BlockConfigMeta<TName, TProps>,
-      "selectable" | "code" | "defining" | "isolating" | "draggable"
+      | "selectable"
+      | "code"
+      | "defining"
+      | "isolating"
+      | "draggable"
+      | "gapCursor"
     >
   >;
 

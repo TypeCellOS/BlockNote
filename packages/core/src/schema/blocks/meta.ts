@@ -21,13 +21,19 @@ export function resolveBlockMeta<
   TProps extends PropSchema,
 >(
   meta: BlockConfigMeta<TName, TProps> | undefined,
-  config: Pick<BlockConfig, "layoutOnly" | "placeable">,
+  config: Partial<Pick<BlockConfig, "layoutOnly" | "placeable" | "content">>,
 ): ResolvedBlockConfigMeta<TName, TProps> {
   const isLayoutBlock = config.layoutOnly === true;
   return {
     ...meta,
     selectable: meta?.selectable ?? true,
     code: isLayoutBlock ? false : (meta?.code ?? false),
+    gapCursor:
+      !isLayoutBlock &&
+      (meta?.gapCursor ??
+        (meta?.code === true ||
+          meta?.hasPreview === true ||
+          config.content === "none")),
     defining: isLayoutBlock ? true : (meta?.defining ?? true),
     isolating: isLayoutBlock ? false : (meta?.isolating ?? true),
     draggable: meta?.draggable ?? config.placeable !== "namedOnly",
