@@ -1,5 +1,10 @@
 /* eslint-disable jest/valid-title */
-import { BlockNoteEditor, expandPMRangeToWords } from "@blocknote/core";
+import {
+  BlockNoteEditor,
+  BlockNoteSchema,
+  expandPMRangeToWords,
+} from "@blocknote/core";
+import { blockTable } from "@blocknote/core/blocks/block-table";
 import { describe, expect } from "vite-plus/test";
 import { addOperationTestCases } from "../../../../testUtil/cases/addOperationTestCases.js";
 import { combinedOperationsTestCases } from "../../../../testUtil/cases/combinedOperationsTestCases.js";
@@ -83,6 +88,65 @@ async function executeTestCase(
     (await getExpectedEditor(setupEditor, testCase)).document,
   );
 }
+
+it("excludes only block tables from JSON add and update", async ({
+  setupEditor,
+}) => {
+  const { editor } = await setupEditor({
+    schema: BlockNoteSchema.create().extend({ blockSpecs: { blockTable } }),
+    initialContent: [
+      { id: "p", type: "paragraph" },
+      {
+        id: "table",
+        type: "table",
+        content: { type: "tableContent", rows: [{ cells: ["A"] }] },
+      },
+      {
+        id: "blockTable",
+        type: "blockTable",
+        content: {
+          type: "blockTableContent",
+          rows: [{ cells: [{ type: "blockTableCell", content: [] }] }],
+        },
+      },
+    ],
+  });
+  const options = { idsSuffixed: false, withDelays: false };
+  const add = tools.add(editor, options);
+  const update = tools.update(editor, options);
+  const paragraph = { type: "paragraph" };
+  for (const type of ["table", "blockTable"]) {
+    const supported = type === "table";
+    for (const block of [
+      { type },
+      { ...paragraph, children: [{ ...paragraph, children: [{ type }] }] },
+    ]) {
+      expect(
+        add.validate({
+          type: "add",
+          referenceId: "p",
+          position: "after",
+          blocks: [block],
+        }).ok,
+      ).toBe(supported);
+      expect(update.validate({ type: "update", id: "p", block }).ok).toBe(
+        supported,
+      );
+    }
+    for (const block of [{ props: { backgroundColor: "blue" } }, paragraph]) {
+      expect(update.validate({ type: "update", id: type, block }).ok).toBe(
+        supported,
+      );
+    }
+  }
+  expect(
+    update.validate({
+      type: "update",
+      id: "p",
+      block: { children: [paragraph] },
+    }).ok,
+  ).toBe(true);
+});
 
 describe("Add", () => {
   for (const testCase of addOperationTestCases) {
