@@ -1,7 +1,9 @@
+import { Plugin, type Transaction } from "prosemirror-state";
 import { expect, vi } from "vite-plus/test";
 import * as Y from "yjs";
 
 import { withCollaboration } from "../yjs/index.js";
+import { createExtension } from "./BlockNoteExtension.js";
 
 it("adds id attribute when requested", async ({ setupEditor }) => {
   const { editor } = await setupEditor({
@@ -78,6 +80,43 @@ it("sets an initial block id when using Y.js", async ({ setupEditor }) => {
   expect(fragment.toJSON()).toMatch(
     /^<blockgroup><blockcontainer id="[^"]+"><paragraph backgroundColor="default" textAlignment="left" textColor="default">Hello<\/paragraph><\/blockcontainer><\/blockgroup>$/,
   );
+});
+
+it("reports the original and appended onChange transactions separately", async ({
+  setupEditor,
+}) => {
+  const appendText = createExtension(() => ({
+    key: "appendText",
+    prosemirrorPlugins: [
+      new Plugin({
+        appendTransaction(transactions, _oldState, newState) {
+          if (transactions.some((tr) => tr.getMeta("appendText"))) {
+            return newState.tr.insertText("Two").setMeta("appendedText", true);
+          }
+          return null;
+        },
+      }),
+    ],
+  }));
+  const { editor } = await setupEditor({
+    mountType: "dom",
+    extensions: [appendText()],
+  });
+  const reportChange =
+    vi.fn<(tr: Transaction, appended: readonly Transaction[]) => void>();
+  editor.onChange((_editor, change) =>
+    reportChange(change.tr, change.appendedTransactions),
+  );
+
+  editor.transact((tr) => tr.insertText("One").setMeta("appendText", true));
+
+  expect(reportChange).toHaveBeenCalledOnce();
+  const call = reportChange.mock.calls[0]!;
+  expect(call[0].doc.textContent).toBe("One");
+  expect(call[0].getMeta("appendText")).toBe(true);
+  expect(call[1]).toHaveLength(1);
+  expect(call[1][0]?.doc.textContent).toBe("OneTwo");
+  expect(call[1][0]?.getMeta("appendedText")).toBe(true);
 });
 
 it("onBeforeChange", async ({ setupEditor }) => {

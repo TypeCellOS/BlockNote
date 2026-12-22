@@ -13,7 +13,7 @@ export const FeatureDX: React.FC<{
   const content: Record<string, ContentItem> = {
     types: {
       type: "image",
-      src: "/img/screenshots/home/code-typescript-support.png",
+      src: "/img/screenshots/home/code-typescript-support.webp",
       alt: "Type-Safe Schema",
     },
     theming: {

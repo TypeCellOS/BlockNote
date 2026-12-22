@@ -10,16 +10,15 @@ export const FeatureUX: React.FC = () => {
   const content: Record<string, ContentItem> = {
     components: {
       type: "video",
-      src: "/video/batteries-included.mp4",
+      clip: "batteries-included",
     },
     ai: {
       type: "video",
-      src: "/video/ai-select.mp4",
-      className: "px-4",
+      clip: "ai-select",
     },
     blocks: {
       type: "video",
-      src: "/video/dragdrop.mp4",
+      clip: "dragdrop",
     },
   };
 
@@ -54,7 +53,7 @@ export const FeatureUX: React.FC = () => {
       onTabChange={(id) => setActiveTab(id as any)}
       reverse={false}
     >
-      <FeatureWindow content={content[activeTab]} theme="light" />
+      <FeatureWindow content={content[activeTab]} />
     </FeatureSection>
   );
 };

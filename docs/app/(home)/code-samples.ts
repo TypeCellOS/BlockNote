@@ -50,16 +50,15 @@ export const AlertBlock = createReactBlockSpec({
 import { WebsocketProvider } from "y-websocket";
 
 const doc = new Y.Doc();
-const provider = new WebsocketProvider(
-  "ws://localhost:1234", "room-id", doc);
+const provider = new WebsocketProvider("ws://localhost:1234", "room-id", doc);
 
-const editor = useCreateBlockNote({
-  collaboration: {
-    fragment: doc.getXmlFragment("document"),
-    user: { name: "Alice", color: "#ff0000" },
-    provider,
-  }
-});
-
-// Cursors and presence included`,
+const editor = useCreateBlockNote(
+  withCollaboration({
+    collaboration: {
+      provider,
+      fragment: doc.getXmlFragment("document"),
+      user: { name: "Alice", color: "#ff0000" },
+    },
+  }),
+);`,
 };

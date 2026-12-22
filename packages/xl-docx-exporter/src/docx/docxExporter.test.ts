@@ -5,8 +5,12 @@ import {
   createPageBreakBlockSpec,
   PartialBlock,
 } from "@blocknote/core";
+import { blockTable } from "@blocknote/core/blocks/block-table";
 import { de } from "@blocknote/core/locales";
+import { readFileSync } from "node:fs";
+import { nestedTable } from "../../../../tests/src/fixtures/exporters/nestedTable.js";
 import { testDocument } from "../../../../tests/src/fixtures/exporters/testDocument.js";
+import { unreadableFontBlob } from "../../../../tests/src/fixtures/exporters/unreadableFont.js";
 import {
   BlobReader,
   Entry,
@@ -29,7 +33,10 @@ import { docxDefaultSchemaMappings } from "./defaultSchema/index.js";
 import { DOCXExporter } from "./docxExporter.js";
 import { createDOCXParagraph } from "./mapping.js";
 import { ColumnBlock, ColumnListBlock } from "@blocknote/xl-multi-column";
-import { readDocumentImages } from "./imageRelationships.testUtil.js";
+import {
+  readDocumentImages,
+  readExportedImages,
+} from "./imageRelationships.testUtil.js";
 
 const schema = BlockNoteSchema.create();
 const fullDocumentSchema = BlockNoteSchema.create({
@@ -61,6 +68,213 @@ function getZIPEntryContent(entries: Entry[], fileName: string) {
 }
 
 describe("exporter", () => {
+  it("rejects a TrueType table that points past the font file", async () => {
+    const regular = readFileSync(
+      new URL(
+        "../../../../shared/assets/fonts/GeistMono-Regular.ttf",
+        import.meta.url,
+      ),
+    );
+    regular.writeUInt32BE(regular.length + 4, 20);
+    const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
+      fonts: [{ name: "Geist Mono", regular }],
+    });
+    await expect(exporter.toBlob([])).rejects.toThrow(
+      "Invalid TrueType table directory.",
+    );
+  });
+
+  it("identifies an unreadable face in the export error", async () => {
+    const regular = await unreadableFontBlob();
+    const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
+      fonts: [{ name: "Marianne", regular }],
+    });
+    await expect(exporter.toBlob([])).rejects.toMatchObject({
+      name: "FontEmbeddingError",
+      family: "Marianne",
+      face: "regular",
+      message: expect.stringContaining("Could not read the font file."),
+    });
+  });
+
+  it("rejects duplicate custom font families before reading their faces", async () => {
+    const font = { name: "Marianne", regular: new Blob([]) };
+    const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
+      fonts: [font, font],
+    });
+    await expect(exporter.toBlob([])).rejects.toThrow(
+      'duplicate font family "Marianne"',
+    );
+  });
+
+  it("fails export when a supplied face is a webfont", async () => {
+    const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
+      fonts: [
+        { name: "Marianne", regular: new Blob(["wOF2"], { type: "font/ttf" }) },
+      ],
+    });
+    await expect(exporter.toBlob([])).rejects.toMatchObject({
+      name: "FontEmbeddingError",
+      message: expect.stringContaining("Marianne regular: WOFF2"),
+    });
+    await expect(exporter.toBlob([], xmlOnlyOptions)).resolves.toBeInstanceOf(
+      Blob,
+    );
+  });
+
+  it("packs native rich cells with independent list runs across overlapping exports", async ({
+    onTestFinished,
+    setupEditor,
+  }) => {
+    const mixedSchema = schema.extend({ blockSpecs: { blockTable } });
+    const { editor } = await setupEditor({
+      schema: mixedSchema,
+      initialContent: [
+        nestedTable(
+          {
+            type: "numberedListItem",
+            props: { start: 7 },
+            content: "Nested rich",
+          },
+          {
+            cells: [
+              {
+                type: "blockTableCell",
+                content: [{ type: "paragraph", content: "Row heading" }],
+              },
+              { type: "blockTableCell" },
+              { type: "blockTableCell" },
+            ],
+          },
+        ),
+        { type: "numberedListItem", content: "Outside" },
+      ],
+    });
+    const exporter = new DOCXExporter(mixedSchema, {
+      ...docxDefaultSchemaMappings,
+      blockMapping: {
+        ...docxDefaultSchemaMappings.blockMapping,
+        quote: (block, exporter) =>
+          new Paragraph({
+            children: [
+              new TextRun("Mapped: "),
+              ...exporter.transformInlineContent(block.content),
+            ],
+          }),
+      },
+    });
+    const blocks = editor.document;
+    const [blob, overlappingBlob] = await Promise.all([
+      exporter.toBlob(blocks, xmlOnlyOptions),
+      exporter.toBlob(blocks.slice(-1), xmlOnlyOptions),
+    ]);
+    const zip = new ZipReader(new BlobReader(blob));
+    onTestFinished(() => zip.close());
+    const entries = await zip.getEntries();
+    const xml = await getZIPEntryContent(entries, "word/document.xml");
+
+    expect(xml).toContain(
+      '<w:gridCol w:w="1350"/><w:gridCol w:w="1800"/><w:gridCol w:w="1800"/>',
+    );
+    expect(xml).toContain("<w:tblHeader/>");
+    expect(xml).toMatch(
+      /<w:tcPr><w:tcW w:type="dxa" w:w="3150"\/><w:gridSpan w:val="2"\/><w:vMerge w:val="restart"\/><w:shd[^>]*w:fill="[^"]+"/,
+    );
+    expect(xml).toMatch(
+      /<w:tr><w:tc><w:tcPr>[^]*?<w:vMerge w:val="continue"\/>[^]*?<\/w:tc><w:tc>[^]*?>One<\/w:t>/,
+    );
+    const paragraphs = [...xml.matchAll(/<w:p>.*?<\/w:p>/g)].map(([p]) => p);
+    const heading = paragraphs.find((p) => p.includes(">Heading</w:t>"));
+    expect(heading).toContain('<w:jc w:val="center"/>');
+    expect(heading).toContain("<w:b/>");
+    expect(heading).toContain("<w:color ");
+    expect(paragraphs.find((p) => p.includes(">Row heading</w:t>"))).toContain(
+      "<w:b/>",
+    );
+    expect(paragraphs.find((p) => p.includes(">Custom quote</w:t>"))).toContain(
+      ">Mapped: </w:t>",
+    );
+    expect(xml.match(/<w:gridCol w:w="1500"\/>/g)).toHaveLength(2);
+    expect(xml).toMatch(/Nested rich<\/w:t>[^]*?<\/w:tbl><w:p\/><\/w:tc>/);
+    expect(
+      renderListNumbers(
+        xml,
+        await getZIPEntryContent(entries, "word/numbering.xml"),
+      ),
+    ).toEqual(["5. Five", "6. Six", "1. One", "7. Nested rich", "1. Outside"]);
+    const overlappingZip = new ZipReader(new BlobReader(overlappingBlob));
+    onTestFinished(() => overlappingZip.close());
+    const overlappingEntries = await overlappingZip.getEntries();
+    expect(
+      renderListNumbers(
+        await getZIPEntryContent(overlappingEntries, "word/document.xml"),
+        await getZIPEntryContent(overlappingEntries, "word/numbering.xml"),
+      ),
+    ).toEqual(["1. Outside"]);
+  });
+
+  it("supports replacing or delegating to the stock rich table mapping", async ({
+    onTestFinished,
+    setupEditor,
+  }) => {
+    const mixedSchema = schema.extend({ blockSpecs: { blockTable } });
+    const { editor } = await setupEditor({
+      schema: mixedSchema,
+      initialContent: [
+        nestedTable({
+          type: "numberedListItem",
+          props: { start: 9 },
+          content: "Nested rich",
+        }),
+      ],
+    });
+    const stockMapping = docxDefaultSchemaMappings.blockMapping.blockTable;
+    if (typeof stockMapping !== "function") {
+      throw new Error("Expected a stock DOCX blockTable mapping function");
+    }
+
+    const replacement = new DOCXExporter(mixedSchema, {
+      ...docxDefaultSchemaMappings,
+      blockMapping: {
+        ...docxDefaultSchemaMappings.blockMapping,
+        blockTable: () => new Paragraph("Replacement table"),
+      },
+    });
+    const blob = await replacement.toBlob(editor.document, xmlOnlyOptions);
+    const zip = new ZipReader(new BlobReader(blob));
+    onTestFinished(() => zip.close());
+    const xml = await getZIPEntryContent(
+      await zip.getEntries(),
+      "word/document.xml",
+    );
+    expect(xml).toContain("Replacement table");
+    expect(xml).not.toContain("<w:tbl>");
+
+    const delegating = new DOCXExporter(mixedSchema, {
+      ...docxDefaultSchemaMappings,
+      blockMapping: {
+        ...docxDefaultSchemaMappings.blockMapping,
+        blockTable: (block, ...args) =>
+          stockMapping({ ...block, content: { ...block.content } }, ...args),
+      },
+    });
+    const delegatedBlob = await delegating.toBlob(
+      editor.document,
+      xmlOnlyOptions,
+    );
+    const delegatedZip = new ZipReader(new BlobReader(delegatedBlob));
+    onTestFinished(() => delegatedZip.close());
+    const entries = await delegatedZip.getEntries();
+    const delegatedXml = await getZIPEntryContent(entries, "word/document.xml");
+    expect(
+      renderListNumbers(
+        delegatedXml,
+        await getZIPEntryContent(entries, "word/numbering.xml"),
+      ),
+    ).toEqual(["5. Five", "6. Six", "1. One", "9. Nested rich"]);
+    expect(delegatedXml.match(/<w:gridCol w:w="1500"\/>/g)).toHaveLength(2);
+  });
+
   it(
     "should export a document",
     { timeout: 10000 },
@@ -79,6 +293,21 @@ describe("exporter", () => {
       const blob = await Packer.toBlob(doc);
       const zip = new ZipReader(new BlobReader(blob));
       const entries = await zip.getEntries();
+
+      const fontTable = await getZIPEntryContent(entries, "word/fontTable.xml");
+      const inter = fontTable.match(
+        /<w:font w:name="Inter 18pt">.*?<\/w:font>/,
+      )?.[0];
+      for (const variant of ["Regular", "Bold", "Italic", "BoldItalic"]) {
+        expect(inter).toContain(`<w:embed${variant} `);
+      }
+      const geist = fontTable.match(
+        /<w:font w:name="Geist Mono">.*?<\/w:font>/,
+      )?.[0];
+      expect(geist).toContain("<w:embedRegular ");
+      expect(
+        entries.filter((entry) => entry.filename.endsWith(".odttf")),
+      ).toHaveLength(5);
 
       await expect(
         prettify(await getZIPEntryContent(entries, "word/document.xml")),
@@ -132,6 +361,100 @@ describe("exporter", () => {
     expect(xml).toContain('<w:gridSpan w:val="8"/>');
   });
 
+  it.each(["blob", "arrayBuffer", "uint8Array"] as const)(
+    "selects installed families independently of embedded families supplied as %s",
+    async (source) => {
+      const geist = new Uint8Array(
+        readFileSync(
+          new URL(
+            "../../../../shared/assets/fonts/GeistMono-Regular.ttf",
+            import.meta.url,
+          ),
+        ),
+      );
+      const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
+        fontFamily: "Geist Mono",
+        monoFontFamily: "Code & Mono",
+        fonts: [
+          {
+            name: "Geist Mono",
+            regular: {
+              blob: new Blob([geist]),
+              arrayBuffer: geist.buffer,
+              uint8Array: geist,
+            }[source],
+          },
+        ],
+      });
+      const zip = new ZipReader(new BlobReader(await exporter.toBlob([])));
+      try {
+        const entries = await zip.getEntries();
+        const styles = await getZIPEntryContent(entries, "word/styles.xml");
+        const fonts = await getZIPEntryContent(entries, "word/fontTable.xml");
+        expect(styles).toContain('w:ascii="Geist Mono"');
+        expect(styles).toContain('w:ascii="Code &amp; Mono"');
+        expect(fonts).not.toContain("Code &amp; Mono");
+        expect(fonts).not.toContain("Inter 18pt");
+        expect(
+          entries.filter((entry) => entry.filename.endsWith(".odttf")),
+        ).toHaveLength(1);
+        expect(fonts.match(/<w:font w:name="Geist Mono">/g)).toHaveLength(1);
+      } finally {
+        await zip.close();
+      }
+    },
+  );
+
+  it("uses fallback widths for unspecified, zero, and overflowing rich-table tracks", async ({
+    onTestFinished,
+    partialBlocksToBlocksForTesting,
+  }) => {
+    const schema = BlockNoteSchema.create()
+      .except({ blockSpecs: ["table"] })
+      .extend({ blockSpecs: { blockTable } });
+    const [table] = partialBlocksToBlocksForTesting(schema, [
+      {
+        type: "blockTable",
+        content: {
+          type: "blockTableContent",
+          rows: [
+            {
+              cells: [
+                {
+                  type: "blockTableCell",
+                  props: { colspan: 4 },
+                },
+              ],
+            },
+          ],
+        },
+      },
+    ]);
+    if (table.type !== "blockTable") {
+      throw new Error("expected a block table");
+    }
+    // Exported blocks can come from storage without editor width normalization.
+    table.content.columnWidths = [80, 0, undefined, Number.MAX_VALUE];
+
+    const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings);
+    const blob = await exporter.toBlob([table], xmlOnlyOptions);
+    const zip = new ZipReader(new BlobReader(blob));
+    onTestFinished(() => zip.close());
+    const xml = await getZIPEntryContent(
+      await zip.getEntries(),
+      "word/document.xml",
+    );
+    expect(
+      Array.from(
+        xml.matchAll(/<w:gridCol w:w="([^"]+)"\/>/g),
+        ([, width]) => width,
+      ),
+    ).toEqual(["1200", "1800", "1800", "1800"]);
+    expect(xml).toContain(
+      '<w:tcW w:type="dxa" w:w="6600"/><w:gridSpan w:val="4"/>',
+    );
+  });
+
   it("should resolve distinct and repeated images to their original bytes in drawing order", async ({
     partialBlocksToBlocksForTesting,
   }) => {
@@ -164,6 +487,94 @@ describe("exporter", () => {
         (entry) => !entry.directory && entry.filename.startsWith("word/media/"),
       ),
     ).toHaveLength(2);
+  });
+
+  it("embeds native images with their actual formats and pixel aspect ratios", async ({
+    partialBlocksToBlocksForTesting,
+  }) => {
+    const png = Uint8Array.from(
+      Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAABgAAAAMCAYAAAB4MH11AAAAJUlEQVR4nGN8KKn8n4EEIP/8LiMp6plIUUwOGLVg1IJRC4aDBQAHagQYwFnk8gAAAABJRU5ErkJggg==",
+        "base64",
+      ),
+    );
+    const svg = new TextEncoder().encode(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0, 0,  24, 12"><rect width="12" height="12"/></svg>',
+    );
+    // 24×12 JPEG with EXIF orientation 6 (90° clockwise).
+    const jpeg = Uint8Array.from(
+      Buffer.from(
+        "/9j/4AAQSkZJRgABAQAAAQABAAD/4QAiRXhpZgAATU0AKgAAAAgAAQESAAMAAAABAAYAAAAAAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAAMABgBAREA/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAA/AIYAP//Z",
+        "base64",
+      ),
+    );
+    // 24×12 BMP with a BITMAPCOREHEADER (16-bit dimensions).
+    const bmp = Uint8Array.from(
+      Buffer.from(
+        "Qk1QAAAAAAAAACAAAAAMAAAAGAAMAAEAAQAAAAD///8AAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wA=",
+        "base64",
+      ),
+    );
+    const sources = new Map([
+      ["first", png],
+      ["second", svg],
+      ["third", jpeg],
+      ["fourth", bmp],
+    ]);
+    const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
+      // Neither the file name nor the Blob's MIME type is reliable.
+      resolveFileUrl: async (url) =>
+        new Blob([sources.get(url)!], { type: "image/gif" }),
+    });
+
+    const docx = await exporter.toBlob(
+      partialBlocksToBlocksForTesting(schema, [
+        { type: "image", props: { url: "first", previewWidth: 96 } },
+        { type: "image", props: { url: "second", previewWidth: 96 } },
+        { type: "image", props: { url: "third", previewWidth: 96 } },
+        { type: "image", props: { url: "fourth", previewWidth: 96 } },
+      ]),
+      xmlOnlyOptions,
+    );
+    const { images, relationships, document } = await readExportedImages(docx);
+
+    expect(images).toEqual([png, expect.any(Uint8Array), svg, jpeg, bmp]);
+    expect(relationships.match(/Target="media\/[^"]+\.png"/g)).toHaveLength(2);
+    expect(relationships).toMatch(/Target="media\/[^"]+\.svg"/);
+    expect(relationships).toMatch(/Target="media\/[^"]+\.jpg"/);
+    expect(relationships).toMatch(/Target="media\/[^"]+\.bmp"/);
+    expect(document.match(/<wp:extent cx="914400" cy="457200"/g)).toHaveLength(
+      4,
+    );
+  });
+
+  it("links to WebP when exporting headlessly without a converted image", async ({
+    partialBlocksToBlocksForTesting,
+  }) => {
+    const url = "https://example.test/image.webp";
+    const webp = Uint8Array.from(
+      Buffer.from(
+        "UklGRigAAABXRUJQVlA4TBsAAAAvF8ACEA8wGRM+I/Mf8BASEB74v1a3IKL/kQwA",
+        "base64",
+      ),
+    );
+    const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
+      resolveFileUrl: async () => new Blob([webp], { type: "image/webp" }),
+    });
+
+    const docx = await exporter.toBlob(
+      partialBlocksToBlocksForTesting(schema, [
+        { type: "image", props: { url, name: "Example", caption: "Caption" } },
+      ]),
+      xmlOnlyOptions,
+    );
+    const { images, relationships, document } = await readExportedImages(docx);
+
+    expect(images).toEqual([]);
+    expect(relationships).toContain(`Target="${url}" TargetMode="External"`);
+    expect(document).toContain("<w:hyperlink");
+    expect(document).toContain(">Example</w:t>");
+    expect(document).toContain(">Caption</w:t>");
   });
 
   it(

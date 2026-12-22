@@ -1,6 +1,8 @@
 import { isTouchDevice } from "@blocknote/core";
 import { FC, useContext } from "react";
 
+import { useBlockNoteEditor } from "../../hooks/useBlockNoteEditor.js";
+import { useEditorEditability } from "../../hooks/useEditorEditability.js";
 import { FloatingUIOptions } from "../Popovers/FloatingUIOptions.js";
 import { DesktopFormattingToolbarController } from "./DesktopFormattingToolbarController.js";
 import { FormattingToolbarInputContext } from "./FormattingToolbarInputContext.js";
@@ -21,6 +23,12 @@ export const FormattingToolbarController = (props: {
 }) => {
   const input = useContext(FormattingToolbarInputContext);
   const keyboardOpen = useVirtualKeyboard();
+  const editor = useBlockNoteEditor();
+  const isEditable = useEditorEditability(editor);
+
+  if (!isEditable) {
+    return null;
+  }
 
   // Checks both if the device is touch-capable and the virtual keyboard is open, as phones,
   // tablets, etc. can still use external keyboards and mice.

@@ -13,6 +13,7 @@ import {
 import type { BlockNoteViewRaw } from "@blocknote/react";
 import type { ComponentProps, ReactNode } from "react";
 import type { TestContext } from "vite-plus/test";
+import { installBrowserNoMotion } from "./installBrowserTestStyles.js";
 import { acquireTiptapFixtureStyles } from "./tiptapFixtureStyles.js";
 
 type ViewProps<
@@ -30,6 +31,8 @@ type RenderOptions<
 > = Partial<BlockNoteEditorOptions<B, I, S>> & {
   mountType?: "react";
   skin?: EditorSkin;
+  /** Mount in an open shadow root with core editor styles and motion disabled. */
+  shadowDOM?: boolean;
   props?: Omit<ViewProps<B, I, S>, "children">;
   children?:
     | ReactNode
@@ -56,6 +59,7 @@ type CoreOptions<
 > = Partial<BlockNoteEditorOptions<B, I, S>> & {
   mountType: false | "dom";
   skin?: never;
+  shadowDOM?: never;
   props?: never;
   children?: never;
   outside?: never;
@@ -114,6 +118,7 @@ export function createSetupEditor(onFinished: TestContext["onTestFinished"]) {
     const {
       mountType: _,
       skin = "mantine",
+      shadowDOM,
       props: viewProps,
       children,
       outside,
@@ -127,7 +132,7 @@ export function createSetupEditor(onFinished: TestContext["onTestFinished"]) {
         import("react-dom"),
         import("react-dom/client"),
       ]);
-    let rootNode: HTMLDivElement | undefined;
+    let host: HTMLDivElement | undefined;
     let root: ReturnType<typeof createRoot> | undefined;
     let destroyEditor: (() => void) | undefined;
     const styles = acquireTiptapFixtureStyles(document);
@@ -139,7 +144,7 @@ export function createSetupEditor(onFinished: TestContext["onTestFinished"]) {
           try {
             destroyEditor?.();
           } finally {
-            rootNode?.remove();
+            host?.remove();
           }
         }
       });
@@ -150,8 +155,19 @@ export function createSetupEditor(onFinished: TestContext["onTestFinished"]) {
       const editor = BlockNoteEditor.create({ ...editorOptions, schema });
       destroyEditor = () => editor._tiptapEditor.destroy();
       const container = document.createElement("div");
-      rootNode = container;
-      document.body.append(container);
+      host = shadowDOM ? document.createElement("div") : container;
+      if (shadowDOM) {
+        // Document styles, including the test harness's motion reset, don't
+        // reach a shadow tree. The fixture owns the entire tree via its host.
+        const shadow = host.attachShadow({ mode: "open" });
+        const { default: coreStyles } =
+          await import("@blocknote/core/style.css?inline");
+        const style = document.createElement("style");
+        style.textContent = `${coreStyles}\n.ProseMirror { white-space: pre-wrap; }`;
+        shadow.append(style, container);
+        installBrowserNoMotion(shadow);
+      }
+      document.body.append(host);
       const view = createRoot(container);
       root = view;
 

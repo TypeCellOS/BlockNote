@@ -31,12 +31,12 @@ const template = (project: Project) => ({
   devDependencies: {
     ...(project.config.tailwind
       ? {
-          "@tailwindcss/vite": "^4.1.14",
+          "@tailwindcss/vite": "^4.3.5",
         }
       : {}),
     "@types/react": "^19.2.3",
     "@types/react-dom": "^19.2.3",
-    "@vitejs/plugin-react": "^6.0.1",
+    "@vitejs/plugin-react": "^6.3.1",
     vite: getCatalogVersion("vite"),
     ...(project.config?.devDependencies || {}),
   },

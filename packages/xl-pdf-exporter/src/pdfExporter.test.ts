@@ -3,12 +3,15 @@ import {
   createPageBreakBlockSpec,
   defaultBlockSpecs,
 } from "@blocknote/core";
-import { typstDefaultSchemaMappings } from "@blocknote/xl-typst-exporter";
+import { blockTable } from "@blocknote/core/blocks/block-table";
+import { PDFArray, PDFDict, PDFDocument, PDFName } from "@cantoo/pdf-lib";
 import { readFileSync } from "node:fs";
 import { describe, expect } from "vite-plus/test";
+import { unreadableFontBlob } from "../../../tests/src/fixtures/exporters/unreadableFont.js";
 import {
   loadDefaultBodyFonts,
   PDFExporter,
+  typstDefaultSchemaMappings,
   type PdfExporterOptions,
   type PdfExportResult,
 } from "./index.js";
@@ -88,6 +91,171 @@ function expectExported(
 }
 
 describe("PDFExporter", () => {
+  it("keeps body rows in place when a header span crosses into the body", async ({
+    setupEditor,
+  }) => {
+    const mixedSchema = schema.extend({ blockSpecs: { blockTable } });
+    const { editor } = await setupEditor({
+      schema: mixedSchema,
+      initialContent: [
+        {
+          type: "blockTable",
+          content: {
+            type: "blockTableContent",
+            headerRows: 1,
+            columnWidths: [100, 100],
+            rows: [
+              {
+                cells: [
+                  {
+                    type: "blockTableCell",
+                    props: { rowspan: 2 },
+                    content: [{ type: "paragraph", content: "Header left" }],
+                  },
+                  {
+                    type: "blockTableCell",
+                    content: [{ type: "paragraph", content: "Header right" }],
+                  },
+                ],
+              },
+              {
+                cells: [
+                  {
+                    type: "blockTableCell",
+                    content: [{ type: "paragraph", content: "Body right" }],
+                  },
+                ],
+              },
+              {
+                cells: [
+                  {
+                    type: "blockTableCell",
+                    props: { rowspan: 2, colspan: 2 },
+                    content: [
+                      { type: "paragraph", content: "Spanning body cell" },
+                      { type: "pageBreak" },
+                    ],
+                  },
+                ],
+              },
+              // No physical cells; the previous row's span occupies it.
+              { cells: [] },
+              {
+                cells: [
+                  {
+                    type: "blockTableCell",
+                    content: [{ type: "paragraph", content: "Last left" }],
+                  },
+                  {
+                    type: "blockTableCell",
+                    content: [{ type: "paragraph", content: "Last right" }],
+                  },
+                ],
+              },
+            ],
+          },
+        },
+        { type: "pageBreak" },
+        { type: "paragraph", content: "Second page" },
+      ],
+    });
+    const exporter = new PDFExporter(
+      mixedSchema,
+      typstDefaultSchemaMappings,
+      wasmAndFonts(),
+    );
+    const { bytes } = expectExported(
+      await exporter.toPDF(editor.document, { title: "Tables", lang: "en" }),
+    );
+    const pdf = await PDFDocument.load(bytes, { updateMetadata: false });
+    // The top-level page break survives; the one inside the cell cannot
+    // split the page (Typst would reject it there).
+    expect(pdf.getPageCount()).toBe(2);
+    // Count the cells in each tagged row to detect Typst silently moving the
+    // first body cell into the next row. A fully covered row has no new cells.
+    const tables = pdf.context
+      .enumerateIndirectObjects()
+      .map(([, object]) => object)
+      .filter(
+        (object): object is PDFDict =>
+          object instanceof PDFDict &&
+          object.get(PDFName.of("S")) === PDFName.of("Table"),
+      );
+    expect(tables).toHaveLength(1);
+    const rows = tables[0].lookup(PDFName.of("K"), PDFArray).asArray();
+    const cellsPerRow = rows.map((rowRef) => {
+      const row = pdf.context.lookup(rowRef, PDFDict);
+      const children = row.lookup(PDFName.of("K"));
+      return children instanceof PDFArray ? children.size() : children ? 1 : 0;
+    });
+    expect(cellsPerRow).toEqual([2, 1, 1, 0, 2]);
+  });
+
+  pdfTest(
+    "reports an unreadable emoji font as a compile error",
+    async ({ exporter, conforming }) => {
+      const result = await exporter({
+        emojiFont: await unreadableFontBlob(),
+      }).toPDF(conforming, { lang: "en" });
+      expect(result).toMatchObject({
+        error: "compile-failed",
+        compileErrors: [
+          { message: "Emoji font 1: Could not read the font file." },
+        ],
+      });
+    },
+  );
+
+  pdfTest(
+    "fails export for invalid font files even alongside a supported font",
+    async ({ exporter, conforming }) => {
+      const encoder = new TextEncoder();
+      const result = await exporter({
+        fonts: [
+          new Blob(["wOFF"], { type: "font/ttf" }),
+          new Blob([readFont("inter/Inter_18pt-Regular.ttf")]),
+          encoder.encode("wOF2").buffer,
+          new Blob(["<html>Not found</html>"]),
+        ],
+      }).toPDF(conforming, { lang: "en" });
+      expect(result).toMatchObject({
+        error: "compile-failed",
+        compileErrors: [
+          { message: "Body font 1: WOFF is not supported." },
+          { message: "Body font 3: WOFF2 is not supported." },
+          { message: "Body font 4: Unrecognized font format." },
+        ],
+      });
+    },
+  );
+
+  pdfTest(
+    "accepts Blob and ArrayBuffer fonts, including byte-identical copies",
+    async ({ exporter, conforming }) => {
+      const regular = readFont("inter/Inter_18pt-Regular.ttf");
+      const bold = readFont("inter/Inter_18pt-Bold.ttf");
+      const result = await exporter({
+        fonts: [new Blob([regular]), regular, bold.buffer],
+      }).toPDF(conforming, { lang: "en" });
+      expect(expectExported(result).blob).toBeInstanceOf(Blob);
+    },
+  );
+
+  pdfTest(
+    "fails export when Typst cannot parse a desktop font",
+    async ({ exporter, conforming }) => {
+      const result = await exporter({
+        fonts: [new Uint8Array([0, 1, 0, 0])],
+      }).toPDF(conforming, { lang: "en" });
+      expect(result).toMatchObject({
+        error: "compile-failed",
+        compileErrors: [
+          { message: "Body font 1: Typst could not load this font." },
+        ],
+      });
+    },
+  );
+
   pdfTest(
     "rejects caller assets that collide with exporter-registered ones",
     async ({ exporter, partialBlocksToBlocksForTesting }) => {

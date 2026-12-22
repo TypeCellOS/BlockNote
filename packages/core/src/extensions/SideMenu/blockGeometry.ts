@@ -1,5 +1,8 @@
 import { BLOCK_SELECTOR, getDirectChildBlocks } from "../blockDOM.js";
 
+export const BLOCK_TABLE_CELL_SELECTOR =
+  '[data-content-type="blockTable"] :is(td, th)';
+
 export type BlockRect = {
   top: number;
   bottom: number;
@@ -39,7 +42,11 @@ export function getNestedBlockAtCursor(
   mousePos: { x: number; y: number },
 ): Element {
   while (element.matches(BLOCK_SELECTOR)) {
-    const children = getDirectChildBlocks(element);
+    // Hover in the table's gutter belongs to the table, not a cell block
+    // that happens to be at the same height.
+    const children = getDirectChildBlocks(element).filter(
+      (child) => !element.contains(child.closest(BLOCK_TABLE_CELL_SELECTOR)),
+    );
     const index = rectIndexAtCursor(
       children.map((child) => child.getBoundingClientRect()),
       mousePos,

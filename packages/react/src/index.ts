@@ -121,6 +121,7 @@ export * from "./components/TableHandles/TableHandleMenu/TableHandleMenuProps.js
 // TODO: Revise comments exports/packaging
 export * from "./components/Comments/Comment.js";
 export * from "./components/Comments/Comments.js";
+export * from "./components/Comments/CommentTimestamp.js";
 export * from "./components/Comments/FloatingComposer.js";
 export { default as FloatingComposerController } from "./components/Comments/FloatingComposerController.js";
 export { default as FloatingThreadController } from "./components/Comments/FloatingThreadController.js";

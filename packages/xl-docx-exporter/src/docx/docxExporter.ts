@@ -2,6 +2,7 @@ import {
   Block,
   BlockNoteSchema,
   BlockSchema,
+  BlockTableContent,
   COLORS_DEFAULT,
   InlineContentSchema,
   StyleSchema,
@@ -27,6 +28,11 @@ import { corsProxyResolveFileUrl } from "../corsProxy.js";
 import { loadFileBuffer } from "../fontFile.js";
 import { docxBlockMappingForDefaultSchema } from "./defaultSchema/blocks.js";
 import {
+  type FontSource,
+  readFontBytes,
+  readTrueTypeFace,
+} from "./fontSource.js";
+import {
   clampListLevel,
   DOCX_LIST_LEVEL_COUNT,
   listReference,
@@ -37,21 +43,43 @@ import {
   docxContent,
   isTabIndentedParagraph,
 } from "./mapping.js";
+import {
+  renderBlockTable,
+  Table as renderSimpleTable,
+  type TableCellAppearance,
+} from "./util/Table.js";
 
 // get constructor arg type from Document
 type DocumentOptions = Partial<ConstructorParameters<typeof Document>[0]>;
+
+/** Static TrueType faces that may be embedded in the document. */
+export type DocxFont = {
+  name: string;
+  regular: FontSource;
+  bold?: FontSource;
+  italic?: FontSource;
+  boldItalic?: FontSource;
+};
+
+export type DocxExporterOptions = Partial<ExporterOptions> & {
+  /** Body family in BlockNote's styles. Defaults to Inter 18pt. */
+  fontFamily?: string;
+  /** Code family in BlockNote's styles. Defaults to Geist Mono. */
+  monoFontFamily?: string;
+  /** Families to embed instead of the bundled set. Names must be unique. */
+  fonts?: readonly DocxFont[];
+};
+
+const defaultBodyFamily = "Inter 18pt";
+const defaultMonoFamily = "Geist Mono";
 type ListType = "bulletListItem" | "numberedListItem";
-type ListDefinition = {
+/** @internal */
+export type ListDefinition = {
   type: ListType;
   levels: Map<number, ListType>;
   // The number each numbered level starts at, for levels that don't start at 1.
   starts: Map<number, number>;
 };
-
-const sharedNumberingMappings = new Set<object>([
-  docxBlockMappingForDefaultSchema.bulletListItem,
-  docxBlockMappingForDefaultSchema.numberedListItem,
-]);
 
 const DEFAULT_TAB_STOP =
   /* default font size */ 16 *
@@ -75,6 +103,10 @@ export class DOCXExporter<
   IRunPropertiesOptions,
   TextRun
 > {
+  private readonly fontFamily: string;
+  private readonly monoFontFamily: string;
+  private readonly fonts: readonly DocxFont[] | undefined;
+
   public constructor(
     /**
      * The schema of your editor. The mappings are automatically typed checked against this schema.
@@ -93,25 +125,21 @@ export class DOCXExporter<
       IRunPropertiesOptions,
       TextRun
     >["mappings"],
-    options?: Partial<ExporterOptions>,
+    options?: DocxExporterOptions,
   ) {
     const defaults = {
       colors: COLORS_DEFAULT,
       resolveFileUrl: corsProxyResolveFileUrl,
     } satisfies Partial<ExporterOptions>;
 
-    const newOptions = {
-      ...defaults,
-      ...options,
-    };
-    super(schema, mappings, newOptions);
+    const { fontFamily, monoFontFamily, fonts, ...exporterOptions } =
+      options ?? {};
+    super(schema, mappings, { ...defaults, ...exporterOptions });
+    this.fontFamily = fontFamily ?? defaultBodyFamily;
+    this.monoFontFamily = monoFontFamily ?? defaultMonoFamily;
+    this.fonts = fonts;
   }
 
-  /**
-   * Mostly for internal use, you probably want to use `toBlob` or `toDocxJsDocument` instead.
-   * Collects numbering definitions for this transformation only. Overrides must
-   * forward the collector so document options include the discovered levels.
-   */
   public transformStyledText(styledText: StyledText<S>, hyperlink?: boolean) {
     const stylesArray = this.mapStyles(styledText.styles);
 
@@ -139,6 +167,8 @@ export class DOCXExporter<
 
   /**
    * Mostly for internal use, you probably want to use `toBlob` or `toDocxJsDocument` instead.
+   * Collects numbering definitions for this transformation only. Overrides must
+   * forward the collector so document options include the discovered levels.
    */
   public async transformBlocks(
     blocks: Block<B, I, S>[],
@@ -152,6 +182,30 @@ export class DOCXExporter<
     );
   }
 
+  /** @internal Used by the stock DOCX block table mapping. */
+  public transformBlockTable(
+    content: BlockTableContent<B, I, S>,
+    listDefinitions?: Map<number, ListDefinition>,
+    availableWidth?: number,
+  ) {
+    return renderBlockTable(
+      content,
+      this.options.colors,
+      async (blocks, cell) =>
+        docxContent(
+          await this.transformBlockResults(
+            blocks,
+            0,
+            listDefinitions,
+            undefined,
+            cell,
+          ),
+          "table cell",
+        ),
+      availableWidth,
+    );
+  }
+
   /**
    * Transforms sibling runs, sharing a built-in parent's numbering instance only
    * when the child level has a compatible marker. Gaps, type switches, custom
@@ -160,8 +214,9 @@ export class DOCXExporter<
   private async transformBlockResults(
     blocks: Block<B, I, S>[],
     nestingLevel: number,
-    listDefinitions: Map<number, ListDefinition>,
+    listDefinitions: Map<number, ListDefinition> | undefined,
     parentInstance?: number,
+    cell?: TableCellAppearance,
   ): Promise<DOCXBlock[]> {
     const ret: DOCXBlock[] = [];
 
@@ -171,20 +226,27 @@ export class DOCXExporter<
     // to restart their counters without restarting the parent (#2225/#2227).
     let runListType: ListType | undefined;
     let runInstance = 0;
+    const defaultBlockMappings: Partial<Record<string, unknown>> =
+      docxBlockMappingForDefaultSchema;
 
     for (const b of blocks) {
       let numberingInstance = 0;
       let sharesNumbering = false;
-      if (b.type === "bulletListItem" || b.type === "numberedListItem") {
+      // Without a collector, use the standard numbering definitions.
+      if (
+        listDefinitions &&
+        (b.type === "bulletListItem" || b.type === "numberedListItem")
+      ) {
         // Generic block schemas do not narrow b.type to the literal union.
         const type: ListType =
           b.type === "bulletListItem" ? "bulletListItem" : "numberedListItem";
         // Only the built-in mappings guarantee use of listReference(instance).
         // Custom mappings can emit plain paragraphs or legacy references; an
         // equal instance argument alone does not make their counters restart.
-        sharesNumbering = sharedNumberingMappings.has(
-          this.mappings.blockMapping[type],
-        );
+        const mapping = this.mappings.blockMapping[type];
+        sharesNumbering =
+          Object.is(mapping, docxBlockMappingForDefaultSchema.bulletListItem) ||
+          Object.is(mapping, docxBlockMappingForDefaultSchema.numberedListItem);
         if (type !== runListType) {
           const level = clampListLevel(nestingLevel);
           // Like in the editor, the first item of a numbered list sets the
@@ -238,6 +300,7 @@ export class DOCXExporter<
         nestingLevel + 1,
         listDefinitions,
         sharesNumbering ? numberingInstance : undefined,
+        cell,
       );
 
       const placesChildren = this.placesChildren(b);
@@ -256,12 +319,46 @@ export class DOCXExporter<
 
       // The `numberedListIndex` slot carries the numbering instance for the docx
       // block mappings (bullet/numbered list items); other block types ignore it.
-      const self = await this.mapBlock(
-        b,
-        nestingLevel,
-        numberingInstance,
-        children,
-      );
+      const mapping = this.mappings.blockMapping[b.type];
+      const content = b.content;
+      let self: DOCXBlockResult;
+      if (
+        content &&
+        !Array.isArray(content) &&
+        content.type === "blockTableContent"
+      ) {
+        // A mapping may delegate with a copy of the content. Bind the render
+        // context to its exporter for this invocation, not to the input object.
+        const scoped: this = Object.create(this);
+        scoped.transformBlockTable = (
+          data,
+          definitions = listDefinitions,
+          width = cell?.width,
+        ) => this.transformBlockTable(data, definitions, width);
+        self = await scoped.mapBlock(
+          b,
+          nestingLevel,
+          numberingInstance,
+          children,
+        );
+      } else if (
+        cell &&
+        Object.is(mapping, docxBlockMappingForDefaultSchema.table) &&
+        content &&
+        "type" in content &&
+        content.type === "tableContent"
+      ) {
+        self = renderSimpleTable(content, this, cell.width);
+      } else {
+        self = await this.mapBlock(
+          cell && Object.is(mapping, defaultBlockMappings[b.type])
+            ? this.withCellAppearance(b, cell)
+            : b,
+          nestingLevel,
+          numberingInstance,
+          children,
+        );
+      }
       const mapped = Array.isArray(self) ? self : [self];
       ret.push(...mapped);
       // A layout block's mapping is handed its children and places them itself,
@@ -273,44 +370,118 @@ export class DOCXExporter<
     return ret;
   }
 
-  protected async getFonts(): Promise<DocumentOptions["fonts"]> {
-    // Unfortunately, loading the variable font doesn't work
-    // "./src/fonts/Inter-VariableFont_opsz,wght.ttf",
+  private withCellAppearance(
+    block: Block<B, I, S>,
+    cell: TableCellAppearance,
+  ): Block<B, I, S> {
+    if (
+      this.schema.blockSchema[block.type]?.content !== "inline" ||
+      !Array.isArray(block.content)
+    ) {
+      return block;
+    }
 
-    const interFont = await loadFileBuffer(
-      await import("../../../../shared/assets/fonts/inter/Inter_18pt-Regular.ttf"),
-    );
-    const geistMonoFont = await loadFileBuffer(
-      await import("../../../../shared/assets/fonts/GeistMono-Regular.ttf"),
-    );
-
-    // `docx` requires each font's `data` to be a Node `Buffer`. We derive the
-    // exact expected type from `docx` itself (rather than referencing the
-    // global `Buffer` type, which isn't available in this package's tsconfig).
-    type FontData = NonNullable<DocumentOptions["fonts"]>[number]["data"];
-
-    // In the browser `loadFileBuffer` resolves to an `ArrayBuffer`, which
-    // `docx` doesn't accept, so we convert it to a `Buffer` using the `buffer/`
-    // polyfill. In Node it's already a `Buffer` and can be used as-is.
-    // NOTE: the buffer/ import is intentional and as documented in the `buffer`
-    // package usage instructions:
-    // https://github.com/feross/buffer?tab=readme-ov-file#usage
-    const toFontData = async (
-      font: Awaited<ReturnType<typeof loadFileBuffer>>,
-    ): Promise<FontData> => {
-      if (font instanceof ArrayBuffer) {
-        const BufferPolyfill = (await import("buffer/")).Buffer;
-        return BufferPolyfill.from(font) as unknown as FontData;
-      }
-      return font as unknown as FontData;
+    // Word has no cell-level alignment or foreground. Give regular block
+    // mappings inherited defaults while preserving explicit block and run styles.
+    const textColor =
+      typeof block.props.textColor === "string" &&
+      block.props.textColor !== "default"
+        ? block.props.textColor
+        : cell.textColor;
+    const inheritedStyles = {
+      ...(cell.header && this.schema.styleSchema.bold?.propSchema === "boolean"
+        ? { bold: true }
+        : {}),
+      ...(textColor !== "default" &&
+      this.schema.styleSchema.textColor?.propSchema === "string"
+        ? { textColor }
+        : {}),
     };
+    function styleText(text: StyledText<S>): StyledText<S> {
+      const styles = { ...text.styles };
+      if (styles.textColor === "default") {
+        delete styles.textColor;
+      }
+      return { ...text, styles: { ...inheritedStyles, ...styles } };
+    }
+    return {
+      ...block,
+      content: block.content.map((inline) => {
+        if (inline.type === "text" && "styles" in inline) {
+          return styleText(inline);
+        }
+        if (inline.type === "link" && "href" in inline) {
+          return { ...inline, content: inline.content.map(styleText) };
+        }
+        return inline;
+      }),
+      props:
+        block.props.textAlignment === "left" && cell.textAlignment
+          ? { ...block.props, textAlignment: cell.textAlignment }
+          : block.props,
+    };
+  }
 
+  protected async getFonts(): Promise<DocumentOptions["fonts"]> {
+    // `docx` requires each font's `data` to be a Node `Buffer`. We derive the
+    // type from docx because the browser Buffer polyfill has separate typings.
+    type FontData = NonNullable<DocumentOptions["fonts"]>[number]["data"];
+    async function toFontData(font: FontSource): Promise<FontData> {
+      const bytes = await readFontBytes(font);
+      const buffer =
+        globalThis.Buffer ?? (await import("buffer/index.js")).Buffer;
+      return buffer.from(bytes) as unknown as FontData;
+    }
+    async function customFace(
+      font: DocxFont,
+      face: keyof Omit<DocxFont, "name">,
+      source: FontSource,
+    ): Promise<FontData> {
+      return toFontData(await readTrueTypeFace(source, font.name, face));
+    }
+    async function load(module: Promise<{ default: string }>) {
+      return toFontData(await loadFileBuffer(await module));
+    }
+
+    if (this.fonts !== undefined) {
+      const names = new Set<string>();
+      for (const { name } of this.fonts) {
+        if (names.has(name)) {
+          throw new Error(
+            `DOCX: duplicate font family "${name}". Provide one entry per family.`,
+          );
+        }
+        names.add(name);
+      }
+      return Promise.all(
+        this.fonts.map(async (font) => {
+          const [data, bold, italic, boldItalic] = await Promise.all([
+            customFace(font, "regular", font.regular),
+            font.bold && customFace(font, "bold", font.bold),
+            font.italic && customFace(font, "italic", font.italic),
+            font.boldItalic && customFace(font, "boldItalic", font.boldItalic),
+          ]);
+          return { name: font.name, data, bold, italic, boldItalic };
+        }),
+      );
+    }
+
+    const [data, bold, italic, boldItalic, mono] = await Promise.all([
+      load(
+        import("../../../../shared/assets/fonts/inter/Inter_18pt-Regular.ttf"),
+      ),
+      load(import("../../../../shared/assets/fonts/inter/Inter_18pt-Bold.ttf")),
+      load(
+        import("../../../../shared/assets/fonts/inter/Inter_18pt-Italic.ttf"),
+      ),
+      load(
+        import("../../../../shared/assets/fonts/inter/Inter_18pt-BoldItalic.ttf"),
+      ),
+      load(import("../../../../shared/assets/fonts/GeistMono-Regular.ttf")),
+    ]);
     return [
-      { name: "Inter", data: await toFontData(interFont) },
-      {
-        name: "GeistMono",
-        data: await toFontData(geistMonoFont),
-      },
+      { name: defaultBodyFamily, data, bold, italic, boldItalic },
+      { name: defaultMonoFamily, data: mono },
     ];
   }
 
@@ -322,9 +493,25 @@ export class DOCXExporter<
   protected async createDefaultDocumentOptions(
     locale?: string,
     listDefinitions = new Map<number, ListDefinition>(),
+    includeFonts = true,
   ): Promise<DocumentOptions> {
     let externalStyles = (await import("./template/word/styles.xml?raw"))
       .default;
+
+    // Change only the font slots in the bundled styles. Caller-supplied XML
+    // still takes precedence when the document options are merged.
+    externalStyles = externalStyles.replace(
+      /\b(w:ascii|w:cs|w:eastAsia|w:hAnsi)="(Inter|GeistMono)"/g,
+      (_match, attribute, family) => {
+        const name = family === "Inter" ? this.fontFamily : this.monoFontFamily;
+        const escaped = name
+          .replaceAll("&", "&amp;")
+          .replaceAll('"', "&quot;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;");
+        return `${attribute}="${escaped}"`;
+      },
+    );
 
     // Replace the language in styles.xml with the provided locale, or remove
     // the w:lang element entirely if no locale is provided (per ECMA-376
@@ -392,7 +579,7 @@ export class DOCXExporter<
           })),
         ],
       },
-      fonts: await this.getFonts(),
+      fonts: includeFonts ? await this.getFonts() : undefined,
       defaultTabStop: 200,
       externalStyles,
     };
@@ -417,18 +604,18 @@ export class DOCXExporter<
     },
   ) {
     const doc = await this.toDocxJsDocument(blocks, options);
-    type GlobalThis = typeof globalThis & { Buffer?: any };
-    const prevBuffer = (globalThis as GlobalThis).Buffer;
+    const globals: { Buffer?: typeof Buffer } = globalThis;
+    if (globals.Buffer) {
+      return Packer.toBlob(doc);
+    }
+    const { Buffer: buffer } = await import("buffer/index.js");
+    const prevBuffer = globals.Buffer;
     try {
-      if (!(globalThis as GlobalThis).Buffer) {
-        // load Buffer polyfill because docxjs requires this
-        (globalThis as GlobalThis).Buffer = (
-          await import("buffer")
-        ).default.Buffer;
-      }
+      // docxjs also accesses Buffer as a global.
+      globals.Buffer ??= buffer as unknown as typeof Buffer;
       return Packer.toBlob(doc);
     } finally {
-      (globalThis as GlobalThis).Buffer = prevBuffer;
+      globals.Buffer = prevBuffer;
     }
   }
 
@@ -458,6 +645,7 @@ export class DOCXExporter<
       ...(await this.createDefaultDocumentOptions(
         options.locale,
         listDefinitions,
+        !Object.hasOwn(options.documentOptions, "fonts"),
       )),
       ...options.documentOptions,
       sections: [

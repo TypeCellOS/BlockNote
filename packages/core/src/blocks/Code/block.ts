@@ -43,6 +43,7 @@ export const createCodeBlockSpec = createBlockSpec(
         options.supportedLanguages && {
           selectedLanguage: block.props.language,
           supportedLanguages: options.supportedLanguages,
+          defaultLanguage: options.defaultLanguage,
         },
       ),
     toExternalHTML: (block) => createPreCode(block),

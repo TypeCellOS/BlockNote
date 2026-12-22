@@ -11,6 +11,7 @@ import { isDOMNode } from "../../util/browser.js";
 import { registerBlockDropHandlers } from "./blockDropHandling.js";
 import { dragStart, unsetDragImage } from "./dragging.js";
 import {
+  getBlockTableCell,
   HoveredBlock,
   isHeadingToMenu,
   Point,
@@ -20,7 +21,8 @@ import {
 export type SideMenuState = UiElementPosition & {
   /**
    * The ID of the block the side menu is attached to. Read the current block
-   * from the editor when needed. While hidden, the menu retains its last ID.
+   * from the editor when needed. Hiding normally retains the last ID;
+   * entering a block-table cell clears the target and the entire menu state.
    * The store's state is `undefined` until the menu first shows.
    */
   blockId: string;
@@ -179,6 +181,14 @@ export const SideMenuExtension = createExtension(
         // On other UI of the editor (e.g. a toolbar): keep the menu as it is.
         return;
       }
+      if (resolution.kind === "blockTableCell") {
+        clearIntent();
+        // There is no ordinary block target to pin if a resize freezes the menu.
+        if (store.state) {
+          store.setState(undefined);
+        }
+        return;
+      }
 
       const state = store.state;
       const active = state?.show ? state.blockId : undefined;
@@ -287,6 +297,26 @@ export const SideMenuExtension = createExtension(
           () => isDragOrigin,
           options?.sideMenu?.dropMargin ?? 250,
           signal,
+        );
+
+        root.addEventListener(
+          "mousedown",
+          (event) => {
+            const target = targetElement(event.target);
+            const view = editor.prosemirrorView;
+            if (
+              !menuFrozen &&
+              store.state &&
+              target?.closest(".bn-editor") === view.dom &&
+              getBlockTableCell(view, target)
+            ) {
+              // A cell may have moved under a stationary pointer. Clear the
+              // old target before a resize handler can freeze and show it.
+              clearIntent();
+              store.setState(undefined);
+            }
+          },
+          { signal, capture: true },
         );
 
         // Shows or updates the menu whenever the pointer moves, unless frozen.

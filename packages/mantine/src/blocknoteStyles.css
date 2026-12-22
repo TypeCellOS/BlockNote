@@ -494,7 +494,7 @@ on touch devices (e.g. the mobile formatting toolbar). */
   min-width: 100px;
 }
 
-/* Image Panel styling*/
+/* File Panel styling */
 .bn-mantine .bn-panel {
   background-color: var(--bn-panel-background);
   border: var(--bn-panel-border);
@@ -505,7 +505,7 @@ on touch devices (e.g. the mobile formatting toolbar). */
   max-width: 100vw;
 }
 
-.bn-mantine .bn-panel .bn-tab-panel {
+.bn-mantine .bn-tab-panel {
   align-items: center;
   display: flex;
   flex-direction: column;
@@ -513,12 +513,12 @@ on touch devices (e.g. the mobile formatting toolbar). */
   width: 100%;
 }
 
-.bn-panel .mantine-TextInput-root,
-.bn-panel .mantine-FileInput-root {
+.bn-panel-text-input.mantine-TextInput-root,
+.bn-panel-file-input.mantine-FileInput-root {
   width: 100%;
 }
 
-.bn-panel .mantine-Button-root {
+.bn-panel-button.mantine-Button-root {
   background-color: var(--bn-panel-button-background);
   border: solid var(--bn-panel-button-border-color) 1px;
   border-radius: var(--bn-panel-button-radius);
@@ -527,12 +527,8 @@ on touch devices (e.g. the mobile formatting toolbar). */
   width: 60%;
 }
 
-.bn-panel .mantine-Button-root:hover {
+.bn-panel-button.mantine-Button-root:hover {
   background-color: var(--bn-panel-button-hover-background);
-}
-
-.bn-panel .mantine-Text-root {
-  text-align: center;
 }
 
 /* Table Handle styling */
