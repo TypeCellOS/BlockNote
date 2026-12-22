@@ -203,6 +203,10 @@ export const pt: Dictionary = {
     indented: (level: number) => `Recuo aumentado, nível ${level}`,
     outdented: (level: number) => `Recuo diminuído, nível ${level}`,
   },
+  focus_navigation: {
+    instructions:
+      "Pressione F6 para navegar entre as áreas interativas do editor.",
+  },
   code_block: {
     add_source_button_text: "Adicionar código-fonte",
     ok_button_text: "OK",
@@ -250,6 +254,9 @@ export const pt: Dictionary = {
   },
 
   formatting_toolbar: {
+    aria_label: "Formatação de texto",
+    available_announcement:
+      "Barra de ferramentas de formatação disponível. Pressione F6 para acessá-la.",
     bold: {
       tooltip: "Negrito",
       secondary_tooltip: "Mod+B",

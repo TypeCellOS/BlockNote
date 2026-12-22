@@ -257,6 +257,10 @@ export const fr: Dictionary = {
     indented: (level: number) => `Retrait augmenté, niveau ${level}`,
     outdented: (level: number) => `Retrait diminué, niveau ${level}`,
   },
+  focus_navigation: {
+    instructions:
+      "Appuyez sur F6 pour naviguer entre les zones interactives de l’éditeur.",
+  },
   code_block: {
     add_source_button_text: "Ajouter le code source",
     ok_button_text: "OK",
@@ -304,6 +308,9 @@ export const fr: Dictionary = {
   },
 
   formatting_toolbar: {
+    aria_label: "Mise en forme du texte",
+    available_announcement:
+      "Barre d’outils de mise en forme disponible. Appuyez sur F6 pour y accéder.",
     bold: {
       tooltip: "Gras",
       secondary_tooltip: "Mod+B",

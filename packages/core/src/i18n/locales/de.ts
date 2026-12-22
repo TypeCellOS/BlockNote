@@ -232,6 +232,10 @@ export const de: Dictionary = {
     indented: (level: number) => `Eingerückt, Ebene ${level}`,
     outdented: (level: number) => `Ausgerückt, Ebene ${level}`,
   },
+  focus_navigation: {
+    instructions:
+      "Drücke F6, um zwischen interaktiven Bereichen des Editors zu wechseln.",
+  },
   code_block: {
     add_source_button_text: "Quellcode hinzufügen",
     ok_button_text: "OK",
@@ -277,6 +281,9 @@ export const de: Dictionary = {
     },
   },
   formatting_toolbar: {
+    aria_label: "Textformatierung",
+    available_announcement:
+      "Formatierungsleiste verfügbar. Drücke F6, um darauf zuzugreifen.",
     bold: {
       tooltip: "Fett",
       secondary_tooltip: "Mod+B",

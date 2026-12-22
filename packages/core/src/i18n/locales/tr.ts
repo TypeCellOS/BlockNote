@@ -217,6 +217,10 @@ export const tr = {
     indented: (level: number) => `Girinti artırıldı, düzey ${level}`,
     outdented: (level: number) => `Girinti azaltıldı, düzey ${level}`,
   },
+  focus_navigation: {
+    instructions:
+      "Düzenleyicinin etkileşimli alanları arasında gezinmek için F6 tuşuna basın.",
+  },
   code_block: {
     add_source_button_text: "Kaynak kodu ekle",
     ok_button_text: "Tamam",
@@ -262,6 +266,9 @@ export const tr = {
     },
   },
   formatting_toolbar: {
+    aria_label: "Metin biçimlendirme",
+    available_announcement:
+      "Biçimlendirme araç çubuğu kullanılabilir. Erişmek için F6 tuşuna basın.",
     bold: {
       tooltip: "Kalın",
       secondary_tooltip: "Mod+B",

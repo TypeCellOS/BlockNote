@@ -211,6 +211,10 @@ export const es: Dictionary = {
     indented: (level: number) => `Sangría aumentada, nivel ${level}`,
     outdented: (level: number) => `Sangría reducida, nivel ${level}`,
   },
+  focus_navigation: {
+    instructions:
+      "Pulsa F6 para navegar entre las áreas interactivas del editor.",
+  },
   code_block: {
     add_source_button_text: "Agregar código fuente",
     ok_button_text: "Aceptar",
@@ -256,6 +260,9 @@ export const es: Dictionary = {
     },
   },
   formatting_toolbar: {
+    aria_label: "Formato de texto",
+    available_announcement:
+      "Barra de herramientas de formato disponible. Pulsa F6 para acceder a ella.",
     bold: {
       tooltip: "Negrita",
       secondary_tooltip: "Mod+B",

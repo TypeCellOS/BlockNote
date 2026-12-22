@@ -254,6 +254,10 @@ export const ru: Dictionary = {
     indented: (level: number) => `Отступ увеличен, уровень ${level}`,
     outdented: (level: number) => `Отступ уменьшен, уровень ${level}`,
   },
+  focus_navigation: {
+    instructions:
+      "Нажмите F6 для переключения между интерактивными областями редактора.",
+  },
   code_block: {
     add_source_button_text: "Добавить исходный код",
     ok_button_text: "ОК",
@@ -301,6 +305,9 @@ export const ru: Dictionary = {
   },
 
   formatting_toolbar: {
+    aria_label: "Форматирование текста",
+    available_announcement:
+      "Панель форматирования доступна. Нажмите F6, чтобы перейти к ней.",
     bold: {
       tooltip: "Жирный",
       secondary_tooltip: "Mod+B",

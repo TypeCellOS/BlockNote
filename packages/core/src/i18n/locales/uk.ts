@@ -236,6 +236,10 @@ export const uk: Dictionary = {
     indented: (level: number) => `Відступ збільшено, рівень ${level}`,
     outdented: (level: number) => `Відступ зменшено, рівень ${level}`,
   },
+  focus_navigation: {
+    instructions:
+      "Натисніть F6 для переходу між інтерактивними областями редактора.",
+  },
   code_block: {
     add_source_button_text: "Додати вихідний код",
     ok_button_text: "ОК",
@@ -282,6 +286,9 @@ export const uk: Dictionary = {
     },
   },
   formatting_toolbar: {
+    aria_label: "Форматування тексту",
+    available_announcement:
+      "Панель форматування доступна. Натисніть F6, щоб перейти до неї.",
     bold: {
       tooltip: "Жирний",
       secondary_tooltip: "Mod+B",

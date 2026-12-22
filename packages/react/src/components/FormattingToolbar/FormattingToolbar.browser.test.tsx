@@ -1,4 +1,5 @@
-import { describe, expect } from "vite-plus/test";
+import { LiveAnnouncerExtension } from "@blocknote/core/extensions";
+import { describe, expect, vi } from "vite-plus/test";
 import type { Locator } from "vite-plus/test/browser";
 import type { BrowserContext } from "../../../../../tests/src/fixtures/editor.js";
 import { FormattingToolbar } from "./FormattingToolbar.js";
@@ -201,9 +202,56 @@ describe("FormattingToolbar", () => {
 
       await expect.element(page.getByRole("toolbar"))
         .toMatchAriaInlineSnapshot(`
-        - toolbar:
+        - toolbar "Text formatting":
           - button "Custom action"
       `);
+    });
+
+    it("announces when the desktop formatting toolbar becomes visible, not on every selection change", async ({
+      setupEditor,
+      selectText,
+      page,
+    }) => {
+      const { editor } = await setupEditor({
+        initialContent: [
+          { id: "p", type: "paragraph", content: "First second" },
+        ],
+      });
+      const announcer = editor.getExtension(LiveAnnouncerExtension);
+      if (!announcer) {
+        throw new Error("Expected LiveAnnouncerExtension to be registered");
+      }
+      const announce = vi.spyOn(announcer, "announce");
+      const region =
+        editor.domElement?.parentElement?.querySelector(".bn-live-announcer");
+      expect(region?.textContent).toBe("");
+
+      editor.focus();
+      selectText(editor, "First");
+      const toolbar = page.getByRole("toolbar", {
+        name: editor.dictionary.formatting_toolbar.aria_label,
+        exact: true,
+      });
+      await expect.element(toolbar).toBeVisible();
+      await expect
+        .poll(() => region?.textContent)
+        .toBe(editor.dictionary.formatting_toolbar.available_announcement);
+      expect(announce).toHaveBeenCalledTimes(1);
+
+      // Changing selection while the toolbar stays visible must not re-announce.
+      selectText(editor, "second");
+      await expect.element(toolbar).toBeVisible();
+      expect(announce).toHaveBeenCalledTimes(1);
+
+      // Collapsing and selecting again should announce once more.
+      editor.setTextCursorPosition("p", "start");
+      await expect.element(toolbar).not.toBeInTheDocument();
+      selectText(editor, "First");
+      await expect.element(toolbar).toBeVisible();
+      await expect.poll(() => announce.mock.calls.length).toBe(2);
+      expect(region?.textContent).toBe(
+        editor.dictionary.formatting_toolbar.available_announcement,
+      );
     });
   });
 

@@ -212,6 +212,10 @@ export const nl: Dictionary = {
     indented: (level: number) => `Ingesprongen, niveau ${level}`,
     outdented: (level: number) => `Uitgesprongen, niveau ${level}`,
   },
+  focus_navigation: {
+    instructions:
+      "Druk op F6 om tussen interactieve gebieden van de editor te navigeren.",
+  },
   code_block: {
     add_source_button_text: "Broncode toevoegen",
     ok_button_text: "OK",
@@ -258,6 +262,9 @@ export const nl: Dictionary = {
     },
   },
   formatting_toolbar: {
+    aria_label: "Tekstopmaak",
+    available_announcement:
+      "Opmaakwerkbalk beschikbaar. Druk op F6 om deze te openen.",
     bold: {
       tooltip: "Vet",
       secondary_tooltip: "Mod+B",

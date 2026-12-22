@@ -3,6 +3,7 @@ import { isDOMHTMLElement } from "../../util/browser.js";
 import { enableMediaFocusCycle } from "./media.js";
 
 const selector = "[data-focus-container]";
+let nextDescriptionId = 0;
 
 function keepTabOnControl(event: KeyboardEvent) {
   if (event.key === "Tab" && event.target === event.currentTarget) {
@@ -68,14 +69,47 @@ export const BlockFocusExtension = createExtension(({ editor }) => ({
       }
     });
 
+    const description = dom.ownerDocument.createElement("div");
+    description.id = `bn-focus-instructions-${nextDescriptionId++}`;
+    description.textContent = editor.dictionary.focus_navigation.instructions;
+    // Visually hidden, but still exposed as the editor's accessible description.
+    Object.assign(description.style, {
+      position: "absolute",
+      width: "1px",
+      height: "1px",
+      overflow: "hidden",
+      clipPath: "inset(50%)",
+      whiteSpace: "nowrap",
+    });
+
+    function setDescribedBy(enabled: boolean) {
+      const ids = (dom.getAttribute("aria-describedby") ?? "")
+        .split(/\s+/)
+        .filter((id) => id && id !== description.id);
+      if (enabled) {
+        ids.push(description.id);
+      }
+      if (ids.length > 0) {
+        dom.setAttribute("aria-describedby", ids.join(" "));
+      } else {
+        dom.removeAttribute("aria-describedby");
+      }
+    }
+
     function disable() {
       observer.disconnect();
       cleanups.forEach((cleanup) => cleanup());
       cleanups.clear();
+      setDescribedBy(false);
+      description.remove();
     }
 
     function setEditable(editable: boolean) {
       if (editable) {
+        if (!description.isConnected) {
+          dom.after(description);
+        }
+        setDescribedBy(true);
         dom.querySelectorAll<HTMLElement>(selector).forEach(update);
         observer.observe(dom, { childList: true, subtree: true });
       } else {

@@ -213,6 +213,9 @@ export const he: Dictionary = {
     indented: (level: number) => `ההזחה הוגדלה, רמה ${level}`,
     outdented: (level: number) => `ההזחה הוקטנה, רמה ${level}`,
   },
+  focus_navigation: {
+    instructions: "לחץ על F6 כדי לנווט בין האזורים האינטראקטיביים בעורך.",
+  },
   code_block: {
     add_source_button_text: "הוסף קוד מקור",
     ok_button_text: "אישור",
@@ -258,6 +261,8 @@ export const he: Dictionary = {
     },
   },
   formatting_toolbar: {
+    aria_label: "עיצוב טקסט",
+    available_announcement: "סרגל הכלים לעיצוב זמין. לחץ על F6 כדי לגשת אליו.",
     bold: {
       tooltip: "מודגש",
       secondary_tooltip: "Ctrl+B",

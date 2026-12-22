@@ -196,6 +196,9 @@ export const ar: Dictionary = {
     indented: (level: number) => `تمت زيادة المسافة البادئة، المستوى ${level}`,
     outdented: (level: number) => `تم تقليل المسافة البادئة، المستوى ${level}`,
   },
+  focus_navigation: {
+    instructions: "اضغط على F6 للتنقل بين المناطق التفاعلية في المحرر.",
+  },
   code_block: {
     add_source_button_text: "إضافة كود المصدر",
     ok_button_text: "موافق",
@@ -243,6 +246,8 @@ export const ar: Dictionary = {
   },
 
   formatting_toolbar: {
+    aria_label: "تنسيق النص",
+    available_announcement: "شريط أدوات التنسيق متاح. اضغط على F6 للوصول إليه.",
     bold: {
       tooltip: "عريض",
       secondary_tooltip: "Mod+B",

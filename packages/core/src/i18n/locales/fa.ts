@@ -179,6 +179,9 @@ export const fa = {
     indented: (level: number) => `تورفتگی افزایش یافت، سطح ${level}`,
     outdented: (level: number) => `تورفتگی کاهش یافت، سطح ${level}`,
   },
+  focus_navigation: {
+    instructions: "برای جابه‌جایی بین بخش‌های تعاملی ویرایشگر، F6 را فشار دهید.",
+  },
   code_block: {
     add_source_button_text: "افزودن کد منبع",
     ok_button_text: "تأیید",
@@ -226,6 +229,9 @@ export const fa = {
   },
 
   formatting_toolbar: {
+    aria_label: "قالب‌بندی متن",
+    available_announcement:
+      "نوار ابزار قالب‌بندی در دسترس است. برای دسترسی F6 را فشار دهید.",
     bold: {
       tooltip: "پررنگ",
       secondary_tooltip: "Mod+B",

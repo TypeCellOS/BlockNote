@@ -210,6 +210,10 @@ export const vi: Dictionary = {
     indented: (level: number) => `Đã tăng thụt lề, cấp ${level}`,
     outdented: (level: number) => `Đã giảm thụt lề, cấp ${level}`,
   },
+  focus_navigation: {
+    instructions:
+      "Nhấn F6 để di chuyển giữa các vùng tương tác của trình soạn thảo.",
+  },
   code_block: {
     add_source_button_text: "Thêm mã nguồn",
     ok_button_text: "OK",
@@ -257,6 +261,9 @@ export const vi: Dictionary = {
   },
 
   formatting_toolbar: {
+    aria_label: "Định dạng văn bản",
+    available_announcement:
+      "Thanh công cụ định dạng đã sẵn sàng. Nhấn F6 để truy cập.",
     bold: {
       tooltip: "In đậm",
       secondary_tooltip: "Mod+B",

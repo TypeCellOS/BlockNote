@@ -272,6 +272,10 @@ export const uz: Dictionary = {
     indented: (level: number) => `Chekinish oshirildi, daraja ${level}`,
     outdented: (level: number) => `Chekinish kamaytirildi, daraja ${level}`,
   },
+  focus_navigation: {
+    instructions:
+      "Muharrirning interaktiv qismlari orasida harakatlanish uchun F6 tugmasini bosing.",
+  },
 
   code_block: {
     add_source_button_text: "Manba kodini qoʻshish",
@@ -323,6 +327,9 @@ export const uz: Dictionary = {
   },
 
   formatting_toolbar: {
+    aria_label: "Matn formatlash",
+    available_announcement:
+      "Formatlash asboblar paneli mavjud. Kirish uchun F6 tugmasini bosing.",
     bold: { tooltip: "Qalin", secondary_tooltip: "Mod+B" },
     italic: { tooltip: "Kursiv", secondary_tooltip: "Mod+I" },
     underline: { tooltip: "Tagi chizilgan", secondary_tooltip: "Mod+U" },

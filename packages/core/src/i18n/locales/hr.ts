@@ -224,6 +224,10 @@ export const hr: Dictionary = {
     indented: (level: number) => `Uvlaka povećana, razina ${level}`,
     outdented: (level: number) => `Uvlaka smanjena, razina ${level}`,
   },
+  focus_navigation: {
+    instructions:
+      "Pritisnite F6 za navigaciju između interaktivnih dijelova uređivača.",
+  },
   code_block: {
     add_source_button_text: "Dodaj izvorni kôd",
     ok_button_text: "U redu",
@@ -271,6 +275,9 @@ export const hr: Dictionary = {
   },
 
   formatting_toolbar: {
+    aria_label: "Oblikovanje teksta",
+    available_announcement:
+      "Alatna traka za oblikovanje je dostupna. Pritisnite F6 za pristup.",
     bold: {
       tooltip: "Podebljano",
       secondary_tooltip: "Mod+B",

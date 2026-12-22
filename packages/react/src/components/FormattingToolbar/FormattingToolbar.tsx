@@ -1,6 +1,7 @@
 import { JSX, ReactNode } from "react";
 
 import { useComponentsContext } from "../../editor/ComponentsContext.js";
+import { useDictionary } from "../../i18n/dictionary.js";
 import { BasicTextStyleButton } from "./DefaultButtons/BasicTextStyleButton.js";
 import { ColorStyleButton } from "./DefaultButtons/ColorStyleButton.js";
 import { CreateLinkButton } from "./DefaultButtons/CreateLinkButton.js";
@@ -71,10 +72,12 @@ export const FormattingToolbar = (
   props: FormattingToolbarProps & { children?: ReactNode },
 ) => {
   const Components = useComponentsContext()!;
+  const dict = useDictionary();
 
   return (
     <Components.FormattingToolbar.Root
       className={"bn-toolbar bn-formatting-toolbar"}
+      aria-label={dict.formatting_toolbar.aria_label}
     >
       {props.children || getFormattingToolbarItems(props.blockTypeSelectItems)}
     </Components.FormattingToolbar.Root>

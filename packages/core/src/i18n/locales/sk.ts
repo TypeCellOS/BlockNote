@@ -211,6 +211,10 @@ export const sk = {
     indented: (level: number) => `Odsadenie zväčšené, úroveň ${level}`,
     outdented: (level: number) => `Odsadenie zmenšené, úroveň ${level}`,
   },
+  focus_navigation: {
+    instructions:
+      "Stlačením F6 sa presúvate medzi interaktívnymi oblasťami editora.",
+  },
   code_block: {
     add_source_button_text: "Pridať zdrojový kód",
     ok_button_text: "OK",
@@ -256,6 +260,9 @@ export const sk = {
     },
   },
   formatting_toolbar: {
+    aria_label: "Formátovanie textu",
+    available_announcement:
+      "Panel nástrojov na formátovanie je dostupný. Stlačením F6 naň prejdete.",
     bold: {
       tooltip: "Tučné",
       secondary_tooltip: "Mod+B",

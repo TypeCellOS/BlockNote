@@ -203,6 +203,10 @@ export const pl: Dictionary = {
     indented: (level: number) => `Zwiększono wcięcie, poziom ${level}`,
     outdented: (level: number) => `Zmniejszono wcięcie, poziom ${level}`,
   },
+  focus_navigation: {
+    instructions:
+      "Naciśnij F6, aby poruszać się między interaktywnymi obszarami edytora.",
+  },
   code_block: {
     add_source_button_text: "Dodaj kod źródłowy",
     ok_button_text: "OK",
@@ -249,6 +253,9 @@ export const pl: Dictionary = {
   },
 
   formatting_toolbar: {
+    aria_label: "Formatowanie tekstu",
+    available_announcement:
+      "Pasek narzędzi formatowania jest dostępny. Naciśnij F6, aby przejść do niego.",
     bold: {
       tooltip: "Pogrubienie",
       secondary_tooltip: "Mod+B",

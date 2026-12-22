@@ -230,6 +230,10 @@ export const no: Dictionary = {
     indented: (level: number) => `Rykket inn, nivå ${level}`,
     outdented: (level: number) => `Rykket ut, nivå ${level}`,
   },
+  focus_navigation: {
+    instructions:
+      "Trykk F6 for å navigere mellom interaktive områder i redigeringsprogrammet.",
+  },
   code_block: {
     add_source_button_text: "Legg til kildekode",
     ok_button_text: "OK",
@@ -275,6 +279,9 @@ export const no: Dictionary = {
     },
   },
   formatting_toolbar: {
+    aria_label: "Tekstformatering",
+    available_announcement:
+      "Formateringsverktøylinjen er tilgjengelig. Trykk F6 for å få tilgang.",
     bold: {
       tooltip: "Fet",
       secondary_tooltip: "Mod+B",

@@ -224,6 +224,10 @@ export const ko: Dictionary = {
     indented: (level: number) => `들여쓰기 늘림, 수준 ${level}`,
     outdented: (level: number) => `들여쓰기 줄임, 수준 ${level}`,
   },
+  focus_navigation: {
+    instructions:
+      "F6 키를 눌러 편집기의 대화형 영역 사이를 이동할 수 있습니다.",
+  },
   code_block: {
     add_source_button_text: "소스 코드 추가",
     ok_button_text: "확인",
@@ -271,6 +275,9 @@ export const ko: Dictionary = {
   },
 
   formatting_toolbar: {
+    aria_label: "텍스트 서식",
+    available_announcement:
+      "서식 도구 모음을 사용할 수 있습니다. F6 키를 눌러 이동하세요.",
     bold: {
       tooltip: "진하게",
       secondary_tooltip: "Mod+B",

@@ -6,9 +6,12 @@ import {
   InlineContentSchema,
   StyleSchema,
 } from "@blocknote/core";
-import { FormattingToolbarExtension } from "@blocknote/core/extensions";
+import {
+  FormattingToolbarExtension,
+  LiveAnnouncerExtension,
+} from "@blocknote/core/extensions";
 import { flip, offset, shift } from "@floating-ui/react";
-import { FC, useMemo } from "react";
+import { FC, useEffect, useMemo, useRef } from "react";
 
 import { useBlockNoteEditor } from "../../hooks/useBlockNoteEditor.js";
 import { useEditorState } from "../../hooks/useEditorState.js";
@@ -55,6 +58,22 @@ export const DesktopFormattingToolbarController = (props: {
   const show = useExtensionState(FormattingToolbarExtension, {
     editor,
   });
+  const wasShownRef = useRef(false);
+
+  useEffect(() => {
+    // Only announce when the toolbar transitions from hidden to visible, and
+    // only when F6 focus navigation is enabled for this editor.
+    if (
+      show &&
+      !wasShownRef.current &&
+      editor.domElement?.closest("[data-focus-cycle]")
+    ) {
+      editor
+        .getExtension(LiveAnnouncerExtension)
+        ?.announce(editor.dictionary.formatting_toolbar.available_announcement);
+    }
+    wasShownRef.current = show;
+  }, [show, editor]);
 
   const position = useEditorState({
     editor,

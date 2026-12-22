@@ -252,6 +252,9 @@ export const zhTW: Dictionary = {
     indented: (level: number) => `已增加縮排，第 ${level} 層`,
     outdented: (level: number) => `已減少縮排，第 ${level} 層`,
   },
+  focus_navigation: {
+    instructions: "按 F6 在編輯器的互動區域之間切換。",
+  },
   code_block: {
     add_source_button_text: "新增原始碼",
     ok_button_text: "確定",
@@ -299,6 +302,8 @@ export const zhTW: Dictionary = {
   },
 
   formatting_toolbar: {
+    aria_label: "文字格式",
+    available_announcement: "格式工具列已可用，按 F6 即可存取。",
     bold: {
       tooltip: "粗體",
       secondary_tooltip: "Mod+B",

@@ -225,6 +225,9 @@ export const is: Dictionary = {
     indented: (level: number) => `Inndráttur aukinn, stig ${level}`,
     outdented: (level: number) => `Inndráttur minnkaður, stig ${level}`,
   },
+  focus_navigation: {
+    instructions: "Ýttu á F6 til að fletta á milli gagnvirkra svæða ritilsins.",
+  },
   code_block: {
     add_source_button_text: "Bæta við frumkóða",
     ok_button_text: "Í lagi",
@@ -271,6 +274,9 @@ export const is: Dictionary = {
   },
 
   formatting_toolbar: {
+    aria_label: "Textasnið",
+    available_announcement:
+      "Sniðtækjastika er tiltæk. Ýttu á F6 til að opna hana.",
     bold: {
       tooltip: "Feitletrað",
       secondary_tooltip: "Mod+B",

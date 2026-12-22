@@ -15,6 +15,10 @@ BlockNote includes a number of UI Components (like menus and toolbars) that can 
 
 <CardTable path="/react/components" />
 
+## Keyboard Navigation
+
+In `@blocknote/mantine`, press **F6** (or **Shift+F6** to move backward) while the editor is focused to cycle through its interactive areas — toolbars, the side menu, interactive block controls (such as checklist checkboxes and toggle buttons), and back to the editor content. Press **Enter** to move focus inside a selected container, **Tab** / **Shift+Tab** (or arrow keys in toolbars) to move between its controls, and **Escape** to return focus to the container and then back to the editor.
+
 ## Configuring Portal Targets
 
 By default, the floating components (formatting toolbar, side menu, slash menu, table handles, etc.) portal into the element that wraps the editor: the editor's `bn-container`, or, when you render `BlockNoteViewEditor` yourself, the element you render it into. So they stay scoped to the editor and clip with it. The menus and popovers a floating component opens render inside that component's wrapper, so they move and hide with it. If your layout needs the floating components to escape, e.g. an `overflow: hidden` ancestor that would clip large dropdowns, or a host modal with its own stacking context, pass a `portalElements` prop to `BlockNoteView`:

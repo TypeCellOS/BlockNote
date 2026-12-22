@@ -251,6 +251,10 @@ export const ja: Dictionary = {
     indented: (level: number) => `インデントを増やしました、レベル ${level}`,
     outdented: (level: number) => `インデントを減らしました、レベル ${level}`,
   },
+  focus_navigation: {
+    instructions:
+      "F6キーを押して、エディタの操作可能なエリア間を移動できます。",
+  },
   code_block: {
     add_source_button_text: "ソースコードを追加",
     ok_button_text: "OK",
@@ -298,6 +302,9 @@ export const ja: Dictionary = {
   },
 
   formatting_toolbar: {
+    aria_label: "テキストの書式設定",
+    available_announcement:
+      "書式設定ツールバーが利用可能です。F6キーを押してアクセスできます。",
     bold: {
       tooltip: "太字",
       secondary_tooltip: "Mod+B",

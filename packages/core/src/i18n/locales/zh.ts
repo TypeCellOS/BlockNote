@@ -252,6 +252,9 @@ export const zh: Dictionary = {
     indented: (level: number) => `已增加缩进，第 ${level} 级`,
     outdented: (level: number) => `已减少缩进，第 ${level} 级`,
   },
+  focus_navigation: {
+    instructions: "按 F6 在编辑器的交互区域之间切换。",
+  },
   code_block: {
     add_source_button_text: "添加源代码",
     ok_button_text: "确定",
@@ -299,6 +302,8 @@ export const zh: Dictionary = {
   },
 
   formatting_toolbar: {
+    aria_label: "文本格式",
+    available_announcement: "格式工具栏已可用，按 F6 即可访问。",
     bold: {
       tooltip: "加粗",
       secondary_tooltip: "Mod+B",

@@ -213,6 +213,11 @@ export const en = {
     indented: (level: number) => `Indented, level ${level}`,
     outdented: (level: number) => `Outdented, level ${level}`,
   },
+  // Accessible description announced when the editor receives focus.
+  focus_navigation: {
+    instructions:
+      "Press F6 to navigate between interactive areas of the editor.",
+  },
   code_block: {
     add_source_button_text: "Add source code",
     ok_button_text: "OK",
@@ -260,6 +265,9 @@ export const en = {
   },
 
   formatting_toolbar: {
+    aria_label: "Text formatting",
+    available_announcement:
+      "Formatting toolbar available. Press F6 to access it.",
     bold: {
       tooltip: "Bold",
       secondary_tooltip: "Mod+B",

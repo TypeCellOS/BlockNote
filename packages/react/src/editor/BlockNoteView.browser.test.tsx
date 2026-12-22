@@ -462,6 +462,57 @@ if (!screenReader) {
       await expect.element(page.getByRole("textbox")).toBeVisible();
     });
 
+    it("describes the F6 navigation shortcut via aria-describedby while editable", async ({
+      setupEditor,
+    }) => {
+      const customHelp = document.createElement("div");
+      customHelp.id = "custom-editor-help";
+      customHelp.textContent = "Custom help";
+      document.body.append(customHelp);
+      try {
+        const { editor, rerender } = await setupEditor({
+          domAttributes: {
+            editor: { "aria-describedby": customHelp.id },
+          },
+          initialContent: [{ type: "paragraph", content: "Hello" }],
+        });
+        const textbox = page.getByRole("textbox");
+        await expect.element(textbox).toBeVisible();
+
+        const descriptionIds = (
+          textbox.element().getAttribute("aria-describedby") ?? ""
+        ).split(/\s+/);
+        expect(descriptionIds).toContain(customHelp.id);
+        const descriptionText = descriptionIds
+          .map((id) => document.getElementById(id)?.textContent ?? "")
+          .join(" ");
+        expect(descriptionText).toContain(
+          editor.dictionary.focus_navigation.instructions,
+        );
+
+        rerender({ editable: false });
+        const readOnlyDoc = page.getByRole("document");
+        await expect.element(readOnlyDoc).toBeVisible();
+        expect(readOnlyDoc.element().getAttribute("aria-describedby")).toBe(
+          customHelp.id,
+        );
+
+        rerender({ editable: true });
+        await expect.element(textbox).toBeVisible();
+        expect(textbox.element().getAttribute("aria-describedby")).toContain(
+          customHelp.id,
+        );
+        expect(
+          (textbox.element().getAttribute("aria-describedby") ?? "")
+            .split(/\s+/)
+            .map((id) => document.getElementById(id)?.textContent ?? "")
+            .join(" "),
+        ).toContain(editor.dictionary.focus_navigation.instructions);
+      } finally {
+        customHelp.remove();
+      }
+    });
+
     // Numbered list item indices are separate text elements, among other issues.
     it.skip("default schema: accessibility tree snapshot", async ({
       setupEditor,
