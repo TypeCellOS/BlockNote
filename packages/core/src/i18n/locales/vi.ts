@@ -257,6 +257,12 @@ export const vi: Dictionary = {
   },
 
   formatting_toolbar: {
+    image_preview: {
+      open: "Phóng to hình ảnh",
+      zoom_in: "Phóng to",
+      zoom_out: "Thu nhỏ",
+      close: "Đóng",
+    },
     bold: {
       tooltip: "In đậm",
       secondary_tooltip: "Mod+B",

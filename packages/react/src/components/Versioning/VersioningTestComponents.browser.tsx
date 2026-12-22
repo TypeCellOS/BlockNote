@@ -304,6 +304,7 @@ const testComponents: Components = {
   },
   AttributionTooltip: { Root: Container },
   Generic: {
+    Modal: { Root: Container },
     Badge: { Root: Empty, Group: Container },
     Form: { Root: Container, TextInput: Empty },
     Menu: {

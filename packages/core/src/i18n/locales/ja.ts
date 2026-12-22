@@ -298,6 +298,12 @@ export const ja: Dictionary = {
   },
 
   formatting_toolbar: {
+    image_preview: {
+      open: "画像を拡大",
+      zoom_in: "拡大",
+      zoom_out: "縮小",
+      close: "閉じる",
+    },
     bold: {
       tooltip: "太字",
       secondary_tooltip: "Mod+B",

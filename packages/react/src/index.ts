@@ -36,6 +36,7 @@ export * from "./components/FormattingToolbar/DefaultButtons/FileCaptionButton.j
 export * from "./components/FormattingToolbar/DefaultButtons/FileDeleteButton.js";
 export * from "./components/FormattingToolbar/DefaultButtons/FileDownloadButton.js";
 export * from "./components/FormattingToolbar/DefaultButtons/FileRenameButton.js";
+export * from "./components/FormattingToolbar/DefaultButtons/ImagePreviewButton.js";
 export * from "./components/FormattingToolbar/DefaultButtons/FileReplaceButton.js";
 export * from "./components/FormattingToolbar/DefaultButtons/NestBlockButtons.js";
 export * from "./components/FormattingToolbar/DefaultButtons/TableCellMergeButton.js";

@@ -250,6 +250,12 @@ export const pt: Dictionary = {
   },
 
   formatting_toolbar: {
+    image_preview: {
+      open: "Ampliar imagem",
+      zoom_in: "Ampliar",
+      zoom_out: "Reduzir",
+      close: "Fechar",
+    },
     bold: {
       tooltip: "Negrito",
       secondary_tooltip: "Mod+B",

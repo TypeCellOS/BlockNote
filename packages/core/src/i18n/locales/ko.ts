@@ -271,6 +271,12 @@ export const ko: Dictionary = {
   },
 
   formatting_toolbar: {
+    image_preview: {
+      open: "이미지 확대",
+      zoom_in: "확대",
+      zoom_out: "축소",
+      close: "닫기",
+    },
     bold: {
       tooltip: "진하게",
       secondary_tooltip: "Mod+B",

@@ -301,6 +301,12 @@ export const ru: Dictionary = {
   },
 
   formatting_toolbar: {
+    image_preview: {
+      open: "Увеличить изображение",
+      zoom_in: "Увеличить",
+      zoom_out: "Уменьшить",
+      close: "Закрыть",
+    },
     bold: {
       tooltip: "Жирный",
       secondary_tooltip: "Mod+B",

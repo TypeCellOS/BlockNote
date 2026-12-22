@@ -243,6 +243,12 @@ export const ar: Dictionary = {
   },
 
   formatting_toolbar: {
+    image_preview: {
+      open: "تكبير الصورة",
+      zoom_in: "تكبير",
+      zoom_out: "تصغير",
+      close: "إغلاق",
+    },
     bold: {
       tooltip: "عريض",
       secondary_tooltip: "Mod+B",
