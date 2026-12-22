@@ -22,9 +22,9 @@ const BlockCatalogItem: React.FC<{ name: string; icon: React.ReactNode }> = ({
   name,
   icon,
 }) => (
-  <div className="group border-fd-border bg-fd-card relative flex cursor-default flex-col items-center justify-center overflow-hidden rounded-xl border p-3 transition-all duration-300 hover:-translate-y-1 hover:border-purple-200 hover:shadow-xl hover:shadow-purple-500/10 dark:hover:border-purple-800">
+  <div className="group border-fd-border bg-fd-card relative flex cursor-default flex-col items-center justify-center overflow-hidden rounded-xl border p-3 transition-all duration-300 hover:border-purple-200 hover:shadow-xl hover:shadow-purple-500/10 motion-safe:hover:-translate-y-1 dark:hover:border-purple-800">
     <div className="absolute inset-0 bg-gradient-to-br from-transparent to-purple-50/50 opacity-0 transition-opacity duration-300 group-hover:opacity-100 dark:to-purple-950/40" />
-    <div className="bg-fd-secondary text-fd-muted-foreground relative mb-2 flex h-9 w-9 items-center justify-center rounded-lg transition-all duration-300 group-hover:scale-110 group-hover:bg-purple-100 group-hover:text-purple-600 dark:group-hover:bg-purple-900/40 dark:group-hover:text-purple-300">
+    <div className="bg-fd-secondary text-fd-muted-foreground relative mb-2 flex h-9 w-9 items-center justify-center rounded-lg transition-all duration-300 group-hover:bg-purple-100 group-hover:text-purple-600 motion-safe:group-hover:scale-110 dark:group-hover:bg-purple-900/40 dark:group-hover:text-purple-300">
       {icon}
     </div>
     <span className="text-fd-muted-foreground group-hover:text-fd-foreground relative text-xs font-medium transition-colors">

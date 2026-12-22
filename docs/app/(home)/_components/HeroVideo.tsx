@@ -7,11 +7,13 @@ export const HeroVideo: React.FC = () => {
   return (
     <>
       <style>{`
-        .HeroVideo_link {
-          transition: transform 500ms;
-        }
-        .HeroVideo_link:hover {
-          transform: scale(1.02);
+        @media (prefers-reduced-motion: no-preference) {
+          .HeroVideo_link {
+            transition: scale 500ms;
+          }
+          .HeroVideo_link:hover {
+            scale: 1.02;
+          }
         }
         @media (min-width: 1024px) {
           .HeroVideo_container {
@@ -20,9 +22,6 @@ export const HeroVideo: React.FC = () => {
           .HeroVideo_link {
             transform: rotateY(-10deg) rotateX(2deg);
             transform-style: preserve-3d;
-          }
-          .HeroVideo_link:hover {
-            transform: rotateY(-10deg) rotateX(2deg) scale(1.02);
           }
         }
       `}</style>
