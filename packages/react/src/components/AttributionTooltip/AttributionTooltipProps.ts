@@ -1,4 +1,6 @@
+import type { CustomAttributions } from "@blocknote/core";
 import type { AttributionChange } from "@blocknote/core/y";
+import { AuthorLabel } from "./authorLabel.js";
 import { FormatChangeLabel } from "./formatChangeLabel.js";
 
 /**
@@ -19,6 +21,14 @@ export type AttributionTooltipProps = AttributionChange & {
   contentType: "inline-content" | "block";
   /** Resolved usernames (falls back to raw ids); empty when no author is named. */
   users: string[];
+  /** The custom attributions of the change, by name (e.g. `{ source: "ai" }`). */
+  customAttributions: CustomAttributions;
+  /**
+   * Turns the authors of the change into their label (e.g. `"Alice"`).
+   * Defaults to {@link defaultAuthorLabel} when the controller isn't given
+   * one.
+   */
+  authorLabel?: AuthorLabel;
   /**
    * Turns a modification mark's changed formats into its label (e.g.
    * `"Bold, Italic"`). Defaults to {@link defaultFormatChangeLabel} when the

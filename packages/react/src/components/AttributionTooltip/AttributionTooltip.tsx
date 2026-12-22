@@ -1,8 +1,10 @@
+import { customAttributionDOMAttributes } from "@blocknote/core";
 import { useMemo } from "react";
 
 import { useComponentsContext } from "../../editor/ComponentsContext.js";
 import { useDictionary } from "../../i18n/dictionary.js";
 import { AttributionTooltipProps } from "./AttributionTooltipProps.js";
+import { defaultAuthorLabel } from "./authorLabel.js";
 import { defaultFormatChangeLabel } from "./formatChangeLabel.js";
 
 /**
@@ -29,7 +31,11 @@ export const AttributionTooltip = (props: AttributionTooltipProps) => {
     const changes = dictionary.suggestion_changes;
     const formatChangeLabel =
       props.formatChangeLabel ?? defaultFormatChangeLabel;
-    const users = props.users.join(", ");
+    const users = (props.authorLabel ?? defaultAuthorLabel)({
+      users: props.users,
+      customAttributions: props.customAttributions,
+      dictionary,
+    });
 
     if (props.modificationType === "insert") {
       return users ? changes.inserted_by(users) : changes.inserted;
@@ -67,6 +73,9 @@ export const AttributionTooltip = (props: AttributionTooltipProps) => {
       className={"bn-suggestion-tooltip"}
       markClassName={props.className}
       backgroundColor={props.className ? undefined : props.color}
+      // The custom attributions of the change, as on its mark: the CSS of an
+      // app can style the tooltip of one source.
+      dataAttributes={customAttributionDOMAttributes(props.customAttributions)}
     >
       {text}
     </Components.AttributionTooltip.Root>

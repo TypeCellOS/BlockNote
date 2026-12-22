@@ -33,10 +33,12 @@ RUN mkdir -p /usr/local/lib/pnpm \
     && rm /tmp/pnpm.tgz
 
 # Copy ONLY the dependency manifests — every workspace member's package.json plus
-# the lockfile/workspace file — preserving their paths with --parents. These are
+# the lockfile/workspace file, and the patches that the workspace file names
+# (`patchedDependencies`) — preserving their paths with --parents. These are
 # the entire input to `pnpm install`, so editing package *source* can't bust this
-# layer (or the install below); only a manifest or the lockfile changing does.
-COPY --parents pnpm-lock.yaml pnpm-workspace.yaml **/package.json ./
+# layer (or the install below); only a manifest, the lockfile or a patch changing
+# does.
+COPY --parents pnpm-lock.yaml pnpm-workspace.yaml patches/* **/package.json ./
 
 # Install workspace deps (Linux binaries) + bootstrap the vite-plus toolchain
 # (the root `prepare` script runs `vp config`, which fetches vp's node runtime).

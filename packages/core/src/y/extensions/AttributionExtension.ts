@@ -1,5 +1,6 @@
 import { Plugin, PluginKey, type Transaction } from "prosemirror-state";
 import { getChangedRangeWithAttrs } from "../../api/getChangedRangeWithAttrs.js";
+import type { CustomAttributions } from "../../pm-nodes/suggestionMarks.js";
 import {
   createExtension,
   createStore,
@@ -32,6 +33,31 @@ const ATTRIBUTION_LOAD_PLUGIN_KEY = new PluginKey("attributionLoadUsers");
 
 /** Wrapper of an attribution mark; carries its author(s) in `data-user-ids`. */
 const ATTRIBUTION_MARK_SELECTOR = "[data-user-ids]";
+
+/**
+ * The custom attributions of a mark from its `data-custom-attributions`,
+ * which the mark view writes (see `YAttributionMarks`); `{}` if the mark has
+ * none.
+ */
+function parseCustomAttributions(json: string | undefined): CustomAttributions {
+  if (json === undefined) {
+    return {};
+  }
+  const customAttributions: unknown = JSON.parse(json);
+  if (
+    typeof customAttributions !== "object" ||
+    customAttributions === null ||
+    Array.isArray(customAttributions) ||
+    !Object.values(customAttributions).every(
+      (value) => typeof value === "string",
+    )
+  ) {
+    throw new Error(
+      "The custom attributions of a mark are not an object of strings",
+    );
+  }
+  return customAttributions as CustomAttributions;
+}
 
 /** Parse the JSON-encoded `data-user-ids` attribute; `[]` if missing/malformed. */
 const parseUserIds = (userIdsJSON: string | undefined): string[] => {
@@ -100,6 +126,12 @@ export type AttributionTooltipState = AttributionChange & {
    * when the change has no named author, e.g. in a version diff.
    */
   users: string[];
+  /**
+   * The custom attributions of the change, by name, for example
+   * `{ source: "ai" }` (see `mapAttributionToMark`). Empty when the change
+   * has none.
+   */
+  customAttributions: CustomAttributions;
   /**
    * Class name from the `getAttributionMarkClassName` callback (override path).
    * When present, the tooltip applies this and skips the inline `color`.
@@ -219,7 +251,8 @@ export const AttributionExtension = createExtension(
         const attributionIdentity = (wrapper: HTMLElement) => {
           const ids = parseUserIds(wrapper.dataset["userIds"]);
           const format = parseFormatKeys(wrapper.dataset["format"]);
-          return `${wrapper.tagName}:${wrapper.dataset["attributes"] ?? ""}:${format.join(",")}:${ids.join(",")}`;
+          const custom = wrapper.dataset["customAttributions"] ?? "";
+          return `${wrapper.tagName}:${wrapper.dataset["attributes"] ?? ""}:${format.join(",")}:${ids.join(",")}:${custom}`;
         };
 
         // Build the tooltip state from a wrapper's `data-*` attributes. A
@@ -263,6 +296,9 @@ export const AttributionExtension = createExtension(
             ...change,
             contentType,
             users: usersLabelArray(anchor.dataset["userIds"]),
+            customAttributions: parseCustomAttributions(
+              anchor.dataset["customAttributions"],
+            ),
             className: resolveAttributionMarkClassName(
               getAttributionMarkClassName?.({ contentType, modificationType }),
               "tooltip",

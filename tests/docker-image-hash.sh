@@ -12,6 +12,7 @@ blocknote_e2e_image_hash() {
        -o -path './tests/.vitest-attachments' \) -prune -o \
     \( -type f \( -name package.json -o -path './examples/*' \
        -o -path './pnpm-lock.yaml' -o -path './pnpm-workspace.yaml' \
+       -o -path './patches/*' \
        -o -path './tests/Dockerfile' -o -path './.dockerignore' \) \) -print0 |
     LC_ALL=C sort -z | xargs -0 shasum -a 256 -- | shasum -a 256 | cut -d' ' -f1
 }

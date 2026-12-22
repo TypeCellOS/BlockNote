@@ -12,11 +12,13 @@ import {
   type DefaultStyleSchema,
   type PropSchema,
 } from "@blocknote/core";
+import { AttributionExtension } from "@blocknote/core/y";
 import { describe, expect } from "vite-plus/test";
 import { page, server } from "vite-plus/test/browser";
 import "@blocknote/core/fonts/inter.css";
 import { resizeViewportForTest } from "../../../../tests/src/commands/browser/screenshotFull.js";
 import type { SetupEditor } from "../../../../tests/src/commands/browser/setupEditor.js";
+import { AttributionTooltipController } from "../components/AttributionTooltip/AttributionTooltipController.js";
 
 // These keyboard-navigation tests inspect the focus end of the DOM selection.
 export function readDOMSelection() {
@@ -888,3 +890,104 @@ if (!screenReader) {
     });
   });
 }
+
+describe("attribution tooltip", () => {
+  /**
+   * An editor with the attribution extension and an inserted text, with the
+   * pointer on the text. `attributionTooltip` is the prop of the view, and
+   * `customAttributions` are the custom attributions of the insertion.
+   */
+  async function hoverInsertion(
+    setupEditor: SetupEditor,
+    attributionTooltip: boolean | undefined,
+    customAttributions: Record<string, string> | null = null,
+  ) {
+    const { editor } = await setupEditor({
+      initialContent: [{ type: "paragraph", content: "hello" }],
+      extensions: [AttributionExtension()],
+      props: { attributionTooltip },
+    });
+    const markType = editor.pmSchema.marks["y-attributed-insert"];
+    editor.transact((tr) =>
+      tr.addMark(
+        3,
+        8,
+        markType.create({ userIds: ["alice"], customAttributions }),
+      ),
+    );
+    editor
+      .domElement!.querySelector("ins")!
+      .dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    await expect
+      .poll(() => editor.getExtension(AttributionExtension)!.store.state)
+      .toBeDefined();
+  }
+
+  it("shows the default attribution tooltip of a change", async ({
+    setupEditor,
+  }) => {
+    await hoverInsertion(setupEditor, undefined);
+
+    await expect
+      .poll(() => document.querySelector(".bn-suggestion-tooltip"))
+      .not.toBeNull();
+  });
+
+  it("puts the custom attributions of a change on its tooltip, as on its mark", async ({
+    setupEditor,
+  }) => {
+    await hoverInsertion(setupEditor, undefined, { source: "ai" });
+
+    await expect
+      .poll(() =>
+        document
+          .querySelector(".bn-suggestion-tooltip")
+          ?.getAttribute("data-attribution-source"),
+      )
+      .toBe("ai");
+  });
+
+  it("names the authors of a change with the `authorLabel` of the controller, from the custom attributions", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor({
+      initialContent: [{ type: "paragraph", content: "hello" }],
+      extensions: [AttributionExtension()],
+      props: { attributionTooltip: false },
+      children: (
+        <AttributionTooltipController
+          authorLabel={({ users, customAttributions }) =>
+            `${users.join(", ")} via ${String(customAttributions["source"])}`
+          }
+        />
+      ),
+    });
+    const markType = editor.pmSchema.marks["y-attributed-insert"];
+    editor.transact((tr) =>
+      tr.addMark(
+        3,
+        8,
+        markType.create({
+          userIds: ["alice"],
+          customAttributions: { source: "ai" },
+        }),
+      ),
+    );
+    editor
+      .domElement!.querySelector("ins")!
+      .dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+
+    await expect
+      .poll(() => document.querySelector(".bn-suggestion-tooltip")?.textContent)
+      .toBe("Inserted by: alice via ai");
+  });
+
+  it("shows no default attribution tooltip with `attributionTooltip={false}`, for an app that shows its own", async ({
+    setupEditor,
+  }) => {
+    await hoverInsertion(setupEditor, false);
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+
+    expect(document.querySelector(".bn-suggestion-tooltip")).toBeNull();
+  });
+});

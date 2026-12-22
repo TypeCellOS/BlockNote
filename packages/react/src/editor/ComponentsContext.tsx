@@ -325,6 +325,12 @@ export type ComponentProps = {
        * can't inherit the mark's color.
        */
       backgroundColor?: string;
+      /**
+       * The data attributes of the change, for the CSS of an app (e.g.
+       * `data-attribution-source="ai"`, see `customAttributionDOMAttributes`).
+       * `Root` puts them on its element.
+       */
+      dataAttributes?: Record<`data-${string}`, string>;
       children?: ReactNode;
     };
   };

@@ -1,0 +1,1066 @@
+[
+  {
+    "id": "b1",
+    "type": "heading",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left",
+      "level": 1,
+      "isToggleable": false
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Manipulating Blocks",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b2",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "BlockNote operates on a ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "block-based architecture",
+        "styles": {
+          "bold": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ", where all content is organized into discrete blocks. Understanding how to manipulate these blocks is fundamental to working with BlockNote effectively.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b3",
+    "type": "heading",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left",
+      "level": 2,
+      "isToggleable": false
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Block-Based Architecture",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b4",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "In BlockNote, everything is a block. A paragraph is a block, a heading is a block, a list item is a block, and even complex structures like tables are composed of blocks. This unified approach makes document manipulation consistent and predictable.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b5",
+    "type": "heading",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left",
+      "level": 2,
+      "isToggleable": false
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Core Block Operations",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b6",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "BlockNote provides a comprehensive set of operations for manipulating blocks, all working at the block level:",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b7",
+    "type": "heading",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left",
+      "level": 3,
+      "isToggleable": false
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Reading Blocks",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b8",
+    "type": "bulletListItem",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Get the entire document",
+        "styles": {
+          "bold": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " - Retrieve all top-level blocks",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b9",
+    "type": "bulletListItem",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Get specific blocks",
+        "styles": {
+          "bold": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " - Access individual blocks by ID or reference",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b10",
+    "type": "bulletListItem",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Navigate relationships",
+        "styles": {
+          "bold": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " - Find previous, next, or parent blocks",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b11",
+    "type": "bulletListItem",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Traverse all blocks",
+        "styles": {
+          "bold": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " - Iterate through the entire document structure",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b12",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "link",
+        "href": "/docs/reference/editor/manipulating-content#reading-blocks",
+        "content": [
+          {
+            "type": "text",
+            "text": "See more in the API reference",
+            "styles": {}
+          }
+        ]
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b13",
+    "type": "codeBlock",
+    "props": {
+      "language": "typescript"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "// Get the entire document\nconst document: Block[] = editor.document;\n\n// Get a specific block\nconst block = editor.getBlock(blockId);\n\n// Get the previous block\nconst previousBlock = editor.getPreviousBlock(blockId);\n\n// Get the next block\nconst nextBlock = editor.getNextBlock(blockId);",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b14",
+    "type": "heading",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left",
+      "level": 3,
+      "isToggleable": false
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Creating Blocks",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b15",
+    "type": "bulletListItem",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Insert new blocks",
+        "styles": {
+          "bold": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " - Add blocks before or after existing ones",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b16",
+    "type": "bulletListItem",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Create complex structures",
+        "styles": {
+          "bold": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " - Build nested blocks like lists and tables",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b17",
+    "type": "bulletListItem",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Generate blocks programmatically",
+        "styles": {
+          "bold": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " - Create blocks from data or user input",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b18",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "link",
+        "href": "/docs/reference/editor/manipulating-content#inserting-blocks",
+        "content": [
+          {
+            "type": "text",
+            "text": "See more in the API reference",
+            "styles": {}
+          }
+        ]
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b19",
+    "type": "codeBlock",
+    "props": {
+      "language": "typescript"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "// Insert a simple paragraph block\neditor.insertBlocks(\n  [{ type: \"paragraph\", content: \"Hello, world!\" }],\n  referenceBlock,\n);\n\n// Create a complex block structure\neditor.insertBlocks(\n  [\n    { type: \"heading\", content: \"My Heading\" },\n    { type: \"paragraph\", content: \"Some content\" },\n    { type: \"bulletListItem\", content: \"List item 1\" },\n    { type: \"bulletListItem\", content: \"List item 2\" },\n  ],\n  referenceBlock,\n);",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b20",
+    "type": "heading",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left",
+      "level": 3,
+      "isToggleable": false
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Modifying Blocks",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b21",
+    "type": "bulletListItem",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Update existing blocks",
+        "styles": {
+          "bold": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " - Change block type, content, or properties",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b22",
+    "type": "bulletListItem",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Replace blocks",
+        "styles": {
+          "bold": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " - Swap one or more blocks with new blocks",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b23",
+    "type": "bulletListItem",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Move blocks",
+        "styles": {
+          "bold": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " - Reorder blocks by moving them up or down",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b24",
+    "type": "bulletListItem",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Nest and unnest",
+        "styles": {
+          "bold": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " - Change the hierarchy by indenting or outdenting blocks",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b25",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "link",
+        "href": "/docs/reference/editor/manipulating-content#updating-blocks",
+        "content": [
+          {
+            "type": "text",
+            "text": "See more in the API reference",
+            "styles": {}
+          }
+        ]
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b26",
+    "type": "codeBlock",
+    "props": {
+      "language": "typescript"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "// Change a block's type\neditor.updateBlock(blockId, { type: \"heading\" });\n\n// Update block content and properties\neditor.updateBlock(blockId, {\n  content: \"Updated content\",\n  props: { level: 2 },\n});",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b27",
+    "type": "heading",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left",
+      "level": 3,
+      "isToggleable": false
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Removing Blocks",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b28",
+    "type": "bulletListItem",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Delete specific blocks",
+        "styles": {
+          "bold": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " - Remove individual blocks or groups of blocks",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b29",
+    "type": "bulletListItem",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Clear selections",
+        "styles": {
+          "bold": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " - Remove blocks based on user selection",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b30",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "link",
+        "href": "/docs/reference/editor/manipulating-content#removing-blocks",
+        "content": [
+          {
+            "type": "text",
+            "text": "See more in the API reference",
+            "styles": {}
+          }
+        ]
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b31",
+    "type": "codeBlock",
+    "props": {
+      "language": "typescript"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "// Remove specific blocks\neditor.removeBlocks([blockId1, blockId2]);\n\n// Replace blocks with new blocks\neditor.replaceBlocks(\n  [oldBlockId],\n  [{ type: \"paragraph\", content: \"New content\" }],\n);",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b32",
+    "type": "heading",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left",
+      "level": 2,
+      "isToggleable": false
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Working with Cursor and Selections",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b33",
+    "type": "bulletListItem",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Read cursor position",
+        "styles": {
+          "bold": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " - Get information about where the user's cursor is located",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b34",
+    "type": "bulletListItem",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Set cursor position",
+        "styles": {
+          "bold": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " - Move the cursor to specific blocks",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b35",
+    "type": "bulletListItem",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Read selections",
+        "styles": {
+          "bold": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " - Access blocks currently selected by the user",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b36",
+    "type": "bulletListItem",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Set selections",
+        "styles": {
+          "bold": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " - Programmatically select ranges of blocks",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b37",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "link",
+        "href": "/docs/reference/editor/cursor-selections",
+        "content": [
+          {
+            "type": "text",
+            "text": "See more in the API reference",
+            "styles": {}
+          }
+        ]
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b38",
+    "type": "codeBlock",
+    "props": {
+      "language": "typescript"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "// Get cursor position information\nconst cursorPosition = editor.getTextCursorPosition();\n\n// Set cursor to a specific block\neditor.setTextCursorPosition(blockId, \"start\");\n\n// Get current selection\nconst selection = editor.getSelection();\n\n// Set selection programmatically\neditor.setSelection(startBlockId, endBlockId);",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b39",
+    "type": "heading",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left",
+      "level": 2,
+      "isToggleable": false
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Best Practices",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b40",
+    "type": "numberedListItem",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Work with block references",
+        "styles": {
+          "bold": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " - Use existing blocks as references for positioning new blocks",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b41",
+    "type": "numberedListItem",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Handle errors gracefully",
+        "styles": {
+          "bold": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " - Operations can fail if blocks don't exist or are invalid",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b42",
+    "type": "numberedListItem",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Consider user experience",
+        "styles": {
+          "bold": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " - Think about how your block manipulations affect the user's workflow",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b43",
+    "type": "numberedListItem",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Group related operations",
+        "styles": {
+          "bold": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " - Use ",
+        "styles": {}
+      },
+      {
+        "type": "link",
+        "href": "/docs/reference/editor/overview#transactions",
+        "content": [
+          {
+            "type": "text",
+            "text": "transactions",
+            "styles": {}
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "text": " to group multiple block changes into a single undo/redo operation",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b44",
+    "type": "heading",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left",
+      "level": 2,
+      "isToggleable": false
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Next Steps",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b45",
+    "type": "paragraph",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "This overview covers the fundamental concepts of block manipulation in BlockNote. For detailed API reference and specific examples, see:",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b46",
+    "type": "bulletListItem",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "link",
+        "href": "/docs/reference/editor/manipulating-content",
+        "content": [
+          {
+            "type": "text",
+            "text": "Manipulating Blocks Reference",
+            "styles": {}
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "text": " - Complete API documentation",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b47",
+    "type": "bulletListItem",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "link",
+        "href": "/docs/reference/editor/cursor-selections",
+        "content": [
+          {
+            "type": "text",
+            "text": "Cursor & Selections",
+            "styles": {}
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "text": " - Working with user selections",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b48",
+    "type": "bulletListItem",
+    "props": {
+      "backgroundColor": "default",
+      "textColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "link",
+        "href": "/docs/features/blocks",
+        "content": [
+          {
+            "type": "text",
+            "text": "Block Types",
+            "styles": {}
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "text": " - Understanding different block types and their properties",
+        "styles": {}
+      }
+    ],
+    "children": []
+  }
+]

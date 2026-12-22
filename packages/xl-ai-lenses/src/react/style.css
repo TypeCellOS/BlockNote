@@ -1,0 +1,147 @@
+/* YED: TBD, what should be here and what in the skins? */
+
+.bn-combobox {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+}
+
+.bn-combobox-items {
+  max-width: 50%;
+}
+
+.bn-combobox-items:empty {
+  display: none;
+}
+
+/* The answer of the agent after a run of the menu with no change, between
+   the field and the items. A card with the look of the items: the variables
+   of the suggestion menu (`@blocknote/react`, `theme.css`). */
+.bn-combobox-answer {
+  background-color: var(--bn-suggestion-menu-background);
+  border: var(--bn-suggestion-menu-border);
+  border-radius: var(--bn-suggestion-menu-radius);
+  box-shadow: var(--bn-suggestion-menu-shadow);
+  box-sizing: border-box;
+  color: var(--bn-suggestion-menu-color);
+  font-size: 14px;
+  padding: 8px 12px;
+  white-space: pre-wrap;
+}
+
+/* The button "Stop" in the right section of the field during a run. The
+   right section of Mantine takes no pointer events, thus the button sets
+   them. */
+.bn-combobox-stop {
+  align-items: center;
+  background: none;
+  border: none;
+  border-radius: var(--bn-radius-small);
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  justify-content: center;
+  padding: 4px;
+  pointer-events: auto;
+}
+
+.bn-combobox-stop:hover {
+  background-color: var(--bn-suggestion-menu-item-hover-background);
+}
+
+/* The changes of the agent, in the two modes: the look of the suggestion
+   marks of core (the suggestion rules of `Block.css`), in the colors of the
+   agent. A mark of the agent has the custom attributions of the agent
+   (`data-attribution-source="ai"`, see `AGENT_ATTRIBUTIONS`): each mark of
+   the proposal mode (`client/proposal/suggestionMarks.ts`), and the mark of
+   a change of the agent in the Yjs 14 mode. A format change of the Yjs 14
+   mode keeps the colors of its author: Yjs gives a format change only its
+   authors.
+   The rules of core read the colors of a mark from `--user-color-light` and
+   `--user-color-dark` on the wrapper of the mark. In the Yjs 14 mode, the
+   wrapper has the colors of the author in its `style`: `!important` lets
+   the colors of the agent win over them. */
+
+/* The changes but deletions: a light blue tint and blue text. */
+.bn-root :not(del)[data-attribution-source="ai"] {
+  --user-color-light: rgb(209 229 249) !important;
+  --user-color-dark: rgb(20 95 170) !important;
+}
+
+/* On a dark surface, core colors the text with `--user-color-light`: in
+   dark mode, and in the `pre` of a code block, which is dark in both
+   themes. */
+.dark.bn-root :not(del)[data-attribution-source="ai"],
+.bn-root
+  [data-content-type="codeBlock"]
+  > pre
+  :not(del)[data-attribution-source="ai"] {
+  --user-color-light: rgb(125 180 240) !important;
+}
+
+/* Deletions: faded text, struck through by core, in the two themes. A
+   deleted block without text shows as a light card. */
+.bn-root del[data-attribution-source="ai"] {
+  --user-color-light: rgb(200 190 175 / 0.45) !important;
+  --user-color-dark: rgb(100 90 75 / 0.3) !important;
+}
+
+/* A line under inserted text. */
+.bn-root ins[data-attribution-source="ai"] > .bn-suggestion-mark {
+  border-bottom: 2px solid rgb(24 122 220 / 0.1);
+  border-radius: 0;
+}
+
+.dark.bn-root ins[data-attribution-source="ai"] > .bn-suggestion-mark,
+.bn-root
+  [data-content-type="codeBlock"]
+  > pre
+  ins[data-attribution-source="ai"]
+  > .bn-suggestion-mark {
+  border-bottom-color: rgb(24 122 220 / 0.4);
+}
+
+/* The tooltip of a change of the agent: the blue of the agent. The box of
+   the tooltip has the color of the author in its `style`: `!important` lets
+   the color of the agent win over it. */
+.bn-suggestion-tooltip[data-attribution-source="ai"] {
+  background-color: rgb(20 95 170) !important;
+}
+
+/* The changes of one area, while its card has the pointer or the focus
+   (see `DocumentAgentAreaMark`). */
+.bn-document-agent-marked-area {
+  /* The system color of a selection, as the selection that core shows. */
+  outline: 2px solid Highlight;
+  outline-offset: 1px;
+}
+
+/* The review panel: the cards of the comments UI (see `ReviewPanel`). */
+.bn-ai-review-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bn-ai-review-reason {
+  font-size: 14px;
+  white-space: pre-wrap;
+}
+
+/* The card of the skin has no focus outline of its own, and a card can
+   have the focus: it marks its area. */
+.bn-ai-review-card:focus-visible {
+  outline: 2px solid Highlight;
+  outline-offset: 2px;
+}
+
+/* Only for a screen reader. */
+.bn-ai-review-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

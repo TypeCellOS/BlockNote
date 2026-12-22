@@ -1,10 +1,10 @@
 import { pauseSync, ySyncPluginKey } from "@y/prosemirror";
 import * as Y from "@y/y";
-import { afterEach, expect } from "vite-plus/test";
+import { afterEach, describe, expect } from "vite-plus/test";
 
 import type { SetupEditor } from "../../../../../tests/src/commands/node/setupEditor.js";
 import { withCollaboration } from "./index.js";
-import { YSyncExtension } from "./YSync.js";
+import { mapAttributionToMark, YSyncExtension } from "./YSync.js";
 import { LoadingExtension } from "../../extensions/Loading/Loading.js";
 import { blocksToYDoc } from "../utils.js";
 
@@ -312,3 +312,64 @@ it.for([false, true])(
     expect(ySyncPluginKey.getState(editor.prosemirrorState)?.ytype).toBeNull();
   },
 );
+
+describe("mapAttributionToMark", () => {
+  it("keeps the custom attributions of an insertion on its marks", () => {
+    expect(
+      mapAttributionToMark(null, {
+        insert: ["user-1"],
+        "insert:source": "ai",
+        // A custom attribution of a deletion: the content is not deleted.
+        "delete:source": "other",
+      }),
+    ).toEqual({
+      "y-attributed-insert": {
+        userIds: ["user-1"],
+        customAttributions: { source: "ai" },
+      },
+      // The value for a changed node attribute.
+      "y-attributed-attrs": {
+        userIds: ["user-1"],
+        timestamp: null,
+        customAttributions: { source: "ai" },
+      },
+    });
+  });
+
+  it("keeps the custom attributions of a deletion on its marks", () => {
+    expect(
+      mapAttributionToMark(null, {
+        delete: ["user-1"],
+        deleteAt: 5,
+        "delete:source": "ai",
+      }),
+    ).toEqual({
+      "y-attributed-delete": {
+        userIds: ["user-1"],
+        customAttributions: { source: "ai" },
+      },
+      "y-attributed-attrs": {
+        userIds: ["user-1"],
+        timestamp: 5,
+        customAttributions: { source: "ai" },
+      },
+    });
+  });
+
+  it("gives null custom attributions to a change without them", () => {
+    // y-prosemirror uses its own value for a changed node attribute.
+    expect(mapAttributionToMark(null, { insert: ["user-1"] })).toEqual({
+      "y-attributed-insert": { userIds: ["user-1"], customAttributions: null },
+    });
+  });
+
+  it("keeps only the custom attributions with a string value", () => {
+    expect(
+      mapAttributionToMark(null, {
+        insert: ["user-1"],
+        "insert:source": "ai",
+        "insert:run": 5,
+      })["y-attributed-insert"],
+    ).toEqual({ userIds: ["user-1"], customAttributions: { source: "ai" } });
+  });
+});
