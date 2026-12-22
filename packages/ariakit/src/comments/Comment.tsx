@@ -2,8 +2,8 @@ import { Group as AriakitGroup } from "@ariakit/react";
 
 import { assertEmpty } from "@blocknote/core";
 import {
-  CommentTimestamp,
   ComponentProps,
+  useComponentsContext,
   useDictionary,
 } from "@blocknote/react";
 import { forwardRef } from "react";
@@ -17,6 +17,7 @@ const AuthorInfo = forwardRef<
 >((props, _ref) => {
   const { authorInfo, timestamp, edited, ...rest } = props;
   const dict = useDictionary();
+  const Components = useComponentsContext()!;
 
   assertEmpty(rest, false);
 
@@ -39,7 +40,7 @@ const AuthorInfo = forwardRef<
       <div className={"bn-ak-username"}>
         {authorInfo.username}
         <span>
-          <CommentTimestamp timestamp={timestamp} />{" "}
+          <Components.Generic.Timestamp timestamp={timestamp} />{" "}
           {edited && `(${dict.comments.edited})`}
         </span>
       </div>

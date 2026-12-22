@@ -47,6 +47,7 @@ export default defineConfig(
         lib: {
           entry: {
             "blocknote-react": path.resolve(__dirname, "src/index.ts"),
+            comments: path.resolve(__dirname, "src/comments.ts"),
             versioning: path.resolve(__dirname, "src/versioning.ts"),
           },
           name: "blocknote-react",

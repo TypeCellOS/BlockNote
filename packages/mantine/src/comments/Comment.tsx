@@ -1,7 +1,7 @@
 import { assertEmpty } from "@blocknote/core";
 import {
-  CommentTimestamp,
   ComponentProps,
+  useComponentsContext,
   useDictionary,
 } from "@blocknote/react";
 import { Avatar, Group, Skeleton, Text } from "@mantine/core";
@@ -16,6 +16,7 @@ const AuthorInfo = forwardRef<
 >((props, _ref) => {
   const { authorInfo, timestamp, edited, ...rest } = props;
   const dict = useDictionary();
+  const Components = useComponentsContext()!;
 
   assertEmpty(rest, false);
 
@@ -44,7 +45,7 @@ const AuthorInfo = forwardRef<
       <Text fz="sm" fw={"bold"}>
         {authorInfo.username}
         <Text fz="xs" c="dimmed" span ml={"xs"}>
-          <CommentTimestamp timestamp={timestamp} />{" "}
+          <Components.Generic.Timestamp timestamp={timestamp} />{" "}
           {edited && `(${dict.comments.edited})`}
         </Text>
       </Text>

@@ -4,7 +4,7 @@ import {
   DefaultThreadStoreAuth,
 } from "@blocknote/core/comments";
 import { YjsThreadStore } from "@blocknote/core/y";
-import { ThreadsSidebar } from "@blocknote/react";
+import { ThreadsSidebar } from "@blocknote/react/comments";
 import * as Y from "@y/y";
 
 import { describe, expect, type TestContext } from "vite-plus/test";
