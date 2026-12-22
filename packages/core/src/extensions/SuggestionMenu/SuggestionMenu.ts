@@ -293,7 +293,8 @@ export const SuggestionMenu = createExtension(({ editor }) => {
               }
               const trackedPosition = trackPosition(
                 editor,
-                newState.selection.from -
+                // Some keyboards keep composed text selected, so use its end.
+                newState.selection.to -
                   // Need to account for the trigger char that was inserted, so we offset the position by the length of the trigger character.
                   suggestionPluginTransactionMeta.triggerCharacter.length,
               );
@@ -354,7 +355,7 @@ export const SuggestionMenu = createExtension(({ editor }) => {
         },
 
         props: {
-          handleTextInput(view, from, _to, text) {
+          handleTextInput(view, from, _to, text, deflt) {
             const doc = view.state.doc;
             // Sort triggers by length (longest first) so that a more specific
             // multi-character trigger (e.g. "img:") is preferred over a shorter
@@ -380,7 +381,8 @@ export const SuggestionMenu = createExtension(({ editor }) => {
                 ) {
                   continue;
                 }
-                view.dispatch(view.state.tr.insertText(text));
+                // Inserting the text ourselves would interrupt a composition.
+                view.dispatch(deflt());
                 view.dispatch(
                   view.state.tr
                     .setMeta(suggestionMenuPluginKey, {
