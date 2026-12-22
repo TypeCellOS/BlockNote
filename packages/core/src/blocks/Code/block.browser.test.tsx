@@ -398,6 +398,38 @@ describe("Code", () => {
     );
   });
   describe("keyboard", () => {
+    it.for(["ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight"] as const)(
+      "navigates out of code on %s and inserts only on Enter",
+      async (key, { setupEditor, pressKey }) => {
+        const { editor } = await setupEditor({
+          mountType: "dom",
+          initialContent: [
+            { id: "code", type: "codeBlock", content: "let x = 1;" },
+          ],
+        });
+        const before = editor.document;
+        const leading = key === "ArrowUp" || key === "ArrowLeft";
+        editor.setTextCursorPosition("code", leading ? "start" : "end");
+        editor.focus();
+
+        await pressKey(key);
+
+        expect(editor.document).toEqual(before);
+        await pressKey("Enter");
+        const [paragraph, ...rest] = leading
+          ? editor.document
+          : editor.document.toReversed();
+        expect(paragraph).toMatchObject({
+          id: expect.any(String),
+          type: "paragraph",
+          content: [],
+        });
+        expect(paragraph.id).not.toBe("code");
+        expect(rest).toEqual(before);
+        expect(editor.getTextCursorPosition().block.id).toBe(paragraph.id);
+      },
+    );
+
     it("reaches the picker from after the editor, reveals it, and tabs out", async ({
       setupEditor,
       page,

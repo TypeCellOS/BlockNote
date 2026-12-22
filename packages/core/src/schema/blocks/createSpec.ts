@@ -471,7 +471,9 @@ export function addNodeAndExtensionsToSpec<
   // for every node in the schema, hence the name gate.)
   const node = builtNode.extend({
     extendNodeSchema(extension) {
-      return extension.name === builtNode.name ? { blockConfig } : {};
+      return extension.name === builtNode.name
+        ? { blockConfig, createGapCursor: implementation.meta.gapCursor }
+        : {};
     },
   });
 

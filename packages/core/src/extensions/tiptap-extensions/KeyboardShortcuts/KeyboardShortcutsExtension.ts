@@ -1,5 +1,5 @@
 import { type ChainedCommands, Extension } from "@tiptap/core";
-import { GapCursor } from "@tiptap/pm/gapcursor";
+import { GapCursor } from "prosemirror-gapcursor";
 import { Fragment, type Node, type ResolvedPos } from "prosemirror-model";
 import {
   NodeSelection,

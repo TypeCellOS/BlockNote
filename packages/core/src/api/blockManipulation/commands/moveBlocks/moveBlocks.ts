@@ -1,4 +1,4 @@
-import { GapCursor } from "@tiptap/pm/gapcursor";
+import { GapCursor } from "prosemirror-gapcursor";
 import type { NodeType, Schema } from "prosemirror-model";
 import {
   NodeSelection,

@@ -11,6 +11,11 @@
   --N40: #dfe1e6; /* Light neutral used for subtle borders and text on dark background */
 }
 
+/* Match the editor's text color instead of ProseMirror's fixed black line. */
+.bn-editor .ProseMirror-gapcursor::after {
+  border-top-color: currentColor;
+}
+
 .bn-comment-editor {
   width: 100%;
   padding: 0;

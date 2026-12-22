@@ -1,4 +1,4 @@
-import { GapCursor } from "@tiptap/pm/gapcursor";
+import { GapCursor } from "prosemirror-gapcursor";
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import { describe, expect } from "vite-plus/test";
 
