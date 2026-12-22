@@ -151,9 +151,10 @@ export const SourceBlockWithPreviewExtension = createExtension(
         signal.addEventListener("abort", unsubscribeSelectionChange);
 
         // Prevents editing of the hidden source while the popup is closed, and
-        // removes the block when its source is empty. Handled here rather than
-        // in `keyboardShortcuts` as it needs to match any text-input key, which
-        // a keymap can't express.
+        // removes the block on deletion while the popup is closed, whatever
+        // its content. An empty source removes the block while the popup is
+        // open too. Handled here rather than in `keyboardShortcuts` as it needs
+        // to match any text-input key, which a keymap can't express.
         const handleKeyDown = (event: KeyboardEvent) => {
           if (!editor.isEditable) {
             return;
@@ -166,13 +167,23 @@ export const SourceBlockWithPreviewExtension = createExtension(
 
           const editing = store.state.popupOpen === block.id;
           const deleting = event.key === "Backspace" || event.key === "Delete";
+          // Let ProseMirror delete cross-block selections in either popup state,
+          // preserving source text outside the selection and deleting selected
+          // text in adjacent blocks.
+          if (
+            deleting &&
+            editor.getSelection()?.blocks.some(({ id }) => id !== block.id)
+          ) {
+            return;
+          }
+
           // Deleting in a visible source is left to ProseMirror. An empty
-          // source has nothing to delete there, and a forward delete would join
-          // the next block into the `text*` source, losing that block's text -
-          // so an empty source removes the block, as a closed popup does.
+          // source has nothing to delete there, and a forward delete would let
+          // core delete the next block and drop its text, as the `text*` source
+          // can't hold its styles - so an empty source removes the block, as a
+          // closed popup does.
           const sourceEmpty =
-            editor.prosemirrorView?.state.selection.$from.parent.content
-              .size === 0;
+            Array.isArray(block.content) && block.content.length === 0;
           if (editing && (!deleting || !sourceEmpty)) {
             return;
           }
@@ -186,9 +197,8 @@ export const SourceBlockWithPreviewExtension = createExtension(
           }
 
           if (
-            !editing &&
-            ((event.key.length === 1 && !event.ctrlKey && !event.metaKey) ||
-              event.key === "Tab")
+            (event.key.length === 1 && !event.ctrlKey && !event.metaKey) ||
+            event.key === "Tab"
           ) {
             event.preventDefault();
             event.stopImmediatePropagation();

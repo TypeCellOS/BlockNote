@@ -316,31 +316,90 @@ describe("Math block source popup keyboard handling", () => {
       await expectPopup(true);
     }
 
-    it("Delete removes the block instead of joining the next block into it", async ({
-      setupEditor,
-    }) => {
-      await setupEmpty(setupEditor);
-      await openEmptySource();
+    it.for(["Delete", "Backspace"])(
+      "%s removes the block and keeps the next block",
+      async (key, { setupEditor }) => {
+        await setupEmpty(setupEditor);
+        await openEmptySource();
 
-      // Joining the next block into the empty source would drop its text, as
-      // the source can't hold styles.
-      expect(pressKey("Delete")).toBe(true);
-      expect(editor.document.map((block) => block.id)).toEqual(["after"]);
-      expect(editor.getBlock("after")?.content).toEqual([
-        { type: "text", text: "after", styles: {} },
-      ]);
-    });
+        // Core's forward delete would remove the next block and drop its text.
+        expect(pressKey(key)).toBe(true);
+        expect(editor.document.map((block) => block.id)).toEqual(["after"]);
+        expect(editor.getBlock("after")?.content).toEqual([
+          { type: "text", text: "after", styles: {} },
+        ]);
+      },
+    );
+  });
 
-    it("Backspace removes the block too", async ({ setupEditor }) => {
-      await setupEmpty(setupEditor);
-      await openEmptySource();
+  describe("deleting a selection that reaches past the block", () => {
+    it.for([
+      { open: true, key: "Delete" },
+      { open: false, key: "Backspace" },
+    ])(
+      "preserves unselected source with $key and popup open: $open",
+      async ({ open, key }, { setupEditor }) => {
+        await setup(setupEditor, [
+          { id: "before", type: "paragraph", content: "" },
+          { id: "math", type: "mathBlock", content: "a^2" },
+          { id: "after", type: "paragraph", content: "after" },
+        ]);
+        editor.setTextCursorPosition("math", "start");
+        if (open) {
+          pressKey("Enter");
+          await expectPopup(true);
+        }
 
-      expect(pressKey("Backspace")).toBe(true);
-      expect(editor.document.map((block) => block.id)).toEqual(["after"]);
-      expect(editor.getBlock("after")?.content).toEqual([
-        { type: "text", text: "after", styles: {} },
-      ]);
-    });
+        // The anchor is at the source start and the head at the preceding
+        // empty paragraph end, so none of the formula text is selected.
+        editor.setSelection("math", "before");
+        expect(editor.getSelection()?.blocks.map(({ id }) => id)).toEqual([
+          "before",
+          "math",
+        ]);
+        await expectPopup(open);
+        pressKey(key);
+
+        expect(editor.getBlock("math")?.content).toEqual([
+          { type: "text", text: "a^2", styles: {} },
+        ]);
+        expect(editor.getBlock("after")?.content).toEqual([
+          { type: "text", text: "after", styles: {} },
+        ]);
+      },
+    );
+
+    it.for([
+      { open: true, key: "Backspace" },
+      { open: false, key: "Delete" },
+    ])(
+      "deletes selected following text with $key and popup open: $open",
+      async ({ open, key }, { setupEditor }) => {
+        await setup(setupEditor, [
+          { id: "before", type: "paragraph", content: "before" },
+          { id: "math", type: "mathBlock", content: "" },
+          { id: "after", type: "paragraph", content: "after" },
+        ]);
+        editor.setTextCursorPosition("math", "start");
+        if (open) {
+          pressKey("Enter");
+          await expectPopup(true);
+        }
+        editor.setSelection("math", "after");
+        expect(editor.getSelection()?.blocks.map(({ id }) => id)).toEqual([
+          "math",
+          "after",
+        ]);
+        await expectPopup(open);
+        pressKey(key);
+
+        expect(editor.document).toHaveLength(2);
+        expect(editor.getBlock("before")?.content).toEqual([
+          { type: "text", text: "before", styles: {} },
+        ]);
+        expect(editor.document[1].content).toEqual([]);
+      },
+    );
   });
 
   describe("at the document edges", () => {
