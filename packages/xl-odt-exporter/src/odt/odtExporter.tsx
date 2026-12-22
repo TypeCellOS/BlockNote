@@ -109,7 +109,7 @@ export class ODTExporter<
   }> = [];
 
   private styleCounter = 0;
-  private readonly registeredStyleNames = new Map<string, string>();
+  private registeredStyleNames = new Map<string, string>();
 
   private readonly fontFamily: string;
   public readonly monoFontFamily: string;
@@ -365,6 +365,21 @@ export class ODTExporter<
       header?: string | XMLDocument;
       footer?: string | XMLDocument;
     },
+  ): Promise<Blob> {
+    // Mappings register assets and styles on their exporter. Give each call
+    // its own registries, including when exports overlap or a mapping throws.
+    const scoped: this = Object.create(this);
+    scoped.automaticStyles = new Map();
+    scoped.pictures = new Map();
+    scoped.objects = [];
+    scoped.styleCounter = 0;
+    scoped.registeredStyleNames = new Map();
+    return scoped.renderDocument(blocks, options);
+  }
+
+  private async renderDocument(
+    blocks: Block<B, I, S>[],
+    options?: { header?: string | XMLDocument; footer?: string | XMLDocument },
   ): Promise<Blob> {
     const xmlOptionToString = (xmlDocument: string | XMLDocument) => {
       const xmlNamespacesRegEx =

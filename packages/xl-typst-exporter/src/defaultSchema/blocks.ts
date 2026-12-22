@@ -180,6 +180,13 @@ function renderTable(
         ? `table.cell(${args.join(", ")})[${body}]`
         : `[${body}]`;
     });
+    // Typst lays cells out sequentially. Fill only unoccupied trailing tracks
+    // so the next row starts at its own first available column.
+    for (; col < count; col++) {
+      if ((coveredUntil[col] ?? 0) <= row) {
+        rendered.push("[]");
+      }
+    }
     // A native header can repeat only up to a boundary crossed by no span.
     if (row < headerRows && spanEnd <= row + 1) {
       nativeHeaderRows = row + 1;

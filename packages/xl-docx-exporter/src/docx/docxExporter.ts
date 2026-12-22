@@ -4,6 +4,7 @@ import {
   BlockSchema,
   BlockTableContent,
   COLORS_DEFAULT,
+  InlineContent,
   InlineContentSchema,
   StyleSchema,
   StyledText,
@@ -187,6 +188,7 @@ export class DOCXExporter<
     content: BlockTableContent<B, I, S>,
     listDefinitions?: Map<number, ListDefinition>,
     availableWidth?: number,
+    parent?: TableCellAppearance,
   ) {
     return renderBlockTable(
       content,
@@ -198,7 +200,16 @@ export class DOCXExporter<
             0,
             listDefinitions,
             undefined,
-            cell,
+            parent
+              ? {
+                  ...cell,
+                  header: cell.header || parent.header,
+                  textColor:
+                    cell.textColor === "default"
+                      ? parent.textColor
+                      : cell.textColor,
+                }
+              : cell,
           ),
           "table cell",
         ),
@@ -334,7 +345,7 @@ export class DOCXExporter<
           data,
           definitions = listDefinitions,
           width = cell?.width,
-        ) => this.transformBlockTable(data, definitions, width);
+        ) => this.transformBlockTable(data, definitions, width, cell);
         self = await scoped.mapBlock(
           b,
           nestingLevel,
@@ -348,7 +359,17 @@ export class DOCXExporter<
         "type" in content &&
         content.type === "tableContent"
       ) {
-        self = renderSimpleTable(content, this, cell.width);
+        self = renderSimpleTable(
+          content,
+          this,
+          cell.width,
+          (inline, color, header) =>
+            this.withRunDefaults(
+              inline,
+              color === "default" ? cell.textColor : color,
+              header || cell.header,
+            ),
+        );
       } else {
         self = await this.mapBlock(
           cell && Object.is(mapping, defaultBlockMappings[b.type])
@@ -388,8 +409,23 @@ export class DOCXExporter<
       block.props.textColor !== "default"
         ? block.props.textColor
         : cell.textColor;
+    return {
+      ...block,
+      content: this.withRunDefaults(block.content, textColor, cell.header),
+      props:
+        block.props.textAlignment === "left" && cell.textAlignment
+          ? { ...block.props, textAlignment: cell.textAlignment }
+          : block.props,
+    };
+  }
+
+  private withRunDefaults(
+    content: InlineContent<InlineContentSchema, StyleSchema>[],
+    textColor: string,
+    header: boolean,
+  ) {
     const inheritedStyles = {
-      ...(cell.header && this.schema.styleSchema.bold?.propSchema === "boolean"
+      ...(header && this.schema.styleSchema.bold?.propSchema === "boolean"
         ? { bold: true }
         : {}),
       ...(textColor !== "default" &&
@@ -397,29 +433,24 @@ export class DOCXExporter<
         ? { textColor }
         : {}),
     };
-    function styleText(text: StyledText<S>): StyledText<S> {
+    function styleText<T extends StyleSchema>(
+      text: StyledText<T>,
+    ): StyledText<T> {
       const styles = { ...text.styles };
       if (styles.textColor === "default") {
         delete styles.textColor;
       }
       return { ...text, styles: { ...inheritedStyles, ...styles } };
     }
-    return {
-      ...block,
-      content: block.content.map((inline) => {
-        if (inline.type === "text" && "styles" in inline) {
-          return styleText(inline);
-        }
-        if (inline.type === "link" && "href" in inline) {
-          return { ...inline, content: inline.content.map(styleText) };
-        }
-        return inline;
-      }),
-      props:
-        block.props.textAlignment === "left" && cell.textAlignment
-          ? { ...block.props, textAlignment: cell.textAlignment }
-          : block.props,
-    };
+    return content.map((inline) => {
+      if (inline.type === "text" && "styles" in inline) {
+        return styleText(inline);
+      }
+      if (inline.type === "link" && "href" in inline) {
+        return { ...inline, content: inline.content.map(styleText) };
+      }
+      return inline;
+    });
   }
 
   protected async getFonts(): Promise<DocumentOptions["fonts"]> {

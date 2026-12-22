@@ -58,15 +58,10 @@ export class ReactEmailExporter<
     >["mappings"],
     options?: Partial<ExporterOptions>,
   ) {
-    const defaults = {
-      colors: COLORS_DEFAULT,
-    } satisfies Partial<ExporterOptions>;
-
-    const newOptions = {
-      ...defaults,
+    super(schema, mappings, {
       ...options,
-    };
-    super(schema, mappings, newOptions);
+      colors: options?.colors ?? COLORS_DEFAULT,
+    });
   }
 
   public transformStyledText(styledText: StyledText<S>) {

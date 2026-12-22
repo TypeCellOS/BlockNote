@@ -17,6 +17,52 @@ const schema = BlockNoteSchema.create({
   },
 });
 
+it("pads short rich rows and preserves literal cell colors", async ({
+  setupEditor,
+}) => {
+  const schema = BlockNoteSchema.create().extend({
+    blockSpecs: { blockTable },
+  });
+  const { editor } = await setupEditor({
+    schema,
+    initialContent: [
+      {
+        type: "blockTable",
+        content: {
+          type: "blockTableContent",
+          rows: [
+            {
+              cells: [
+                {
+                  type: "blockTableCell",
+                  props: { textColor: "#123456", backgroundColor: "#aabbcc" },
+                  content: [{ type: "paragraph", content: "First" }],
+                },
+              ],
+            },
+            {
+              cells: [
+                {
+                  type: "blockTableCell",
+                  content: [{ type: "paragraph", content: "Second" }],
+                },
+                { type: "blockTableCell" },
+              ],
+            },
+          ],
+        },
+      },
+    ],
+  });
+  const typ = await new TypstExporter(
+    schema,
+    typstDefaultSchemaMappings,
+  ).toTypst(editor.document);
+  expect(typ).toMatch(/First[^\n]*, \[\],\n[^\n]*Second/);
+  expect(typ).toContain('fill: rgb("#aabbcc")');
+  expect(typ).toContain('#text(fill: rgb("#123456"))');
+});
+
 // Schema including the multi-column blocks, matching the shared testDocument.
 const fullSchema = BlockNoteSchema.create({
   blockSpecs: {

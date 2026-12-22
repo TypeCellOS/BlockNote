@@ -136,6 +136,7 @@ describe("react email exporter", () => {
     const exporter = new ReactEmailExporter(
       schema,
       reactEmailDefaultSchemaMappings,
+      { colors: undefined },
     );
 
     const html = await exporter.toReactEmailDocument(editor.document);
