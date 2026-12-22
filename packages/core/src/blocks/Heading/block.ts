@@ -4,6 +4,7 @@ import { createBlockConfig, createBlockSpec } from "../../schema/index.js";
 import {
   createDeadKeyShortcutPlugin,
   getBlockTypeShortcut,
+  toggleBlockType,
 } from "../blockTypeShortcuts.js";
 import {
   addDefaultPropsExternalHTML,
@@ -34,22 +35,17 @@ function regularHeadingProps(level: number, allowToggleHeadings: boolean) {
 
 const createHeadingKeyboardShortcut =
   (level: number, allowToggleHeadings: boolean) =>
-  ({ editor }: { editor: BlockNoteEditor<any, any, any> }) => {
-    const cursorPosition = editor.getTextCursorPosition();
-
-    if (
-      editor.schema.blockSchema[cursorPosition.block.type].content !== "inline"
-    ) {
-      return false;
-    }
-
-    editor.updateBlock(cursorPosition.block, {
-      type: "heading",
-      props: regularHeadingProps(level, allowToggleHeadings),
-    });
-
-    return true;
-  };
+  ({ editor }: { editor: BlockNoteEditor<any, any, any> }) =>
+    toggleBlockType(
+      editor,
+      "heading",
+      regularHeadingProps(level, allowToggleHeadings),
+      // Toggle headings of the same level convert to a regular heading first
+      (block) =>
+        block.type === "heading" &&
+        block.props.level === level &&
+        !(allowToggleHeadings && block.props.isToggleable),
+    );
 
 export type HeadingBlockConfig = ReturnType<typeof createHeadingBlockConfig>;
 

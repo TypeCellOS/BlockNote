@@ -1,7 +1,10 @@
 import { getBlockInfoFromSelection } from "../../../api/getBlockInfoFromPos.js";
 import { createExtension } from "../../../editor/BlockNoteExtension.js";
 import { createBlockConfig, createBlockSpec } from "../../../schema/index.js";
-import { getBlockTypeShortcut } from "../../blockTypeShortcuts.js";
+import {
+  getBlockTypeShortcut,
+  toggleBlockType,
+} from "../../blockTypeShortcuts.js";
 import {
   addDefaultPropsExternalHTML,
   defaultProps,
@@ -91,22 +94,8 @@ export const createBulletListItemBlockSpec = createBlockSpec(
     createExtension({
       key: "bullet-list-item-shortcuts",
       keyboardShortcuts: {
-        [getBlockTypeShortcut("8")]: ({ editor }) => {
-          const cursorPosition = editor.getTextCursorPosition();
-
-          if (
-            editor.schema.blockSchema[cursorPosition.block.type].content !==
-            "inline"
-          ) {
-            return false;
-          }
-
-          editor.updateBlock(cursorPosition.block, {
-            type: "bulletListItem",
-            props: {},
-          });
-          return true;
-        },
+        [getBlockTypeShortcut("8")]: ({ editor }) =>
+          toggleBlockType(editor, "bulletListItem"),
       },
       inputRules: [
         {

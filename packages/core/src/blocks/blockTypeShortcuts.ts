@@ -1,4 +1,5 @@
 import { Plugin } from "prosemirror-state";
+import type { BlockNoteEditor } from "../editor/BlockNoteEditor.js";
 import { isAppleOS } from "../util/browser.js";
 
 /**
@@ -48,4 +49,43 @@ export function createDeadKeyShortcutPlugin(
       },
     },
   });
+}
+
+/**
+ * Toggles the current inline block between the target block type/props and a
+ * paragraph. If `matches` returns `true` for the current block, it reverts
+ * to a paragraph; otherwise it updates to `{ type, props }`.
+ */
+export function toggleBlockType(
+  editor: BlockNoteEditor<any, any, any>,
+  type: string,
+  props: Record<string, unknown> = {},
+  matches: (block: { type: string; props: Record<string, any> }) => boolean = (
+    block,
+  ) => block.type === type,
+): boolean {
+  const { block } = editor.getTextCursorPosition();
+  const togglingBack = matches(block);
+
+  // Check `matches` before the inline-content guard so `content: "plain"`
+  // blocks like `codeBlock` can still toggle back to a paragraph.
+  if (
+    !togglingBack &&
+    editor.schema.blockSchema[block.type].content !== "inline"
+  ) {
+    return false;
+  }
+
+  editor.updateBlock(
+    block,
+    togglingBack ? { type: "paragraph", props: {} } : { type, props },
+  );
+  // When `updateBlock` replaces a block's content atomically (e.g. stripping
+  // marks from a styled paragraph when converting to a `codeBlock`), ProseMirror
+  // maps the selection onto the next block. Keep the cursor in the toggled
+  // block so pressing the shortcut again toggles it back.
+  if (editor.getTextCursorPosition().block.id !== block.id) {
+    editor.setTextCursorPosition(block.id, "end");
+  }
+  return true;
 }

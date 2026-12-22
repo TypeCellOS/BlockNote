@@ -161,7 +161,7 @@ export function getDefaultSlashMenuItems<
   pushBlockType("numbered_list", blockTypeBadge("7"));
   pushBlockType("bullet_list", blockTypeBadge("8"));
   pushBlockType("check_list", blockTypeBadge("9"));
-  pushBlockType("paragraph");
+  pushBlockType("paragraph", blockTypeBadge("0"));
 
   if (editorHasBlockWithType(editor, "codeBlock")) {
     items.push({

@@ -519,7 +519,9 @@
       },
       "type": "paragraph",
     },
-    "extensions": undefined,
+    "extensions": [
+      [Function],
+    ],
     "implementation": {
       "keyboard": [Function],
       "meta": {

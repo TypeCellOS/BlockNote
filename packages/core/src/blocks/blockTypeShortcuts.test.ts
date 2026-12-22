@@ -100,6 +100,91 @@ describe("Block-type shortcuts", () => {
     },
   });
 
+  it("converts a block into a paragraph on 0 (direct key and keyCode fallback)", ({
+    editor,
+  }) => {
+    editor.updateBlock("test-paragraph", {
+      type: "heading",
+      props: { level: 1 },
+    });
+    editor.setTextCursorPosition("test-paragraph", "end");
+    pressHeadlessKey(editor, {
+      key: "0",
+      ...blockTypeModifiers(),
+    });
+    expect(editor.document[0].type).toBe("paragraph");
+
+    editor.updateBlock("test-paragraph", { type: "quote", props: {} });
+    editor.setTextCursorPosition("test-paragraph", "end");
+    pressHeadlessKey(editor, {
+      key: ")",
+      keyCode: 48,
+      ...blockTypeModifiers(),
+    });
+    expect(editor.document[0].type).toBe("paragraph");
+  });
+
+  it.for([1, 2, 3, 4, 5, 6] as const)(
+    "toggles heading level %i and paragraph",
+    (level, { editor }) => {
+      editor.setTextCursorPosition("test-paragraph", "end");
+      pressHeadlessKey(editor, {
+        key: String(level),
+        ...blockTypeModifiers(),
+      });
+      expect(editor.document[0].type).toBe("heading");
+      expect((editor.document[0].props as { level: number }).level).toBe(level);
+
+      pressHeadlessKey(editor, {
+        key: String(level),
+        ...blockTypeModifiers(),
+      });
+      expect(editor.document[0].type).toBe("paragraph");
+    },
+  );
+
+  it("switches heading level instead of toggling to paragraph when level differs", ({
+    editor,
+  }) => {
+    editor.updateBlock("test-paragraph", {
+      type: "heading",
+      props: { level: 1 },
+    });
+    editor.setTextCursorPosition("test-paragraph", "end");
+    pressHeadlessKey(editor, {
+      key: "2",
+      ...blockTypeModifiers(),
+    });
+    expect(editor.document[0].type).toBe("heading");
+    expect((editor.document[0].props as { level: number }).level).toBe(2);
+  });
+
+  it("converts a toggle heading of the same level to a regular heading before reverting to paragraph", ({
+    editor,
+  }) => {
+    editor.updateBlock("test-paragraph", {
+      type: "heading",
+      props: { level: 2, isToggleable: true },
+    });
+    editor.setTextCursorPosition("test-paragraph", "end");
+
+    pressHeadlessKey(editor, {
+      key: "2",
+      ...blockTypeModifiers(),
+    });
+    expect(editor.document[0].type).toBe("heading");
+    expect(editor.document[0].props).toMatchObject({
+      level: 2,
+      isToggleable: false,
+    });
+
+    pressHeadlessKey(editor, {
+      key: "2",
+      ...blockTypeModifiers(),
+    });
+    expect(editor.document[0].type).toBe("paragraph");
+  });
+
   it.for([
     ["numberedListItem", "7", 55, "&"],
     ["bulletListItem", "8", 56, "*"],
@@ -107,7 +192,7 @@ describe("Block-type shortcuts", () => {
     ["quote", ".", 190, ">"],
     ["codeBlock", "`", 192, "~"],
   ] as const)(
-    "converts paragraph into %s via %s (direct key and keyCode fallback)",
+    "toggles paragraph and %s via %s (direct key and keyCode fallback)",
     ([expectedType, key, keyCode, fallbackKey], { editor }) => {
       editor.setTextCursorPosition("test-paragraph", "end");
       pressHeadlessKey(editor, {
@@ -116,8 +201,14 @@ describe("Block-type shortcuts", () => {
       });
       expect(editor.document[0].type).toBe(expectedType);
 
-      // Reset to paragraph and verify the keyCode fallback path.
-      editor.updateBlock("test-paragraph", { type: "paragraph", props: {} });
+      // Pressing the same shortcut again reverts to paragraph.
+      pressHeadlessKey(editor, {
+        key,
+        ...blockTypeModifiers(),
+      });
+      expect(editor.document[0].type).toBe("paragraph");
+
+      // Verify the keyCode fallback path toggles both ways as well.
       editor.setTextCursorPosition("test-paragraph", "end");
       pressHeadlessKey(editor, {
         key: fallbackKey,
@@ -125,10 +216,18 @@ describe("Block-type shortcuts", () => {
         ...blockTypeModifiers(),
       });
       expect(editor.document[0].type).toBe(expectedType);
+
+      pressHeadlessKey(editor, {
+        key: fallbackKey,
+        keyCode,
+        ...blockTypeModifiers(),
+      });
+      expect(editor.document[0].type).toBe("paragraph");
     },
   );
 
   it.for([
+    ["paragraph", "0"],
     ["numberedListItem", "7"],
     ["bulletListItem", "8"],
     ["checkListItem", "9"],
@@ -145,9 +244,7 @@ describe("Block-type shortcuts", () => {
     },
   );
 
-  it("converts paragraph into heading level 6 on Dead + Digit6", ({
-    editor,
-  }) => {
+  it("toggles heading level 6 and paragraph on Dead + Digit6", ({ editor }) => {
     editor.setTextCursorPosition("test-paragraph", "end");
     pressHeadlessKey(editor, {
       key: "Dead",
@@ -158,6 +255,14 @@ describe("Block-type shortcuts", () => {
 
     expect(editor.document[0].type).toBe("heading");
     expect((editor.document[0].props as { level: number }).level).toBe(6);
+
+    pressHeadlessKey(editor, {
+      key: "Dead",
+      code: "Digit6",
+      keyCode: 54,
+      ...blockTypeModifiers(),
+    });
+    expect(editor.document[0].type).toBe("paragraph");
   });
 
   it("matches all slash menu badges to the platform block-type shortcuts", ({
@@ -168,6 +273,7 @@ describe("Block-type shortcuts", () => {
     const expected = (key: string) =>
       formatKeyboardShortcut(getBlockTypeShortcut(key));
 
+    expect(badgeByKey.get("paragraph")).toBe(expected("0"));
     expect(badgeByKey.get("heading")).toBe(expected("1"));
     expect(badgeByKey.get("heading_2")).toBe(expected("2"));
     expect(badgeByKey.get("heading_3")).toBe(expected("3"));
@@ -179,7 +285,6 @@ describe("Block-type shortcuts", () => {
     expect(badgeByKey.get("check_list")).toBe(expected("9"));
     expect(badgeByKey.get("quote")).toBe(expected(">"));
     expect(badgeByKey.get("code_block")).toBe(expected("`"));
-    expect(badgeByKey.get("paragraph")).toBeUndefined();
     expect(badgeByKey.get("toggle_list")).toBeUndefined();
   });
 });

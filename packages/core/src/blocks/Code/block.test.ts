@@ -238,7 +238,7 @@ describe("Code block keyboard shortcut", () => {
     ]);
   });
 
-  it("converts the current block into a codeBlock on Dead + Backquote", ({
+  it("toggles the current block between codeBlock and paragraph on Dead + Backquote", ({
     editor,
   }) => {
     editor.setTextCursorPosition("test-paragraph", "end");
@@ -250,6 +250,15 @@ describe("Code block keyboard shortcut", () => {
     });
 
     expect(editor.document[0].type).toBe("codeBlock");
+
+    pressHeadlessKey(editor, {
+      key: "Dead",
+      code: "Backquote",
+      keyCode: 192,
+      ...modifiers,
+    });
+
+    expect(editor.document[0].type).toBe("paragraph");
   });
 
   it("ignores the platform shortcut in a block without inline content", ({

@@ -3,26 +3,15 @@ import { createExtension } from "../../../../editor/BlockNoteExtension.js";
 import {
   createDeadKeyShortcutPlugin,
   getBlockTypeShortcut,
+  toggleBlockType,
 } from "../../../blockTypeShortcuts.js";
 import { CodeBlockOptions, getLanguageId } from "../../CodeBlockOptions.js";
 
-function convertToCodeBlock(
+function toggleCodeBlock(
   editor: BlockNoteEditor<any, any, any>,
   blockType: string,
 ): boolean {
-  const cursorPosition = editor.getTextCursorPosition();
-
-  if (
-    editor.schema.blockSchema[cursorPosition.block.type].content !== "inline"
-  ) {
-    return false;
-  }
-
-  editor.updateBlock(cursorPosition.block, {
-    type: blockType,
-    props: {},
-  });
-  return true;
+  return toggleBlockType(editor, blockType);
 }
 
 export const CodeKeyboardShortcutsExtension =
@@ -31,12 +20,12 @@ export const CodeKeyboardShortcutsExtension =
       key,
       prosemirrorPlugins: [
         createDeadKeyShortcutPlugin({
-          Backquote: () => convertToCodeBlock(editor, blockType),
+          Backquote: () => toggleCodeBlock(editor, blockType),
         }),
       ],
       keyboardShortcuts: {
         [getBlockTypeShortcut("`")]: ({ editor }) =>
-          convertToCodeBlock(editor, blockType),
+          toggleCodeBlock(editor, blockType),
         Delete: ({ editor }) => {
           return editor.transact((tr) => {
             const { block } = editor.getTextCursorPosition();

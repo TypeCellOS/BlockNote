@@ -1,6 +1,9 @@
 import { createExtension } from "../../../editor/BlockNoteExtension.js";
 import { createBlockConfig, createBlockSpec } from "../../../schema/index.js";
-import { getBlockTypeShortcut } from "../../blockTypeShortcuts.js";
+import {
+  getBlockTypeShortcut,
+  toggleBlockType,
+} from "../../blockTypeShortcuts.js";
 import {
   addDefaultPropsExternalHTML,
   defaultProps,
@@ -143,22 +146,8 @@ export const createCheckListItemBlockSpec = createBlockSpec(
     createExtension({
       key: "check-list-item-shortcuts",
       keyboardShortcuts: {
-        [getBlockTypeShortcut("9")]: ({ editor }) => {
-          const cursorPosition = editor.getTextCursorPosition();
-
-          if (
-            editor.schema.blockSchema[cursorPosition.block.type].content !==
-            "inline"
-          ) {
-            return false;
-          }
-
-          editor.updateBlock(cursorPosition.block, {
-            type: "checkListItem",
-            props: {},
-          });
-          return true;
-        },
+        [getBlockTypeShortcut("9")]: ({ editor }) =>
+          toggleBlockType(editor, "checkListItem"),
       },
       inputRules: [
         {
