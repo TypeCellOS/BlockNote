@@ -1,12 +1,18 @@
-import { getColspan, getRowspan, mergeCSSClasses } from "@blocknote/core";
-import { TableHandlesExtension } from "@blocknote/core/extensions";
-import { ReactNode, useMemo, useState } from "react";
+import { mergeCSSClasses } from "@blocknote/core";
+import {
+  TableBehaviorExtension,
+  TableHandlesExtension,
+  TableReorderExtension,
+} from "@blocknote/core/extensions";
+import { ReactNode } from "react";
 
 import { MdDragIndicator } from "react-icons/md";
 import { useComponentsContext } from "../../editor/ComponentsContext.js";
 import { usePortalElement } from "../../editor/PortalElementOverride.js";
 import { useBlockNoteEditor } from "../../hooks/useBlockNoteEditor.js";
 import { useExtension, useExtensionState } from "../../hooks/useExtension.js";
+import { useTableMenu } from "./hooks/useTableMenu.js";
+import { useTableReorderState } from "./hooks/useTableReorderState.js";
 import { TableHandleMenu } from "./TableHandleMenu/TableHandleMenu.js";
 import { TableHandleProps } from "./TableHandleProps.js";
 
@@ -23,50 +29,36 @@ export const TableHandle = (
   const Components = useComponentsContext()!;
   const portalElement = usePortalElement();
 
-  const [isDragging, setIsDragging] = useState(false);
-
   const Component = props.tableHandleMenu || TableHandleMenu;
 
   const tableHandles = useExtension(TableHandlesExtension);
+  const reorder = editor.getExtension(TableReorderExtension);
   const state = useExtensionState(TableHandlesExtension);
+  const drag = useTableReorderState();
+  const isDragging = drag?.axis === props.orientation;
+  const onOpenChange = useTableMenu(props.orientation);
 
-  const isDraggable = useMemo(() => {
-    if (
-      !tableHandles ||
-      !state ||
-      !state.block ||
-      state.block.type !== "table"
-    ) {
-      return false;
-    }
-
-    if (props.orientation === "column") {
-      return tableHandles
-        .getCellsAtColumnHandle(state.block, state.colIndex!)
-        .every(({ cell }) => getColspan(cell) === 1);
-    }
-
-    return tableHandles
-      .getCellsAtRowHandle(state.block, state.rowIndex!)
-      .every(({ cell }) => getRowspan(cell) === 1);
-  }, [props.orientation, state, tableHandles]);
-
-  if (!state) {
+  if ((!state || state.kind === "resize" || !state.cell) && !isDragging) {
     return null;
   }
 
+  const source = state?.kind === "hover" &&
+    state.cell && {
+      id: state.blockId,
+      axis: props.orientation,
+      source: state.cell,
+    };
+  const isDraggable =
+    isDragging ||
+    (editor.isEditable &&
+      !!reorder &&
+      !!source &&
+      editor.getExtension(TableBehaviorExtension)?.canReorderHandle(source) ===
+        true);
+
   return (
     <Components.Generic.Menu.Root
-      onOpenChange={(open: boolean) => {
-        if (open) {
-          tableHandles.freezeHandles();
-          props.hideOtherElements(true);
-        } else {
-          tableHandles.unfreezeHandles();
-          props.hideOtherElements(false);
-          editor.focus();
-        }
-      }}
+      onOpenChange={onOpenChange}
       position={"right"}
       portalElement={portalElement}
     >
@@ -79,18 +71,18 @@ export const TableHandle = (
           )}
           draggable={isDraggable}
           onDragStart={(e) => {
-            setIsDragging(true);
-            props.hideOtherElements(true);
-            if (props.orientation === "column") {
-              tableHandles.colDragStart(e);
-            } else {
-              tableHandles.rowDragStart(e);
+            const current = tableHandles.store.state;
+            if (
+              !e.dataTransfer ||
+              !source ||
+              current?.kind !== "hover" ||
+              current.blockId !== source.id ||
+              current.cell?.row !== source.source.row ||
+              current.cell.col !== source.source.col ||
+              !reorder?.startDrag(source, e)
+            ) {
+              e.preventDefault();
             }
-          }}
-          onDragEnd={() => {
-            tableHandles.dragEnd();
-            props.hideOtherElements(false);
-            setIsDragging(false);
           }}
           style={
             props.orientation === "column"

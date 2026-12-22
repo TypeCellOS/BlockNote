@@ -1,4 +1,4 @@
-import { type Node } from "prosemirror-model";
+import { type Node, type ResolvedPos } from "prosemirror-model";
 import { type Transaction } from "prosemirror-state";
 import type { Block, PartialBlock } from "../../../../blocks/defaultBlocks.js";
 import {
@@ -15,6 +15,25 @@ import { blockToNode } from "../../../nodeConversions/blockToNode.js";
 import { nodeToBlock } from "../../../nodeConversions/nodeToBlock.js";
 import { getPmSchema } from "../../../pmUtil.js";
 import { fixLayoutBlocksById } from "../../layoutBlocks/fixLayoutBlock.js";
+import { deleteBlockNode } from "./deleteBlockNode.js";
+
+/** Remove the block at this position and return the layout ancestors to repair. */
+export function removeBlockAt(tr: Transaction, $pos: ResolvedPos) {
+  const layoutBlocks = getAncestorLayoutBlocks($pos.doc, $pos.pos);
+  const parent = $pos.node();
+  // Remove an emptied nested blockGroup before replace-fitting can pad it
+  // with an empty block indistinguishable from an intentional one.
+  if (
+    parent.type.name === "blockGroup" &&
+    $pos.node($pos.depth - 1).type.name !== "doc" &&
+    parent.childCount === 1
+  ) {
+    tr.delete($pos.before(), $pos.after());
+  } else {
+    deleteBlockNode(tr, $pos);
+  }
+  return layoutBlocks;
+}
 
 export function removeAndInsertBlocks<
   BSchema extends BlockSchema,
@@ -83,34 +102,37 @@ export function removeAndInsertBlocks<
     removedBlocks.push(nodeToBlock(node, tr.doc));
     idsOfBlocksToRemove.delete(nodeId);
 
-    if (blocksToInsert.length > 0 && nodeId === idOfFirstBlock) {
+    // Descendants of this block are removed along with it, so they are
+    // accounted for here (this walk doesn't descend into removed blocks).
+    // Without this, listing a block together with one of its descendants
+    // would report the descendant as missing. If the descendant was listed
+    // first, it is also where the new blocks go.
+    let insertsHere = nodeId === idOfFirstBlock;
+    node.descendants((descendant) => {
+      if (idsOfBlocksToRemove.size === 0) {
+        return false;
+      }
+      if (descendant.type.isInGroup("bnBlock")) {
+        const descendantId = getNodeId(
+          descendant,
+          tr.docs[stepsBefore] ?? tr.doc,
+        );
+        idsOfBlocksToRemove.delete(descendantId);
+        insertsHere ||= descendantId === idOfFirstBlock;
+      }
+      return true;
+    });
+
+    if (blocksToInsert.length > 0 && insertsHere) {
       tr.insert(mapPos(pos), nodesToInsert);
     }
 
     const $pos = tr.doc.resolve(mapPos(pos));
 
-    for (const layoutBlock of getAncestorLayoutBlocks($pos.doc, $pos.pos)) {
+    for (const layoutBlock of removeBlockAt(tr, $pos)) {
       if (!layoutBlocksToFix.some((c) => c.id === layoutBlock.id)) {
         layoutBlocksToFix.push(layoutBlock);
       }
-    }
-
-    // When the block is the only child of a nested `blockGroup`, delete the
-    // group with it (`blockGroup` acting as a `min: 1` layout block that unwraps
-    // when emptied). This can't route through `fixLayoutBlock`: repair runs after
-    // the delete, and by then ProseMirror's replace-fitting has padded the
-    // `blockGroupChild+` group with a fresh empty `blockContainer`
-    // indistinguishable from an intentional one. Only here, before the
-    // delete, is "this was the group's last child" still knowable.
-    const parent = $pos.node();
-    if (
-      parent.type.name === "blockGroup" &&
-      $pos.node($pos.depth - 1).type.name !== "doc" &&
-      parent.childCount === 1
-    ) {
-      tr.delete($pos.before(), $pos.after());
-    } else {
-      tr.delete($pos.pos, $pos.pos + node.nodeSize);
     }
 
     return false;

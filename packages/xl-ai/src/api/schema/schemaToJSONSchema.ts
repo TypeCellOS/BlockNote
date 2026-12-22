@@ -219,7 +219,7 @@ function blockSchemaToJSONSchema(schema: BlockSchema) {
                 ? { $ref: "#/$defs/inlinecontent" }
                 : val.content === "plain"
                   ? { type: "string" }
-                  : val.content === "table"
+                  : val.content === "table" && val.type !== "blockTable"
                     ? { type: "object", properties: {} } // TODO
                     : undefined,
             // filter out default props (TODO: make option)
