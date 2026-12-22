@@ -106,9 +106,23 @@ const conditionalKeyboardBlock = createBlockSpec(
   },
 )();
 
+// A block without content that keeps its children when Enter splits it.
+const splitKeepsChildrenBlock = createBlockSpec(
+  {
+    type: "splitKeepsChildren",
+    propSchema: {},
+    content: "none",
+  },
+  {
+    experimental_keyboard: { enter: "split", splitKeepsChildren: true },
+    render: () => ({ dom: document.createElement("div") }),
+  },
+)();
+
 const schema = BlockNoteSchema.create({
   blockSpecs: {
     ...defaultBlockSpecs,
+    splitKeepsChildren: splitKeepsChildrenBlock,
     conditionalKeyboard: conditionalKeyboardBlock,
     keyboardEnter: createKeyboardTestBlockSpec(
       "keyboardEnter",
@@ -704,6 +718,29 @@ describe("KeyboardShortcutsExtension Backspace", () => {
 
     expect(editor.document.map((block) => block.id)).toEqual(["image"]);
   });
+
+  it("keeps a block without content above that has children of its own", async ({
+    setupEditor,
+  }) => {
+    const editor = await createEditorWithBlocks(
+      setupEditor,
+      [
+        {
+          id: "above",
+          type: "splitKeepsChildren",
+          children: [{ id: "child", type: "paragraph", content: "Child" }],
+        },
+        { id: "after", type: "paragraph", content: "After" },
+      ],
+      { id: "after", placement: "start" },
+    );
+    const { document } = editor;
+
+    pressKeys(editor, "Backspace");
+
+    expect(editor.document).toEqual(document);
+  });
+
   it("keeps the default of a keyboard setting given as undefined", async ({
     setupEditor,
   }) => {

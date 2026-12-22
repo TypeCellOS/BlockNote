@@ -427,11 +427,11 @@ export const KeyboardShortcutsExtension = Extension.create<{
               }
 
               const prevBlockNotTableAndNoContent =
-                bottomBlock.contentKind === "none" ||
-                (bottomBlock.contentKind === "inline" &&
-                  bottomBlock.isContentEmpty &&
-                  // Replacing it would delete its hidden children.
-                  !bottomBlock.children);
+                // Replacing it would delete its hidden children.
+                !bottomBlock.children &&
+                (bottomBlock.contentKind === "none" ||
+                  (bottomBlock.contentKind === "inline" &&
+                    bottomBlock.isContentEmpty));
 
               if (prevBlockNotTableAndNoContent) {
                 if (dispatch) {
