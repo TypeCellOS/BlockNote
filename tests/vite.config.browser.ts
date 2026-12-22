@@ -71,6 +71,10 @@ const blockNoteSrcAliases = Object.fromEntries(
 // matrix. Only admit files that don't read or write platform-specific artifacts
 // and don't need mobile, native clipboard, or Docker's OS-level dependencies.
 const LOCAL_BROWSER_FILES = [
+  "../packages/react/src/components/TableHandles/TableHandle.browser.test.tsx",
+  "../packages/react/src/components/TableHandles/TableCellButton.browser.test.tsx",
+  "../packages/react/src/components/TableHandles/TableHandlesController.browser.test.tsx",
+  "../packages/react/src/components/TableHandles/ExtendButton/ExtendButton.browser.test.tsx",
   "src/end-to-end/linktoolbar/linkToolbar.test.tsx",
   "src/integration/formatConversion/exportParseEquality/fileLinks.browser.test.ts",
   "src/integration/formatConversion/markdown.browser.test.ts",
@@ -81,13 +85,17 @@ const LOCAL_BROWSER_FILES = [
   "../packages/core/src/blocks/Heading/block.browser.test.tsx",
   "../packages/core/src/blocks/ListItem/CheckListItem/block.browser.test.tsx",
   "../packages/core/src/blocks/ListItem/ToggleListItem/block.browser.test.tsx",
+  "../packages/core/src/blocks/Table/table.browser.test.ts",
   "../packages/core/src/editor/managers/EventManager.browser.test.ts",
   "../packages/core/src/extensions/FormattingToolbar/FormattingToolbar.browser.test.ts",
   "../packages/core/src/extensions/ListAccessibility/ListAccessibility.browser.test.ts",
   "../packages/core/src/extensions/LiveAnnouncer/LiveAnnouncer.browser.test.ts",
   "../packages/core/src/extensions/SuggestionMenu/SuggestionMenu.browser.test.ts",
+  "../packages/core/src/extensions/TableHandles/TableHandles.browser.test.ts",
+  "../packages/core/src/extensions/TableHandles/TableReorder.browser.test.ts",
   "../packages/math-block/src/inlineContent/sourcePopup.browser.test.tsx",
   "../packages/react/src/blocks/File/block.browser.test.tsx",
+  "../packages/react/src/components/Comments/Comment.browser.test.tsx",
   "../packages/react/src/components/Comments/ThreadsSidebar.browser.test.tsx",
   "../packages/react/src/components/FilePanel/FilePanel.browser.test.tsx",
   "../packages/react/src/components/FilePanel/FilePanelController.browser.test.tsx",

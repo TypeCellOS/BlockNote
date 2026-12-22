@@ -837,6 +837,31 @@ export const examples = {
         readme:
           "By default, BlockNote's floating components (formatting toolbar, slash menu, table handles, etc.) mount next to the editor, inside its `bn-container` (or inside whatever you render `BlockNoteViewEditor` into). The `portalElements` prop on `BlockNoteView` lets you change that: globally via `default`, or per component by key. The menus and popovers a floating component opens follow it wherever it mounts.\n\nThis example renders two editors side-by-side, both wrapped in a small `overflow: hidden` container. The left editor uses the default, so the slash menu is clipped by the editor's bounds. The right editor passes `portalElements={{ default: document.body }}` so the floating components escape the wrapper and render fully.\n\n```tsx\n<BlockNoteView editor={editor} portalElements={{ default: document.body }} />\n```\n\n**Relevant Docs:**\n\n- [UI Components](/docs/react/components)\n- [Mobile Formatting Toolbar](/docs/react/components/formatting-toolbar#mobile-formatting-toolbar)",
       },
+      {
+        projectSlug: "table-reordering-visualization",
+        fullSlug: "ui-components/table-reordering-visualization",
+        pathFromRoot:
+          "examples/03-ui-components/21-table-reordering-visualization",
+        config: {
+          playground: true,
+          docs: false,
+          author: "must",
+          tags: [
+            "Intermediate",
+            "UI Components",
+            "Tables",
+            "Drag & Drop",
+            "Appearance & Styling",
+          ],
+        },
+        title: "Table Reordering Visualization",
+        group: {
+          pathFromRoot: "examples/03-ui-components",
+          slug: "ui-components",
+        },
+        readme:
+          "BlockNote highlights the rows or columns being moved, marks the drop edge, and shows a preview as you drag. This example uses a Microsoft Loop-inspired palette to style the table and those cues in light and dark mode.\n\n> **Try me out!** Hover a cell and drag one of its handles to rearrange the project plan.\n\nThe `.bn-table-drag-preview` wrapper contains the snapshot. Its table picks up the same palette as the editor. Set `--bn-table-drag-source-color` and `--bn-table-drag-source-outline` to style the source highlight, and `--bn-table-drop-cursor-color` to style the drop marker.\n\n**Relevant Docs:**\n\n- [Tables](/docs/features/blocks/tables)\n- [Overriding CSS](/docs/react/styling-theming/overriding-css)",
+      },
     ],
   },
   theming: {
@@ -1390,6 +1415,24 @@ export const examples = {
         },
         readme:
           'In this example, we create a custom `Alert` block which is used to emphasize text, same as in the [minimal `Alert` block example](/examples/custom-schema/alert-block). However, in this example, we also add a command to insert the block via the Slash Menu, and an entry in the Formatting Toolbar\'s Block Type Select to change the current block to an `Alert`.\n\n**Try it out:** Press the "/" key to open the Slash Menu and insert an `Alert` block! Or highlight text in a paragraph, then change the block type to an `Alert` using the Block Type Select in the Formatting Toolbar!\n\n**Relevant Docs:**\n\n- [Minimal Alert Block Example](/examples/custom-schema/alert-block)\n- [Alert Block with Title and Body](/examples/custom-schema/alert-block-with-title-and-body)\n- [Changing Slash Menu Items](/docs/react/components/suggestion-menus)\n- [Changing Block Type Select Items](/docs/react/components/formatting-toolbar)\n- [Custom Blocks](/docs/features/custom-schemas/custom-blocks)\n- [Editor Setup](/docs/getting-started/editor-setup)',
+      },
+      {
+        projectSlug: "block-table",
+        fullSlug: "custom-schema/block-table",
+        pathFromRoot: "examples/06-custom-schema/06-block-table",
+        config: {
+          playground: true,
+          docs: true,
+          author: "nperez0111",
+          tags: ["Advanced", "Blocks", "Custom Schemas"],
+        },
+        title: "Images in Table Cells",
+        group: {
+          pathFromRoot: "examples/06-custom-schema",
+          slug: "custom-schema",
+        },
+        readme:
+          "This photo review table uses `blockTable` so each photo and its title can share a cell. The cell's `content` contains an `image` block followed by a `paragraph` block.\n\n**Try it out:** Edit the title below a photo, then press Tab to move to its review notes. Check off “Edits approved” when you're done.\n\n**Relevant Docs:**\n\n- [Block Tables](/docs/features/blocks/tables#block-tables)\n- [Custom Schemas](/docs/features/custom-schemas)",
       },
       {
         projectSlug: "configuring-blocks",

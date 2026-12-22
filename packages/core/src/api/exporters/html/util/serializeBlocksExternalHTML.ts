@@ -20,6 +20,7 @@ import {
   tableContentToNodes,
 } from "../../../nodeConversions/blockToNode.js";
 import { nodeToCustomInlineContent } from "../../../nodeConversions/nodeToBlock.js";
+import { serializeBlockTableRows } from "./serializeBlockTableRows.js";
 
 /**
  * Placeholder character inserted into empty inline-content blocks when
@@ -78,8 +79,12 @@ export function serializeInlineContentExternalHTML<
     );
   } else if (blockContent.type === "tableContent") {
     nodes = tableContentToNodes(blockContent, editor.pmSchema);
+  } else if (blockContent.type === "blockTableContent") {
+    throw new Error(
+      "External HTML serialization for block tables is not yet implemented",
+    );
   } else {
-    throw new UnreachableCaseError(blockContent.type);
+    throw new UnreachableCaseError(blockContent);
   }
 
   // Check if any of the nodes are custom inline content with toExternalHTML
@@ -371,7 +376,35 @@ function serializeBlock<
   }
 
   if (ret.contentDOM) {
-    if (block.content) {
+    if (
+      block.content &&
+      typeof block.content === "object" &&
+      !Array.isArray(block.content) &&
+      block.content.type === "blockTableContent"
+    ) {
+      ret.contentDOM.append(
+        serializeBlockTableRows<BSchema, I, S>(
+          block.content,
+          editor.pmSchema,
+          serializer,
+          doc,
+          (blocks) => {
+            const cell = doc.createDocumentFragment();
+            serializeBlocksToFragment(
+              cell,
+              editor,
+              blocks,
+              serializer,
+              orderedListItemBlockTypes,
+              unorderedListItemBlockTypes,
+              0,
+              options,
+            );
+            return cell;
+          },
+        ),
+      );
+    } else if (block.content) {
       const ic = serializeInlineContentExternalHTML(
         editor,
         block.content as any, // TODO

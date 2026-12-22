@@ -114,7 +114,10 @@ export class ReactEmailExporter<
         );
       }
       listItems.push(
-        <li key={block.id}>
+        <li
+          key={block.id}
+          style={this.blocknoteDefaultPropsToReactEmailStyle(block.props)}
+        >
           {liContent}
           {nestedList.length > 0 && nestedList}
         </li>,

@@ -1,4 +1,4 @@
-import { describe, expect } from "vite-plus/test";
+import { describe, expect, expectTypeOf } from "vite-plus/test";
 
 import { BlockNoteSchema } from "../blocks/BlockNoteSchema.js";
 import {
@@ -32,6 +32,94 @@ const customStyle = createStyleSpec(
   { type: "customStyle", propSchema: "boolean" },
   { render: () => ({ dom: document.createElement("span") }) },
 );
+
+describe("CustomBlockNoteSchema.except", () => {
+  it("keeps all specs when a removal would break a layout", () => {
+    const renderFrame = () => {
+      throw new Error("No editor is mounted");
+    };
+    const panel = createBlockSpec(
+      { type: "panel", propSchema: {}, content: "none", layoutOnly: true },
+      { renderFrame },
+    )();
+    const group = createBlockSpec(
+      {
+        type: "group",
+        propSchema: {},
+        content: "none",
+        layoutOnly: true,
+        children: { allow: ["panel"] },
+      },
+      { renderFrame },
+    )();
+    const schema = BlockNoteSchema.create().extend({
+      blockSpecs: { group, panel },
+      inlineContentSpecs: { customInlineContent },
+    });
+    expect(() =>
+      schema.except({
+        blockSpecs: ["panel"],
+        inlineContentSpecs: ["customInlineContent"],
+        styleSpecs: ["bold"],
+      }),
+    ).toThrow(/panel/);
+
+    schema.except({ blockSpecs: ["group"] });
+    expect(schema.blockSpecs).toHaveProperty("panel");
+    expect(schema.inlineContentSpecs).toHaveProperty("customInlineContent");
+    expect(schema.styleSpecs).toHaveProperty("bold");
+  });
+
+  it("removes specs and their extensions in place without mutating caller-owned maps", async ({
+    setupEditor,
+  }) => {
+    const defaults = BlockNoteSchema.create();
+    const specs = {
+      blockSpecs: {
+        ...defaultBlockSpecs,
+        customBlock: createCustomBlockSpec(),
+      } as const,
+      inlineContentSpecs: { ...defaultInlineContentSpecs, customInlineContent },
+      styleSpecs: { ...defaultStyleSpecs, customStyle },
+    };
+    const source = BlockNoteSchema.create(specs);
+    const schema = source.except({
+      blockSpecs: ["customBlock", "table"],
+      inlineContentSpecs: ["customInlineContent"],
+      styleSpecs: ["customStyle", "bold"] as const,
+    });
+
+    expectTypeOf(schema.blockSchema).toEqualTypeOf<
+      Omit<typeof defaults.blockSchema, "table">
+    >();
+    expectTypeOf(schema.inlineContentSchema).toEqualTypeOf<
+      typeof defaults.inlineContentSchema
+    >();
+    expectTypeOf(schema.styleSchema).toEqualTypeOf<
+      Omit<typeof defaults.styleSchema, "bold">
+    >();
+    type Removable = Parameters<typeof schema.except>[0];
+    expectTypeOf<Removable["blockSpecs"]>().toEqualTypeOf<
+      readonly (keyof typeof schema.blockSchema)[] | undefined
+    >();
+    expectTypeOf<Removable["inlineContentSpecs"]>().toEqualTypeOf<
+      readonly never[] | undefined
+    >();
+    expectTypeOf<Removable["styleSpecs"]>().toEqualTypeOf<
+      readonly (keyof typeof schema.styleSchema)[] | undefined
+    >();
+
+    expect(schema).toBe(source);
+    expect(specs.blockSpecs).toHaveProperty("customBlock");
+    expect(specs.inlineContentSpecs).toHaveProperty("customInlineContent");
+    expect(specs.styleSpecs).toHaveProperty("customStyle");
+    expect(schema.blockSpecs).not.toHaveProperty("table");
+    expect(schema.inlineContentSpecs).not.toHaveProperty("customInlineContent");
+    expect(schema.styleSpecs).not.toHaveProperty("bold");
+    const { editor } = await setupEditor({ schema });
+    expect(editor.getExtension(CustomBlockExtension)).toBeUndefined();
+  });
+});
 
 describe("CustomBlockNoteSchema.extend", () => {
   it("does not mutate the default specs shared by every default schema", () => {
