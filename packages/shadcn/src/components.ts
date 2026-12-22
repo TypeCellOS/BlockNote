@@ -1,4 +1,4 @@
-import { Components } from "@blocknote/react";
+import { Components, Timestamp } from "@blocknote/react";
 
 import { Form } from "./form/Form.js";
 import { TextInput } from "./form/TextInput.js";
@@ -93,6 +93,7 @@ export const components: Components = {
     Root: AttributionTooltip,
   },
   Generic: {
+    Timestamp,
     Badge: {
       Root: Badge,
       Group: BadgeGroup,

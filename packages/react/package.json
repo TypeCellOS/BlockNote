@@ -57,6 +57,11 @@
       "import": "./dist/blocknote-react.js",
       "default": "./dist/blocknote-react.js"
     },
+    "./comments": {
+      "types": "./types/src/comments.d.ts",
+      "import": "./dist/comments.js",
+      "default": "./dist/comments.js"
+    },
     "./versioning": {
       "types": "./types/src/versioning.d.ts",
       "import": "./dist/versioning.js",

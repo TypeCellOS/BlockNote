@@ -18,17 +18,19 @@ import * as locales from "@blocknote/core/locales";
 import { BlockNoteView } from "@blocknote/mantine";
 import "@blocknote/mantine/style.css";
 import {
-  FloatingComposerController,
-  FloatingThreadController,
   FormattingToolbar,
   FormattingToolbarController,
   RenderInPortalElement,
   SuggestionMenuController,
-  ThreadsSidebar,
   getDefaultReactSlashMenuItems,
   getFormattingToolbarItems,
   useCreateBlockNote,
 } from "@blocknote/react";
+import {
+  FloatingComposerController,
+  FloatingThreadController,
+  ThreadsSidebar,
+} from "@blocknote/react/comments";
 import {
   AIExtension,
   AIMenuController,

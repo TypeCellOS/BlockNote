@@ -330,6 +330,9 @@ export type ComponentProps = {
   };
   // TODO: We should try to make everything as generic as we can
   Generic: {
+    Timestamp: {
+      timestamp: Date;
+    };
     Badge: {
       Root: {
         className?: string;
@@ -464,9 +467,10 @@ export type Components = {
     >;
   };
 } & {
-  // only needed as Generic Root/etc elements are 1 level of nesting deeper
   Generic: {
-    [GenericComponents in keyof ComponentProps["Generic"]]: {
+    Timestamp: ComponentType<ComponentProps["Generic"]["Timestamp"]>;
+  } & {
+    [GenericComponents in keyof Omit<ComponentProps["Generic"], "Timestamp">]: {
       [
         Component in keyof ComponentProps["Generic"][GenericComponents]
       ]: ComponentType<ComponentProps["Generic"][GenericComponents][Component]>;

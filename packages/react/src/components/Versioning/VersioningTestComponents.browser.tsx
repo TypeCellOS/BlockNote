@@ -22,6 +22,7 @@ import {
   type ComponentProps,
 } from "../../editor/ComponentsContext.js";
 import { BlockNoteViewRaw } from "../../editor/BlockNoteView.js";
+import { Timestamp } from "../Timestamp.js";
 
 function Container(props: { className?: string; children?: ReactNode }) {
   return <div className={props.className}>{props.children}</div>;
@@ -304,6 +305,7 @@ const testComponents: Components = {
   },
   AttributionTooltip: { Root: Container },
   Generic: {
+    Timestamp,
     Badge: { Root: Empty, Group: Container },
     Form: { Root: Container, TextInput: Empty },
     Menu: {
