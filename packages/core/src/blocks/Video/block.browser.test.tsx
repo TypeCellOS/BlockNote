@@ -242,6 +242,7 @@ describe("Video", () => {
 
   describe("keyboard", () => {
     it("reaches native playback controls via Tab, toggles playback with Space, and exits with Tab", async ({
+      browserName,
       setupEditor,
       page,
       pressKey,
@@ -283,11 +284,34 @@ describe("Video", () => {
       await pressKey("Tab");
       await expect.poll(() => document.activeElement).toBe(video);
 
-      await pressKey("Space");
-      await expect.poll(() => video.paused).toBe(false);
+      if (browserName === "webkit") {
+        // Before first play, WebKit shows only a one-shot centered play
+        // overlay at Tab 2. Starting playback hides it asynchronously (dropping
+        // focus to <body>) and switches to the full control bar (fullscreen at
+        // Tab 2, persistent play/pause at Tab 3).
+        await pressKey("Tab");
+        await pressKey("Space");
+        await expect.poll(() => video.paused).toBe(false);
+        await expect.poll(() => document.activeElement).toBe(document.body);
 
-      await pressKey("Space");
-      await expect.poll(() => video.paused).toBe(true);
+        page
+          .getByRole("button", { name: "Before editor", exact: true })
+          .element()
+          .focus();
+        await pressKey("Tab");
+        await expect.poll(() => document.activeElement).toBe(video);
+        await pressKey("Tab");
+        await pressKey("Tab");
+
+        await pressKey("Space");
+        await expect.poll(() => video.paused).toBe(true);
+      } else {
+        await pressKey("Space");
+        await expect.poll(() => video.paused).toBe(false);
+
+        await pressKey("Space");
+        await expect.poll(() => video.paused).toBe(true);
+      }
 
       // Step through the remaining UA shadow-DOM controls without using focusUntil,
       // because document.activeElement stays on <video> across shadow-DOM stops.

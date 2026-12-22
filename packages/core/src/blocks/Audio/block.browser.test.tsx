@@ -135,7 +135,7 @@ describe("Audio", () => {
   describe("integration", () => {
     it.for([true, false])(
       "reaches and toggles native playback controls with the mouse (editable=%s) without mutating the document",
-      async (editable, { setupEditor, positionalMouse }) => {
+      async (editable, { browserName, setupEditor, positionalMouse }) => {
         const { editor } = await setupEditor({
           initialContent: [
             {
@@ -157,8 +157,10 @@ describe("Audio", () => {
         expect(audio.paused).toBe(true);
 
         const rect = audio.getBoundingClientRect();
-        // The native play/pause button sits near the start of the audio bar.
-        const playX = rect.left + 20;
+        // WebKitGTK renders a skip-back button before play/pause; Chromium and
+        // Firefox place the play/pause button near the start of the audio bar.
+        const playX =
+          browserName === "webkit" ? rect.left + 55 : rect.left + 20;
         const playY = rect.top + rect.height / 2;
 
         await positionalMouse({ type: "click", x: playX, y: playY });
@@ -228,6 +230,7 @@ describe("Audio", () => {
 
   describe("keyboard", () => {
     it("reaches native playback controls via Tab, toggles playback with Space, and exits with Tab", async ({
+      browserName,
       setupEditor,
       page,
       pressKey,
@@ -267,6 +270,13 @@ describe("Audio", () => {
 
       await pressKey("Tab");
       await expect.poll(() => document.activeElement).toBe(audio);
+
+      // In WebKitGTK, Tab enters <audio> before the skip-back control; two
+      // more Tab presses reach the play/pause button.
+      if (browserName === "webkit") {
+        await pressKey("Tab");
+        await pressKey("Tab");
+      }
 
       await pressKey("Space");
       await expect.poll(() => audio.paused).toBe(false);
