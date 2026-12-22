@@ -24,12 +24,13 @@ FROM mcr.microsoft.com/playwright:v1.65.1-noble
 WORKDIR /work
 
 # Node 26 no longer bundles Corepack. Install the pinned workspace pnpm.
-ADD --checksum=sha256:1e963a5c4ca5168550ba03fc4ee8d873a772b072b7fce63b48fff27d720e2e98 \
-    https://registry.npmjs.org/pnpm/-/pnpm-11.8.0.tgz /tmp/pnpm.tgz
+ADD --checksum=sha256:a9b3e7fecaed8b0948da2739d81946ad9b01576b615970eef267e3e7f6432104 \
+    https://registry.npmjs.org/pnpm/-/pnpm-12.30.1.tgz /tmp/pnpm.tgz
 RUN mkdir -p /usr/local/lib/pnpm \
     && tar -xzf /tmp/pnpm.tgz --strip-components=1 -C /usr/local/lib/pnpm \
-    && chmod +x /usr/local/lib/pnpm/bin/pnpm.cjs \
-    && ln -s /usr/local/lib/pnpm/bin/pnpm.cjs /usr/local/bin/pnpm \
+    && chmod +x /usr/local/lib/pnpm/bin/pnpm.mjs \
+    && ln -s /usr/local/lib/pnpm/bin/pnpm.mjs /usr/local/bin/pnpm \
+    && pnpm --version \
     && rm /tmp/pnpm.tgz
 
 # Copy ONLY the dependency manifests — every workspace member's package.json plus
