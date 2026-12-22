@@ -55,6 +55,20 @@ const editor = useCreateBlockNote(
 
 The `withCollaboration` function accepts all the regular editor options along with a `collaboration` property, and configures your editor for real-time collaboration.
 
+### Documents that need a newer editor
+
+Use the same block and inline-content schema across collaborating clients. If a
+client using `@blocknote/core/yjs` encounters a node type it does not know, it
+stops syncing that editor and locks editing rather than removing the node from
+the shared document. The editor can still show its last compatible state; it is
+not a live preview while paused.
+
+Read `editor.getExtension(YSyncExtension)?.store.state.unsupportedNode` (or
+subscribe to that store) to show an update-required message. Import
+`YSyncExtension` from `@blocknote/core/yjs`. Recreate the editor with the newer
+schema to resume collaboration. Deploy the guard to older clients before newer
+clients write new node types; it cannot protect a client that does not run it.
+
 ## Yjs Providers
 
 When a user edits the document, an incremental change (or "update") is captured and can be shared between users of your app. You can share these updates by setting up a _Yjs Provider_. In the snipped above, we use [y-webrtc](https://github.com/yjs/y-webrtc) which shares updates over WebRTC (and BroadcastChannel), but you might be interested in different providers for production-ready use cases.

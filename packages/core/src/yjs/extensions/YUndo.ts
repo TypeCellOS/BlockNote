@@ -1,8 +1,9 @@
 import { Plugin } from "prosemirror-state";
 import { redoCommand, undoCommand, yUndoPlugin } from "y-prosemirror";
 import { createExtension } from "../../editor/BlockNoteExtension.js";
+import { YSyncExtension } from "./YSync.js";
 
-export const YUndoExtension = createExtension(() => {
+export const YUndoExtension = createExtension(({ editor }) => {
   const undoPlugin = yUndoPlugin();
   const historyBoundaryPlugin = new Plugin({
     view(view) {
@@ -40,7 +41,11 @@ export const YUndoExtension = createExtension(() => {
     key: "yUndo",
     prosemirrorPlugins: [undoPlugin, historyBoundaryPlugin],
     dependsOn: ["yCursor", "ySync"],
-    undoCommand: undoCommand,
-    redoCommand: redoCommand,
+    undoCommand: (...args: Parameters<typeof undoCommand>) =>
+      !editor.getExtension(YSyncExtension)?.isSyncBlocked() &&
+      undoCommand(...args),
+    redoCommand: (...args: Parameters<typeof redoCommand>) =>
+      !editor.getExtension(YSyncExtension)?.isSyncBlocked() &&
+      redoCommand(...args),
   } as const;
 });
