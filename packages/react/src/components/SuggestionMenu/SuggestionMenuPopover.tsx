@@ -49,31 +49,32 @@ export function SuggestionMenuPopover(props: {
   }, [enabled, suggestionMenu, triggerCharacter, shouldOpen]);
 
   const state = useExtensionState(SuggestionMenu);
-  const reference = useExtensionState(SuggestionMenu, {
-    selector: (state) =>
-      ({
-        // A descendant lets Floating UI observe scrolling of the editor itself.
-        element: editorDOMElement?.firstElementChild ?? undefined,
-        getBoundingClientRect: () => state?.referencePos || new DOMRect(),
-      }) satisfies GenericPopoverReference,
-    equalityFn: (a, b) => {
-      // Ignore fresh rectangle/callback identities when the anchor has not moved.
-      const aRect = a.getBoundingClientRect();
-      const bRect = b.getBoundingClientRect();
-      return (
-        a.element === b.element &&
-        aRect.x === bRect.x &&
-        aRect.y === bRect.y &&
-        aRect.width === bRect.width &&
-        aRect.height === bRect.height
-      );
-    },
+  // The selector shallow-compares core's position snapshot, so only a move
+  // (not typing more of the query) gives the popover a new reference.
+  const referencePos = useExtensionState(SuggestionMenu, {
+    selector: (state) => state?.referencePos,
   });
+  const element = editorDOMElement?.firstElementChild ?? undefined;
+  const reference = useMemo<GenericPopoverReference>(
+    () => ({
+      // A descendant lets Floating UI observe scrolling of the editor itself.
+      element,
+      // Layout shifts can move the trigger without updating the snapshot.
+      getBoundingClientRect: () =>
+        editorDOMElement
+          ?.querySelector(".bn-suggestion-decorator")
+          ?.getBoundingClientRect() ??
+        referencePos ??
+        new DOMRect(),
+    }),
+    [editorDOMElement, element, referencePos],
+  );
+  const open = state?.show && state.triggerCharacter === triggerCharacter;
   const floatingUIOptions = useMemo<FloatingUIOptions>(
     () => ({
       ...props.floatingUIOptions,
       useFloatingOptions: {
-        open: state?.show && state.triggerCharacter === triggerCharacter,
+        open,
         onOpenChange: (open) => {
           if (!open) {
             suggestionMenu.closeMenu();
@@ -94,15 +95,7 @@ export function SuggestionMenuPopover(props: {
         ...props.floatingUIOptions?.elementProps,
       },
     }),
-    [
-      props.floatingUIOptions,
-      state?.show,
-      state?.triggerCharacter,
-      suggestionMenu,
-      triggerCharacter,
-      middleware,
-      zIndex,
-    ],
+    [props.floatingUIOptions, open, suggestionMenu, middleware, zIndex],
   );
 
   if (

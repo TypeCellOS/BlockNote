@@ -1,4 +1,5 @@
 import type { BlockNoteEditor } from "../../../../editor/BlockNoteEditor.js";
+import { findTable } from "prosemirror-tables";
 import { createExtension } from "../../../../editor/BlockNoteExtension.js";
 import {
   createDeadKeyShortcutPlugin,
@@ -61,6 +62,15 @@ export const CodeKeyboardShortcutsExtension =
           }
 
           return editor.transact((tr) => {
+            const { $anchor, $head } = tr.selection;
+            // Code indentation targets the anchor block, while grid navigation
+            // follows the head. Defer if either endpoint is in a block table.
+            if (
+              findTable($anchor)?.node.type.name === "blockTable" ||
+              findTable($head)?.node.type.name === "blockTable"
+            ) {
+              return false;
+            }
             const { block } = editor.getTextCursorPosition();
             if (block.type === blockType) {
               // TODO should probably only tab when at a line start or already tabbed in

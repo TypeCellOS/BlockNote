@@ -1,8 +1,11 @@
-import { Attrs, Fragment, Mark, Node, Schema } from "@tiptap/pm/model";
+import { Fragment, Mark, Node, Schema } from "@tiptap/pm/model";
 
 import UniqueID from "../../extensions/tiptap-extensions/UniqueID/UniqueID.js";
 import type {
+  BlockSchema,
   InlineContentSchema,
+  PartialBlockTableCell,
+  PartialBlockTableContent,
   PartialCustomInlineContentFromConfig,
   PartialInlineContent,
   PartialLink,
@@ -20,9 +23,8 @@ import {
   createBlockGroup,
   isLayoutNode,
 } from "../../schema/blocks/children.js";
-import { getColspan, isPartialTableCell } from "../../util/table.js";
+import { isPartialTableCell } from "../../util/table.js";
 import { UnreachableCaseError } from "../../util/typescript.js";
-import { getRelativeToAbsoluteTableCellMapping } from "../blockManipulation/tables/tables.js";
 import { getStyleSchema, isPlainContentNodeType } from "../pmUtil.js";
 
 /** Convert BlockNote styles to their schema's ProseMirror marks. */
@@ -200,13 +202,14 @@ export function inlineContentToNodes<
 }
 
 /**
- * converts an array of inline content elements to prosemirror nodes
+ * Converts simple or block table content into ProseMirror rows.
  */
 export function tableContentToNodes<
+  B extends BlockSchema,
   I extends InlineContentSchema,
   S extends StyleSchema,
 >(
-  tableContent: PartialTableContent<I, S>,
+  tableContent: PartialTableContent<I, S> | PartialBlockTableContent<B, I, S>,
   schema: Schema,
   styleSchema: StyleSchema = getStyleSchema(schema),
 ): Node[] {
@@ -218,89 +221,63 @@ export function tableContentToNodes<
   const headerCols = new Array(tableContent.headerCols ?? 0).fill(true);
 
   const columnWidths: (number | undefined)[] = tableContent.columnWidths ?? [];
-
-  // Colwidths are absolutely referenced to the table, so we need to resolve
-  // each cell's relative index to its absolute column index. The occupancy
-  // grid is built and scanned once per table, since doing so for every cell
-  // makes the conversion quadratic in the number of cells.
-  const getAbsolute = getRelativeToAbsoluteTableCellMapping({
-    type: "table",
-    content: tableContent,
-  } as any);
+  // Before there is a ProseMirror table, only active rowspans are needed
+  // to place cells at their logical columns.
+  const occupiedUntilRow: (number | undefined)[] = [];
 
   for (let rowIndex = 0; rowIndex < tableContent.rows.length; rowIndex++) {
     const row = tableContent.rows[rowIndex];
     const columnNodes: Node[] = [];
     const isHeaderRow = headerRows[rowIndex];
-    for (let cellIndex = 0; cellIndex < row.cells.length; cellIndex++) {
-      const cell = row.cells[cellIndex];
-      const isHeaderCol = headerCols[cellIndex];
-      /**
-       * The attributes of the cell to apply to the node
-       */
-      const attrs: Attrs | undefined = undefined;
-      /**
-       * The content of the cell to apply to the node
-       */
-      let content: Fragment | Node | readonly Node[] | null = null;
-
-      const { col: absoluteColumnIndex } = getAbsolute({
-        row: rowIndex,
-        col: cellIndex,
-      });
-
-      // Assume the column width is the width of the cell at the absolute cell index
-      let colwidth: (number | undefined)[] | null = columnWidths[
-        absoluteColumnIndex
-      ]
-        ? [columnWidths[absoluteColumnIndex]]
-        : null;
-
-      if (!cell) {
-        // No-op
-      } else if (typeof cell === "string") {
-        content = schema.text(cell);
-      } else if (isPartialTableCell(cell)) {
-        if (cell.content) {
-          content = inlineContentToNodes(
-            cell.content,
-            schema,
-            "tableParagraph",
-            styleSchema,
-          );
-        }
-        const colspan = getColspan(cell);
-
-        if (colspan > 1) {
-          // If the cell has a > 1 colspan, we need to get the column width for each cell in the span
-          const spanWidths = new Array(colspan).fill(false).map((_, i) => {
-            // Starting from the absolute column index, get the column width for each cell in the span.
-            // A column without a width is `0`, as prosemirror-tables writes it.
-            return columnWidths[absoluteColumnIndex + i] ?? 0;
-          });
-          // If no column in the span has a width, the cell has no widths
-          // (`null`), as a cell without a span. An empty entry would go into
-          // the HTML as `colwidth=","`, which the HTML parser reads as `NaN`.
-          colwidth = spanWidths.some(Boolean) ? spanWidths : null;
-        }
-      } else {
-        content = inlineContentToNodes(
-          cell,
-          schema,
-          "tableParagraph",
-          styleSchema,
-        );
+    let column = 0;
+    for (const cell of row.cells) {
+      const isBlockCell = isBlockTableCell(cell);
+      const cellProps =
+        isBlockCell || isPartialTableCell(cell) ? cell.props : undefined;
+      const colspan = cellProps?.colspan ?? 1;
+      const rowspan = cellProps?.rowspan ?? 1;
+      const endRow = rowIndex + rowspan;
+      if (
+        !Number.isInteger(colspan) ||
+        !Number.isInteger(rowspan) ||
+        colspan < 1 ||
+        rowspan < 1 ||
+        endRow > tableContent.rows.length
+      ) {
+        throw new Error("Table cell span is out of bounds");
       }
+
+      while ((occupiedUntilRow[column] ?? 0) > rowIndex) {
+        column++;
+      }
+      const startColumn = column;
+      for (; column < startColumn + colspan; column++) {
+        if ((occupiedUntilRow[column] ?? 0) > rowIndex) {
+          throw new Error(`Table cell spans overlap at ${rowIndex},${column}`);
+        }
+        occupiedUntilRow[column] = endRow;
+      }
+
+      // Widths are stored on cells using 0 for unset columns inside a span,
+      // and null when the entire cell has no set widths.
+      const spanWidths = Array.from(
+        { length: colspan },
+        (_, i) => columnWidths[startColumn + i] ?? 0,
+      );
+      const colwidth = spanWidths.some(Boolean) ? spanWidths : null;
+      const isHeaderCol = headerCols[startColumn];
+      const body = isBlockCell
+        ? schema.nodes.blockTableCellContent.createChecked(
+            undefined,
+            (cell.content?.length ? cell.content : [{ type: "paragraph" }]).map(
+              (block) => blockToNode(block, schema, styleSchema),
+            ),
+          )
+        : simpleTableCellBody(cell, schema, styleSchema);
 
       const cellNode = schema.nodes[
         isHeaderCol || isHeaderRow ? "tableHeader" : "tableCell"
-      ].createChecked(
-        {
-          ...(isPartialTableCell(cell) ? cell.props : {}),
-          colwidth,
-        },
-        schema.nodes["tableParagraph"].createChecked(attrs, content),
-      );
+      ].createChecked({ ...cellProps, colwidth }, body);
       columnNodes.push(cellNode);
     }
 
@@ -308,6 +285,36 @@ export function tableContentToNodes<
     rowNodes.push(rowNode);
   }
   return rowNodes;
+}
+
+function isBlockTableCell<I extends InlineContentSchema, S extends StyleSchema>(
+  cell:
+    | PartialBlockTableCell<any, I, S>
+    | PartialTableContent<I, S>["rows"][number]["cells"][number],
+): cell is PartialBlockTableCell<any, I, S> {
+  return (
+    typeof cell === "object" &&
+    cell !== null &&
+    "type" in cell &&
+    cell.type === "blockTableCell"
+  );
+}
+
+function simpleTableCellBody<
+  I extends InlineContentSchema,
+  S extends StyleSchema,
+>(
+  cell: PartialTableContent<I, S>["rows"][number]["cells"][number],
+  schema: Schema,
+  styleSchema: StyleSchema,
+) {
+  const content = isPartialTableCell(cell) ? cell.content : cell;
+  const nodes = !content
+    ? undefined
+    : typeof cell === "string"
+      ? schema.text(cell)
+      : inlineContentToNodes(content, schema, "tableParagraph", styleSchema);
+  return schema.nodes.tableParagraph.createChecked(undefined, nodes);
 }
 
 /**
@@ -351,11 +358,14 @@ function blockOrInlineContentToContentNode(
       styleSchema,
     );
     contentNode = schema.nodes[type].createChecked(block.props, nodes);
-  } else if (block.content.type === "tableContent") {
+  } else if (
+    block.content.type === "tableContent" ||
+    block.content.type === "blockTableContent"
+  ) {
     const nodes = tableContentToNodes(block.content, schema, styleSchema);
     contentNode = schema.nodes[type].createChecked(block.props, nodes);
   } else {
-    throw new UnreachableCaseError(block.content.type);
+    throw new UnreachableCaseError(block.content);
   }
   return contentNode;
 }

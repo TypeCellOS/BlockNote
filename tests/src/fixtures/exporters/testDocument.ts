@@ -3,6 +3,7 @@ import {
   createPageBreakBlockSpec,
   defaultBlockSpecs,
 } from "@blocknote/core";
+import { blockTable } from "@blocknote/core/blocks/block-table";
 
 import { partialBlockToBlockForTesting } from "../../commands/node/formatConversion.js";
 import { testDocumentBlocks } from "./testDocumentBlocks.js";
@@ -70,6 +71,61 @@ export const testDocument = testDocumentBlocks.map((partialBlock) =>
     partialBlock as any,
     testDocumentSchema.inlineContentSchema,
   ),
+);
+
+// Shared by the editor and export visual baselines. Keep this opt-in because
+// other consumers of testDocument use schemas without block tables.
+export const testDocumentBlockTable = partialBlockToBlockForTesting(
+  { ...testDocumentBlockSchema, blockTable: blockTable.config },
+  {
+    id: "shared-block-table",
+    type: "blockTable",
+    content: {
+      type: "blockTableContent",
+      columnWidths: [200, 220],
+      headerRows: 1,
+      rows: [
+        {
+          cells: [
+            {
+              type: "blockTableCell",
+              content: [{ type: "paragraph", content: "Plan" }],
+            },
+            {
+              type: "blockTableCell",
+              content: [{ type: "paragraph", content: "Progress" }],
+            },
+          ],
+        },
+        {
+          cells: [
+            {
+              type: "blockTableCell",
+              props: { rowspan: 2, backgroundColor: "blue" },
+              content: [
+                { type: "paragraph", content: "Launch checklist" },
+                { type: "bulletListItem", content: "Write release notes" },
+                { type: "bulletListItem", content: "Review the demo" },
+              ],
+            },
+            {
+              type: "blockTableCell",
+              content: [{ type: "paragraph", content: "In progress" }],
+            },
+          ],
+        },
+        {
+          cells: [
+            {
+              type: "blockTableCell",
+              content: [{ type: "paragraph", content: "Ready for review" }],
+            },
+          ],
+        },
+      ],
+    },
+  },
+  testDocumentSchema.inlineContentSchema,
 );
 
 // The base schema lacks the math and diagram specs. The exporters only need

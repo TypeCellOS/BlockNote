@@ -1,6 +1,8 @@
 import { Node } from "prosemirror-model";
 import { EditorState, Transaction } from "prosemirror-state";
 import { fixTables, TableMap } from "prosemirror-tables";
+import { Transform } from "prosemirror-transform";
+import { repairBlockTableCellBodies } from "./repairBlockTableCellBodies.js";
 
 /** Repair imported ProseMirror tables before projecting them to BlockNote JSON. */
 export function normalizeImportedTables(doc: Node): Node {
@@ -27,12 +29,14 @@ export function normalizeImportedTables(doc: Node): Node {
             node.marks,
           ),
         );
+        return false;
       }
     }
-    return false;
+    // Block table cells can contain nested tables with their own grid problems.
+    return node.type.name === "blockTable";
   });
   if (!state || !transaction) {
-    return doc;
+    return repairBlockTableCellBodies(new Transform(doc)).doc;
   }
   state = state.apply(transaction);
   // Collision repair can expose missing cells: one upstream pass is not
@@ -40,5 +44,5 @@ export function normalizeImportedTables(doc: Node): Node {
   for (let repair = fixTables(state); repair; repair = fixTables(state)) {
     state = state.apply(repair);
   }
-  return state.doc;
+  return repairBlockTableCellBodies(new Transform(state.doc)).doc;
 }

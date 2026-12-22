@@ -339,11 +339,6 @@ export const Comment = ({
     );
   }
 
-  const timeString = comment.createdAt.toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-  });
-
   if (!comment.body) {
     throw new Error("soft deletes are not yet supported");
   }
@@ -351,7 +346,7 @@ export const Comment = ({
   return (
     <Components.Comments.Comment
       authorInfo={user ?? "loading"}
-      timeString={timeString}
+      timestamp={comment.createdAt}
       edited={comment.updatedAt.getTime() !== comment.createdAt.getTime()}
       showActions={moreActionsOpen || "hover"}
       actions={actions}

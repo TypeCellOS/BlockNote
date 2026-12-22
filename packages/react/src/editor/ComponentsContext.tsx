@@ -188,7 +188,6 @@ export type ComponentProps = {
       className?: string;
       draggable: boolean;
       onDragStart: (e: React.DragEvent) => void;
-      onDragEnd: () => void;
       style?: CSSProperties;
     } & (
       | { children: ReactNode; label?: string }
@@ -231,7 +230,8 @@ export type ComponentProps = {
       className?: string;
       children?: ReactNode;
       authorInfo: "loading" | User;
-      timeString: string;
+      /** When the comment was created or the thread was resolved. */
+      timestamp: Date;
       edited: boolean;
       actions?: ReactNode;
       showActions?: boolean | "hover";
