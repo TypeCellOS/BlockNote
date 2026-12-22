@@ -125,6 +125,10 @@ const LOCAL_BROWSER_FILES = [
   "../packages/react/src/schema/ReactBlockSpec.browser.test.tsx",
   "../packages/react/src/components/Versioning/VersioningSidebar.browser.test.tsx",
   "../packages/xl-docx-exporter/src/docx/docxExporter.browser.test.ts",
+  // The text lens: conversions and Y.Doc writes, without screenshots, file
+  // snapshots, clipboard or mobile input. Check a new lens file before it
+  // uses such a feature.
+  "../packages/xl-ai/src/api/v2/**/*.browser.test.ts",
 ];
 
 function localBrowserTestOptions() {
@@ -140,6 +144,13 @@ function localBrowserTestOptions() {
   return {
     name: "browser-local",
     include: LOCAL_BROWSER_FILES,
+    // The large-documents benchmark of the text lens needs a DOM. Only `vp
+    // test bench` runs it.
+    benchmark: {
+      include: [
+        "../packages/xl-ai/src/api/v2/benchmarks/largeDocuments.bench.ts",
+      ],
+    },
     retry: 0,
     update: "none",
     reporters: ["default"],

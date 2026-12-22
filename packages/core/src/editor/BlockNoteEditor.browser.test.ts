@@ -2,6 +2,7 @@ import { Plugin, type Transaction } from "prosemirror-state";
 import { expect, vi } from "vite-plus/test";
 import * as Y from "yjs";
 
+import type { BlockNoteEditor } from "./BlockNoteEditor.js";
 import { withCollaboration } from "../yjs/index.js";
 import { createExtension } from "./BlockNoteExtension.js";
 
@@ -179,4 +180,38 @@ it("onBeforeChange", async ({ setupEditor }) => {
       },
     ]
   `);
+});
+
+// The same case with a headless editor is in BlockNoteEditor.node.test.ts.
+it("gives an ID to the block that fills an empty document (mounted)", async ({
+  setupEditor,
+}) => {
+  /** The IDs of the block nodes in the ProseMirror document. */
+  function nodeIds(editor: BlockNoteEditor) {
+    const ids: unknown[] = [];
+    editor.transact(({ doc }) =>
+      doc.descendants((node) => {
+        if (node.type.isInGroup("bnBlock")) {
+          ids.push(node.attrs.id);
+        }
+      }),
+    );
+    return ids;
+  }
+
+  const { editor } = await setupEditor({
+    mountType: "dom",
+    initialContent: [{ id: "a", type: "paragraph", content: "Alpha" }],
+  });
+
+  editor.removeBlocks(editor.document);
+
+  const ids = nodeIds(editor);
+  expect(ids).toHaveLength(1);
+  expect(ids[0]).toEqual(expect.any(String));
+  // The block of the document has the ID of its node, at each read.
+  expect(editor.document.map((block) => block.id)).toEqual(ids);
+  editor.updateBlock(editor.document[0], { content: "Beta" });
+  expect(nodeIds(editor)).toEqual(ids);
+  expect(editor.document.map((block) => block.id)).toEqual(ids);
 });

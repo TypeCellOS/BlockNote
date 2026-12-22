@@ -1,0 +1,369 @@
+import type { BlockNoteEditor, PartialBlock } from "@blocknote/core";
+import { UniqueID } from "@blocknote/core/extensions";
+
+import { alignBlocks, type BlockPair } from "./alignment/index.js";
+import type { FlatBlock, LensBlock } from "./model.js";
+import {
+  assertBlockIds,
+  flattenBlocks,
+  type SchemaRules,
+  schemaRulesOf,
+} from "./util/blocks/index.js";
+import type { TextFormat } from "./formats/index.js";
+import {
+  applyOperations,
+  type BlockOperation,
+  diffDocuments,
+  dispatchUpdate,
+  newIdsForLayoutChanges,
+} from "./operations/index.js";
+import { parseJSON, parseText, withoutByteOrderMark } from "./parse/index.js";
+import {
+  assertBlocksRoundTrip,
+  type Projection,
+  projectDocument,
+  shadowOf,
+  type ViewBlock,
+} from "./projection/index.js";
+import { fitResult, type FitWarning, mergedCellsRemoved } from "./fit/index.js";
+import {
+  targetFromPairs,
+  type TargetInput,
+  type TargetWarning,
+} from "./target/index.js";
+
+/** Returns the document in the format. A client reads this text, changes it, and writes it back. */
+export function getDocumentText(
+  editor: BlockNoteEditor<any, any, any>,
+  format: TextFormat,
+): string {
+  return format.serialize(editor, editor.document);
+}
+
+/** A change that applies: its operations and its warnings. */
+export type ChangeOperations = {
+  error?: undefined;
+  operations: BlockOperation[];
+  /** No `MergeWarning`: this write does not merge. */
+  warnings: (TargetWarning | FitWarning)[];
+};
+
+/**
+ * The text or the JSON gives blocks that do not fit the schema of the editor
+ * (for example an unknown block type, or a table cell that spans more rows
+ * than the table has): nothing applies.
+ */
+export type InvalidDocumentError = { error: "invalid-document" };
+
+/**
+ * The result of a change: the operations and the warnings, or the error
+ * `"invalid-document"` (see {@link InvalidDocumentError}). On an error, the
+ * document does not change.
+ */
+export type ChangeResult = ChangeOperations | InvalidDocumentError;
+
+/**
+ * A text in a format (for example markdown), as the client wants the
+ * document. The blocks of the text pair with the blocks of the document by
+ * the location of their text (see "Identity" in the README).
+ */
+export type TextChange = {
+  format: TextFormat;
+  /** A text from {@link getDocumentText}, possibly with changes. */
+  text: string;
+  document?: undefined;
+};
+
+/**
+ * The full document as BlockNote JSON, as the client wants it. The blocks
+ * pair with the blocks of the document by ID.
+ */
+export type JSONChange = {
+  /**
+   * The full document as the client wants it (for example `editor.document`
+   * from a read, with changes). A block with the ID of a block in the
+   * document is that block. A block without an ID is a new block. A missing
+   * field gets its default value.
+   *
+   * A block ID can identify only one block. Thus, a JSON with two blocks with
+   * one ID gives the error `"invalid-document"`. A merge write gives the
+   * same error for a block with an ID that is not in `base` but is in the
+   * current document: it is the ID of a block of another writer.
+   */
+  document: readonly PartialBlock<any, any, any>[];
+  format?: undefined;
+  text?: undefined;
+};
+
+/** A change of a client: a text or BlockNote JSON. */
+export type DocumentChange = TextChange | JSONChange;
+
+/**
+ * Computes the operations that change the document of the editor to agree
+ * with the change. Nothing changes: {@link applyOperations} applies the
+ * operations to a transaction of the caller (for example as suggestions).
+ * {@link updateDocument} computes and applies them in one step.
+ *
+ * The change is for the current document, and it is the truth. If other
+ * writers changed the document after the read of the client, the write
+ * reverts their changes where the change shows them. To prevent this,
+ * compare a version of your own (for example an ETag, or a hash of the text
+ * that the client read) before the write, without an `await` between the
+ * compare and the write. To merge the change with the changes of other
+ * writers, use `computeOperationsWithMerge`.
+ *
+ * The operations change only the blocks and fields that the client changed.
+ * They keep the data that the change does not show: for a text, examples are
+ * block IDs, some props and styles, and blocks that the format does not
+ * render.
+ *
+ * If the text did not change, there are no operations. This is also true if
+ * only the markup changed and the format gives the same blocks, for example
+ * `*` and `-` bullets in markdown.
+ *
+ * The operations refer to the blocks of `editor.document` by ID. Throws if
+ * a block of the document has no ID, or if two blocks have one ID (see
+ * `assertBlockIds`, also for a Y.Doc that has such blocks).
+ */
+export function computeOperations(
+  editor: BlockNoteEditor<any, any, any>,
+  change: DocumentChange,
+): ChangeResult {
+  return operationsOf(editor, change, editor.document);
+}
+
+/**
+ * Computes the operations of the change (see {@link computeOperations}), and
+ * applies them to the editor (see {@link dispatchOperations}).
+ *
+ * For a document in a Y.Doc, use this function only for a write of the user
+ * of an editor that is bound to the Y.Doc: the write is then a change of
+ * that user, and the undo of the editor reverts it. Do not use it while the
+ * editor shows suggested changes or a comparison of two versions: the
+ * document of the editor then also has the removed text. For each other
+ * writer (a server, an agent), use `updateYDoc` of
+ * `@blocknote/xl-ai/text-lens/y`. The README has the full comparison
+ * ("Which function to use").
+ */
+export function updateDocument(
+  editor: BlockNoteEditor<any, any, any>,
+  change: DocumentChange,
+): ChangeResult {
+  const update = computeOperations(editor, change);
+  if (update.error === undefined) {
+    dispatchOperations(editor, update.operations);
+  }
+  return update;
+}
+
+// The pipeline (see "Pipeline" in the README). A change runs these functions:
+//
+//   operationsOf       = textTarget (text: 1 Project, 2 Parse and align
+//                        with parseAndAlign, 3 Target) or jsonTarget (JSON:
+//                        2 Parse), then updateFromTarget (5 Fit, 6 Diff)
+//   dispatchOperations = 7 Apply and 8 Dispatch
+//
+// The writes of this file write to the current document. Only a merge write
+// has stage 4 (Merge): its functions are in `apiWithMerge.ts`. This file does
+// not refer to the document merge (`merge/document.ts`). Thus, a bundler can
+// drop the document merge from code that uses only the writes of this file.
+//
+// The documents of a change:
+//
+// - `current`: the document now. The operations change it. It does not have
+//   to be the document of the editor: the editor supplies the schema and the
+//   conversions.
+// - `base`: only for a merge write: the version that the client read.
+// - `source`: the document that the change starts from: `current`, or
+//   `base` for a merge write.
+// - `target`: the document as the change asks for it (stage 3).
+
+/**
+ * The operations of a change for the document `current`, without a merge
+ * (the stages 1 to 3, 5 and 6). The Y.Doc writes (`y/yjsApi.ts`) also
+ * use it.
+ *
+ * @internal
+ */
+export function operationsOf(
+  editor: BlockNoteEditor<any, any, any>,
+  change: TextChange | JSONChange,
+  current: readonly LensBlock[],
+): ChangeOperations | InvalidDocumentError {
+  assertBlockIds(current, "current document");
+  const target =
+    change.document === undefined
+      ? textTarget(editor, change.format, current, change.text)
+      : jsonTarget(editor, change.document);
+  if (target.error !== undefined) {
+    return target;
+  }
+  const update = updateFromTarget(
+    schemaRulesOf(editor.schema.blockSchema),
+    target.target,
+    current,
+  );
+  return {
+    operations: update.operations,
+    warnings: [...target.warnings, ...update.warnings],
+  };
+}
+
+/**
+ * Stage 2 (Parse and align) of a text change. The format must show each
+ * block of the parse (see `assertBlocksRoundTrip`).
+ *
+ * `testUtil/stages.ts` also uses it, thus the stage tests run the same code.
+ *
+ * @internal
+ */
+export function parseAndAlign(
+  editor: BlockNoteEditor<any, any, any>,
+  format: TextFormat,
+  view: readonly ViewBlock[],
+  content: string,
+): ({ error?: undefined } & AlignedText) | { error: "invalid-document" } {
+  const parsed = parseText(editor, format, content);
+  if (parsed.error !== undefined) {
+    return parsed;
+  }
+  assertBlocksRoundTrip(editor, format, parsed.blocks, view, content);
+  const textBlocks = flattenBlocks(parsed.blocks);
+  return { textBlocks, pairs: alignBlocks(view, textBlocks) };
+}
+
+/**
+ * The input of stage 3 (Target, see `targetFromPairs`) for a text change.
+ * `testUtil/stages.ts` also uses it.
+ *
+ * @internal
+ */
+export function targetInputOf(
+  editor: BlockNoteEditor<any, any, any>,
+  format: TextFormat,
+  source: readonly LensBlock[],
+  projection: Projection,
+  { textBlocks, pairs }: AlignedText,
+): TargetInput {
+  return {
+    source,
+    projection,
+    textBlocks,
+    pairs,
+    contentKindOf: schemaRulesOf(editor.schema.blockSchema).contentKindOf,
+    shadowOf: (item) => shadowOf(editor, format, item),
+    newId: () => UniqueID.options.generateID(),
+  };
+}
+
+/**
+ * Stages 5 and 6: the operations that change `current` to the fit of
+ * `target`. A target without changes gives no operations.
+ *
+ * `testUtil/stages.ts` also uses it, thus the stage tests run the same code.
+ *
+ * @internal
+ */
+export function updateFromTarget(
+  rules: SchemaRules,
+  target: readonly LensBlock[],
+  current: readonly LensBlock[],
+): { operations: BlockOperation[]; warnings: FitWarning[] } {
+  // 5. Fit.
+  const fit = fitResult(rules, target, current);
+  // 6. Diff. A block that changes between a layout block and a block with
+  // content gets a new ID: the diff removes it and inserts the new block.
+  const result = newIdsForLayoutChanges(
+    current,
+    fit,
+    (type) => rules.layoutRuleOf(type) !== undefined,
+    () => UniqueID.options.generateID(),
+  );
+  return {
+    operations: diffDocuments(current, result),
+    warnings: mergedCellsRemoved(current, fit),
+  };
+}
+
+/**
+ * Stages 7 and 8: applies the operations to a transaction of the editor (see
+ * `applyOperations`), and dispatches it in one transaction (see
+ * `dispatchUpdate`).
+ *
+ * @internal
+ */
+export function dispatchOperations(
+  editor: BlockNoteEditor<any, any, any>,
+  operations: readonly BlockOperation[],
+): void {
+  const tr = editor.prosemirrorState.tr;
+  applyOperations(tr, operations);
+  dispatchUpdate(editor, tr);
+}
+
+/**
+ * The target of a change, with the warnings of stage 3, or an error.
+ *
+ * @internal
+ */
+export type TargetOrError =
+  | {
+      error?: undefined;
+      target: readonly LensBlock[];
+      warnings: TargetWarning[];
+    }
+  | { error: "invalid-document" };
+
+/**
+ * The target of a JSON change: the JSON in the stored form (see
+ * `parseJSON`). The JSON contains the block IDs, thus there is no
+ * alignment: the JSON is the target.
+ *
+ * @internal
+ */
+export function jsonTarget(
+  editor: BlockNoteEditor<any, any, any>,
+  json: readonly PartialBlock<any, any, any>[],
+): TargetOrError {
+  const parsed = parseJSON(editor, json);
+  return parsed.error !== undefined
+    ? parsed
+    : { target: parsed.blocks, warnings: [] };
+}
+
+/**
+ * The target of a text change (stages 1 to 3): `source` as `text` asks for it.
+ *
+ * @internal
+ */
+export function textTarget(
+  editor: BlockNoteEditor<any, any, any>,
+  format: TextFormat,
+  source: readonly LensBlock[],
+  text: string,
+): TargetOrError {
+  // 1. Project. No cache keeps the text or the projection between calls: a
+  // server makes a new editor for each request, and a cache would keep a
+  // document in its memory for each editor and format.
+  // TODO (after all reviews): the performance pass, see "Items that are not
+  // done" in the README.
+  const sourceText = format.serialize(editor, source);
+  const content = withoutByteOrderMark(text, sourceText);
+  // An unchanged text needs no projection, and gives no operations (GetPut).
+  if (content === sourceText) {
+    return { target: source, warnings: [] };
+  }
+  const projection = projectDocument(editor, format, source, sourceText);
+  // 2. Parse and align.
+  const aligned = parseAndAlign(editor, format, projection.view, content);
+  if (aligned.error !== undefined) {
+    return aligned;
+  }
+  // 3. Target.
+  return targetFromPairs(
+    targetInputOf(editor, format, source, projection, aligned),
+  );
+}
+
+/** The blocks of a text, in a flat list, and their pairs with the view blocks (stage 2). */
+type AlignedText = { textBlocks: FlatBlock[]; pairs: BlockPair[] };

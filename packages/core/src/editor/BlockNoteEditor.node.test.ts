@@ -1,4 +1,4 @@
-import { expect, expectTypeOf, vi } from "vite-plus/test";
+import { describe, expect, expectTypeOf, vi } from "vite-plus/test";
 import { createExtension } from "./BlockNoteExtension.js";
 import { BlockNoteEditor } from "./BlockNoteEditor.js";
 import { en } from "../i18n/locales/en.js";
@@ -119,4 +119,57 @@ it("can unsubscribe a destroy listener", () => {
   editor._tiptapEditor.destroy();
   expect(onDestroy).not.toHaveBeenCalled();
   expect(retainedListener).toHaveBeenCalledExactlyOnceWith();
+});
+
+describe("block IDs in an editor without a view", () => {
+  /** The IDs of the block nodes in the ProseMirror document. */
+  function nodeIds(editor: BlockNoteEditor) {
+    const ids: unknown[] = [];
+    editor.transact(({ doc }) =>
+      doc.descendants((node) => {
+        if (node.type.isInGroup("bnBlock")) {
+          ids.push(node.attrs.id);
+        }
+      }),
+    );
+    return ids;
+  }
+
+  // The same case with a mounted editor is in BlockNoteEditor.browser.test.ts.
+  it("gives an ID to the block that fills an empty document (headless)", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor({
+      initialContent: [{ id: "a", type: "paragraph", content: "Alpha" }],
+    });
+
+    editor.removeBlocks(editor.document);
+
+    const ids = nodeIds(editor);
+    expect(ids).toHaveLength(1);
+    expect(ids[0]).toEqual(expect.any(String));
+    // The block of the document has the ID of its node, at each read.
+    expect(editor.document.map((block) => block.id)).toEqual(ids);
+    editor.updateBlock(editor.document[0], { content: "Beta" });
+    expect(nodeIds(editor)).toEqual(ids);
+    expect(editor.document.map((block) => block.id)).toEqual(ids);
+  });
+
+  it("gives a new ID to a block with the ID of another block", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor({
+      initialContent: [{ id: "a", type: "paragraph", content: "Alpha" }],
+    });
+
+    // A copy of the block node, with the same ID.
+    editor.transact((tr) => {
+      const block = tr.doc.firstChild!.firstChild!;
+      tr.insert(tr.doc.content.size - 2, block);
+    });
+
+    const ids = nodeIds(editor);
+    expect(ids).toHaveLength(2);
+    expect(new Set(ids).size).toBe(2);
+  });
 });
