@@ -4,12 +4,205 @@ import { BlockNoteSchema, createExtension } from "@blocknote/core";
 import { SourceInlineContentWithPreviewExtension } from "@blocknote/core/extensions";
 import { Plugin } from "prosemirror-state";
 import { flushSync } from "react-dom";
-import { expect, vi } from "vite-plus/test";
+import { describe, expect, vi } from "vite-plus/test";
 
 import { createReactInlineMathSpec } from "./createReactMathInlineContentSpec.js";
 
 const schema = BlockNoteSchema.create().extend({
   inlineContentSpecs: { math: createReactInlineMathSpec() },
+});
+
+function canClickCenter(control: Element) {
+  const root = control.getRootNode();
+  const target = root instanceof ShadowRoot ? root : control.ownerDocument;
+  const { x, y, width, height } = control.getBoundingClientRect();
+  return control.contains(
+    target.elementFromPoint(x + width / 2, y + height / 2),
+  );
+}
+
+describe("MathInlinePreviewWithPopup", () => {
+  function scrollingTable(content: string) {
+    return {
+      type: "table" as const,
+      content: {
+        type: "tableContent" as const,
+        rows: [
+          {
+            cells: [
+              "A",
+              [{ type: "math" as const, content }],
+              "C",
+              "D",
+              "E",
+              "F",
+            ],
+          },
+        ],
+      },
+    };
+  }
+
+  describe("integration", () => {
+    it.for(["document", "shadow"] as const)(
+      "edits a clipped table cell's equation and returns the caret after it on OK (%s)",
+      async (mode, { setupEditor, userEvent }) => {
+        const { editor, rootNode } = await setupEditor({
+          skin: "raw",
+          shadowDOM: mode === "shadow",
+          // Even if floating UI leaves the shadow root, editable content must stay.
+          props: { portalElements: { default: document.body } },
+          schema,
+          trailingBlock: false,
+          // A transformed scroll container also clips fixed-position descendants.
+          outside: ({ children }) => (
+            <div style={{ overflow: "hidden", transform: "translateZ(0)" }}>
+              {children}
+            </div>
+          ),
+          initialContent: [
+            {
+              type: "table",
+              content: {
+                type: "tableContent",
+                rows: [{ cells: [[{ type: "math", content: "x^2" }]] }],
+              },
+            },
+          ],
+        });
+        await userEvent.click(
+          rootNode.querySelector<HTMLElement>(".bn-preview-container")!,
+        );
+        const popup = rootNode.querySelector<HTMLElement>(
+          ".bn-source-block-popup",
+        )!;
+        const ok = popup.querySelector("button")!;
+        expect(popup.getRootNode() instanceof ShadowRoot).toBe(
+          mode === "shadow",
+        );
+        await vi.waitFor(() => {
+          expect(canClickCenter(popup.querySelector("pre")!)).toBe(true);
+          expect(canClickCenter(ok)).toBe(true);
+        });
+        await userEvent.keyboard("+1");
+        await userEvent.click(ok);
+        await expect.poll(() => editor.isFocused()).toBe(true);
+        // Blur alone can dismiss the popup. Type again to check the caret moved
+        // out of the source and into the same cell, immediately after the equation.
+        await userEvent.keyboard("!");
+        await expect
+          .poll(() => editor.document[0].content)
+          .toMatchObject({
+            rows: [
+              {
+                cells: [
+                  {
+                    content: [
+                      { type: "math", content: "x^2+1" },
+                      { type: "text", text: "!" },
+                    ],
+                  },
+                ],
+              },
+            ],
+          });
+      },
+    );
+
+    it("tracks the equation as its table scrolls out of view and back", async ({
+      setupEditor,
+      userEvent,
+      dispatchClipboardEvent,
+      selectText,
+    }) => {
+      const { editor, rootNode } = await setupEditor({
+        skin: "raw",
+        schema,
+        outside: ({ children }) => <div style={{ width: 440 }}>{children}</div>,
+        initialContent: [scrollingTable("x")],
+      });
+      const table = rootNode.querySelector<HTMLElement>(".tableWrapper")!;
+      const preview = table.querySelector<HTMLElement>(
+        ".bn-preview-container",
+      )!;
+      const popup = table.querySelector<HTMLElement>(".bn-source-block-popup")!;
+      const ok = popup.querySelector("button")!;
+      const width = table.scrollWidth;
+      await userEvent.click(preview);
+
+      async function expectAligned() {
+        await vi.waitFor(() => {
+          expect(canClickCenter(ok)).toBe(true);
+          expect(
+            Math.abs(
+              popup.getBoundingClientRect().left -
+                preview.getBoundingClientRect().left,
+            ),
+          ).toBeLessThan(1);
+        });
+      }
+      async function scrollEquationOutOfView() {
+        table.scrollLeft = width;
+        await expect.poll(() => canClickCenter(ok)).toBe(false);
+      }
+      await expectAligned();
+      expect(table.scrollWidth).toBe(width);
+      table.scrollLeft = 60;
+      await expectAligned();
+      await scrollEquationOutOfView();
+      table.scrollLeft = 0;
+      await expectAligned();
+      await scrollEquationOutOfView();
+      await userEvent.keyboard("y");
+      await expectAligned();
+
+      const clipboard = new DataTransfer();
+      clipboard.setData("text/plain", "z");
+      await scrollEquationOutOfView();
+      dispatchClipboardEvent(editor.domElement!, "paste", clipboard);
+      await expect
+        .poll(() => popup.querySelector("code")?.textContent)
+        .toBe("xyz");
+      await expectAligned();
+
+      selectText(editor, "z");
+      expect(editor.getSelectedText()).toBe("z");
+      await scrollEquationOutOfView();
+      dispatchClipboardEvent(editor.domElement!, "cut", new DataTransfer());
+      await expectAligned();
+      await userEvent.keyboard("{Enter}");
+      await expect.poll(() => popup.offsetHeight).toBe(0);
+      expect(popup.querySelector("code")?.textContent).toBe("xy");
+    });
+  });
+
+  describe("keyboard", () => {
+    it("reveals an offscreen equation when moving the caret inside it", async ({
+      setupEditor,
+      userEvent,
+    }) => {
+      const { editor, rootNode } = await setupEditor({
+        schema,
+        skin: "raw",
+        outside: ({ children }) => <div style={{ width: 440 }}>{children}</div>,
+        initialContent: [scrollingTable("xy")],
+      });
+      const table = rootNode.querySelector<HTMLElement>(".tableWrapper")!;
+      await userEvent.click(
+        table.querySelector<HTMLElement>(".bn-preview-container")!,
+      );
+      const source = table.querySelector(".bn-source-block-popup pre")!;
+      await expect
+        .poll(() => editor.isFocused() && canClickCenter(source))
+        .toBe(true);
+      table.scrollLeft = table.scrollWidth;
+      await expect.poll(() => canClickCenter(source)).toBe(false);
+      await userEvent.keyboard("{ArrowLeft}");
+      await expect.poll(() => canClickCenter(source)).toBe(true);
+      await userEvent.keyboard("+");
+      await expect.poll(() => source.textContent).toBe("x+y");
+    });
+  });
 });
 
 it.for([

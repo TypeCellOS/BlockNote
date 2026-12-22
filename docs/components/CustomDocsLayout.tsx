@@ -26,6 +26,7 @@ export function CustomDocsLayout({
         tree={tree}
         {...base}
         links={[]}
+        themeSwitch={{ enabled: false }}
         searchToggle={{ enabled: false }}
         // inject regular header
         nav={{
@@ -33,7 +34,6 @@ export function CustomDocsLayout({
             <div className="col-span-full [grid-area:header]">
               <Header
                 {...base}
-                themeSwitch={{ enabled: false }}
                 nav={{
                   ...base.nav,
                   children: (

@@ -1,4 +1,5 @@
 import { BlockNoteSchema, defaultBlockSpecs } from "@blocknote/core";
+import { blockTable } from "@blocknote/core/blocks/block-table";
 import { ColumnBlock, ColumnListBlock } from "@blocknote/xl-multi-column";
 import { expect } from "vite-plus/test";
 import { page } from "../../utils/context.js";
@@ -49,6 +50,7 @@ export function schema() {
   return BlockNoteSchema.create({
     blockSpecs: {
       ...defaultBlockSpecs,
+      blockTable,
       column: ColumnBlock,
       columnList: ColumnListBlock,
     },

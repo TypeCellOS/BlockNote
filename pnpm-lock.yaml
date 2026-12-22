@@ -1962,6 +1962,43 @@ importers:
         specifier: ^8.4.2
         version: 8.4.2(@types/node@25.9.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
 
+  examples/03-ui-components/21-table-reordering-visualization:
+    dependencies:
+      '@blocknote/core':
+        specifier: latest
+        version: link:../../../packages/core
+      '@blocknote/mantine':
+        specifier: latest
+        version: link:../../../packages/mantine
+      '@blocknote/react':
+        specifier: latest
+        version: link:../../../packages/react
+      '@mantine/core':
+        specifier: ^9.0.2
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+      '@mantine/hooks':
+        specifier: ^9.0.2
+        version: 9.8.1(react@19.2.5)
+      react:
+        specifier: 19.2.5
+        version: 19.2.5
+      react-dom:
+        specifier: 19.2.5
+        version: 19.2.5(react@19.2.5)
+    devDependencies:
+      '@types/react':
+        specifier: ^19.2.3
+        version: 19.2.14
+      '@types/react-dom':
+        specifier: ^19.2.3
+        version: 19.2.3(@types/react@19.2.14)
+      '@vitejs/plugin-react':
+        specifier: ^6.3.1
+        version: 6.3.1(babel-plugin-react-compiler@1.0.0)(vite@8.4.2(@types/node@25.9.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
+      vite:
+        specifier: ^8.4.2
+        version: 8.4.2(@types/node@25.9.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
+
   examples/04-theming/01-theming-dom-attributes:
     dependencies:
       '@blocknote/core':
@@ -2935,6 +2972,43 @@ importers:
       react-icons:
         specifier: ^5.5.0
         version: 5.6.0(react@19.2.5)
+    devDependencies:
+      '@types/react':
+        specifier: ^19.2.3
+        version: 19.2.14
+      '@types/react-dom':
+        specifier: ^19.2.3
+        version: 19.2.3(@types/react@19.2.14)
+      '@vitejs/plugin-react':
+        specifier: ^6.3.1
+        version: 6.3.1(babel-plugin-react-compiler@1.0.0)(vite@8.4.2(@types/node@25.9.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
+      vite:
+        specifier: ^8.4.2
+        version: 8.4.2(@types/node@25.9.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
+
+  examples/06-custom-schema/06-block-table:
+    dependencies:
+      '@blocknote/core':
+        specifier: latest
+        version: link:../../../packages/core
+      '@blocknote/mantine':
+        specifier: latest
+        version: link:../../../packages/mantine
+      '@blocknote/react':
+        specifier: latest
+        version: link:../../../packages/react
+      '@mantine/core':
+        specifier: ^9.0.2
+        version: 9.8.1(@mantine/hooks@9.8.1(react@19.2.5))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+      '@mantine/hooks':
+        specifier: ^9.0.2
+        version: 9.8.1(react@19.2.5)
+      react:
+        specifier: 19.2.5
+        version: 19.2.5
+      react-dom:
+        specifier: 19.2.5
+        version: 19.2.5(react@19.2.5)
     devDependencies:
       '@types/react':
         specifier: ^19.2.3
@@ -4877,6 +4951,9 @@ importers:
       lib0:
         specifier: 1.0.0-rc.36
         version: 1.0.0-rc.36
+      prosemirror-gapcursor:
+        specifier: ^1.4.1
+        version: 1.4.1
       prosemirror-highlight:
         specifier: ^0.15.3 || ^0.16
         version: 0.16.0(@shikijs/types@4.4.3)(@types/hast@3.0.5)(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.7)(prosemirror-view@1.44.0)
@@ -5160,6 +5237,9 @@ importers:
       frimousse:
         specifier: ^0.4.0
         version: 0.4.0(react@19.2.5)(typescript@7.0.2)
+      prosemirror-gapcursor:
+        specifier: ^1.4.1
+        version: 1.4.1
       react-fast-compare:
         specifier: ^3.2.3
         version: 3.2.3
@@ -5651,8 +5731,8 @@ importers:
         specifier: workspace:^
         version: link:../xl-typst-exporter
       woff-lib:
-        specifier: ^0.1.0
-        version: 0.1.0
+        specifier: ^0.1.1
+        version: 0.1.1
     devDependencies:
       '@cantoo/pdf-lib':
         specifier: ^2.9.1
@@ -5884,6 +5964,9 @@ importers:
         specifier: ^0.0.25
         version: 0.0.25
     devDependencies:
+      '@playwright/test':
+        specifier: 1.65.1
+        version: 1.65.1
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(@voidzero-dev/vite-plus-core@8.4.2000(@types/node@25.9.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.1))
@@ -5920,6 +6003,12 @@ importers:
       vite-plus:
         specifier: 'catalog:'
         version: 1.10.0(@opentelemetry/api@1.10.0)(@types/node@25.9.12)(@vitest/browser-playwright@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(jsdom@29.1.1(@noble/hashes@2.5.0)(canvas@3.1.0))(msw@2.11.5(@types/node@25.9.12)(typescript@7.0.2))(playwright@1.65.1)(terser@5.51.4)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.1)
+      y-protocols:
+        specifier: ^1.0.7
+        version: 1.0.7(yjs@13.6.33)
+      yjs:
+        specifier: ^13.6.33
+        version: 13.6.33
 
   tests:
     dependencies:
@@ -11498,8 +11587,8 @@ packages:
     resolution: {integrity: sha512-VZznLgtwhn+Mact9tfiwx64fA9erHH/MCXEUfB/0bX/6Fz6ny5EGTXYltMocqg4xFAQZtnO3DHWWXi8RiuN7cQ==}
     engines: {node: 18 || 20 || >=22}
 
-  brotli-lib@0.1.1:
-    resolution: {integrity: sha512-cUUWFydSRbf9NltbIcuZHJ+4SvyXb8DvEMiCV/0jEuoDYpP6OE/gpvt4tFg8C48aDZyAOHwo3usZVe1EaYEv8w==}
+  brotli-lib@0.1.2:
+    resolution: {integrity: sha512-SoVVGwmGSBIdPzeZfA9nDmKa2GZlrX3h5DW1tmTQ9M4wFuYsfigcJz/F2ohVFHkOzGnchWmxL7pOer02/dzqJw==}
     engines: {node: '>=12'}
 
   brotli@1.3.3:
@@ -15487,8 +15576,8 @@ packages:
   wildcard@1.1.2:
     resolution: {integrity: sha512-DXukZJxpHA8LuotRwL0pP1+rS6CS7FF2qStDDE1C7DDg2rLud2PXRMuEDYIPhgEezwnlHNL4c+N6MfMTjCGTng==}
 
-  woff-lib@0.1.0:
-    resolution: {integrity: sha512-jFt2m+jG5FEi9X3ituNv5thtGC5hSFSP0CGkjwt6mCO2tMWLbC3bqV7qUh1SiwYLxHnn76U92OdtXzeI4/SUOA==}
+  woff-lib@0.1.1:
+    resolution: {integrity: sha512-cU7lLFjdYBotGMIY54sSt5rnk0k9Usl8hNC1MZ/onKX/yTXwq1nrOAwJzfz8gRIs9/JScH2vXoPnngNIufnAoQ==}
     engines: {node: '>=16'}
 
   word-wrap@1.2.5:
@@ -21234,7 +21323,7 @@ snapshots:
     dependencies:
       balanced-match: 4.0.4
 
-  brotli-lib@0.1.1: {}
+  brotli-lib@0.1.2: {}
 
   brotli@1.3.3:
     dependencies:
@@ -25990,9 +26079,9 @@ snapshots:
 
   wildcard@1.1.2: {}
 
-  woff-lib@0.1.0:
+  woff-lib@0.1.1:
     dependencies:
-      brotli-lib: 0.1.1
+      brotli-lib: 0.1.2
 
   word-wrap@1.2.5: {}
 

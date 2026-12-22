@@ -13,7 +13,7 @@ import {
   StyledText,
   StyleSchema,
 } from "../index.js";
-import { Exporter } from "./Exporter.js";
+import { Exporter, tableColumnCount } from "./Exporter.js";
 import { BlockMapping, InlineContentMapping, StyleMapping } from "./mapping.js";
 
 /**
@@ -249,5 +249,17 @@ describe("Exporter child placement", () => {
     expect(
       new EmptyMappingsExporter().placesChildren({ type: "mathBlock" }),
     ).toBe(false);
+  });
+});
+
+describe("tableColumnCount", () => {
+  it("includes tracks displaced by a previous row span", () => {
+    const cell = { props: {} };
+    expect(
+      tableColumnCount([
+        [{ props: { rowspan: 2, colspan: 2 } }, cell],
+        [cell, cell],
+      ]),
+    ).toBe(4);
   });
 });

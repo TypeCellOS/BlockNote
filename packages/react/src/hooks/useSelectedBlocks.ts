@@ -4,7 +4,7 @@ import {
   InlineContentSchema,
   StyleSchema,
 } from "@blocknote/core";
-import { GapCursor } from "@tiptap/pm/gapcursor";
+import { GapCursor } from "prosemirror-gapcursor";
 import { useEditorState } from "./useEditorState.js";
 
 /**

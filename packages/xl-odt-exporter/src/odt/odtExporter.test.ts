@@ -3,6 +3,8 @@ import {
   createPageBreakBlockSpec,
   defaultBlockSpecs,
 } from "@blocknote/core";
+import { blockTable } from "@blocknote/core/blocks/block-table";
+import { nestedTable } from "../../../../tests/src/fixtures/exporters/nestedTable.js";
 import { testDocument } from "../../../../tests/src/fixtures/exporters/testDocument.js";
 import { unreadableFontBlob } from "../../../../tests/src/fixtures/exporters/unreadableFont.js";
 import { describe, expect } from "vite-plus/test";
@@ -36,6 +38,93 @@ function getFontPaths(entries: Entry[]) {
 }
 
 describe("exporter", () => {
+  it("isolates archive assets across failed, overlapping and repeated exports", async ({
+    setupEditor,
+    testResolveFileUrl,
+    onTestFinished,
+  }) => {
+    const { editor } = await setupEditor({
+      initialContent: [
+        { type: "quote", id: "failed" },
+        { type: "quote", id: "private" },
+        { type: "paragraph", content: "Public" },
+      ],
+    });
+    const exporter = new ODTExporter(
+      defaultSchema,
+      {
+        ...odtDefaultSchemaMappings,
+        blockMapping: {
+          ...odtDefaultSchemaMappings.blockMapping,
+          quote: async (block, context) => {
+            if (!(context instanceof ODTExporter)) {
+              throw new Error("Missing ODT context");
+            }
+            context.registerObject(`<math>${block.id}</math>`);
+            await context.registerPicture("https://placehold.co/332x322.jpg");
+            if (block.id === "failed") {
+              throw new Error("Mapping failed");
+            }
+            return createElement("text:p", null, block.id);
+          },
+        },
+      },
+      { fonts: [], resolveFileUrl: testResolveFileUrl },
+    );
+    async function assets(index: number) {
+      const blob = await exporter.toODTDocument([editor.document[index]]);
+      const zip = new ZipReader(new BlobReader(blob));
+      onTestFinished(() => zip.close());
+      return (await zip.getEntries())
+        .map((entry) => entry.filename)
+        .filter((name) => /^(Pictures\/|Object )/.test(name));
+    }
+    await expect(assets(0)).rejects.toThrow("Mapping failed");
+    const [privateAssets, publicAssets] = await Promise.all([
+      assets(1),
+      assets(2),
+    ]);
+    expect(privateAssets).toEqual(
+      expect.arrayContaining([
+        "Object 1/content.xml",
+        expect.stringMatching(/^Pictures\/picture-/),
+      ]),
+    );
+    expect(privateAssets).toHaveLength(2);
+    expect(publicAssets).toEqual([]);
+    expect(await assets(2)).toEqual([]);
+  });
+
+  it("includes implicit tracks in the declared simple table width", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const { editor } = await setupEditor({
+      initialContent: [
+        {
+          type: "table",
+          content: { type: "tableContent", rows: [{ cells: ["A", "B"] }] },
+        },
+      ],
+    });
+    const table = editor.document[0];
+    if (table.type !== "table") {
+      throw new Error("Missing table");
+    }
+    table.content.columnWidths = [80];
+    const exporter = new ODTExporter(defaultSchema, odtDefaultSchemaMappings, {
+      fonts: [],
+    });
+    const zip = new ZipReader(
+      new BlobReader(await exporter.toODTDocument([table])),
+    );
+    onTestFinished(() => zip.close());
+    const xml = await getFile(await zip.getEntries(), "content.xml").getData(
+      new TextWriter(),
+    );
+    expect(xml).toContain('style:width="150pt"');
+  });
+
   it("rejects a TrueType table that points past the font file", async () => {
     const regular = readFileSync(
       new URL(
@@ -128,6 +217,87 @@ describe("exporter", () => {
       message: expect.stringContaining("Marianne regular: WOFF"),
     });
   });
+
+  it.for(["stock", "replacement simple table"] as const)(
+    "packs rich cells with native header bands and configured block content (%s)",
+    async (mapping, { setupEditor }) => {
+      const schema = BlockNoteSchema.create().extend({
+        blockSpecs: { blockTable },
+      });
+      const { editor } = await setupEditor({
+        schema,
+        initialContent: [
+          nestedTable({ type: "paragraph", content: "Nested rich" }),
+        ],
+      });
+      const exporter = new ODTExporter(schema, {
+        ...odtDefaultSchemaMappings,
+        blockMapping: {
+          ...odtDefaultSchemaMappings.blockMapping,
+          ...(mapping === "replacement simple table"
+            ? {
+                table: () => createElement("text:p", null, "Replacement table"),
+              }
+            : {}),
+          quote: (block, exporter) =>
+            createElement(
+              "text:p",
+              null,
+              "Mapped: ",
+              exporter.transformInlineContent(block.content),
+            ),
+        },
+      });
+      const blob = await exporter.toODTDocument(editor.document);
+      const zip = new ZipReader(new BlobReader(blob));
+      const entries = await zip.getEntries();
+      const entry = entries.find((entry) => entry.filename === "content.xml");
+      if (!entry || entry.directory) {
+        throw new Error("Missing ODT content.xml");
+      }
+      const xml = await entry.getData(new TextWriter());
+      await zip.close();
+
+      // The editor treats the two columns spanned by the corner cell as headers.
+      expect(xml).toMatch(
+        /<table:table-header-columns>(<table:table-column [^>]*><\/table:table-column>){2}<\/table:table-header-columns>/,
+      );
+      expect(xml).toMatch(
+        /<table:table-header-rows><table:table-row><table:table-cell[^>]*table:number-columns-spanned="2" table:number-rows-spanned="2">/,
+      );
+      expect(xml).toContain('style:column-width="67.5pt"');
+      const nestedWidthStyle = xml.match(
+        /<style:style style:name="([^"]+)" style:family="table-column"><style:table-column-properties style:column-width="78.2pt"/,
+      )?.[1];
+      expect(nestedWidthStyle).toBeDefined();
+      expect(
+        xml.split(`table:table-column table:style-name="${nestedWidthStyle}"`)
+          .length - 1,
+      ).toBe(mapping === "stock" ? 2 : 1);
+      expect(xml).toContain('fo:background-color="#f0e8cb"');
+      const headingStyle = xml.match(
+        /<text:p text:style-name="([^"]+)">Heading<\/text:p>/,
+      )?.[1];
+      expect(headingStyle).toBeDefined();
+      expect(xml).toMatch(
+        new RegExp(
+          `style:name="${headingStyle}"[^>]*><style:paragraph-properties fo:text-align="center"[^>]*>[^]*?<style:text-properties fo:color="[^"]+" fo:font-weight="bold"`,
+        ),
+      );
+      expect(xml).toMatch(
+        /text:continue-numbering="false"><text:list-item text:start-value="5">[^]*?Five[^]*?text:continue-numbering="true">[^]*?Six/,
+      );
+      expect(xml).toMatch(
+        /<\/table:table-header-rows><table:table-row>(<table:covered-table-cell><\/table:covered-table-cell>){2}<table:table-cell[^>]*><text:list[^>]*text:continue-numbering="false">[^]*?One/,
+      );
+      expect(xml).toContain("Mapped: ");
+      expect(xml).toContain("Custom quote");
+      expect(xml).toContain("Nested rich");
+      expect(xml).toContain(
+        mapping === "stock" ? "Nested simple" : "Replacement table",
+      );
+    },
+  );
 
   it(
     "should export a document",

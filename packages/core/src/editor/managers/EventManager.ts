@@ -185,6 +185,8 @@ export class EventManager<
       editor: BlockNoteEditor<BSchema, I, S>,
       ctx: {
         getChanges(): BlocksChanged<BSchema, I, S>;
+        readonly tr: Transaction;
+        readonly appendedTransactions: readonly Transaction[];
       },
     ) => void,
     /**
@@ -204,6 +206,8 @@ export class EventManager<
         return;
       }
       callback(this.editor, {
+        tr: transaction,
+        appendedTransactions,
         getChanges() {
           return getBlocksChangedByTransaction<BSchema, I, S>(
             transaction,

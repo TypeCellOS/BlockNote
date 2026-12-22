@@ -62,7 +62,13 @@ const sponsors = [
   },
   {
     name: "OpenProject",
-    logo: <Image src={openproject} alt="OpenProject" className="h-8 w-auto" />,
+    logo: (
+      <Image
+        src={openproject}
+        alt="OpenProject"
+        className="h-8 w-auto dark:hue-rotate-180 dark:invert"
+      />
+    ),
   },
   // {
   //   name: "Poggio",
@@ -104,7 +110,13 @@ const sponsors = [
   },
   {
     name: "Deep Origin",
-    logo: <Image src={deepOrigin} alt="Deep Origin" className="h-7 w-auto" />,
+    logo: (
+      <Image
+        src={deepOrigin}
+        alt="Deep Origin"
+        className="h-7 w-auto dark:hue-rotate-180 dark:invert"
+      />
+    ),
   },
   // {
   //   name: "Krisp",
@@ -120,7 +132,13 @@ const sponsors = [
   // },
   {
     name: "Juma",
-    logo: <Image src={juma} alt="Juma" className="h-7 w-auto" />,
+    logo: (
+      <Image
+        src={juma}
+        alt="Juma"
+        className="h-7 w-auto dark:hue-rotate-180 dark:invert"
+      />
+    ),
   },
   {
     name: "Atuin",
@@ -128,23 +146,41 @@ const sponsors = [
   },
   {
     name: "Cella",
-    logo: <Image src={cella} alt="Cella" className="h-7 w-auto" />,
+    logo: (
+      <Image
+        src={cella}
+        alt="Cella"
+        className="h-7 w-auto dark:hue-rotate-180 dark:invert"
+      />
+    ),
   },
   {
     name: "Illumi",
-    logo: <Image src={illumi} alt="Illumi" className="h-7 w-auto" />,
+    logo: (
+      <Image
+        src={illumi}
+        alt="Illumi"
+        className="h-7 w-auto dark:hue-rotate-180 dark:invert"
+      />
+    ),
   },
   {
     name: "Agree",
-    logo: <Image src={agree} alt="Agree" className="h-9 w-auto" />,
+    logo: (
+      <Image
+        src={agree}
+        alt="Agree"
+        className="h-9 w-auto dark:hue-rotate-180 dark:invert"
+      />
+    ),
   },
 ];
 
 export const Sponsors = (props: { title?: string }) => {
   return (
-    <div className="border-t border-stone-200 pt-12 dark:border-stone-800">
+    <div className="border-fd-border border-y py-6">
       {props.title && (
-        <p className="mb-8 text-center text-sm font-medium text-stone-500">
+        <p className="text-fd-muted-foreground mb-8 text-center text-sm font-medium">
           {props.title}
         </p>
       )}
@@ -157,7 +193,7 @@ export const Sponsors = (props: { title?: string }) => {
             {sponsor.logo ? (
               sponsor.logo
             ) : (
-              <span className="text-sm font-medium text-stone-400">
+              <span className="text-fd-muted-foreground text-sm font-medium">
                 {sponsor.name}
               </span>
             )}

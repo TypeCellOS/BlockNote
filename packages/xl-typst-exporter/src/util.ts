@@ -75,7 +75,10 @@ export function colorHex(
     string,
     { text: string; background: string } | undefined
   >;
-  return colors[name]?.[kind];
+  return (
+    colors[name]?.[kind] ??
+    (/^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(name) ? name : undefined)
+  );
 }
 
 /**

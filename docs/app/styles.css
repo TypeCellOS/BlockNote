@@ -26,17 +26,18 @@ body {
 }
 
 .dark {
-  --color-fd-background: hsl(0, 0%, 0%);
+  --color-fd-background: #141416;
   --color-fd-foreground: hsl(0, 0%, 93%);
-  --color-fd-card: hsl(0, 0%, 0%);
+  --color-fd-card: #1d1d20;
   --color-fd-card-foreground: hsl(0, 0%, 93%);
-  --color-fd-muted: hsl(0, 0%, 8%);
-  --color-fd-muted-foreground: hsl(0, 0%, 63%);
-  --color-fd-accent: hsl(0, 0%, 5%);
+  --color-fd-muted: #26262a;
+  --color-fd-muted-foreground: #aaaab4;
+  --color-fd-accent: #303036;
   --color-fd-accent-foreground: hsl(0, 0%, 93%);
-  --color-fd-primary: oklch(0.5761 0.2508 258.23);
-  --color-fd-secondary: hsl(0, 0%, 5%);
-  --color-fd-border: hsl(0, 0%, 18%);
+  --color-fd-primary: #82b4ff;
+  --color-fd-primary-foreground: #101828;
+  --color-fd-secondary: #202024;
+  --color-fd-border: #34343a;
 }
 
 #nd-sidebar,
@@ -51,6 +52,11 @@ body {
 
 :focus-visible {
   box-shadow: unset !important;
+}
+
+/* Match the default dark editor surface in packages/react/src/editor/theme.css. */
+.dark .editor-surface {
+  background-color: oklch(24% 0 0);
 }
 
 .demo .bn-container:not(.bn-comment-editor),

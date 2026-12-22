@@ -22,10 +22,9 @@ type HomeContentProps = {
 
 export const HomeContent: React.FC<HomeContentProps> = ({ code }) => {
   return (
-    <div className="bg-ai-bg text-ai-text font-public flex flex-col overflow-x-hidden selection:bg-purple-100 selection:text-purple-900">
+    <div className="bg-fd-background text-fd-foreground font-public flex flex-col overflow-x-hidden selection:bg-purple-100 selection:text-purple-900">
       <Hero />
       <Sponsors />
-      <div className="w-full bg-[#fdfbf7]"></div>
 
       {/* Feature Grid with Spotlight Effect */}
       <USP />
@@ -34,7 +33,7 @@ export const HomeContent: React.FC<HomeContentProps> = ({ code }) => {
       <DigitalCommons />
 
       {/* Feature Pillars */}
-      <div className="space-y-32 bg-white/50 py-32 backdrop-blur-sm">
+      <div className="bg-fd-card/50 space-y-32 py-32 backdrop-blur-sm">
         <div className="mx-auto max-w-6xl px-6">
           <FeatureUX />
         </div>

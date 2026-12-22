@@ -22,12 +22,12 @@ const BlockCatalogItem: React.FC<{ name: string; icon: React.ReactNode }> = ({
   name,
   icon,
 }) => (
-  <div className="group relative flex cursor-default flex-col items-center justify-center overflow-hidden rounded-xl border border-stone-100 bg-white p-3 transition-all duration-300 hover:-translate-y-1 hover:border-purple-200 hover:shadow-xl hover:shadow-purple-500/10">
-    <div className="absolute inset-0 bg-gradient-to-br from-transparent to-purple-50/50 opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
-    <div className="relative mb-2 flex h-9 w-9 items-center justify-center rounded-lg bg-stone-50 text-stone-400 transition-all duration-300 group-hover:scale-110 group-hover:bg-purple-100 group-hover:text-purple-600">
+  <div className="group border-fd-border bg-fd-card relative flex cursor-default flex-col items-center justify-center overflow-hidden rounded-xl border p-3 transition-all duration-300 hover:-translate-y-1 hover:border-purple-200 hover:shadow-xl hover:shadow-purple-500/10 dark:hover:border-purple-800">
+    <div className="absolute inset-0 bg-gradient-to-br from-transparent to-purple-50/50 opacity-0 transition-opacity duration-300 group-hover:opacity-100 dark:to-purple-950/40" />
+    <div className="bg-fd-secondary text-fd-muted-foreground relative mb-2 flex h-9 w-9 items-center justify-center rounded-lg transition-all duration-300 group-hover:scale-110 group-hover:bg-purple-100 group-hover:text-purple-600 dark:group-hover:bg-purple-900/40 dark:group-hover:text-purple-300">
       {icon}
     </div>
-    <span className="relative text-xs font-medium text-stone-500 transition-colors group-hover:text-stone-900">
+    <span className="text-fd-muted-foreground group-hover:text-fd-foreground relative text-xs font-medium transition-colors">
       {name}
     </span>
   </div>
@@ -35,23 +35,23 @@ const BlockCatalogItem: React.FC<{ name: string; icon: React.ReactNode }> = ({
 
 export const BlockCatalog: React.FC = () => {
   return (
-    <section className="relative overflow-hidden bg-gradient-to-b from-stone-50 via-white to-purple-50/30 py-32">
+    <section className="from-fd-secondary via-fd-background relative overflow-hidden bg-gradient-to-b to-purple-50/30 py-32 dark:to-purple-950/40">
       {/* Subtle decorative elements */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute -top-20 -right-20 h-96 w-96 rounded-full bg-purple-100/40 blur-3xl" />
-        <div className="absolute -bottom-20 -left-20 h-96 w-96 rounded-full bg-amber-100/40 blur-3xl" />
-        <div className="absolute top-1/2 left-1/2 h-[500px] w-[500px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-gradient-to-br from-purple-50/50 to-blue-50/50 blur-3xl" />
+        <div className="absolute -top-20 -right-20 h-96 w-96 rounded-full bg-purple-100/40 blur-3xl dark:bg-purple-950/40" />
+        <div className="absolute -bottom-20 -left-20 h-96 w-96 rounded-full bg-amber-100/40 blur-3xl dark:bg-amber-950/40" />
+        <div className="absolute top-1/2 left-1/2 h-[500px] w-[500px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-gradient-to-br from-purple-50/50 to-blue-50/50 blur-3xl dark:from-purple-950/40 dark:to-blue-950/40" />
       </div>
 
       <div className="relative mx-auto max-w-7xl px-6">
         <div className="mb-20 text-center">
-          <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl border border-purple-100 bg-white/50 text-3xl shadow-sm backdrop-blur-sm">
+          <div className="bg-fd-card/50 mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl border border-purple-100 text-3xl shadow-sm backdrop-blur-sm dark:border-purple-800">
             🧩
           </div>
-          <h2 className="mb-6 font-serif text-4xl text-stone-900 md:text-6xl">
+          <h2 className="text-fd-foreground mb-6 font-serif text-4xl md:text-6xl">
             Build anything, block by block.
           </h2>
-          <p className="mx-auto max-w-2xl text-xl leading-relaxed font-light text-stone-600">
+          <p className="mx-auto max-w-2xl text-xl leading-relaxed font-light text-stone-600 dark:text-stone-300">
             Every BlockNote document is a collection of blocks—headings, lists,
             images, and more. Use the built-in blocks, customize them to fit
             your needs, or create entirely new ones.

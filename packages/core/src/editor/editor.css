@@ -11,6 +11,11 @@
   --N40: #dfe1e6; /* Light neutral used for subtle borders and text on dark background */
 }
 
+/* Match the editor's text color instead of ProseMirror's fixed black line. */
+.bn-editor .ProseMirror-gapcursor::after {
+  border-top-color: currentColor;
+}
+
 .bn-comment-editor {
   width: 100%;
   padding: 0;
@@ -47,15 +52,103 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
+.bn-table-drag-source,
 .bn-table-drop-cursor {
+  position: relative;
+}
+
+.bn-table-drag-source::before,
+.bn-table-drop-cursor::before {
+  content: "";
   position: absolute;
-  z-index: 20;
-  background-color: #adf;
+  pointer-events: none;
+}
+
+.bn-table-drag-source::before {
+  inset: 0;
+  z-index: 1;
+  background-color: var(--bn-table-drag-source-color, rgb(170 221 255 / 22%));
+  outline: 1.5px dashed var(--bn-table-drag-source-outline, #adf);
+  outline-offset: -1.5px;
+}
+
+.bn-table-drop-cursor::before {
+  z-index: 2;
+  background-color: var(--bn-table-drop-cursor-color, #adf);
+}
+
+.bn-table-drop-cursor[data-drop-edge^="row-"]::before {
+  inset-inline: 0;
+  block-size: 4px;
+}
+
+.bn-table-drop-cursor[data-drop-edge^="column-"]::before {
+  inset-block: 0;
+  inline-size: 4px;
+}
+
+.bn-table-drop-cursor[data-drop-edge="row-before"]::before {
+  inset-block-start: -2px;
+}
+
+.bn-table-drop-cursor[data-drop-edge="row-after"]::before {
+  inset-block-end: -2px;
+}
+
+.bn-table-drop-cursor[data-drop-edge="column-before"]::before {
+  inset-inline-start: -2px;
+}
+
+.bn-table-drop-cursor[data-drop-edge="column-after"]::before {
+  inset-inline-end: -2px;
+}
+
+/* Keep the offscreen snapshot out of the editor's scroll clipping so Chromium
+ * can paint it for native drag capture. */
+.bn-editor.bn-table-drag-preview {
+  position: fixed;
+  top: -10000px;
+  left: 0;
+  width: max-content;
+  max-height: 75vh;
+  padding: 0;
+  background: transparent;
+  overflow: hidden;
+  pointer-events: none;
+  min-height: 0;
+}
+
+.bn-table-drag-preview > .bn-block-content {
+  padding: 8px;
+  background-color: var(--bn-editor-background, transparent);
+  border-radius: inherit;
+  /* Include the opacity in the native snapshot of the outer element. */
+  opacity: 0.75;
+}
+
+.bn-table-drag-preview > .bn-block-content > table {
+  table-layout: fixed;
+}
+
+.bn-table-drag-preview-empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
   pointer-events: none;
 }
 
 .bn-editor .bn-collaboration-cursor__base {
   position: relative;
+}
+
+/* Outside inline content, such as on a divider or across a block selection,
+   the remote cursor becomes a layout item and takes a row of its own. Out of
+   the flow, it adds no height. The caret shows at the block's top start
+   corner, or between blocks. */
+.bn-editor .bn-block > .bn-collaboration-cursor__base,
+.bn-editor .bn-block-group > .bn-collaboration-cursor__base {
+  position: absolute;
 }
 
 .bn-editor .bn-collaboration-cursor__base .bn-collaboration-cursor__caret {
@@ -101,7 +194,8 @@
   transition: all 0.2s;
 }
 
-.bn-editor [data-content-type="table"] .tableWrapper {
+.bn-editor [data-content-type="table"] .tableWrapper,
+.bn-editor [data-content-type="blockTable"] .tableWrapper {
   /* Size of + buttons to add rows/columns. */
   --bn-table-widget-size: 22px;
   /* Size of table handles, divided by 2 since half the element is in the cell. */
@@ -114,17 +208,42 @@
 }
 
 /* table related: */
-.bn-editor [data-content-type="table"] table {
+/* Static block tables are direct children; live tables have scroll wrappers. */
+.bn-editor [data-content-type="table"] table,
+.bn-editor [data-content-type="blockTable"] > table,
+.bn-editor
+  [data-content-type="blockTable"]
+  > .tableWrapper
+  > .tableWrapper-inner
+  > table {
   width: auto !important;
   word-break: break-word;
 }
 .bn-editor [data-content-type="table"] th,
-.bn-editor [data-content-type="table"] td {
+.bn-editor [data-content-type="table"] td,
+.bn-editor [data-content-type="blockTable"] > table > tbody > tr > :is(th, td),
+.bn-editor
+  [data-content-type="blockTable"]
+  > .tableWrapper
+  > .tableWrapper-inner
+  > table
+  > tbody
+  > tr
+  > :is(th, td) {
   border: 1px solid #ddd;
   padding: 5px 10px;
 }
 
-.bn-editor [data-content-type="table"] th {
+.bn-editor [data-content-type="table"] th,
+.bn-editor [data-content-type="blockTable"] > table > tbody > tr > th,
+.bn-editor
+  [data-content-type="blockTable"]
+  > .tableWrapper
+  > .tableWrapper-inner
+  > table
+  > tbody
+  > tr
+  > th {
   font-weight: bold;
   text-align: start;
 }
@@ -132,6 +251,31 @@
 .bn-editor [data-content-type="table"] th > p,
 .bn-editor [data-content-type="table"] td > p {
   min-height: 1.5rem;
+}
+
+/* Nested tables and editors start with their own alignment. */
+[data-content-type="blockTable"] td table,
+[data-content-type="blockTable"] th table,
+[data-content-type="blockTable"] td .bn-editor,
+[data-content-type="blockTable"] th .bn-editor {
+  --bn-block-table-cell-justify: initial;
+  text-align: start;
+}
+
+[data-content-type="blockTable"] td[data-text-alignment="center"],
+[data-content-type="blockTable"] th[data-text-alignment="center"] {
+  --bn-block-table-cell-justify: center;
+}
+
+[data-content-type="blockTable"] td[data-text-alignment="right"],
+[data-content-type="blockTable"] th[data-text-alignment="right"] {
+  --bn-block-table-cell-justify: flex-end;
+}
+
+/* Move inline content and its list marker together. Explicit block alignment
+   takes precedence. */
+[data-content-type="blockTable"] .bn-block-content:has(> .bn-inline-content) {
+  justify-content: var(--bn-block-table-cell-justify, normal);
 }
 
 /* tiptap uses colwidth instead of data-colwidth, se we need to adjust this style from prosemirror-tables */

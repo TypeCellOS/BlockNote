@@ -1,14 +1,15 @@
 # Component browser test structure
 
 `component-browser-tests.mjs` is a local Oxlint JavaScript plugin, loaded by
-`vite.config.ts`. The explicit file list in `vite.config.ts` covers the FormattingToolbar and
-Heading browser suites. Older component suites must be migrated before adding
-them to that list.
+`vite.config.ts`. The `componentTestFiles` list in `vite.config.ts` covers the
+FormattingToolbar, SideMenu, and migrated core block browser suites. Older
+component suites must be migrated before adding them to that list.
 
 - Exactly one top-level owner `describe`, named after the full filename before
-  `.browser.test.tsx` (or `.ts`). `NestBlockButtons` owns both button exports;
-  `BasicTextStyleButton` and controller files keep their full names. No import
-  analysis or singularization guesses are used to infer the owner.
+  `.browser.test.tsx` (or `.ts`), or the parent directory name when the file is
+  named `block.browser.test.tsx` (or `.ts`). `NestBlockButtons` owns both button
+  exports; `BasicTextStyleButton` and controller files keep their full names. No
+  import analysis or singularization guesses are used to infer the owner.
 - Direct child groups are an ordered, unique subset of `unit`, `integration`,
   `aria`, `axe`, `keyboard`. Missing groups are fine; unknown groups are not.
   `unit` tests the owner's internal behavior; `integration` tests its interactions
@@ -33,7 +34,7 @@ Run the focused tests against the installed Oxlint engine (no browser needed):
 
 ```sh
 pnpm exec node --test scripts/lint/component-browser-tests.test.mjs
-vp run lint packages/react/src/components/FormattingToolbar packages/core/src/blocks/Heading/Heading.browser.test.tsx
+vp run lint packages/react/src/components/FormattingToolbar packages/core/src/blocks/Heading/block.browser.test.tsx
 ```
 
 The tests use an isolated temporary config and TSX source fixtures; they do not

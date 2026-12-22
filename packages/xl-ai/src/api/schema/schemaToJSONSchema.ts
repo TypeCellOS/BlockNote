@@ -219,7 +219,7 @@ function blockSchemaToJSONSchema(schema: BlockSchema) {
                 ? { $ref: "#/$defs/inlinecontent" }
                 : val.content === "plain"
                   ? { type: "string" }
-                  : val.content === "table"
+                  : val.content === "table" && val.type !== "blockTable"
                     ? { type: "object", properties: {} } // TODO
                     : undefined,
             // filter out default props (TODO: make option)
@@ -252,11 +252,11 @@ function schemaOps(
     }),
   );
   return {
-    // TODO
-    removeFileBlocks() {
+    removeUnsupportedBlocks() {
       clone.blockSchema = Object.fromEntries(
         Object.entries(clone.blockSchema).filter(
           ([_key, val]) =>
+            val.type !== "blockTable" &&
             !schema.blockSpecs[val.type].implementation.meta?.fileBlockAccept,
         ),
       );
@@ -291,7 +291,7 @@ export function blockNoteSchemaToJSONSchema(
   schema: BlockNoteSchema<any, any, any>,
 ) {
   schema = schemaOps(schema)
-    .removeFileBlocks()
+    .removeUnsupportedBlocks()
     .removeDefaultProps()
     .get() as BlockNoteSchema<BlockSchema, InlineContentSchema, StyleSchema>;
   return {
