@@ -78,8 +78,9 @@ allowBuilds:
   # wasm-pack's binary shim self-installs on first run; no install script.
   wasm-pack: false
 catalog:
-  vite: ^8.4.2
-  vite-plus: ^1.10.0
+  # Standalone examples use the same Vite release as vite-plus.
+  vite: 8.4.4
+  vite-plus: ^1.11.1
 minimumReleaseAgeExclude:
   - lib0
   - "@y/y"
