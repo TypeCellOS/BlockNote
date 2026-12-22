@@ -563,8 +563,8 @@ export class ODTExporter<
       new BlobWriter("application/vnd.oasis.opendocument.text"),
     );
 
-    // Add mimetype first, uncompressed
-    void zipWriter.add(
+    // Serialize writes to the shared stream, starting with the uncompressed mimetype.
+    await zipWriter.add(
       "mimetype",
       new TextReader("application/vnd.oasis.opendocument.text"),
       {
@@ -600,24 +600,24 @@ export class ODTExporter<
         (openingTag) => openingTag + renderToString(<>{fontDeclarations}</>),
       );
 
-    void zipWriter.add("content.xml", new TextReader(contentXml));
-    void zipWriter.add("styles.xml", new TextReader(resolvedStylesXml));
-    void zipWriter.add("META-INF/manifest.xml", new TextReader(manifestXml));
-    fonts.forEach((font) => {
-      void zipWriter.add(`Fonts/${font.fileName}`, new BlobReader(font.data));
-    });
-    pictures.forEach((picture) => {
-      void zipWriter.add(
+    await zipWriter.add("content.xml", new TextReader(contentXml));
+    await zipWriter.add("styles.xml", new TextReader(resolvedStylesXml));
+    await zipWriter.add("META-INF/manifest.xml", new TextReader(manifestXml));
+    for (const font of fonts) {
+      await zipWriter.add(`Fonts/${font.fileName}`, new BlobReader(font.data));
+    }
+    for (const picture of pictures) {
+      await zipWriter.add(
         `Pictures/${picture.fileName}`,
         new BlobReader(picture.file),
       );
-    });
-    this.objects.forEach((object) => {
-      void zipWriter.add(
+    }
+    for (const object of this.objects) {
+      await zipWriter.add(
         `${object.path}content.xml`,
         new TextReader(object.contentXml),
       );
-    });
+    }
 
     return zipWriter.close();
   }
