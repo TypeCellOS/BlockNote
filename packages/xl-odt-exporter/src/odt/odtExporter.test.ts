@@ -38,6 +38,93 @@ function getFontPaths(entries: Entry[]) {
 }
 
 describe("exporter", () => {
+  it("isolates archive assets across failed, overlapping and repeated exports", async ({
+    setupEditor,
+    testResolveFileUrl,
+    onTestFinished,
+  }) => {
+    const { editor } = await setupEditor({
+      initialContent: [
+        { type: "quote", id: "failed" },
+        { type: "quote", id: "private" },
+        { type: "paragraph", content: "Public" },
+      ],
+    });
+    const exporter = new ODTExporter(
+      defaultSchema,
+      {
+        ...odtDefaultSchemaMappings,
+        blockMapping: {
+          ...odtDefaultSchemaMappings.blockMapping,
+          quote: async (block, context) => {
+            if (!(context instanceof ODTExporter)) {
+              throw new Error("Missing ODT context");
+            }
+            context.registerObject(`<math>${block.id}</math>`);
+            await context.registerPicture("https://placehold.co/332x322.jpg");
+            if (block.id === "failed") {
+              throw new Error("Mapping failed");
+            }
+            return createElement("text:p", null, block.id);
+          },
+        },
+      },
+      { fonts: [], resolveFileUrl: testResolveFileUrl },
+    );
+    async function assets(index: number) {
+      const blob = await exporter.toODTDocument([editor.document[index]]);
+      const zip = new ZipReader(new BlobReader(blob));
+      onTestFinished(() => zip.close());
+      return (await zip.getEntries())
+        .map((entry) => entry.filename)
+        .filter((name) => /^(Pictures\/|Object )/.test(name));
+    }
+    await expect(assets(0)).rejects.toThrow("Mapping failed");
+    const [privateAssets, publicAssets] = await Promise.all([
+      assets(1),
+      assets(2),
+    ]);
+    expect(privateAssets).toEqual(
+      expect.arrayContaining([
+        "Object 1/content.xml",
+        expect.stringMatching(/^Pictures\/picture-/),
+      ]),
+    );
+    expect(privateAssets).toHaveLength(2);
+    expect(publicAssets).toEqual([]);
+    expect(await assets(2)).toEqual([]);
+  });
+
+  it("includes implicit tracks in the declared simple table width", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const { editor } = await setupEditor({
+      initialContent: [
+        {
+          type: "table",
+          content: { type: "tableContent", rows: [{ cells: ["A", "B"] }] },
+        },
+      ],
+    });
+    const table = editor.document[0];
+    if (table.type !== "table") {
+      throw new Error("Missing table");
+    }
+    table.content.columnWidths = [80];
+    const exporter = new ODTExporter(defaultSchema, odtDefaultSchemaMappings, {
+      fonts: [],
+    });
+    const zip = new ZipReader(
+      new BlobReader(await exporter.toODTDocument([table])),
+    );
+    onTestFinished(() => zip.close());
+    const xml = await getFile(await zip.getEntries(), "content.xml").getData(
+      new TextWriter(),
+    );
+    expect(xml).toContain('style:width="150pt"');
+  });
+
   it("rejects a TrueType table that points past the font file", async () => {
     const regular = readFileSync(
       new URL(

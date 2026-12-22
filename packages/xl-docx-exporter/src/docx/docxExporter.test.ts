@@ -164,6 +164,12 @@ describe("exporter", () => {
       },
     });
     const blocks = editor.document;
+    const outer = blocks[0];
+    if (outer.type !== "blockTable") {
+      throw new Error("Missing table");
+    }
+    outer.content.headerCols = 3;
+    outer.content.rows[1].cells[0].props.textColor = "#123456";
     const [blob, overlappingBlob] = await Promise.all([
       exporter.toBlob(blocks, xmlOnlyOptions),
       exporter.toBlob(blocks.slice(-1), xmlOnlyOptions),
@@ -188,6 +194,12 @@ describe("exporter", () => {
     expect(heading).toContain('<w:jc w:val="center"/>');
     expect(heading).toContain("<w:b/>");
     expect(heading).toContain("<w:color ");
+    for (const label of ["Nested simple", "Nested rich"]) {
+      const start = xml.indexOf(`>${label}</w:t>`);
+      const run = xml.slice(xml.lastIndexOf("<w:r>", start), start);
+      expect(run).toContain("<w:b/>");
+      expect(run).toContain('w:color w:val="123456"');
+    }
     expect(paragraphs.find((p) => p.includes(">Row heading</w:t>"))).toContain(
       "<w:b/>",
     );

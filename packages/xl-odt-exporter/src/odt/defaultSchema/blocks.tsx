@@ -281,10 +281,7 @@ async function renderTable<Cell extends { props: TableCellProps }>(
         );
   const widths = explicitWidths.map((width) => width || defaultWidth);
   const tableStyleName = createTableStyle(exporter, {
-    width: (rich || availableWidth !== undefined
-      ? widths
-      : widths.slice(0, table.columnWidths.length)
-    ).reduce((sum, width) => sum + width, 0),
+    width: widths.reduce((sum, width) => sum + width, 0),
   });
   const getCellStyleName = createTableCellStyle(exporter, rich);
   const headerRows = rich ? (table.headerRows ?? 0) : 0;

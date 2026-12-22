@@ -5,6 +5,7 @@ import {
   type BlockTableContent,
   Exporter,
   type ExporterOptions,
+  type InlineContent,
   InlineContentSchema,
   mapTableCell,
   type StyleSchema,
@@ -27,11 +28,16 @@ const TWIPS_PER_PIXEL = 15;
 // Horizontal padding of a rich cell is 10px on each side.
 const HORIZONTAL_MARGIN = 10 * TWIPS_PER_PIXEL;
 
-export const Table = (
+export function Table(
   data: TableContent<InlineContentSchema>,
   t: Exporter<any, any, any, any, ParagraphChild, any, any>,
   availableWidth?: number,
-) => {
+  applyDefaults?: (
+    content: InlineContent<InlineContentSchema, StyleSchema>[],
+    color: string,
+    header: boolean,
+  ) => InlineContent<InlineContentSchema, StyleSchema>[],
+) {
   const explicitWidths = data.columnWidths?.length
     ? Array.from(data.columnWidths, (width) =>
         availableWidth !== undefined && width === 0
@@ -80,7 +86,15 @@ export const Table = (
                   },
             children: [
               new Paragraph({
-                children: t.transformInlineContent(cell.content),
+                children: t.transformInlineContent(
+                  applyDefaults
+                    ? applyDefaults(
+                        cell.content,
+                        cell.props.textColor,
+                        !!(isHeaderRow || isHeaderColumn),
+                      )
+                    : cell.content,
+                ),
 
                 alignment: docxAlignment(cell.props.textAlignment),
                 run: {
@@ -104,7 +118,7 @@ export const Table = (
       });
     }),
   });
-};
+}
 
 export type TableCellAppearance = Pick<
   TableCellProps,
