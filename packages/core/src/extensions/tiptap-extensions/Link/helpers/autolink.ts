@@ -29,6 +29,25 @@ function isValidLinkStructure(tokens: LinkMatch[]) {
   return false;
 }
 
+/**
+ * Gives the document position of each character in the text of a text block.
+ * Inline content with its own content has an opening and a closing token, which
+ * take up positions but are not in the text.
+ */
+function getCharacterPositions({ node, pos }: NodeWithPos) {
+  const positions: number[] = [];
+
+  node.descendants((child, childPos) => {
+    if (child.isLeaf) {
+      for (let i = 0; i < child.nodeSize; i++) {
+        positions.push(pos + 1 + childPos + i);
+      }
+    }
+  });
+
+  return positions;
+}
+
 type AutolinkOptions = {
   type: MarkType;
   defaultProtocol: string;
@@ -114,8 +133,7 @@ export function autolink(options: AutolinkOptions): Plugin {
           }
 
           const lastWordBeforeSpace = wordsBeforeWhitespace.at(-1) ?? "";
-          const lastWordAndBlockOffset =
-            textBlock.pos +
+          const lastWordOffset =
             textBeforeWhitespace.lastIndexOf(lastWordBeforeSpace);
 
           if (!lastWordBeforeSpace) {
@@ -131,12 +149,14 @@ export function autolink(options: AutolinkOptions): Plugin {
             return;
           }
 
+          const positions = getCharacterPositions(textBlock);
+
           linksBeforeSpace
             .filter((link) => link.isLink)
             .map((link) => ({
               ...link,
-              from: lastWordAndBlockOffset + link.start + 1,
-              to: lastWordAndBlockOffset + link.end + 1,
+              from: positions[lastWordOffset + link.start],
+              to: positions[lastWordOffset + link.end - 1] + 1,
             }))
             // ignore link inside code mark
             .filter((link) => {
