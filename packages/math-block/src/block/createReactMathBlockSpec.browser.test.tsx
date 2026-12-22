@@ -424,6 +424,29 @@ describe("Math block source popup keyboard handling", () => {
     },
   );
 
+  it.for(["Delete", "Backspace"])(
+    "%s at the gap between two equations keeps both",
+    async (key, { setupEditor }) => {
+      await setup(setupEditor, [
+        { id: "math", type: "mathBlock", content: "a^2" },
+        { id: "next", type: "mathBlock", content: "b^2" },
+      ]);
+      const before = editor.document;
+      editor.setTextCursorPosition("math", "start");
+      editor.focus();
+      await userEvent.keyboard(`{ArrowRight}{${key}}`);
+      expect(editor.document).toEqual(before);
+
+      // Typing lands between the equations, so the caret was at the gap.
+      await userEvent.keyboard("x");
+      expect(editor.document).toMatchObject([
+        before[0],
+        { type: "paragraph", content: [{ text: "x" }] },
+        before[1],
+      ]);
+    },
+  );
+
   describe("at the document edges", () => {
     it("ArrowLeft with no previous block defers to the default", async ({
       setupEditor,
