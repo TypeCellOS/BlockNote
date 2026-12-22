@@ -545,11 +545,19 @@ export function getNextBlockInfo(
  * -- D
  *
  * Then the last descendant block returned is D.
+ * With `childrenHidden`, the walk stops at a block whose children are hidden.
  */
-export function getLastDescendantBlockInfo(blockInfo: BlockInfo): BlockInfo {
+export function getLastDescendantBlockInfo(
+  blockInfo: BlockInfo,
+  childrenHidden?: (blockInfo: BlockInfo) => boolean,
+): BlockInfo {
   // A container that allows zero children can have an empty child container,
   // in which case the block itself is the bottom one.
-  while (blockInfo.children && blockInfo.children.node.childCount) {
+  while (
+    blockInfo.children &&
+    blockInfo.children.node.childCount &&
+    !childrenHidden?.(blockInfo)
+  ) {
     const child = blockInfo.children.node.lastChild!;
     blockInfo = getBlockInfoFromNode(
       child,
