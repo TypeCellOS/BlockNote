@@ -130,6 +130,8 @@ const editor = new BlockNoteEditor({
 
 Use a **block table** when your cells need more than the inline content supported by default tables. Each cell can contain one or more blocks from your schema, such as images, paragraphs, and checklist items.
 
+BlockNote AI does not support editing block tables.
+
 We recommend using one table type per [schema](/docs/features/custom-schemas). To use block tables, remove the default `table` with `.except()` and add `blockTable` with `.extend()`:
 
 ```ts
