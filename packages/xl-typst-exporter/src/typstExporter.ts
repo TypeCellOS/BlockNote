@@ -447,7 +447,10 @@ export class TypstExporter<
       s = `#text(fill: rgb("${tc}"))[${s}]`;
     }
     if (props?.textAlignment === "justify") {
-      s = `#par(justify: true)[${s}]`;
+      // A set rule, not `#par(...)[...]`: a paragraph drops the blocks inside it
+      // (headings, check items, images), so their content would vanish. The
+      // `#block` below scopes the rule.
+      s = `#set par(justify: true)\n${s}`;
     }
     const VPAD = "6.9pt";
     const top = opts?.extraTop ? `(${opts.extraTop} + ${VPAD})` : VPAD;
