@@ -1,2 +1,8 @@
 @import url("./editor/Block.css");
 @import url("./editor/editor.css");
+
+/* Bypass the side menu during editor text selection without changing its
+   consumer-provided inline pointer-events. */
+[data-bn-side-menu-selecting] {
+  pointer-events: none !important;
+}
