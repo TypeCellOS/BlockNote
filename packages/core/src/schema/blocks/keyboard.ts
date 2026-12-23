@@ -48,6 +48,10 @@ export type BlockKeyboard = {
    * anyway (Enter with a selection); a closed toggle sets this to keep its
    * hidden children. Enter at the start of the content always keeps them, as
    * the block itself moves down.
+   *
+   * With `enter: "split"`, Backspace in the block after it and Delete at the
+   * end of its content also merge with the block's own content, and leave the
+   * children in place.
    * @default `true` when `enter` is `"into-children"`, otherwise `false`
    */
   splitKeepsChildren: boolean;
