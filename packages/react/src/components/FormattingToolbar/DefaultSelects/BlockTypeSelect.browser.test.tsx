@@ -57,26 +57,25 @@ describe("BlockTypeSelect", () => {
       await expect.element(page.getByRole("button")).not.toBeInTheDocument();
     });
 
-    // BlockTypeSelect subscribes to selected blocks, not editability. A change
-    // to editable alone does not update the control until selection changes.
-    it.fails("reappears when the editor becomes editable without moving selection", async ({
+    it("hides after editing is disabled and reappears when enabled", async ({
       setupEditor,
       page,
     }) => {
       const { editor, rerender } = await setupEditor({
-        props: { editable: false, formattingToolbar: false },
+        props: { formattingToolbar: false },
         children: <BlockTypeSelect />,
       });
       const button = page.getByRole("button", {
         name: editor.dictionary.slash_menu.paragraph.title,
         exact: true,
       });
+      await expect.element(button).toBeVisible();
+
+      rerender({ editable: false });
       await expect.element(button).not.toBeInTheDocument();
 
       rerender({ editable: true });
-
-      await expect.poll(() => editor.isEditable).toBe(true);
-      expect(button.query()).not.toBeNull();
+      await expect.element(button).toBeVisible();
     });
     it("filters custom choices whose block type or property types do not match the schema", async ({
       setupEditor,
