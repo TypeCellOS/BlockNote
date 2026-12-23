@@ -1,5 +1,6 @@
 import type { PartialBlock } from "@blocknote/core";
 import "@blocknote/core/fonts/inter.css";
+import { TextSelection } from "@tiptap/pm/state";
 import { describe, expect } from "vite-plus/test";
 import { MOD, userEvent } from "../../utils/context.js";
 import type { SetupEditor } from "../../commands/browser/setupEditor.js";
@@ -93,6 +94,35 @@ describe("Check Keyboard Handlers' Behaviour", () => {
       expect(editor.document).toMatchObject([heading(1, "H"), paragraph("g")]);
     },
   );
+  // Firefox stops once at the start of the styled text when it begins a wrapped
+  // line, and the editor used to move the caret back to the line above (#3582).
+  it("Check ArrowRight enters styled text at the start of a wrapped line", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor({
+      initialContent: [
+        {
+          id: "0",
+          type: "paragraph",
+          content: [
+            { type: "text", text: "a".repeat(100) + " ", styles: {} },
+            { type: "text", text: "b".repeat(100), styles: { code: true } },
+          ],
+        },
+      ],
+    });
+    editor.setTextCursorPosition("0", "start");
+    editor.focus();
+    const boundary = editor.prosemirrorState.selection.from + 101;
+    editor.transact((tr) =>
+      tr.setSelection(TextSelection.create(tr.doc, boundary - 1)),
+    );
+
+    await userEvent.keyboard("{ArrowRight}{ArrowRight}{ArrowRight}");
+
+    expect(editor.prosemirrorState.selection.from).toBeGreaterThan(boundary);
+  });
+
   it("Check Enter preserves marks", async ({ setupEditor, selectText }) => {
     const { editor } = await setupEditor({
       initialContent: [
