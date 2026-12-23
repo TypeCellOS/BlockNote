@@ -1,6 +1,5 @@
 import type { PartialBlock } from "@blocknote/core";
 import "@blocknote/core/fonts/inter.css";
-import { TextSelection } from "@tiptap/pm/state";
 import { describe, expect } from "vite-plus/test";
 import { MOD, userEvent } from "../../utils/context.js";
 import type { SetupEditor } from "../../commands/browser/setupEditor.js";
@@ -98,11 +97,11 @@ describe("Check Keyboard Handlers' Behaviour", () => {
   // line, and the editor used to move the caret back to the line above (#3582).
   it("Check ArrowRight enters styled text at the start of a wrapped line", async ({
     setupEditor,
+    selectText,
   }) => {
-    const { editor } = await setupEditor({
+    const { editor, rootNode } = await setupEditor({
       initialContent: [
         {
-          id: "0",
           type: "paragraph",
           content: [
             { type: "text", text: "a".repeat(100) + " ", styles: {} },
@@ -111,16 +110,17 @@ describe("Check Keyboard Handlers' Behaviour", () => {
         },
       ],
     });
-    editor.setTextCursorPosition("0", "start");
+    selectText(editor, " ").collapseToStart();
     editor.focus();
-    const boundary = editor.prosemirrorState.selection.from + 101;
-    editor.transact((tr) =>
-      tr.setSelection(TextSelection.create(tr.doc, boundary - 1)),
-    );
 
     await userEvent.keyboard("{ArrowRight}{ArrowRight}{ArrowRight}");
 
-    expect(editor.prosemirrorState.selection.from).toBeGreaterThan(boundary);
+    const selection = document.getSelection()!;
+    expect(selection.isCollapsed).toBe(true);
+    expect(rootNode.querySelector("code")!.contains(selection.anchorNode)).toBe(
+      true,
+    );
+    expect(selection.anchorOffset).toBeGreaterThan(0);
   });
 
   it("Check Enter preserves marks", async ({ setupEditor, selectText }) => {
