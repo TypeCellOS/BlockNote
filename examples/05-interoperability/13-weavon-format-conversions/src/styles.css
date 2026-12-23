@@ -1,0 +1,44 @@
+.import-export-example {
+  color-scheme: light dark;
+  background: Canvas;
+  color: CanvasText;
+  font-family: system-ui, sans-serif;
+  padding: 8px;
+}
+
+.import-export-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 8px;
+}
+
+.import-export-controls :is(select, button),
+.import-export-controls input::file-selector-button {
+  border: 1px solid GrayText;
+  border-radius: 4px;
+  padding: 4px 8px;
+  background: ButtonFace;
+  color: ButtonText;
+  font: inherit;
+}
+
+.import-export-controls :disabled {
+  opacity: 0.6;
+}
+
+.import-export-controls input {
+  max-width: 100%;
+}
+
+.import-export-controls a {
+  color: LinkText;
+  text-decoration: underline;
+}
+
+.import-export-editor {
+  border: 1px solid #0090ff;
+  border-radius: 16px;
+  padding: 8px;
+}
