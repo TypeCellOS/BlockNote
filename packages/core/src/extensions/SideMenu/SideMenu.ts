@@ -55,6 +55,7 @@ export type SideMenuOptions = {
  * block it is over.
  */
 const INTENT_TIMEOUT = 350;
+const SELECTION_POINTER_ATTR = "data-bn-side-menu-selecting";
 
 /** The event's target as an element (text nodes resolve to their parent). */
 function targetElement(target: EventTarget | null): Element | null {
@@ -97,7 +98,6 @@ export const SideMenuExtension = createExtension(
     // The side menu's DOM element, registered by the UI that renders it.
     let menuElement: HTMLElement | undefined;
     let selectionPointerId: number | undefined;
-    let restoreMenuPointerEvents: (() => void) | undefined;
     // The last pointer position over this document.
     let pointer: Point | undefined;
     // The last pointer position over the active block (or the menu).
@@ -229,18 +229,10 @@ export const SideMenuExtension = createExtension(
     }
 
     function updateMenuHitTesting() {
-      restoreMenuPointerEvents?.();
-      restoreMenuPointerEvents = undefined;
-      if (selectionPointerId === undefined || !menuElement) {
-        return;
-      }
-
-      const { style } = menuElement;
-      const previous = style.pointerEvents;
-      style.pointerEvents = "none";
-      restoreMenuPointerEvents = () => {
-        style.pointerEvents = previous;
-      };
+      menuElement?.toggleAttribute(
+        SELECTION_POINTER_ATTR,
+        selectionPointerId !== undefined,
+      );
     }
 
     function endTextSelection() {
@@ -474,6 +466,7 @@ export const SideMenuExtension = createExtension(
        * hovering it never changes the block.
        */
       setMenuElement(element: HTMLElement | undefined) {
+        menuElement?.removeAttribute(SELECTION_POINTER_ATTR);
         menuElement = element;
         updateMenuHitTesting();
       },
