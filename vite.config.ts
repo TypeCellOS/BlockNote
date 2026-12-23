@@ -64,7 +64,8 @@ export default defineConfig({
     tasks: {
       // Local Node run without the post-build smoke suite in `vp run test`.
       "test:node": {
-        command: "BLOCKNOTE_SKIP_BUILT_TESTS=1 vp test --run --project '!e2e*'",
+        command:
+          "BLOCKNOTE_SKIP_BUILT_TESTS=1 vp test --run --project '!e2e*' --pool threads",
         cache: false,
       },
       // Docker owns image reuse. Always ask the daemon and execute browser runs:
@@ -127,6 +128,7 @@ export default defineConfig({
   test: {
     // Preserve Vitest 4 mock history during the toolchain upgrade.
     clearMocks: false,
+    // CI runs Node tests from this list. Register new test projects here.
     projects: [
       "./packages/ariakit/vite.config.ts",
       "./packages/code-block/vite.config.ts",
