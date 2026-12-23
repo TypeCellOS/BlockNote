@@ -1,3 +1,4 @@
+import { getBlockTypeShortcut } from "../../blocks/blockTypeShortcuts.js";
 import { Block, PartialBlock } from "../../blocks/defaultBlocks.js";
 import { editorHasBlockWithType } from "../../blocks/defaultBlockTypeGuards.js";
 import {
@@ -147,15 +148,20 @@ export function getDefaultSlashMenuItems<
     });
   }
 
-  pushBlockType("heading", formatKeyboardShortcut("Mod-Alt-1"));
-  pushBlockType("heading_2", formatKeyboardShortcut("Mod-Alt-2"));
-  pushBlockType("heading_3", formatKeyboardShortcut("Mod-Alt-3"));
-  pushBlockType("quote");
-  pushBlockType("toggle_list", formatKeyboardShortcut("Mod-Shift-6"));
-  pushBlockType("numbered_list", formatKeyboardShortcut("Mod-Shift-7"));
-  pushBlockType("bullet_list", formatKeyboardShortcut("Mod-Shift-8"));
-  pushBlockType("check_list", formatKeyboardShortcut("Mod-Shift-9"));
-  pushBlockType("paragraph", formatKeyboardShortcut("Mod-Alt-0"));
+  function blockTypeBadge(key: string) {
+    return formatKeyboardShortcut(getBlockTypeShortcut(key));
+  }
+
+  pushBlockType("heading", blockTypeBadge("1"));
+  pushBlockType("heading_2", blockTypeBadge("2"));
+  pushBlockType("heading_3", blockTypeBadge("3"));
+  // Display `>` instead of `.` so the hint matches the Markdown quote cue.
+  pushBlockType("quote", blockTypeBadge(">"));
+  pushBlockType("toggle_list");
+  pushBlockType("numbered_list", blockTypeBadge("7"));
+  pushBlockType("bullet_list", blockTypeBadge("8"));
+  pushBlockType("check_list", blockTypeBadge("9"));
+  pushBlockType("paragraph", blockTypeBadge("0"));
 
   if (editorHasBlockWithType(editor, "codeBlock")) {
     items.push({
@@ -164,7 +170,7 @@ export function getDefaultSlashMenuItems<
           type: "codeBlock",
         });
       },
-      badge: formatKeyboardShortcut("Mod-Alt-c"),
+      badge: blockTypeBadge("`"),
       key: "code_block",
       ...editor.dictionary.slash_menu.code_block,
     });
@@ -287,9 +293,9 @@ export function getDefaultSlashMenuItems<
   pushBlockType("toggle_heading");
   pushBlockType("toggle_heading_2");
   pushBlockType("toggle_heading_3");
-  pushBlockType("heading_4", formatKeyboardShortcut("Mod-Alt-4"));
-  pushBlockType("heading_5", formatKeyboardShortcut("Mod-Alt-5"));
-  pushBlockType("heading_6", formatKeyboardShortcut("Mod-Alt-6"));
+  pushBlockType("heading_4", blockTypeBadge("4"));
+  pushBlockType("heading_5", blockTypeBadge("5"));
+  pushBlockType("heading_6", blockTypeBadge("6"));
 
   items.push({
     onItemClick: () => {

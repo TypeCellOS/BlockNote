@@ -1,6 +1,10 @@
 import { createExtension } from "../../editor/BlockNoteExtension.js";
 import { createBlockConfig, createBlockSpec } from "../../schema/index.js";
 import {
+  getBlockTypeShortcut,
+  toggleBlockType,
+} from "../blockTypeShortcuts.js";
+import {
   addDefaultPropsExternalHTML,
   defaultProps,
   parseDefaultProps,
@@ -57,22 +61,9 @@ export const createQuoteBlockSpec = createBlockSpec(
     createExtension({
       key: "quote-block-shortcuts",
       keyboardShortcuts: {
-        "Mod-Alt-q": ({ editor }) => {
-          const cursorPosition = editor.getTextCursorPosition();
-
-          if (
-            editor.schema.blockSchema[cursorPosition.block.type].content !==
-            "inline"
-          ) {
-            return false;
-          }
-
-          editor.updateBlock(cursorPosition.block, {
-            type: "quote",
-            props: {},
-          });
-          return true;
-        },
+        // Mirrors Markdown `>` (`.` is the unshifted key name for Ctrl-Shift-.).
+        [getBlockTypeShortcut(".")]: ({ editor }) =>
+          toggleBlockType(editor, "quote"),
       },
       inputRules: [
         {

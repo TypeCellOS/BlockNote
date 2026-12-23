@@ -2,6 +2,11 @@ import { BlockNoteEditor } from "../../editor/BlockNoteEditor.js";
 import { createExtension } from "../../editor/BlockNoteExtension.js";
 import { createBlockConfig, createBlockSpec } from "../../schema/index.js";
 import {
+  createDeadKeyShortcutPlugin,
+  getBlockTypeShortcut,
+  toggleBlockType,
+} from "../blockTypeShortcuts.js";
+import {
   addDefaultPropsExternalHTML,
   defaultProps,
   parseDefaultProps,
@@ -30,22 +35,17 @@ function regularHeadingProps(level: number, allowToggleHeadings: boolean) {
 
 const createHeadingKeyboardShortcut =
   (level: number, allowToggleHeadings: boolean) =>
-  ({ editor }: { editor: BlockNoteEditor<any, any, any> }) => {
-    const cursorPosition = editor.getTextCursorPosition();
-
-    if (
-      editor.schema.blockSchema[cursorPosition.block.type].content !== "inline"
-    ) {
-      return false;
-    }
-
-    editor.updateBlock(cursorPosition.block, {
-      type: "heading",
-      props: regularHeadingProps(level, allowToggleHeadings),
-    });
-
-    return true;
-  };
+  ({ editor }: { editor: BlockNoteEditor<any, any, any> }) =>
+    toggleBlockType(
+      editor,
+      "heading",
+      regularHeadingProps(level, allowToggleHeadings),
+      // Toggle headings of the same level convert to a regular heading first
+      (block) =>
+        block.type === "heading" &&
+        block.props.level === level &&
+        !(allowToggleHeadings && block.props.isToggleable),
+    );
 
 export type HeadingBlockConfig = ReturnType<typeof createHeadingBlockConfig>;
 
@@ -205,23 +205,45 @@ export const createHeadingBlockSpec = createBlockSpec(
     levels = HEADING_LEVELS,
     allowToggleHeadings = true,
   }: HeadingOptions = {}) => [
-    createExtension({
-      key: "heading-shortcuts",
-      keyboardShortcuts: Object.fromEntries(
-        levels.map((level) => [
-          `Mod-Alt-${level}`,
-          createHeadingKeyboardShortcut(level, allowToggleHeadings),
-        ]) ?? [],
-      ),
-      inputRules: levels.map((level) => ({
-        find: new RegExp(`^(#{${level}})\\s$`),
-        replace({ match }: { match: RegExpMatchArray }) {
-          return {
-            type: "heading",
-            props: regularHeadingProps(match[1].length, allowToggleHeadings),
-          };
-        },
-      })),
-    }),
+    createExtension(({ editor }) => {
+      const handlers = levels
+        .filter((level) => level >= 1 && level <= 6)
+        .map(
+          (level) =>
+            [
+              level,
+              createHeadingKeyboardShortcut(level, allowToggleHeadings),
+            ] as const,
+        );
+
+      return {
+        key: "heading-shortcuts",
+        prosemirrorPlugins: [
+          createDeadKeyShortcutPlugin(
+            Object.fromEntries(
+              handlers.map(([level, handler]) => [
+                `Digit${level}`,
+                () => handler({ editor }),
+              ]),
+            ),
+          ),
+        ],
+        keyboardShortcuts: Object.fromEntries(
+          handlers.map(([level, handler]) => [
+            getBlockTypeShortcut(String(level)),
+            handler,
+          ]),
+        ),
+        inputRules: levels.map((level) => ({
+          find: new RegExp(`^(#{${level}})\\s$`),
+          replace({ match }: { match: RegExpMatchArray }) {
+            return {
+              type: "heading",
+              props: regularHeadingProps(match[1].length, allowToggleHeadings),
+            };
+          },
+        })),
+      };
+    })(),
   ],
 );

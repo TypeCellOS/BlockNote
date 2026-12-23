@@ -1,5 +1,6 @@
 import { createExtension } from "../../editor/BlockNoteExtension.js";
 import { createBlockConfig, createBlockSpec } from "../../schema/index.js";
+import { getBlockTypeShortcut } from "../blockTypeShortcuts.js";
 import {
   addDefaultPropsExternalHTML,
   defaultProps,
@@ -58,7 +59,7 @@ export const createParagraphBlockSpec = createBlockSpec(
     createExtension({
       key: "paragraph-shortcuts",
       keyboardShortcuts: {
-        "Mod-Alt-0": ({ editor }) => {
+        [getBlockTypeShortcut("0")]: ({ editor }) => {
           const cursorPosition = editor.getTextCursorPosition();
 
           if (
