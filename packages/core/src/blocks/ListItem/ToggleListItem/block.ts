@@ -10,6 +10,7 @@ import {
   createToggleFrame,
   isToggleOpen,
 } from "../../ToggleWrapper/createToggleFrame.js";
+import { toggleFrameState } from "../../ToggleWrapper/toggleFrameState.js";
 
 export type ToggleListItemBlockConfig = ReturnType<
   typeof createToggleListItemBlockConfig
@@ -94,7 +95,13 @@ export const createToggleListItemBlockSpec = createBlockSpec(
       const paragraphEl = document.createElement("p");
       return { dom: paragraphEl, contentDOM: paragraphEl };
     },
-    renderFrame: createToggleFrame,
+    renderFrame(block, editor) {
+      return createToggleFrame(
+        block,
+        editor,
+        toggleFrameState[this.renderType],
+      );
+    },
     toExternalHTML(block) {
       const li = document.createElement("li");
       const details = document.createElement("details");

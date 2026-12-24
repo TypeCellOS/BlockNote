@@ -11,6 +11,7 @@ import {
   createToggleFrame,
   isToggleOpen,
 } from "../ToggleWrapper/createToggleFrame.js";
+import { toggleFrameState } from "../ToggleWrapper/toggleFrameState.js";
 
 const HEADING_LEVELS = [1, 2, 3, 4, 5, 6] as const;
 
@@ -169,7 +170,11 @@ export const createHeadingBlockSpec = createBlockSpec(
       if (!allowToggleHeadings || !block.props.isToggleable) {
         return undefined;
       }
-      const frame = createToggleFrame(block, editor);
+      const frame = createToggleFrame(
+        block,
+        editor,
+        toggleFrameState[this.renderType],
+      );
       return {
         ...frame,
         // A heading that is no longer toggleable gets no frame.
