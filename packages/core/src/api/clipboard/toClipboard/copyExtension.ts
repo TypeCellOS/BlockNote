@@ -1,6 +1,12 @@
 import { Extension } from "@tiptap/core";
 import { Fragment, Node, Slice } from "prosemirror-model";
-import { NodeSelection, Plugin, TextSelection } from "prosemirror-state";
+import {
+  EditorState,
+  NodeSelection,
+  Plugin,
+  Selection,
+  TextSelection,
+} from "prosemirror-state";
 import { CellSelection } from "prosemirror-tables";
 import { Transform } from "prosemirror-transform";
 import type { EditorView } from "prosemirror-view";
@@ -32,8 +38,8 @@ function fragmentToExternalHTML<
   selectedFragment: Fragment,
   editor: BlockNoteEditor<BSchema, I, S>,
 ) {
+  const selection = getSelectionToCopy(view.state, editor);
   let isWithinBlockContent = false;
-  const { selection } = view.state;
   const isWithinTable = selection instanceof CellSelection;
 
   if (!isWithinTable) {
@@ -41,8 +47,8 @@ function fragmentToExternalHTML<
     // HTML. If the selection is within a block content node, the block ancestry
     // is excluded as we only care about the inline content.
     const fragmentWithoutParents = view.state.doc.slice(
-      view.state.selection.from,
-      view.state.selection.to,
+      selection.from,
+      selection.to,
       false,
     ).content;
 
@@ -133,6 +139,62 @@ function fragmentToExternalHTML<
   return externalHTML;
 }
 
+/**
+ * Content with a preview (e.g. an equation) keeps its source in a popup that
+ * is hidden until the selection enters it. Copying should act on what the user
+ * sees, so the selection to copy is adjusted:
+ * - A collapsed selection in a source (e.g. right after clicking the preview)
+ *   copies the whole content.
+ * - A selection with only one end in an inline source copies the whole inline
+ *   content, instead of an open slice of it that pastes as plain text.
+ * A selection within a single source is copied as is.
+ */
+function getSelectionToCopy(
+  state: EditorState,
+  editor: BlockNoteEditor<any, any, any>,
+): Selection {
+  const { selection } = state;
+  if (!(selection instanceof TextSelection)) {
+    return selection;
+  }
+
+  const { $from, $to } = selection;
+  function inlineHasPreview(node: Node) {
+    return !!editor.schema.inlineContentSpecs[node.type.name]?.implementation
+      ?.meta?.hasPreview;
+  }
+  function blockHasPreview(node: Node) {
+    return (
+      node.type.spec.group === "blockContent" &&
+      !!editor.schema.blockSpecs[node.type.name]?.implementation?.meta
+        ?.hasPreview
+    );
+  }
+
+  if (selection.empty) {
+    if (inlineHasPreview($from.parent)) {
+      return TextSelection.create(state.doc, $from.before(), $from.after());
+    }
+    if (blockHasPreview($from.parent)) {
+      // Selects the parent `blockContainer`, like copying a block without
+      // inline content does.
+      return NodeSelection.create(state.doc, $from.before($from.depth - 1));
+    }
+    return selection;
+  }
+
+  if ($from.sameParent($to)) {
+    return selection;
+  }
+
+  const from = inlineHasPreview($from.parent) ? $from.before() : $from.pos;
+  const to = inlineHasPreview($to.parent) ? $to.after() : $to.pos;
+  if (from === $from.pos && to === $to.pos) {
+    return selection;
+  }
+  return TextSelection.create(state.doc, from, to);
+}
+
 export function selectedFragmentToHTML<
   BSchema extends BlockSchema,
   I extends InlineContentSchema,
@@ -160,6 +222,8 @@ export function selectedFragmentToHTML<
     );
   }
 
+  const selection = getSelectionToCopy(view.state, editor);
+
   // Strip internal annotations from the copied content, not the source document.
   function removeIgnoredMarks(fragment: Fragment): Fragment {
     const children: Node[] = [];
@@ -176,7 +240,6 @@ export function selectedFragmentToHTML<
     return Fragment.fromArray(children);
   }
 
-  const { selection } = view.state;
   let selectedSlice = selection.content();
   if (selection instanceof CellSelection) {
     const table = selection.$anchorCell.node(-1);
@@ -214,7 +277,7 @@ export function selectedFragmentToHTML<
 
   // Code blocks are treated differently for copying: text/plain is the raw
   // selected text instead of markdown.
-  const { $from, $to } = view.state.selection;
+  const { $from, $to } = selection;
   const parentBlockType = $from.parent.type.name;
   const parentBlockSpec =
     editor.schema.blockSpecs[parentBlockType as keyof BSchema];
@@ -228,13 +291,16 @@ export function selectedFragmentToHTML<
   return { clipboardHTML, externalHTML, markdown };
 }
 
-const checkIfSelectionInNonEditableBlock = (view: EditorView) => {
+const checkIfSelectionInNonEditableBlock = (
+  view: EditorView,
+  editor: BlockNoteEditor<any, any, any>,
+) => {
   // Use ProseMirror's internal selection state to check for empty selection.
   // window.getSelection() returns null or a collapsed selection inside Shadow
   // DOM (Firefox, Safari, and Chromium edge cases), causing this guard to
-  // misfire and silently skip clipboard writes. view.state.selection is always
-  // accurate regardless of DOM mode.
-  if (view.state.selection.empty) {
+  // misfire and silently skip clipboard writes. The ProseMirror selection is
+  // always accurate regardless of DOM mode.
+  if (getSelectionToCopy(view.state, editor).empty) {
     return true;
   }
 
@@ -304,7 +370,7 @@ export const createCopyToClipboardExtension = <
           props: {
             handleDOMEvents: {
               copy(view, event) {
-                if (checkIfSelectionInNonEditableBlock(view)) {
+                if (checkIfSelectionInNonEditableBlock(view, editor)) {
                   return true;
                 }
 
@@ -313,13 +379,18 @@ export const createCopyToClipboardExtension = <
                 return true;
               },
               cut(view, event) {
-                if (checkIfSelectionInNonEditableBlock(view)) {
+                if (checkIfSelectionInNonEditableBlock(view, editor)) {
                   return true;
                 }
 
                 copyToClipboard(editor, view, event);
                 if (view.editable) {
-                  view.dispatch(view.state.tr.deleteSelection());
+                  // Deletes the same range that was copied.
+                  view.dispatch(
+                    view.state.tr
+                      .setSelection(getSelectionToCopy(view.state, editor))
+                      .deleteSelection(),
+                  );
                 }
                 // Prevent default PM handler to be called
                 return true;
