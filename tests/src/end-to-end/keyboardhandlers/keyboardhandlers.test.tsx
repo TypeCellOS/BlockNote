@@ -93,6 +93,36 @@ describe("Check Keyboard Handlers' Behaviour", () => {
       expect(editor.document).toMatchObject([heading(1, "H"), paragraph("g")]);
     },
   );
+  // Firefox stops once at the start of the styled text when it begins a wrapped
+  // line, and the editor used to move the caret back to the line above (#3582).
+  it("Check ArrowRight enters styled text at the start of a wrapped line", async ({
+    setupEditor,
+    selectText,
+  }) => {
+    const { editor, rootNode } = await setupEditor({
+      initialContent: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "a".repeat(100) + " ", styles: {} },
+            { type: "text", text: "b".repeat(100), styles: { code: true } },
+          ],
+        },
+      ],
+    });
+    selectText(editor, " ").collapseToStart();
+    editor.focus();
+
+    await userEvent.keyboard("{ArrowRight}{ArrowRight}{ArrowRight}");
+
+    const selection = document.getSelection()!;
+    expect(selection.isCollapsed).toBe(true);
+    expect(rootNode.querySelector("code")!.contains(selection.anchorNode)).toBe(
+      true,
+    );
+    expect(selection.anchorOffset).toBeGreaterThan(0);
+  });
+
   it("Check Enter preserves marks", async ({ setupEditor, selectText }) => {
     const { editor } = await setupEditor({
       initialContent: [

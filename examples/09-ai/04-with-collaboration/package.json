@@ -20,7 +20,7 @@
     "react-dom": "^19.2.3",
     "@blocknote/xl-ai": "latest",
     "ai": "^7.0.153",
-    "prosemirror-view": "^1.42.5",
+    "prosemirror-view": "^1.44.4",
     "y-partykit": "^0.0.25",
     "yjs": "^13.6.33"
   },
