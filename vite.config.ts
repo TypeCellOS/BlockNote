@@ -62,9 +62,17 @@ export default defineConfig({
     // declarations TypeScript consumes. Exclude only task-owned outputs.
     cache: { scripts: true },
     tasks: {
+      // Share workers across packages for a fresh run, including built-package
+      // smoke tests. Keep `vp run test` for per-package cache reuse after edits.
+      "test:fresh": {
+        command:
+          "vp test run --project '!e2e*' --pool threads && vp run --no-cache --filter docs test",
+        cache: false,
+      },
       // Local Node run without the post-build smoke suite in `vp run test`.
       "test:node": {
-        command: "BLOCKNOTE_SKIP_BUILT_TESTS=1 vp test --run --project '!e2e*'",
+        command:
+          "BLOCKNOTE_SKIP_BUILT_TESTS=1 vp test --run --project '!e2e*' --pool threads",
         cache: false,
       },
       // Docker owns image reuse. Always ask the daemon and execute browser runs:
@@ -127,6 +135,7 @@ export default defineConfig({
   test: {
     // Preserve Vitest 4 mock history during the toolchain upgrade.
     clearMocks: false,
+    // CI runs Node tests from this list. Register new test projects here.
     projects: [
       "./packages/ariakit/vite.config.ts",
       "./packages/code-block/vite.config.ts",

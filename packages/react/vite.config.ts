@@ -47,6 +47,11 @@ export default defineConfig(
         lib: {
           entry: {
             "blocknote-react": path.resolve(__dirname, "src/index.ts"),
+            // Keep the color scheme hook usable without loading the editor.
+            usePrefersColorScheme: path.resolve(
+              __dirname,
+              "src/hooks/usePrefersColorScheme.ts",
+            ),
             comments: path.resolve(__dirname, "src/comments.ts"),
             versioning: path.resolve(__dirname, "src/versioning.ts"),
           },

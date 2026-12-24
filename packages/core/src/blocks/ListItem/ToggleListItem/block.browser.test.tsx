@@ -799,6 +799,7 @@ describe("ToggleListItem", () => {
           await pressKey("Tab");
           await expect.element(add).toHaveFocus();
           await pressKey(key);
+          expect(editor.getBlock(toggleId)!.children).toHaveLength(1);
           await expect.element(page.getByRole("textbox")).toHaveFocus();
           await expect.element(add).not.toBeInTheDocument();
           await pressKey("x");

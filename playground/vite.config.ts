@@ -113,6 +113,7 @@ export default defineConfig((conf): UserConfig => ({
       },
     },
   },
+  css: { transformer: "lightningcss" },
   plugins: [
     typescriptBuild("typecheck"),
     react(),
@@ -128,6 +129,20 @@ export default defineConfig((conf): UserConfig => ({
   },
   build: {
     outDir,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            // Cache the React client across playground edits. Keep server
+            // rendering code lazy for examples that need it.
+            {
+              name: "react-client",
+              test: /node_modules\/react-dom\/client\.js$/,
+            },
+          ],
+        },
+      },
+    },
     // Emitting maps for hundreds of chunks strains Vercel's build resources.
     sourcemap: !process.env.VERCEL,
   },

@@ -55,8 +55,12 @@ jobs:
         run: vp run lint
 
       - name: Run unit tests
-        # Always execute tests: only build results are reusable across CI runs.
-        run: vp run --no-cache test
+        # Share one worker pool across Node projects, including built-package tests.
+        # The browser projects run in the Docker shards below.
+        run: vp test run --project '!e2e*' --pool threads
+
+      - name: Validate documentation links
+        run: vp run --no-cache --filter docs test
 
       - name: Run Next.js integration test (production build)
         run: NEXTJS_TEST_MODE=build vp test run src/integration/nextjs/serverUtil.test.ts
@@ -193,7 +197,8 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: blob-report-${{ matrix.browser }}-${{ matrix.shardIndex }}
-          path: tests/blob-report/
+          path: tests/blob-report/blob-${{ matrix.browser }}-${{ matrix.shardIndex }}.json
+          if-no-files-found: error
           retention-days: 1
 
       - name: Upload failure artifacts
@@ -249,7 +254,8 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: blob-report-pdf-${{ matrix.browser }}
-          path: tests/blob-report/
+          path: tests/blob-report/blob-pdf-${{ matrix.browser }}.json
+          if-no-files-found: error
           retention-days: 1
 
       - name: Upload failure artifacts
