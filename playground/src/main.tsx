@@ -19,28 +19,39 @@ import "./style.css";
 
 window.React = React;
 
-const modules = import.meta.glob("../../examples/**/*/App.tsx");
+const links = examples.map(({ title, fullSlug }) => ({
+  label: title.toLowerCase(),
+  row: (
+    <div key={fullSlug}>
+      <Link to={fullSlug}>{title}</Link>
+    </div>
+  ),
+}));
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const editors = examples as any;
+function ExampleMenu() {
+  const [searchQuery, setSearchQuery] = React.useState("");
+  const query = searchQuery.toLowerCase();
+
+  return (
+    <AppShell.Navbar p="xs">
+      <TextInput
+        placeholder="Search examples..."
+        value={searchQuery}
+        onChange={(event) => setSearchQuery(event.currentTarget.value)}
+        mb="md"
+      />
+      <AppShell.Section grow component={ScrollArea} mx="-xs" px="xs">
+        {links
+          .filter(({ label }) => label.includes(query))
+          .map(({ row }) => row)}
+      </AppShell.Section>
+    </AppShell.Navbar>
+  );
+}
 
 function Root() {
-  // const linkStyles = (theme) => ({
-  //   root: {
-  //     // background: "red",
-  //     ...theme.fn.hover({
-  //       backgroundColor: "#dfdfdd",
-  //     }),
-
-  //     "&[data-active]": {
-  //       backgroundColor: "rgba(0, 0, 0, 0.04)",
-  //     },
-  //   },
-  //   // "root:hover": { background: "blue" },
-  // });
-
-  const [searchQuery, setSearchQuery] = React.useState("");
   const themePreference = usePrefersColorScheme();
+  const hideMenu = window.location.search.includes("hideMenu");
 
   return (
     <MantineProvider
@@ -52,7 +63,7 @@ function Root() {
     >
       <AppShell
         navbar={
-          window.location.search.includes("hideMenu")
+          hideMenu
             ? undefined
             : {
                 width: 300,
@@ -60,49 +71,8 @@ function Root() {
               }
         }
         padding={0}
-        //   header={<Header height={60} p="xs">
-        //   {/* Header content */}
-        // </Header>}
       >
-        {window.location.search.includes("hideMenu") ? undefined : (
-          <AppShell.Navbar p="xs">
-            <TextInput
-              placeholder="Search examples..."
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.currentTarget.value)}
-              mb="md"
-            />
-            <AppShell.Section grow component={ScrollArea} mx="-xs" px="xs">
-              {Object.values(editors)
-                .flatMap((g: any) => g.projects)
-                .filter((editor) =>
-                  editor.title
-                    .toLowerCase()
-                    .includes(searchQuery.toLowerCase()),
-                )
-                .map((editor, i) => (
-                  <div key={i}>
-                    <Link to={editor.fullSlug}>{editor.title}</Link>
-                  </div>
-                ))}
-
-              {/* manitne <NavLink
-              styles={linkStyles}
-              label="Simple"
-
-              onClick={navi}
-              // icon={<IconGauge size={16} stroke={1.5} />}
-              // rightSection={<IconChevronRight size={12} stroke={1.5} />}
-            />
-            <NavLink
-              styles={linkStyles}
-              label="Two"
-              // icon={<IconGauge size={16} stroke={1.5} />}
-              // rightSection={<IconChevronRight size={12} stroke={1.5} />}
-            /> */}
-            </AppShell.Section>
-          </AppShell.Navbar>
-        )}
+        {!hideMenu && <ExampleMenu />}
         <AppShell.Main>
           <Outlet />
         </AppShell.Main>
@@ -111,36 +81,30 @@ function Root() {
   );
 }
 
-const App = (props: { project: (typeof examples.basic)["projects"][0] }) => {
-  const [ExampleComponent, setExampleComponent] = React.useState<any>(null);
+function App({
+  load,
+}: {
+  load: () => Promise<{ default: React.ComponentType }>;
+}) {
+  const [Example, setExample] = React.useState<React.ComponentType | null>(
+    null,
+  );
 
   React.useEffect(() => {
-    void (async () => {
-      // load app async
-      const moduleName = "../../" + props.project.pathFromRoot + "/src/App.tsx";
-      const module = modules[moduleName];
-      const c: any = await module();
-      setExampleComponent(c);
-    })();
-  }, [props.project.pathFromRoot]);
+    void load().then((module) => setExample(() => module.default));
+  }, [load]);
 
-  if (!ExampleComponent) {
-    return <div>Loading...</div>;
-  }
-  // eslint-disable-next-line react/jsx-pascal-case
-  return <ExampleComponent.default />;
-};
+  return Example ? <Example /> : <div>Loading...</div>;
+}
 
 const router = createBrowserRouter([
   {
     path: "/",
     element: <Root />,
-    children: Object.values(editors)
-      .flatMap((g: any) => g.projects)
-      .map((editor) => ({
-        path: editor.fullSlug,
-        element: <App project={editor} />,
-      })),
+    children: examples.map(({ fullSlug, load }) => ({
+      path: fullSlug,
+      element: <App key={fullSlug} load={load} />,
+    })),
   },
 ]);
 
