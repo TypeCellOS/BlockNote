@@ -56,9 +56,7 @@ function Root() {
   return (
     <MantineProvider
       forceColorScheme={
-        themePreference === "no-preference"
-          ? undefined
-          : (themePreference as "light" | "dark")
+        themePreference === "no-preference" ? undefined : themePreference
       }
     >
       <AppShell
@@ -86,15 +84,28 @@ function App({
 }: {
   load: () => Promise<{ default: React.ComponentType }>;
 }) {
-  const [Example, setExample] = React.useState<React.ComponentType | null>(
-    null,
-  );
+  const [Example, setExample] = React.useState<
+    React.ComponentType | "loading" | "failed"
+  >("loading");
 
   React.useEffect(() => {
-    void load().then((module) => setExample(() => module.default));
+    void load().then(
+      (module) => setExample(() => module.default),
+      (error: unknown) => {
+        setExample("failed");
+        window.reportError(error);
+      },
+    );
   }, [load]);
 
-  return Example ? <Example /> : <div>Loading...</div>;
+  if (Example === "failed") {
+    return (
+      <div role="alert">
+        Couldn’t load this example. <a href={window.location.href}>Reload</a>
+      </div>
+    );
+  }
+  return Example === "loading" ? <div>Loading...</div> : <Example />;
 }
 
 const router = createBrowserRouter([

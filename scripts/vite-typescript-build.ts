@@ -41,15 +41,13 @@ function declarationState(root: string, info: string, inputs: string) {
   return hash.digest("hex");
 }
 
-function prepareDeclarations(root: string) {
+export function prepareDeclarations(root: string, incremental: boolean) {
   const modules = join(root, "node_modules");
   const types = join(root, "types");
   const info = join(modules, "blocknote.tsbuildinfo");
   const stamp = join(modules, "blocknote-state.tsbuildinfo");
   const inputs =
-    !process.env.CI && existsSync(modules)
-      ? declarationInputs(root)
-      : undefined;
+    incremental && existsSync(modules) ? declarationInputs(root) : undefined;
   const reusable =
     inputs !== undefined &&
     existsSync(info) &&
@@ -99,7 +97,9 @@ export function typescriptBuild(
           "tsc",
         );
         incremental =
-          mode === "declarations" ? prepareDeclarations(root) : undefined;
+          mode === "declarations"
+            ? prepareDeclarations(root, !process.env.CI)
+            : undefined;
         // TypeScript and Rolldown read the same sources but write separate
         // outputs. Join them before Vite starts generating the bundle.
         const child = spawn(

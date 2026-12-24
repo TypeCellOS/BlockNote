@@ -4,51 +4,13 @@ import * as path from "path";
 import { configDefaults, defineConfig, type UserConfig } from "vite-plus";
 import { playwright } from "vite-plus/test/browser/providers/playwright";
 import { BaseSequencer, type TestSpecification } from "vite-plus/test/node";
+import { selectBrowserShard } from "./src/browserSharding.js";
 import * as commands from "./src/commands/transport/index.js";
-
-// Relative costs of the slowest suites across three CI blob reports
-// (51419796364, 51452902527, 51450729611). Keep these identical on every
-// runner: local result caches can differ and would leave gaps in coverage.
-const suiteWeights = new Map([
-  ["linkToolbar", 30],
-  ["TableHandle", 18],
-  ["VersioningSidebar", 18],
-  ["versioning-ui", 14],
-  ["skinFocus", 13],
-  ["sideMenuHover", 11],
-  ["TableCellButton", 10],
-  ["ExtendButton", 9],
-  ["DragHandleButton", 9],
-  ["emojipicker", 8],
-  ["slashmenu", 8],
-]);
 
 class BrowserSequencer extends BaseSequencer {
   override async shard(files: TestSpecification[]) {
-    const shard = this.ctx.config.shard;
-    if (!shard) {
-      return files;
-    }
-    const costs = Array<number>(shard.count).fill(0);
-    const ranked = files.map((file) => ({
-      file,
-      key: `${file.project.name}:${path.relative(this.ctx.config.root, file.moduleId)}`,
-      weight: suiteWeights.get(path.basename(file.moduleId).split(".")[0]) ?? 1,
-    }));
-    // Place long suites first, then fill the gaps with ordinary files.
-    ranked.sort(
-      (a, b) =>
-        b.weight - a.weight || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0),
-    );
-    const selected: TestSpecification[] = [];
-    for (const { file, weight } of ranked) {
-      const target = costs.indexOf(Math.min(...costs));
-      costs[target] += weight;
-      if (target === shard.index - 1) {
-        selected.push(file);
-      }
-    }
-    return selected;
+    const { root, shard } = this.ctx.config;
+    return shard ? selectBrowserShard(files, root, shard) : files;
   }
 }
 
