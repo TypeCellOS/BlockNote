@@ -1,3 +1,66 @@
+## 0.59.0 (2026-12-22)
+
+In this version, we have added support for "Block Tables" tables which can hold any number of blocks within their table cell content. This enables much more complex content within Tables like images, lists, and any other block content.
+
+Block Tables is brought to you thanks to the support of [XWiki](https://www.xwiki.org) the advanced open-source wiki solution.
+
+https://github.com/user-attachments/assets/43a21fa3-17d4-4934-99a3-91f870a8a9ab
+
+We've also fixed a number of long-standing bugs thanks to the team over at [OpenProject](https://www.openproject.org/) the open-source project management software.
+
+Thanks to all of our contributors, we've seen an uptick in pull requests which have been great for the polish of our project overall.
+
+### 🚀 Features
+
+- **core:** Add opt-in block tables ([cc4cee0758](https://github.com/TypeCellOS/BlockNote/commit/cc4cee0758))
+- **core:** Navigate block table cells with the keyboard ([941b6adaab](https://github.com/TypeCellOS/BlockNote/commit/941b6adaab))
+- **core:** Add typed schema.except() ([46b45c892d](https://github.com/TypeCellOS/BlockNote/commit/46b45c892d))
+
+### 🩹 Fixes
+
+- **core:** Keep placeholders in sync with collaborative edits and typing ([#3322](https://github.com/TypeCellOS/BlockNote/pull/3322))
+- **react:** Keep the inline math popup unclipped in table cells ([#3002](https://github.com/TypeCellOS/BlockNote/pull/3002))
+- **react:** Skip link toolbar DOM lookup while the editor view is detached ([#3535](https://github.com/TypeCellOS/BlockNote/pull/3535))
+- **core:** Use the active selection for slash menu actions ([#3538](https://github.com/TypeCellOS/BlockNote/pull/3538))
+- **core:** Stop a remote cursor outside text from adding a line ([#3539](https://github.com/TypeCellOS/BlockNote/pull/3539))
+- **core:** Keep <mark> highlights when parsing HTML ([#3558](https://github.com/TypeCellOS/BlockNote/pull/3558))
+- **react:** Keep the suggestion menu on its trigger after a layout shift ([#3342](https://github.com/TypeCellOS/BlockNote/pull/3342))
+- **core:** Allow removing a block together with its nested children ([#3552](https://github.com/TypeCellOS/BlockNote/pull/3552))
+- **core:** Keep files dropped in the empty space of a column ([#3556](https://github.com/TypeCellOS/BlockNote/pull/3556))
+- **core:** Keep the block in place while the + menu is open ([#3557](https://github.com/TypeCellOS/BlockNote/pull/3557))
+- **react:** ⚠️ Pass raw timestamps to comment components and show local times ([714bc59a15](https://github.com/TypeCellOS/BlockNote/commit/714bc59a15))
+- **core:** Keep ordinary editing inside block table cells ([4da94791ad](https://github.com/TypeCellOS/BlockNote/commit/4da94791ad))
+- **core:** Repair block table cells after removing their last block ([7a853d3201](https://github.com/TypeCellOS/BlockNote/commit/7a853d3201))
+- **core:** Suppress the side menu inside block table cells ([9fe1176d1f](https://github.com/TypeCellOS/BlockNote/commit/9fe1176d1f))
+- Address block table editing and clipboard regressions ([8b8ef01fe8](https://github.com/TypeCellOS/BlockNote/commit/8b8ef01fe8))
+- **editor:** Preserve simple table cell serialization order ([d0dcfcc9ba](https://github.com/TypeCellOS/BlockNote/commit/d0dcfcc9ba))
+- Address block table exporter regressions ([c5187187fb](https://github.com/TypeCellOS/BlockNote/commit/c5187187fb))
+- **core:** Finish selecting table cell text before selecting the next row ([0c7449f6c6](https://github.com/TypeCellOS/BlockNote/commit/0c7449f6c6))
+- **core:** Handle table selection and drag edge cases ([ed1af3be60](https://github.com/TypeCellOS/BlockNote/commit/ed1af3be60))
+- **core:** Report queued table drops as successful ([3d2cfd0a18](https://github.com/TypeCellOS/BlockNote/commit/3d2cfd0a18))
+- Handle rich table selections and vetoed edge resizes ([7b336bd50b](https://github.com/TypeCellOS/BlockNote/commit/7b336bd50b))
+- **core:** Navigate gaps around code blocks, equations and media ([#3565](https://github.com/TypeCellOS/BlockNote/pull/3565))
+- **exporters:** Preserve table formatting and isolate ODT document state ([7d0232355b](https://github.com/TypeCellOS/BlockNote/commit/7d0232355b))
+- **odt:** Await each archive entry before closing the ZIP stream ([1cd335d4cf](https://github.com/TypeCellOS/BlockNote/commit/1cd335d4cf))
+- Keep the IME composition when it types a suggestion menu trigger ([#3568](https://github.com/TypeCellOS/BlockNote/pull/3568))
+
+#### ⚠️ Breaking Changes
+
+- **react:** ⚠️ Pass raw timestamps to comment components and show local times ([714bc59a15](https://github.com/TypeCellOS/BlockNote/commit/714bc59a15))
+
+### ❤️ Thank You
+
+- Suryaprakash ([@imssurya](https://github.com/imssurya))
+- Nick The Sick ([@nperez0111](https://github.com/nperez0111))
+- Mathe-S ([@Mathe-S](https://github.com/Mathe-S))
+- Injamul Islam ([@inj-src](https://github.com/inj-src))
+- Emil Wåreus <emil.wareus47@gmail.com>
+- Matthew Lipski ([@matthewlipski](https://github.com/matthewlipski))
+- Jayesh Kugsiya ([@jkugsiya](https://github.com/jkugsiya))
+- GENG YUE ([@yorhagengyue](https://github.com/yorhagengyue))
+- Satoren <satoreyo@hotmail.com>
+- Amine BOUKERFA ([@maboukerfa](https://github.com/maboukerfa))
+
 ## 0.58.0 (2026-12-14)
 
 This release makes it easier to move documents between BlockNote and other tools, edit on mobile, and work in right-to-left languages.

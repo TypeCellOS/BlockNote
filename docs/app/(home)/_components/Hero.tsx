@@ -48,7 +48,7 @@ export const Hero: React.FC = () => {
               className="group border-fd-border bg-fd-card text-fd-foreground flex items-center gap-2 rounded-xl border px-8 py-3.5 font-medium shadow-sm transition-all hover:border-purple-300 hover:shadow-lg dark:hover:border-purple-600"
             >
               <span>View Demo</span>
-              <span className="transition-transform group-hover:translate-x-1">
+              <span className="transition-transform motion-safe:group-hover:translate-x-1">
                 →
               </span>
             </Link>

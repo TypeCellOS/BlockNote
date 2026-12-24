@@ -33,7 +33,7 @@ export const HomeContent: React.FC<HomeContentProps> = ({ code }) => {
       <DigitalCommons />
 
       {/* Feature Pillars */}
-      <div className="bg-fd-card/50 space-y-32 py-32 backdrop-blur-sm">
+      <div className="bg-fd-card/50 space-y-32 py-32">
         <div className="mx-auto max-w-6xl px-6">
           <FeatureUX />
         </div>

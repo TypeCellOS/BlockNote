@@ -1,4 +1,4 @@
-import { Components } from "@blocknote/react";
+import { Components, Timestamp } from "@blocknote/react";
 
 import { Form } from "./input/Form.js";
 import { TextInput } from "./input/TextInput.js";
@@ -94,6 +94,7 @@ export const components: Components = {
     Loader: SuggestionMenuLoader,
   },
   Generic: {
+    Timestamp,
     Badge: {
       Root: Badge,
       Group: BadgeGroup,

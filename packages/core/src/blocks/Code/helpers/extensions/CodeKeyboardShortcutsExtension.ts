@@ -1,3 +1,4 @@
+import { findTable } from "prosemirror-tables";
 import { createExtension } from "../../../../editor/BlockNoteExtension.js";
 import { CodeBlockOptions, getLanguageId } from "../../CodeBlockOptions.js";
 
@@ -24,15 +25,14 @@ export const CodeKeyboardShortcutsExtension =
         },
         Delete: ({ editor }) => {
           return editor.transact((tr) => {
-            const { block } = editor.getTextCursorPosition();
-            if (block.type !== blockType) {
+            const { $from } = tr.selection;
+            if ($from.parent.type.name !== blockType) {
               return false;
             }
-            const { $from } = tr.selection;
 
             // When inside empty codeblock, on `DELETE` key press, delete the codeblock
             if (!$from.parent.textContent) {
-              editor.removeBlocks([block]);
+              editor.removeBlocks([editor.getTextCursorPosition().block]);
 
               return true;
             }
@@ -46,8 +46,16 @@ export const CodeKeyboardShortcutsExtension =
           }
 
           return editor.transact((tr) => {
-            const { block } = editor.getTextCursorPosition();
-            if (block.type === blockType) {
+            const { $anchor, $head } = tr.selection;
+            // Code indentation targets the anchor block, while grid navigation
+            // follows the head. Defer if either endpoint is in a block table.
+            if (
+              findTable($anchor)?.node.type.name === "blockTable" ||
+              findTable($head)?.node.type.name === "blockTable"
+            ) {
+              return false;
+            }
+            if ($anchor.parent.type.name === blockType) {
               // TODO should probably only tab when at a line start or already tabbed in
               tr.insertText("  ");
               return true;
@@ -58,11 +66,10 @@ export const CodeKeyboardShortcutsExtension =
         },
         Enter: ({ editor }) => {
           return editor.transact((tr) => {
-            const { block, nextBlock } = editor.getTextCursorPosition();
-            if (block.type !== blockType) {
+            const { $from } = tr.selection;
+            if ($from.parent.type.name !== blockType) {
               return false;
             }
-            const { $from } = tr.selection;
 
             const isAtEnd = $from.parentOffset === $from.parent.nodeSize - 2;
             const endsWithDoubleNewline =
@@ -70,6 +77,7 @@ export const CodeKeyboardShortcutsExtension =
 
             // The user is trying to exit the code block by pressing enter at the end of the code block
             if (isAtEnd && endsWithDoubleNewline) {
+              const { block, nextBlock } = editor.getTextCursorPosition();
               // Remove the double newline
               tr.delete($from.pos - 2, $from.pos);
 
@@ -96,16 +104,15 @@ export const CodeKeyboardShortcutsExtension =
           });
         },
         "Shift-Enter": ({ editor }) => {
-          return editor.transact(() => {
-            const { block } = editor.getTextCursorPosition();
-            if (block.type !== blockType) {
+          return editor.transact((tr) => {
+            if (tr.selection.$anchor.parent.type.name !== blockType) {
               return false;
             }
 
             const [newBlock] = editor.insertBlocks(
               // insert a new paragraph
               [{ type: "paragraph" }],
-              block,
+              editor.getTextCursorPosition().block,
               "after",
             );
             // move the cursor to the new block

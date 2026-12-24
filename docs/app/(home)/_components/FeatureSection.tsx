@@ -93,7 +93,7 @@ export const FeatureSection: React.FC<FeatureSectionProps> = ({
 
       {/* Right Visual */}
       <div className="perspective-1000 group relative w-full flex-1 lg:pt-16">
-        <div className="border-fd-border bg-fd-card relative transform overflow-hidden rounded-xl border shadow-2xl transition-transform duration-500 group-hover:rotate-y-2">
+        <div className="border-fd-border bg-fd-card relative transform overflow-hidden rounded-xl border shadow-2xl transition-transform duration-500 motion-safe:group-hover:rotate-y-2">
           {children}
         </div>
       </div>

@@ -1,5 +1,5 @@
 import { describe, expect } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
+import { server, userEvent } from "vite-plus/test/browser";
 
 import { SuggestionMenu } from "./SuggestionMenu.js";
 
@@ -37,6 +37,51 @@ describe("SuggestionMenu", () => {
       expect(editor.getBlock("paragraph")?.content).toEqual([
         { type: "text", text: content + input, styles: {} },
       ]);
+    },
+  );
+
+  // Real composition can only be driven over CDP, so in Chromium.
+  it.runIf(server.browser === "chromium").for([
+    { content: "", text: "/", triggers: ["/"], expected: "/" },
+    { content: "img", text: ":", triggers: [":", "img:"], expected: "img:" },
+  ])(
+    "opens $expected without disturbing the composition that types it",
+    async (
+      { content, text, triggers, expected },
+      { imeComposition, setupEditor },
+    ) => {
+      const { editor } = await setupEditor({
+        mountType: "dom",
+        initialContent: [{ id: "paragraph", type: "paragraph", content }],
+      });
+      const menu = editor.getExtension(SuggestionMenu)!;
+      for (const triggerCharacter of triggers) {
+        menu.addSuggestionMenu({ triggerCharacter });
+      }
+      editor.setTextCursorPosition("paragraph", "end");
+      editor.focus();
+      const typed = [{ type: "text", text: content + text, styles: {} }];
+
+      // iOS keeps the text selected until the user confirms it, and starts a
+      // second composition if that selection is lost.
+      await imeComposition([
+        {
+          type: "setComposition",
+          text,
+          selectionStart: 0,
+          selectionEnd: text.length,
+        },
+      ]);
+      await expect
+        .poll(() => editor.getBlock("paragraph")?.content)
+        .toEqual(typed);
+      expect(document.getSelection()?.toString()).toBe(text);
+
+      await imeComposition([{ type: "commit", text }]);
+      await expect
+        .poll(() => menu.store.state)
+        .toMatchObject({ show: true, triggerCharacter: expected });
+      expect(editor.getBlock("paragraph")?.content).toEqual(typed);
     },
   );
 
@@ -136,5 +181,38 @@ describe("SuggestionMenu", () => {
         .getExtension(SuggestionMenu)!
         .openSuggestionMenu("/", { deleteTriggerCharacter: true }),
     ).not.toThrow();
+  });
+
+  // Without a typed trigger character the whole block is decorated. Wrapping it
+  // would take it out of its parent, and out of any layout set on the parent's
+  // direct children.
+  it("keeps the block in place when opened without typing a trigger", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor({
+      mountType: "dom",
+      initialContent: [{ id: "paragraph", type: "paragraph" }],
+    });
+    const menu = editor.getExtension(SuggestionMenu)!;
+    menu.addSuggestionMenu({ triggerCharacter: "/" });
+    editor.setTextCursorPosition("paragraph");
+    const block = editor.domElement!.querySelector(
+      '.bn-block-outer[data-id="paragraph"]',
+    )!;
+    const parent = block.parentElement;
+
+    menu.openSuggestionMenu("/");
+
+    await expect.poll(() => menu.store.state).toMatchObject({ show: true });
+    expect(block.isConnected).toBe(true);
+    expect(block.parentElement).toBe(parent);
+    // The menu is still anchored to the block.
+    expect(menu.store.state!.referencePos).toEqual(
+      block.getBoundingClientRect().toJSON(),
+    );
+
+    menu.closeMenu();
+
+    expect(block.className).not.toContain("bn-suggestion-decorator");
   });
 });

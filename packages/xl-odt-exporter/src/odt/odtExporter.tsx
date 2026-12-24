@@ -13,11 +13,17 @@ import { corsProxyResolveFileUrl } from "../corsProxy.js";
 import { loadFileBuffer } from "../fontFile.js";
 import { getImageDimensions } from "../imageDimensions.js";
 import { BlobReader, BlobWriter, TextReader, ZipWriter } from "@zip.js/zip.js";
-import { Fragment } from "react";
+import { cloneElement, Fragment, isValidElement, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { type FontSource, readTrueTypeFace } from "./fontSource.js";
 import stylesXml from "./template/styles.xml?raw";
 import { keyODTNodes } from "./util/keyODTNodes.js";
+import {
+  odtBlockMappingForDefaultSchema,
+  renderDefaultTable,
+} from "./defaultSchema/blocks.js";
+
+type ODTElementProps = Record<string, unknown> & { children?: ReactNode };
 
 /** Static TrueType faces that may be embedded in the document. */
 export type OdtFont = {
@@ -103,7 +109,7 @@ export class ODTExporter<
   }> = [];
 
   private styleCounter = 0;
-  private readonly registeredStyleNames = new Map<string, string>();
+  private registeredStyleNames = new Map<string, string>();
 
   private readonly fontFamily: string;
   public readonly monoFontFamily: string;
@@ -131,7 +137,11 @@ export class ODTExporter<
 
     const { fontFamily, monoFontFamily, fonts, ...exporterOptions } =
       options ?? {};
-    super(schema, mappings, { ...defaults, ...exporterOptions });
+    super(schema, mappings, {
+      ...defaults,
+      ...exporterOptions,
+      colors: options?.colors ?? COLORS_DEFAULT,
+    });
     this.fontFamily = fontFamily ?? defaultBodyFamily;
     this.monoFontFamily = monoFontFamily ?? defaultMonoFamily;
     this.fonts = fonts;
@@ -232,6 +242,7 @@ export class ODTExporter<
   public async transformBlocks(
     blocks: Block<B, I, S>[],
     nestingLevel = 0,
+    cellWidth?: number,
   ): Promise<Awaited<React.ReactNode>[]> {
     const ret: Awaited<React.ReactNode>[] = [];
     let numberedListIndex = 0;
@@ -249,15 +260,33 @@ export class ODTExporter<
       const children = await this.transformBlocks(
         block.children,
         placesChildren ? 0 : nestingLevel + 1,
+        cellWidth,
       );
-      ret.push(
-        await this.mapBlock(
-          block,
-          placesChildren ? 0 : nestingLevel,
-          numberedListIndex,
-          children,
-        ),
-      );
+      const content = block.content;
+      if (
+        cellWidth !== undefined &&
+        content &&
+        "type" in content &&
+        (content.type === "tableContent" ||
+          content.type === "blockTableContent") &&
+        Object.is(
+          this.mappings.blockMapping[block.type],
+          odtBlockMappingForDefaultSchema[
+            content.type === "tableContent" ? "table" : "blockTable"
+          ],
+        )
+      ) {
+        ret.push(await renderDefaultTable(block.id, content, this, cellWidth));
+      } else {
+        ret.push(
+          await this.mapBlock(
+            block,
+            placesChildren ? 0 : nestingLevel,
+            numberedListIndex,
+            children,
+          ),
+        );
+      }
       if (!placesChildren) {
         ret.push(...children);
       }
@@ -266,12 +295,91 @@ export class ODTExporter<
     return ret;
   }
 
+  /** @internal Apply cell defaults without crossing a nested table. */
+  public styleCellContent(
+    node: ReactNode,
+    defaults: { alignment?: string; color?: string; bold: boolean },
+  ): ReactNode {
+    if (!defaults.alignment && !defaults.color && !defaults.bold) {
+      return node;
+    }
+    if (Array.isArray(node)) {
+      return node.map((child) => this.styleCellContent(child, defaults));
+    }
+    if (!isValidElement<ODTElementProps>(node) || node.type === "table:table") {
+      return node;
+    }
+    if (node.type !== "text:p" && node.type !== "text:h") {
+      return cloneElement(node, {
+        children: this.styleCellContent(node.props.children, defaults),
+      });
+    }
+
+    // Writer applies these properties from the paragraph's style, including
+    // when the paragraph is inside a list. Keep explicit styles and run overrides.
+    const styleName = node.props["text:style-name"];
+    const parent = typeof styleName === "string" ? styleName : "Standard";
+    const existing = this.automaticStyles.get(parent);
+    const style =
+      isValidElement<ODTElementProps>(existing) &&
+      existing.type === "style:style" &&
+      existing.props["style:family"] === "paragraph"
+        ? existing.props
+        : { "style:parent-style-name": parent };
+    const children = Array.isArray(style.children)
+      ? style.children
+      : [style.children];
+    const paragraph = children.find(
+      (child) =>
+        isValidElement<ODTElementProps>(child) &&
+        child.type === "style:paragraph-properties",
+    );
+    const text = children.find(
+      (child) =>
+        isValidElement<ODTElementProps>(child) &&
+        child.type === "style:text-properties",
+    );
+    const other = children.filter(
+      (child) => child !== paragraph && child !== text,
+    );
+    const name = this.registerStyle((name) => (
+      <style:style {...style} style:family="paragraph" style:name={name}>
+        {other}
+        <style:paragraph-properties
+          fo:text-align={defaults.alignment}
+          {...paragraph?.props}
+        />
+        <style:text-properties
+          fo:color={parent === "Codeblock" ? undefined : defaults.color}
+          fo:font-weight={defaults.bold ? "bold" : undefined}
+          {...text?.props}
+        />
+      </style:style>
+    ));
+    return cloneElement(node, { "text:style-name": name });
+  }
+
   public async toODTDocument(
     blocks: Block<B, I, S>[],
     options?: {
       header?: string | XMLDocument;
       footer?: string | XMLDocument;
     },
+  ): Promise<Blob> {
+    // Mappings register assets and styles on their exporter. Give each call
+    // its own registries, including when exports overlap or a mapping throws.
+    const scoped: this = Object.create(this);
+    scoped.automaticStyles = new Map();
+    scoped.pictures = new Map();
+    scoped.objects = [];
+    scoped.styleCounter = 0;
+    scoped.registeredStyleNames = new Map();
+    return scoped.renderDocument(blocks, options);
+  }
+
+  private async renderDocument(
+    blocks: Block<B, I, S>[],
+    options?: { header?: string | XMLDocument; footer?: string | XMLDocument },
   ): Promise<Blob> {
     const xmlOptionToString = (xmlDocument: string | XMLDocument) => {
       const xmlNamespacesRegEx =
@@ -455,8 +563,8 @@ export class ODTExporter<
       new BlobWriter("application/vnd.oasis.opendocument.text"),
     );
 
-    // Add mimetype first, uncompressed
-    void zipWriter.add(
+    // Serialize writes to the shared stream, starting with the uncompressed mimetype.
+    await zipWriter.add(
       "mimetype",
       new TextReader("application/vnd.oasis.opendocument.text"),
       {
@@ -492,24 +600,24 @@ export class ODTExporter<
         (openingTag) => openingTag + renderToString(<>{fontDeclarations}</>),
       );
 
-    void zipWriter.add("content.xml", new TextReader(contentXml));
-    void zipWriter.add("styles.xml", new TextReader(resolvedStylesXml));
-    void zipWriter.add("META-INF/manifest.xml", new TextReader(manifestXml));
-    fonts.forEach((font) => {
-      void zipWriter.add(`Fonts/${font.fileName}`, new BlobReader(font.data));
-    });
-    pictures.forEach((picture) => {
-      void zipWriter.add(
+    await zipWriter.add("content.xml", new TextReader(contentXml));
+    await zipWriter.add("styles.xml", new TextReader(resolvedStylesXml));
+    await zipWriter.add("META-INF/manifest.xml", new TextReader(manifestXml));
+    for (const font of fonts) {
+      await zipWriter.add(`Fonts/${font.fileName}`, new BlobReader(font.data));
+    }
+    for (const picture of pictures) {
+      await zipWriter.add(
         `Pictures/${picture.fileName}`,
         new BlobReader(picture.file),
       );
-    });
-    this.objects.forEach((object) => {
-      void zipWriter.add(
+    }
+    for (const object of this.objects) {
+      await zipWriter.add(
         `${object.path}content.xml`,
         new TextReader(object.contentXml),
       );
-    });
+    }
 
     return zipWriter.close();
   }

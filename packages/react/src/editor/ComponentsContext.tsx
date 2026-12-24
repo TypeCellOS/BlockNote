@@ -188,7 +188,6 @@ export type ComponentProps = {
       className?: string;
       draggable: boolean;
       onDragStart: (e: React.DragEvent) => void;
-      onDragEnd: () => void;
       style?: CSSProperties;
     } & (
       | { children: ReactNode; label?: string }
@@ -231,7 +230,8 @@ export type ComponentProps = {
       className?: string;
       children?: ReactNode;
       authorInfo: "loading" | User;
-      timeString: string;
+      /** When the comment was created or the thread was resolved. */
+      timestamp: Date;
       edited: boolean;
       actions?: ReactNode;
       showActions?: boolean | "hover";
@@ -330,6 +330,9 @@ export type ComponentProps = {
   };
   // TODO: We should try to make everything as generic as we can
   Generic: {
+    Timestamp: {
+      timestamp: Date;
+    };
     Badge: {
       Root: {
         className?: string;
@@ -464,9 +467,10 @@ export type Components = {
     >;
   };
 } & {
-  // only needed as Generic Root/etc elements are 1 level of nesting deeper
   Generic: {
-    [GenericComponents in keyof ComponentProps["Generic"]]: {
+    Timestamp: ComponentType<ComponentProps["Generic"]["Timestamp"]>;
+  } & {
+    [GenericComponents in keyof Omit<ComponentProps["Generic"], "Timestamp">]: {
       [
         Component in keyof ComponentProps["Generic"][GenericComponents]
       ]: ComponentType<ComponentProps["Generic"][GenericComponents][Component]>;

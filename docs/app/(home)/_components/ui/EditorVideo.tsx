@@ -13,35 +13,26 @@ export type EditorClip =
 export function EditorVideo({ clip }: { clip: EditorClip }) {
   const { resolvedTheme } = useTheme();
   const container = useRef<HTMLDivElement>(null);
-  const [nearby, setNearby] = useState(false);
+  const [visible, setVisible] = useState(false);
   const [pausedByUser, setPausedByUser] = useState(false);
 
   useEffect(() => {
-    if (clip === "blocknote-explainer" || !window.IntersectionObserver) {
-      setNearby(true);
-      return;
-    }
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setNearby(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: "300px" },
-    );
+    // Manually started videos can keep playing after scrolling offscreen.
+    const observer = new IntersectionObserver(([entry]) => {
+      setVisible(entry.isIntersecting);
+    });
     observer.observe(container.current!);
     return () => observer.disconnect();
-  }, [clip]);
+  }, []);
 
   const base = `/video/${clip}${resolvedTheme === "dark" ? "-dark" : ""}`;
   return (
     <div ref={container} className="relative h-full w-full">
-      {nearby && resolvedTheme && (
+      {resolvedTheme && (
         <Player
           key={base}
           base={base}
-          autoPlay={!pausedByUser}
+          autoPlay={visible && !pausedByUser}
           onPauseChange={setPausedByUser}
         />
       )}
@@ -60,35 +51,49 @@ function Player({
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
+  const requestedPlay = useRef(false);
 
   useEffect(() => {
     const element = video.current!;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+    function syncPlayback() {
+      if (
+        document.hidden ||
+        !autoPlay ||
+        (motion.matches && !requestedPlay.current)
+      ) {
+        element.pause();
+        return;
+      }
+      playVideo(element, base);
+    }
+
     function syncMotion() {
+      requestedPlay.current = false;
       if (motion.matches) {
         element.pause();
         element.removeAttribute("src");
         element.load();
-      } else if (element.autoplay) {
-        element.src = `${base}.mp4`;
+      } else {
+        syncPlayback();
       }
     }
-    syncMotion();
+    syncPlayback();
+    document.addEventListener("visibilitychange", syncPlayback);
     motion.addEventListener("change", syncMotion);
-    return () => motion.removeEventListener("change", syncMotion);
-  }, [base]);
+    return () => {
+      document.removeEventListener("visibilitychange", syncPlayback);
+      motion.removeEventListener("change", syncMotion);
+    };
+  }, [base, autoPlay]);
 
   function togglePlayback() {
     const element = video.current!;
     onPauseChange(!element.paused);
+    requestedPlay.current = element.paused;
     if (element.paused) {
-      if (!element.src) element.src = `${base}.mp4`;
-      void element.play().catch((error: unknown) => {
-        // A quick pause or a source change can interrupt a pending play().
-        if (error instanceof DOMException && error.name === "AbortError")
-          return;
-        throw error;
-      });
+      playVideo(element, base);
     } else {
       element.pause();
     }
@@ -99,7 +104,6 @@ function Player({
       <video
         ref={video}
         poster={`${base}.webp`}
-        autoPlay={autoPlay}
         loop
         muted
         playsInline
@@ -118,4 +122,20 @@ function Player({
       </button>
     </>
   );
+}
+
+function playVideo(element: HTMLVideoElement, base: string) {
+  if (!element.src) {
+    element.src = `${base}.mp4`;
+  }
+  void element.play().catch((error: unknown) => {
+    // Scrolling can interrupt play(), and browser settings can block autoplay.
+    if (
+      error instanceof DOMException &&
+      (error.name === "AbortError" || error.name === "NotAllowedError")
+    ) {
+      return;
+    }
+    throw error;
+  });
 }

@@ -43,10 +43,7 @@ export const Comments = ({
         key={"resolved-comment"}
         className={"bn-thread-comment"}
         authorInfo={users.get(thread.resolvedBy) ?? "loading"}
-        timeString={thread.resolvedUpdatedAt.toLocaleDateString(undefined, {
-          month: "short",
-          day: "numeric",
-        })}
+        timestamp={thread.resolvedUpdatedAt}
         edited={false}
         showActions={false}
       >

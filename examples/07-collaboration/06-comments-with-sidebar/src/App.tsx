@@ -8,12 +8,11 @@ import {
 import { withCollaboration, YjsThreadStore } from "@blocknote/core/yjs";
 import { BlockNoteView } from "@blocknote/mantine";
 import "@blocknote/mantine/style.css";
+import { RenderInPortalElement, useCreateBlockNote } from "@blocknote/react";
 import {
   FloatingComposerController,
-  RenderInPortalElement,
   ThreadsSidebar,
-  useCreateBlockNote,
-} from "@blocknote/react";
+} from "@blocknote/react/comments";
 import { useMemo, useState } from "react";
 import YPartyKitProvider from "y-partykit/provider";
 import * as Y from "yjs";

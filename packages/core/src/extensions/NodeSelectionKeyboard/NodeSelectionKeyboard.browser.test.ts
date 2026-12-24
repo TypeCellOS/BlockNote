@@ -1,4 +1,4 @@
-import { GapCursor } from "@tiptap/pm/gapcursor";
+import { GapCursor } from "prosemirror-gapcursor";
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import { describe, expect } from "vite-plus/test";
 
@@ -25,12 +25,12 @@ const it = globalThis.it.extend<{
 
 function pressKey(
   editor: BlockNoteEditor,
-  key: "ArrowUp" | "ArrowDown" | "ArrowRight",
+  key: "ArrowUp" | "ArrowDown" | "ArrowRight" | "Enter",
   modifiers: KeyboardEventInit = {},
 ) {
   const event = new KeyboardEvent("keydown", {
     key,
-    keyCode: { ArrowUp: 38, ArrowDown: 40, ArrowRight: 39 }[key],
+    keyCode: { ArrowUp: 38, ArrowDown: 40, ArrowRight: 39, Enter: 13 }[key],
     bubbles: true,
     cancelable: true,
     ...modifiers,
@@ -42,13 +42,16 @@ function pressKey(
 
 describe("ArrowDown after a selected contentless block", () => {
   it.for(["image", "file", "video", "audio"] as const)(
-    "creates and selects a paragraph after a final %s",
+    "reaches the gap after a final %s and inserts on Enter",
     async (type, { createEditor }) => {
       const editor = await createEditor([{ id: "last", type }]);
       editor.setTextCursorPosition("last");
       const original = editor.document[0];
 
       expect(pressKey(editor, "ArrowDown")).toBe(true);
+      expect(editor.document).toEqual([original]);
+      expect(editor.prosemirrorState.selection).toBeInstanceOf(GapCursor);
+      pressKey(editor, "Enter");
 
       expect(editor.document).toHaveLength(2);
       expect(editor.document[0]).toEqual(original);
@@ -74,6 +77,8 @@ describe("ArrowDown after a selected contentless block", () => {
     const editor = await createEditor([{ id: "last", type: "image" }], false);
     editor.setTextCursorPosition("last");
     pressKey(editor, "ArrowDown");
+    expect(editor.document).toHaveLength(1);
+    pressKey(editor, "Enter");
     expect(editor.document).toHaveLength(2);
     expect(editor.getTextCursorPosition().block.type).toBe("paragraph");
   });
@@ -91,6 +96,8 @@ describe("ArrowDown after a selected contentless block", () => {
     ]);
     editor.setTextCursorPosition("last");
     pressKey(editor, "ArrowDown");
+    expect(editor.document[0].children).toHaveLength(1);
+    pressKey(editor, "Enter");
     expect(editor.document).toHaveLength(1);
     const children = editor.document[0].children;
     expect(children).toHaveLength(2);

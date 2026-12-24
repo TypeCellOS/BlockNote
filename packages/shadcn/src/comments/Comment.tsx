@@ -1,5 +1,9 @@
 import { assertEmpty } from "@blocknote/core";
-import { ComponentProps, useDictionary } from "@blocknote/react";
+import {
+  ComponentProps,
+  useComponentsContext,
+  useDictionary,
+} from "@blocknote/react";
 import { forwardRef } from "react";
 
 import { cn } from "../lib/utils.js";
@@ -9,11 +13,12 @@ const AuthorInfo = forwardRef<
   HTMLDivElement,
   Pick<
     ComponentProps["Comments"]["Comment"],
-    "authorInfo" | "timeString" | "edited"
+    "authorInfo" | "timestamp" | "edited"
   >
 >((props, _ref) => {
-  const { authorInfo, timeString, edited, ...rest } = props;
+  const { authorInfo, timestamp, edited, ...rest } = props;
   const dict = useDictionary();
+  const Components = useComponentsContext()!;
 
   assertEmpty(rest, false);
 
@@ -49,7 +54,8 @@ const AuthorInfo = forwardRef<
       <div className={"flex flex-row flex-nowrap items-center gap-2"}>
         <span className={"text-sm font-bold"}>{authorInfo.username}</span>
         <span className={"text-xs"}>
-          {timeString} {edited && `(${dict.comments.edited})`}
+          <Components.Generic.Timestamp timestamp={timestamp} />{" "}
+          {edited && `(${dict.comments.edited})`}
         </span>
       </div>
     </div>
@@ -64,7 +70,7 @@ export const Comment = forwardRef<
     className,
     showActions,
     authorInfo: _authorInfo,
-    timeString: _timeString,
+    timestamp: _timestamp,
     actions,
     edited: _edited,
     emojiPickerOpen,

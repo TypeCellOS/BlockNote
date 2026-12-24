@@ -293,7 +293,8 @@ export const SuggestionMenu = createExtension(({ editor }) => {
               }
               const trackedPosition = trackPosition(
                 editor,
-                newState.selection.from -
+                // Some keyboards keep composed text selected, so use its end.
+                newState.selection.to -
                   // Need to account for the trigger char that was inserted, so we offset the position by the length of the trigger character.
                   suggestionPluginTransactionMeta.triggerCharacter.length,
               );
@@ -354,7 +355,7 @@ export const SuggestionMenu = createExtension(({ editor }) => {
         },
 
         props: {
-          handleTextInput(view, from, _to, text) {
+          handleTextInput(view, from, _to, text, deflt) {
             const doc = view.state.doc;
             // Sort triggers by length (longest first) so that a more specific
             // multi-character trigger (e.g. "img:") is preferred over a shorter
@@ -380,7 +381,8 @@ export const SuggestionMenu = createExtension(({ editor }) => {
                 ) {
                   continue;
                 }
-                view.dispatch(view.state.tr.insertText(text));
+                // Inserting the text ourselves would interrupt a composition.
+                view.dispatch(deflt());
                 view.dispatch(
                   view.state.tr
                     .setMeta(suggestionMenuPluginKey, {
@@ -406,6 +408,8 @@ export const SuggestionMenu = createExtension(({ editor }) => {
 
             // If the menu was opened programmatically by another extension, it may not use a trigger character. In this
             // case, the decoration is set on the whole block instead, as the decoration range would otherwise be empty.
+            // It has no `nodeName`, which would wrap the block in an extra element and so take it out of any layout set
+            // on its parent's direct children.
             if (!suggestionPluginState.deleteTriggerCharacter) {
               const blockNode = findBlock(state.selection);
               if (blockNode) {
@@ -414,7 +418,6 @@ export const SuggestionMenu = createExtension(({ editor }) => {
                     blockNode.pos,
                     blockNode.pos + blockNode.node.nodeSize,
                     {
-                      nodeName: "span",
                       class: "bn-suggestion-decorator",
                       "data-decoration-id": suggestionPluginState.decorationId,
                     },

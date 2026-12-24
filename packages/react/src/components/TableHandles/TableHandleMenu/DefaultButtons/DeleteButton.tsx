@@ -1,29 +1,24 @@
-import { TableHandlesExtension } from "@blocknote/core/extensions";
-
 import { useComponentsContext } from "../../../../editor/ComponentsContext.js";
 import { useDictionary } from "../../../../i18n/dictionary.js";
-import {
-  useExtension,
-  useExtensionState,
-} from "../../../../hooks/useExtension.js";
+import { useTableMenuTarget } from "../../hooks/useTableMenuTarget.js";
 
 export const DeleteButton = (props: { orientation: "row" | "column" }) => {
   const Components = useComponentsContext()!;
   const dict = useDictionary();
 
-  const tableHandles = useExtension(TableHandlesExtension);
-  const index = useExtensionState(TableHandlesExtension, {
-    selector: (state) =>
-      props.orientation === "column" ? state?.colIndex : state?.rowIndex,
-  });
-
-  if (tableHandles === undefined || index === undefined) {
+  const action = useTableMenuTarget(props.orientation);
+  if (!action.behavior || !action.target) {
     return null;
   }
 
   return (
     <Components.Generic.Menu.Item
-      onClick={() => tableHandles.removeRowOrColumn(index, props.orientation)}
+      onClick={() => {
+        const target = action.getCurrentTarget();
+        if (target) {
+          action.behavior?.deleteAtHandle(target);
+        }
+      }}
     >
       {props.orientation === "row"
         ? dict.table_handle.delete_row_menuitem

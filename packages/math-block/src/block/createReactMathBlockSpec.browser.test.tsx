@@ -295,6 +295,28 @@ describe("Math block source popup keyboard handling", () => {
     });
   });
 
+  it.for(["mathBlock", "image"] as const)(
+    "stops between a closed equation and a following %s (#3508)",
+    async (type, { setupEditor }) => {
+      await setup(setupEditor, [
+        { id: "math", type: "mathBlock", content: "a^2" },
+        type === "image"
+          ? { id: "next", type }
+          : { id: "next", type, content: "b^2" },
+      ]);
+      const [first, last] = editor.document;
+      editor.setTextCursorPosition("math", "start");
+      editor.focus();
+      await userEvent.keyboard("{ArrowRight}{Enter}");
+      await expectPopup(false);
+      expect(editor.document).toEqual([
+        first,
+        expect.objectContaining({ type: "paragraph", content: [] }),
+        last,
+      ]);
+    },
+  );
+
   describe("at the document edges", () => {
     it("ArrowLeft with no previous block defers to the default", async ({
       setupEditor,

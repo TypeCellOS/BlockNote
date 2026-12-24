@@ -27,7 +27,8 @@ overrides:
   "@tiptap/core": "^3.31.4"
   "@tiptap/pm": "^3.31.4"
   # ProseMirror nodes must share one model instance across the editor and Y bindings.
-  "prosemirror-model": "1.25.13"
+  # Allow compatible updates: transform 1.13.1 needs 1.26.0's ValidationError export.
+  "prosemirror-model": "^1.26.0"
   # Mapping has private fields, so separate prosemirror-transform versions are
   # incompatible types. Keep direct imports and prosemirror-state/@tiptap/pm
   # on one resolution (1.12.0 vs 1.12.1 breaks the core build).
@@ -78,8 +79,9 @@ allowBuilds:
   # wasm-pack's binary shim self-installs on first run; no install script.
   wasm-pack: false
 catalog:
-  vite: ^8.4.2
-  vite-plus: ^1.10.0
+  # Standalone examples use the same Vite release as vite-plus.
+  vite: 8.4.4
+  vite-plus: ^1.11.1
 minimumReleaseAgeExclude:
   - lib0
   - "@y/y"
