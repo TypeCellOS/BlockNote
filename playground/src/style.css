@@ -24,10 +24,9 @@ We can't use the preflight component as-is, which is why we import
 /* Imports additional CSS and Tailwind theme variables for ShadCN. */
 @import "./theme.css";
 
-/* Tailwind only generates CSS for utility classes that it detects in the 
-application code. This tells Tailwind to also generate CSS for utility classes 
-it finds within the installed `@blocknote/shadcn` package. */
-@source "../node_modules/@blocknote/shadcn";
+/* Scan Shadcn components only. Scanning the workspace package root follows
+linked dependencies into Vitest results and invalidates the Vite task cache. */
+@source "../node_modules/@blocknote/shadcn/src";
 
 body {
   height: auto;

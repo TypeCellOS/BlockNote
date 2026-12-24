@@ -197,7 +197,8 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: blob-report-${{ matrix.browser }}-${{ matrix.shardIndex }}
-          path: tests/blob-report/
+          path: tests/blob-report/blob-${{ matrix.browser }}-${{ matrix.shardIndex }}.json
+          if-no-files-found: error
           retention-days: 1
 
       - name: Upload failure artifacts
@@ -253,7 +254,8 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: blob-report-pdf-${{ matrix.browser }}
-          path: tests/blob-report/
+          path: tests/blob-report/blob-pdf-${{ matrix.browser }}.json
+          if-no-files-found: error
           retention-days: 1
 
       - name: Upload failure artifacts
