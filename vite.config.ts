@@ -62,6 +62,13 @@ export default defineConfig({
     // declarations TypeScript consumes. Exclude only task-owned outputs.
     cache: { scripts: true },
     tasks: {
+      // Share workers across packages for a fresh run, including built-package
+      // smoke tests. Keep `vp run test` for per-package cache reuse after edits.
+      "test:fresh": {
+        command:
+          "vp test run --project '!e2e*' --pool threads && vp run --no-cache --filter docs test",
+        cache: false,
+      },
       // Local Node run without the post-build smoke suite in `vp run test`.
       "test:node": {
         command:
