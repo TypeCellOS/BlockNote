@@ -1,8 +1,24 @@
 import { describe, expect } from "vite-plus/test";
 
+import { BlockNoteSchema } from "../../../blocks/BlockNoteSchema.js";
 import type { BlockNoteEditor } from "../../../editor/BlockNoteEditor.js";
+import { createInlineContentSpec } from "../../../schema/inlineContent/createSpec.js";
 import { installHeadlessPlugins } from "../../testHeadlessEditor.js";
 import { getLinksInDocument } from "./linkTestHelpers.js";
+
+const schemaWithTag = BlockNoteSchema.create().extend({
+  inlineContentSpecs: {
+    tag: createInlineContentSpec(
+      { type: "tag", content: "styled", propSchema: {} },
+      {
+        render() {
+          const dom = document.createElement("span");
+          return { dom, contentDOM: dom };
+        },
+      },
+    ),
+  },
+});
 
 /**
  * Insert text at the end of a block, followed by a space to trigger autolink.
@@ -189,5 +205,43 @@ describe("Link extension autolink behavior", () => {
       expect(links[0].href).toBe("https://example.com");
       expect(links[0].text).toBe("https://example.com");
     });
+  });
+
+  describe("after inline content with its own content", () => {
+    it.for([
+      { text: "https://example.com", tags: 1 },
+      { text: "https://example.com", tags: 2 },
+      { text: "(https://example.com)", tags: 1 },
+    ])(
+      "links only the URL in $text after $tags tag(s)",
+      async ({ text, tags }, { setupEditor }) => {
+        const { editor } = await setupEditor({
+          schema: schemaWithTag,
+          initialContent: [
+            {
+              id: "test-block",
+              type: "paragraph",
+              content: [
+                "See ",
+                ...Array.from({ length: tags }, () => ({
+                  type: "tag" as const,
+                  content: "docs",
+                })),
+                " at ",
+              ],
+            },
+          ],
+        });
+        installHeadlessPlugins(editor);
+
+        editor.setTextCursorPosition("test-block", "end");
+        editor.transact((tr) => tr.insertText(text));
+        editor.transact((tr) => tr.insertText(" "));
+
+        expect(getLinksInDocument(editor)).toMatchObject([
+          { text: "https://example.com", href: "https://example.com" },
+        ]);
+      },
+    );
   });
 });
