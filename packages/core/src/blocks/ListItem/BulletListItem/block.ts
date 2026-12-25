@@ -1,6 +1,7 @@
 import { getBlockInfoFromSelection } from "../../../api/getBlockInfoFromPos.js";
 import { createExtension } from "../../../editor/BlockNoteExtension.js";
 import { createBlockConfig, createBlockSpec } from "../../../schema/index.js";
+import { getBlockTypeShortcut } from "../../blockTypeShortcuts.js";
 import {
   addDefaultPropsExternalHTML,
   defaultProps,
@@ -90,7 +91,7 @@ export const createBulletListItemBlockSpec = createBlockSpec(
     createExtension({
       key: "bullet-list-item-shortcuts",
       keyboardShortcuts: {
-        "Mod-Shift-8": ({ editor }) => {
+        [getBlockTypeShortcut("8")]: ({ editor }) => {
           const cursorPosition = editor.getTextCursorPosition();
 
           if (
