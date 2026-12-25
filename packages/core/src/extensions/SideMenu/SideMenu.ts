@@ -55,6 +55,7 @@ export type SideMenuOptions = {
  * block it is over.
  */
 const INTENT_TIMEOUT = 350;
+const SELECTION_POINTER_ATTR = "data-bn-side-menu-selecting";
 
 /** The event's target as an element (text nodes resolve to their parent). */
 function targetElement(target: EventTarget | null): Element | null {
@@ -96,6 +97,7 @@ export const SideMenuExtension = createExtension(
     let isDragOrigin = false;
     // The side menu's DOM element, registered by the UI that renders it.
     let menuElement: HTMLElement | undefined;
+    let selectionPointerId: number | undefined;
     // The last pointer position over this document.
     let pointer: Point | undefined;
     // The last pointer position over the active block (or the menu).
@@ -226,6 +228,20 @@ export const SideMenuExtension = createExtension(
       isDragOrigin = false;
     }
 
+    function updateMenuHitTesting() {
+      menuElement?.toggleAttribute(
+        SELECTION_POINTER_ATTR,
+        selectionPointerId !== undefined,
+      );
+    }
+
+    function endTextSelection() {
+      if (selectionPointerId !== undefined) {
+        selectionPointerId = undefined;
+        updateMenuHitTesting();
+      }
+    }
+
     /** The pointer rested on its way to the menu: follow it after all. */
     function releaseIntent() {
       intent = undefined;
@@ -331,6 +347,10 @@ export const SideMenuExtension = createExtension(
             // which would make `elementsFromPoint` throw on the resulting
             // non-finite coordinates.
             const { clientX, clientY, buttons } = event as Partial<MouseEvent>;
+            if (typeof buttons === "number" && (buttons & 1) === 0) {
+              // The mouse may have been released outside this document.
+              endTextSelection();
+            }
             if (
               menuFrozen ||
               typeof clientX !== "number" ||
@@ -371,6 +391,40 @@ export const SideMenuExtension = createExtension(
           { signal, capture: true },
         );
 
+        // Let native text selection reach the editor gutter instead of hitting
+        // the floating menu, which is outside the editable and can send the
+        // selection endpoint to the first block. Mouse presses on the menu
+        // itself and touch taps still use the usual hit testing.
+        root.addEventListener(
+          "pointerdown",
+          (event) => {
+            const pointerEvent = event as PointerEvent;
+            if (
+              pointerEvent.pointerType === "mouse" &&
+              pointerEvent.button === 0 &&
+              targetElement(event.target)?.closest(".bn-editor") ===
+                editor.prosemirrorView.dom
+            ) {
+              selectionPointerId = pointerEvent.pointerId;
+              updateMenuHitTesting();
+            }
+          },
+          { signal, capture: true },
+        );
+        const finishPointerSelection = (event: Event) => {
+          if ((event as PointerEvent).pointerId === selectionPointerId) {
+            endTextSelection();
+          }
+        };
+        root.addEventListener("pointerup", finishPointerSelection, {
+          signal,
+          capture: true,
+        });
+        root.addEventListener("pointercancel", finishPointerSelection, {
+          signal,
+          capture: true,
+        });
+
         // Hides the menu whenever the user types.
         root.addEventListener(
           "keydown",
@@ -400,6 +454,7 @@ export const SideMenuExtension = createExtension(
 
         signal.addEventListener("abort", () => {
           unsubscribeOnChange();
+          endTextSelection();
           clearIntent();
           hideMenu();
         });
@@ -411,7 +466,9 @@ export const SideMenuExtension = createExtension(
        * hovering it never changes the block.
        */
       setMenuElement(element: HTMLElement | undefined) {
+        menuElement?.removeAttribute(SELECTION_POINTER_ATTR);
         menuElement = element;
+        updateMenuHitTesting();
       },
 
       /**

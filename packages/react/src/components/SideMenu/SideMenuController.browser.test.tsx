@@ -1,5 +1,6 @@
 import { BlockNoteSchema } from "@blocknote/core";
 import { SideMenuExtension } from "@blocknote/core/extensions";
+import { useState } from "react";
 import { assert, describe, expect } from "vite-plus/test";
 import { blockTable } from "../../../../core/src/blocks/block-table.js";
 import { createReactBlockSpec } from "../../schema/ReactBlockSpec.js";
@@ -269,6 +270,108 @@ describe("SideMenuController", () => {
           ?.getAttribute("data-side-menu-block-id"),
       ).toBe("wide-table");
     });
+
+    it("keeps a backwards text selection in the bottom block when dragged over the side menu", async ({
+      setupEditor,
+      page,
+      positionalMouse,
+    }) => {
+      const { editor } = await setupEditor({
+        initialContent: [
+          { type: "paragraph", content: "Top marker" },
+          ...Array.from({ length: 45 }, () => ({ type: "paragraph" as const })),
+          { type: "paragraph", content: "Bottom marker" },
+        ],
+      });
+      const bottom = page.getByText("Bottom marker", { exact: true });
+      bottom.element().scrollIntoView({ block: "center" });
+      await bottom.hover();
+      const handle = page.getByRole("button", {
+        name: editor.dictionary.side_menu.drag_handle_label,
+        exact: true,
+      });
+      await expect.element(handle).toBeVisible();
+      const before = window.scrollY;
+      expect(before).toBeGreaterThan(0);
+      const range = document.createRange();
+      range.selectNodeContents(bottom.element());
+      const text = range.getBoundingClientRect();
+      const gutter = handle.element().getBoundingClientRect();
+      const y = text.top + text.height / 2;
+
+      await positionalMouse(
+        { type: "move", x: text.right - 1, y },
+        { type: "down" },
+        { type: "move", x: gutter.left + gutter.width / 2, y, steps: 25 },
+        { type: "up" },
+      );
+
+      await expect.poll(() => editor.getSelectedText()).toBe("Bottom marker");
+      expect(window.scrollY).toBe(before);
+      expect(
+        handle
+          .element()
+          .contains(
+            document.elementFromPoint(gutter.left + gutter.width / 2, y),
+          ),
+      ).toBe(true);
+    });
+
+    it.for([
+      { initial: "none", next: "auto" },
+      { initial: "auto", next: "none" },
+    ] as const)(
+      "preserves a pointer-events change from $initial to $next during selection",
+      async ({ initial, next }, { setupEditor, page, positionalMouse }) => {
+        let updatePointerEvents: ((value: "none" | "auto") => void) | undefined;
+        function CustomController() {
+          const [pointerEvents, setPointerEvents] = useState<"none" | "auto">(
+            initial,
+          );
+          updatePointerEvents = setPointerEvents;
+          return (
+            <SideMenuController
+              sideMenu={() => <button>Custom action</button>}
+              floatingUIOptions={{
+                elementProps: {
+                  className: "custom-floating-menu",
+                  style: { pointerEvents },
+                },
+              }}
+            />
+          );
+        }
+        await setupEditor({
+          initialContent: [{ type: "paragraph", content: "Target" }],
+          props: { sideMenu: false },
+          children: <CustomController />,
+        });
+        const target = page.getByText("Target", { exact: true });
+        await target.hover();
+        await expect
+          .element(page.getByRole("button", { name: "Custom action" }))
+          .toBeVisible();
+        const menu = document.querySelector<HTMLElement>(
+          ".custom-floating-menu",
+        );
+        assert(menu);
+        assert(updatePointerEvents);
+        expect(getComputedStyle(menu).pointerEvents).toBe(initial);
+
+        await positionalMouse({ type: "down" });
+        let whileHeld: string;
+        try {
+          updatePointerEvents(next);
+          await expect.poll(() => menu.style.pointerEvents).toBe(next);
+          whileHeld = getComputedStyle(menu).pointerEvents;
+        } finally {
+          await positionalMouse({ type: "up" });
+        }
+        expect(menu.style.pointerEvents).toBe(next);
+        expect(getComputedStyle(menu).pointerEvents).toBe(next);
+        expect(whileHeld).toBe("none");
+      },
+    );
 
     it("shows on block hover without stealing editor focus or changing the document", async ({
       setupEditor,
