@@ -6,7 +6,8 @@ import { getYSyncMeta } from "../../api/getYSyncMeta.js";
 import { CommentMark } from "../../comments/mark.js";
 import { createExtension } from "../../editor/BlockNoteExtension.js";
 
-const ATTRIBUTE_NAME = "commentMarks";
+// Inline content can have props of any name, so this one is unlikely to be taken.
+const ATTRIBUTE_NAME = "__blocknoteCommentMarks";
 
 /**
  * Serializes the comment marks of a node. This is a string rather than an array

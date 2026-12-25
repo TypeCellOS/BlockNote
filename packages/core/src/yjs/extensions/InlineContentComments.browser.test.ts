@@ -15,7 +15,7 @@ const schema = BlockNoteSchema.create().extend({
       {
         type: "mention",
         content: "none",
-        propSchema: { user: { default: "" } },
+        propSchema: { user: { default: "" }, commentMarks: { default: "" } },
       },
       {
         render: ({ props }) => {
@@ -160,6 +160,29 @@ describe("InlineContentCommentsExtension", () => {
     expect(reloaded.mentionComments()).toEqual([{ threadId, orphan: false }]);
   });
 
+  it("doesn't overwrite a prop that is also called commentMarks", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const fixtures = { setupEditor, onTestFinished };
+    const client = await openClient(fixtures);
+    client.editor.replaceBlocks(client.editor.document, [
+      {
+        type: "paragraph",
+        content: [{ type: "mention", props: { commentMarks: "keep me" } }],
+      },
+    ]);
+    const mentionProps = (editor: typeof client.editor) =>
+      (editor.document[0].content as any)[0].props;
+    expect(mentionProps(client.editor).commentMarks).toBe("keep me");
+
+    const threadId = await client.commentOnEverything();
+    const reloaded = await openClient(fixtures, { from: client.doc });
+
+    expect(mentionProps(reloaded.editor).commentMarks).toBe("keep me");
+    expect(reloaded.mentionComments()).toEqual([{ threadId, orphan: false }]);
+  });
+
   it("ignores malformed comments from other clients", async ({
     setupEditor,
     onTestFinished,
@@ -174,7 +197,7 @@ describe("InlineContentCommentsExtension", () => {
       ) as Iterable<Y.XmlElement>;
 
     for (const value of ["{", "null", '[null, { "threadId": 1 }]']) {
-      mention.setAttribute("commentMarks", value);
+      mention.setAttribute("__blocknoteCommentMarks", value);
       const reloaded = await openClient(fixtures, { from: client.doc });
       expect(reloaded.mentionComments()).toEqual([]);
       expect(reloaded.editor.document).toHaveLength(1);
