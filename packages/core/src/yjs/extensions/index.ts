@@ -7,6 +7,7 @@ import {
 } from "../../editor/BlockNoteExtension.js";
 import { FixUpSchemaExtension } from "./FixUpSchema.js";
 import { ForkYDocExtension } from "./ForkYDoc.js";
+import { InlineContentCommentsExtension } from "./InlineContentComments.js";
 import { RelativePositionMappingExtension } from "./RelativePositionMapping.js";
 import { SchemaMigration } from "./schemaMigration/SchemaMigration.js";
 import { CollaborationUser, YCursorExtension } from "./YCursorPlugin.js";
@@ -47,6 +48,7 @@ export const CollaborationExtension = createExtension(
       blockNoteExtensions: [
         FixUpSchemaExtension(),
         ForkYDocExtension(options),
+        InlineContentCommentsExtension(),
         RelativePositionMappingExtension(),
         SchemaMigration(options),
         YCursorExtension(options),
