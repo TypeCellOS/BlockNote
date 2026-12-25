@@ -3,11 +3,12 @@ import {
   type SuggestionMenuOptions,
 } from "@blocknote/core/extensions";
 import { type Middleware } from "@floating-ui/react";
-import { type ReactNode, useEffect, useMemo } from "react";
+import { type ReactNode, useMemo } from "react";
 
 import { PortalElementOverride } from "../../editor/PortalElementOverride.js";
 import { useEditorDOMElement } from "../../hooks/useEditorDomElement.js";
 import { useExtension, useExtensionState } from "../../hooks/useExtension.js";
+import { useIsomorphicLayoutEffect } from "../../util/useIsomorphicLayoutEffect.js";
 import { FloatingUIOptions } from "../Popovers/FloatingUIOptions.js";
 import {
   GenericPopover,
@@ -42,7 +43,9 @@ export function SuggestionMenuPopover(props: {
   const editorDOMElement = useEditorDOMElement();
   const suggestionMenu = useExtension(SuggestionMenu);
 
-  useEffect(() => {
+  // The editor takes input from the layout phase on, so a passive effect would
+  // miss a trigger typed before it runs.
+  useIsomorphicLayoutEffect(() => {
     if (enabled) {
       suggestionMenu.addSuggestionMenu({ triggerCharacter, shouldOpen });
     }
