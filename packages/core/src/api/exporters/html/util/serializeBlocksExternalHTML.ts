@@ -237,6 +237,9 @@ function renderBlockOutput(
   return { output: blockImplementation.render.call({}, block, editor), frame };
 }
 
+/** The ordered list that the previous block's item is in, and its number. */
+type OrderedListRun = { list: HTMLElement; number: number };
+
 /**
  * TODO: there's still quite some logic that handles getting and filtering properties,
  * we should make sure the `toExternalHTML` methods of default blocks actually handle this,
@@ -255,8 +258,9 @@ function serializeBlock<
   unorderedListItemBlockTypes: Set<string>,
   nestingLevel: number,
   canContinueList: boolean,
+  orderedListRun: OrderedListRun | undefined,
   options?: { document?: Document },
-): boolean {
+): { canContinueList: boolean; orderedListRun?: OrderedListRun } {
   const doc = options?.document ?? document;
   const BC_NODE = editor.pmSchema.nodes["blockContainer"];
 
@@ -313,7 +317,7 @@ function serializeBlock<
     );
     fragment.append(childFragment);
     // The block still separates the list runs on either side of it.
-    return false;
+    return { canContinueList: false };
   }
 
   const elementFragment = doc.createDocumentFragment();
@@ -448,20 +452,28 @@ function serializeBlock<
     listType = "UL";
   }
 
+  let nextOrderedListRun: OrderedListRun | undefined;
   if (listType) {
-    if (!canContinueList || fragment.lastChild?.nodeName !== listType) {
+    // The last list can also be one that was flattened out of the previous
+    // item's children, which this item is not a part of.
+    const continuesLastList =
+      canContinueList &&
+      fragment.lastChild?.nodeName === listType &&
+      (!orderedListRun || fragment.lastChild === orderedListRun.list);
+    const number = orderedListRun
+      ? orderedListRun.number + 1
+      : Number(("start" in props && props.start) || 1);
+
+    if (!continuesLastList) {
       const list = doc.createElement(listType);
 
-      if (
-        listType === "OL" &&
-        "start" in props &&
-        props.start &&
-        props?.start !== 1
-      ) {
-        // eslint-disable-next-line @typescript-eslint/no-base-to-string
-        list.setAttribute("start", String(props.start));
+      if (listType === "OL" && number !== 1) {
+        list.setAttribute("start", String(number));
       }
       fragment.append(list);
+    }
+    if (listType === "OL") {
+      nextOrderedListRun = { list: fragment.lastChild as HTMLElement, number };
     }
     fragment.lastChild!.appendChild(elementFragment);
   } else {
@@ -512,7 +524,7 @@ function serializeBlock<
       ret.contentDOM.append(childFragment);
     }
   }
-  return true;
+  return { canContinueList: true, orderedListRun: nextOrderedListRun };
 }
 
 const serializeBlocksToFragment = <
@@ -530,8 +542,9 @@ const serializeBlocksToFragment = <
   options?: { document?: Document },
 ) => {
   let canContinueList = false;
+  let orderedListRun: OrderedListRun | undefined;
   for (const block of blocks) {
-    canContinueList = serializeBlock(
+    ({ canContinueList, orderedListRun } = serializeBlock(
       fragment,
       editor,
       block,
@@ -540,8 +553,9 @@ const serializeBlocksToFragment = <
       unorderedListItemBlockTypes,
       nestingLevel,
       canContinueList,
+      orderedListRun,
       options,
-    );
+    ));
   }
 };
 
