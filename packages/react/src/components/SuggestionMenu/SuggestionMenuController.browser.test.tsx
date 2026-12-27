@@ -7,6 +7,7 @@ import {
   expectTypeOf,
   vi,
 } from "vite-plus/test";
+import { server } from "vite-plus/test/browser";
 
 import { SuggestionMenuController } from "./SuggestionMenuController.js";
 
@@ -93,6 +94,53 @@ describe("SuggestionMenuController", () => {
   });
 
   describe("integration", () => {
+    it.runIf(server.browser === "chromium")(
+      "checks for empty results only after the IME commits the query",
+      async ({ setupEditor, page, userEvent, imeComposition }) => {
+        const items = [{ title: "表格", onItemClick() {} }];
+        const converted = Promise.withResolvers<typeof items>();
+        const getItems = vi.fn(async (query: string) => {
+          if (query === "表") {
+            return converted.promise;
+          }
+          return query ? [] : items;
+        });
+        const { editor } = await setupEditor({
+          props,
+          children: (
+            <SuggestionMenuController
+              triggerCharacter="/"
+              getItems={getItems}
+            />
+          ),
+        });
+        editor.focus();
+        await userEvent.keyboard("/");
+        const option = page.getByRole("option", { name: "表格", exact: true });
+        await expect.element(option).toBeVisible();
+
+        async function compose() {
+          await imeComposition([{ type: "setComposition", text: "biao" }]);
+          const empty = editor.dictionary.suggestion_menu.no_items_title;
+          await expect.element(page.getByText(empty)).toBeVisible();
+          expect(editor.getExtension(SuggestionMenuExtension)?.shown()).toBe(
+            true,
+          );
+        }
+
+        await compose();
+        await imeComposition([{ type: "commit", text: "表" }]);
+        await expect.poll(() => getItems.mock.calls.at(-1)?.[0]).toBe("表");
+        converted.resolve(items);
+        await expect.element(option).toBeVisible();
+
+        // Committing the preedit unchanged does not trigger another lookup.
+        await compose();
+        await imeComposition([{ type: "commit", text: "biao" }]);
+        await expect.element(page.getByRole("listbox")).not.toBeInTheDocument();
+      },
+    );
+
     it("waits for the minimum query length before showing suggestions", async ({
       setupEditor,
       page,

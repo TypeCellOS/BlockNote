@@ -1,7 +1,8 @@
-import { findParentNode } from "@tiptap/core";
+import { findParentNode, posToDOMRect } from "@tiptap/core";
 import { EditorState, Plugin, PluginKey, Transaction } from "prosemirror-state";
 import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
 
+import { getYSyncMeta } from "../../api/getYSyncMeta.js";
 import { trackPosition } from "../../api/positionMapping.js";
 import { BlockNoteEditor } from "../../editor/BlockNoteEditor.js";
 import {
@@ -26,7 +27,7 @@ class SuggestionMenuView {
   constructor(
     private readonly editor: BlockNoteEditor<any, any, any>,
     emitUpdate: (menuName: string, state: SuggestionMenuState) => void,
-    view: EditorView,
+    private readonly view: EditorView,
   ) {
     this.pluginState = undefined;
 
@@ -49,29 +50,60 @@ class SuggestionMenuView {
     this.rootEl?.addEventListener("scroll", this.handleScroll, true);
   }
 
+  private getReference(scroll?: Event) {
+    const { view, pluginState } = this;
+    if (
+      view.isDestroyed ||
+      !pluginState ||
+      pluginState.awaitingTrigger ||
+      suggestionMenuPluginKey.getState(view.state) !== pluginState
+    ) {
+      return;
+    }
+
+    const { decorationId, triggerStart, triggerCharacter } = pluginState;
+    const decorationNode = this.rootEl?.querySelector(
+      `[data-decoration-id="${decorationId}"]`,
+    );
+    const end = triggerStart + triggerCharacter.length;
+    // The IME can own the trigger from the start, before it can be decorated.
+    // Keep an open menu at its last position unless an ancestor scrolls.
+    if (
+      !decorationNode &&
+      (!view.composing ||
+        !pluginState.deleteTriggerCharacter ||
+        (!scroll && this.state?.show) ||
+        triggerStart < 0 ||
+        end > view.state.doc.content.size ||
+        view.state.doc.textBetween(triggerStart, end) !== triggerCharacter)
+    ) {
+      return;
+    }
+
+    // Check for contains() so this also works across realms.
+    const target = scroll?.target;
+    if (
+      target &&
+      "contains" in target &&
+      typeof target.contains === "function" &&
+      !target.contains(decorationNode ?? view.domAtPos(triggerStart, 1).node)
+    ) {
+      return;
+    }
+
+    return (
+      decorationNode?.getBoundingClientRect() ??
+      posToDOMRect(view, triggerStart, end)
+    );
+  }
+
   handleScroll = (event: Event) => {
     if (this.state?.show) {
-      const decorationNode = this.rootEl?.querySelector(
-        `[data-decoration-id="${this.pluginState!.decorationId}"]`,
-      );
-      if (!decorationNode) {
-        return;
+      const reference = this.getReference(event);
+      if (reference) {
+        this.state.referencePos = reference.toJSON() as DOMRect;
+        this.emitUpdate(this.pluginState!.triggerCharacter);
       }
-      // Only a scroll of an ancestor of the cursor can move the menu's
-      // reference. Check for contains() so this also works across realms.
-      const target = event.target;
-      if (
-        target &&
-        "contains" in target &&
-        typeof target.contains === "function" &&
-        !target.contains(decorationNode)
-      ) {
-        return;
-      }
-      this.state.referencePos = decorationNode
-        .getBoundingClientRect()
-        .toJSON() as DOMRect;
-      this.emitUpdate(this.pluginState!.triggerCharacter!);
     }
   };
 
@@ -108,16 +140,36 @@ class SuggestionMenuView {
       return;
     }
 
-    const decorationNode = this.rootEl?.querySelector(
-      `[data-decoration-id="${this.pluginState!.decorationId}"]`,
-    );
+    // iOS can delete the marked query and insert its replacement in two
+    // transactions. Don't request the unfiltered list in between.
+    if (
+      view.composing &&
+      this.state?.show &&
+      this.state.query &&
+      next?.deleteTriggerCharacter &&
+      !next.awaitingTrigger &&
+      !next.query &&
+      next.decorationId === prev?.decorationId
+    ) {
+      view.dom.ownerDocument.defaultView?.requestAnimationFrame(() => {
+        if (
+          !view.isDestroyed &&
+          suggestionMenuPluginKey.getState(view.state) === next &&
+          this.state?.show &&
+          this.state.query
+        ) {
+          this.state.query = "";
+          this.emitUpdate(next.triggerCharacter);
+        }
+      });
+      return;
+    }
 
-    if (this.editor.isEditable && decorationNode) {
+    const reference = this.getReference();
+    if (reference) {
       this.state = {
         show: true,
-        referencePos: decorationNode
-          .getBoundingClientRect()
-          .toJSON() as DOMRect,
+        referencePos: reference.toJSON() as DOMRect,
         query: this.pluginState!.query,
       };
 
@@ -144,17 +196,16 @@ class SuggestionMenuView {
   };
 
   clearQuery = () => {
-    if (this.pluginState === undefined) {
+    if (this.pluginState === undefined || this.pluginState.awaitingTrigger) {
       return;
     }
 
-    const queryStart = this.pluginState.queryStartPos();
     const selection = this.editor.transact((tr) => tr.selection);
     const composing = this.editor.prosemirrorView.composing;
     if (
       composing &&
       (!selection.$from.sameParent(selection.$to) ||
-        selection.to !== queryStart + this.pluginState.query.length)
+        selection.to !== this.pluginState.queryEnd)
     ) {
       return;
     }
@@ -164,11 +215,7 @@ class SuggestionMenuView {
       .focus()
       // TODO need to make an API for this
       .deleteRange({
-        from:
-          queryStart -
-          (this.pluginState.deleteTriggerCharacter
-            ? this.pluginState.triggerCharacter!.length
-            : 0),
+        from: this.pluginState.triggerStart,
         to: composing ? selection.to : selection.from,
       })
       .run();
@@ -180,6 +227,8 @@ type SuggestionPluginState =
       triggerCharacter: string;
       deleteTriggerCharacter: boolean;
       queryStartPos: () => number;
+      triggerStart: number;
+      queryEnd: number;
       query: string;
       decorationId: string;
       awaitingTrigger?: boolean;
@@ -318,23 +367,24 @@ export const SuggestionMenu = createExtension(({ editor }) => {
                 // Close the previous menu if it exists
                 view?.closeMenu();
               }
-              const trackedPosition = trackPosition(
-                editor,
-                // Some keyboards keep composed text selected, so use its end.
-                newState.selection.to -
-                  // Need to account for the trigger char that was inserted, so we offset the position by the length of the trigger character.
-                  suggestionPluginTransactionMeta.triggerCharacter.length,
-              );
+              const triggerCharacter =
+                suggestionPluginTransactionMeta.triggerCharacter;
+              const deleteTriggerCharacter =
+                suggestionPluginTransactionMeta.deleteTriggerCharacter !==
+                false;
+              const triggerLength = deleteTriggerCharacter
+                ? triggerCharacter.length
+                : 0;
+              // Some keyboards keep composed text selected, so use its end.
+              const queryEnd = newState.selection.to;
+              const triggerStart = queryEnd - triggerLength;
+              const trackedPosition = trackPosition(editor, triggerStart);
               return {
-                triggerCharacter:
-                  suggestionPluginTransactionMeta.triggerCharacter,
-                deleteTriggerCharacter:
-                  suggestionPluginTransactionMeta.deleteTriggerCharacter !==
-                  false,
-                // When reading the queryStartPos, we offset the result by the length of the trigger character, to make it easy on the caller
-                queryStartPos: () =>
-                  trackedPosition() +
-                  suggestionPluginTransactionMeta.triggerCharacter.length,
+                triggerCharacter,
+                deleteTriggerCharacter,
+                queryStartPos: () => trackedPosition() + triggerLength,
+                triggerStart,
+                queryEnd,
                 query: "",
                 decorationId: `id_${Math.floor(Math.random() * 0xffffffff)}`,
                 ignoreQueryLength:
@@ -370,10 +420,17 @@ export const SuggestionMenu = createExtension(({ editor }) => {
               return undefined;
             }
 
-            const queryStart = prev.queryStartPos();
-            const triggerStart =
-              queryStart -
-              (prev.deleteTriggerCharacter ? prev.triggerCharacter.length : 0);
+            const triggerLength = prev.deleteTriggerCharacter
+              ? prev.triggerCharacter.length
+              : 0;
+            // Keep new query text and a reinserted trigger after their anchor.
+            const side = triggerLength > 0 && !prev.awaitingTrigger ? 1 : -1;
+            // Yjs resolves relative positions during sync. The regular position
+            // tracker only sees this transaction after the plugin has applied it.
+            const triggerStart = getYSyncMeta(transaction)
+              ? prev.queryStartPos() - triggerLength
+              : transaction.mapping.map(prev.triggerStart, side);
+            const queryStart = triggerStart + triggerLength;
             if (selection.to < queryStart) {
               // iOS can remove and reinsert the trigger during a single commit.
               if (
@@ -382,7 +439,12 @@ export const SuggestionMenu = createExtension(({ editor }) => {
                 selection.empty &&
                 selection.to === triggerStart
               ) {
-                return { ...prev, compositionEnd, awaitingTrigger: true };
+                return {
+                  ...prev,
+                  triggerStart,
+                  compositionEnd,
+                  awaitingTrigger: true,
+                };
               }
               return undefined;
             }
@@ -403,6 +465,8 @@ export const SuggestionMenu = createExtension(({ editor }) => {
               ...prev,
               compositionEnd,
               awaitingTrigger: false,
+              triggerStart,
+              queryEnd: selection.to,
               query: doc.textBetween(queryStart, selection.to),
             };
           },
@@ -514,9 +578,9 @@ export const SuggestionMenu = createExtension(({ editor }) => {
             // Creates an inline decoration around the trigger character.
             return DecorationSet.create(state.doc, [
               Decoration.inline(
-                suggestionPluginState.queryStartPos() -
-                  suggestionPluginState.triggerCharacter!.length,
-                suggestionPluginState.queryStartPos(),
+                suggestionPluginState.triggerStart,
+                suggestionPluginState.triggerStart +
+                  suggestionPluginState.triggerCharacter.length,
                 {
                   nodeName: "span",
                   class: "bn-suggestion-decorator",

@@ -1,4 +1,7 @@
-import { useEffect, useRef } from "react";
+import { SuggestionMenu } from "@blocknote/core/extensions";
+import { useEffect, useReducer, useRef } from "react";
+
+import { useBlockNoteContext } from "../../../editor/BlockNoteContext.js";
 
 // Hook which closes the suggestion after a certain number of consecutive
 // invalid queries are made. An invalid query is one which returns no items, and
@@ -9,10 +12,25 @@ export function useCloseSuggestionMenuNoItems<Item>(
   closeMenu: () => void,
   invalidQueries = 3,
 ) {
+  const editor = useBlockNoteContext()?.editor;
+  const [revision, recheck] = useReducer((n) => n + 1, 0);
   const lastUsefulQueryLength = useRef(0);
 
   useEffect(() => {
     if (usedQuery === undefined) {
+      return;
+    }
+
+    // The IME can commit the same text without loading new items.
+    const dom = editor?.domElement;
+    if (dom && editor.prosemirrorView.composing) {
+      dom.addEventListener("compositionend", recheck);
+      return () => dom.removeEventListener("compositionend", recheck);
+    }
+
+    // Don't dismiss a converted query while its items are loading.
+    const menu = editor?.getExtension(SuggestionMenu)?.store.state;
+    if (menu?.show && menu.query !== usedQuery) {
       return;
     }
 
@@ -24,5 +42,6 @@ export function useCloseSuggestionMenuNoItems<Item>(
     ) {
       closeMenu();
     }
-  }, [closeMenu, invalidQueries, items.length, usedQuery]);
+    return;
+  }, [closeMenu, revision, editor, invalidQueries, items.length, usedQuery]);
 }

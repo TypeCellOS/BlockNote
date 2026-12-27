@@ -85,6 +85,57 @@ describe("SuggestionMenu", () => {
     },
   );
 
+  it.runIf(server.browser === "chromium")(
+    "anchors the menu while the IME owns the trigger and query",
+    async ({ imeComposition, setupEditor, onTestFinished }) => {
+      const ancestor = document.createElement("div");
+      ancestor.style.cssText = "height: 150px; overflow: auto";
+      const container = document.createElement("div");
+      const sibling = document.createElement("div");
+      sibling.style.height = "300px";
+      ancestor.append(container, sibling);
+      document.body.appendChild(ancestor);
+      onTestFinished(() => ancestor.remove());
+
+      const { editor } = await setupEditor({ mountType: false });
+      editor.mount(container);
+      onTestFinished(() => editor.unmount());
+      const menu = editor.getExtension(SuggestionMenu)!;
+      menu.addSuggestionMenu({ triggerCharacter: "@" });
+      editor.setTextCursorPosition(editor.document[0].id, "start");
+      editor.focus();
+
+      for (const text of ["@", "@さくら"]) {
+        await imeComposition([
+          {
+            type: "setComposition",
+            text,
+            selectionStart: 0,
+            selectionEnd: text.length,
+          },
+        ]);
+        await expect
+          .poll(() => menu.store.state)
+          .toMatchObject({ show: true, query: text.slice(1) });
+        expect(document.getSelection()?.toString()).toBe(text);
+      }
+
+      const initial = menu.store.state!.referencePos;
+      sibling.dispatchEvent(new Event("scroll"));
+      expect(menu.store.state!.referencePos).toBe(initial);
+
+      ancestor.scrollTop += 20;
+      ancestor.dispatchEvent(new Event("scroll"));
+      expect(menu.store.state!.referencePos.top).toBeCloseTo(initial.top - 20);
+      expect(document.getSelection()?.toString()).toBe("@さくら");
+
+      await imeComposition([{ type: "commit", text: "@桜" }]);
+      await expect
+        .poll(() => menu.store.state)
+        .toMatchObject({ show: true, query: "桜" });
+    },
+  );
+
   it.runIf(server.browser === "chromium").for([
     { typed: "/", marked: "さくら", commit: "桜", expected: "/桜" },
     { typed: "@sa", marked: "@さくら", commit: "@桜", expected: "@桜" },
@@ -133,6 +184,32 @@ describe("SuggestionMenu", () => {
             ? { show: true, query: "桜" }
             : { show: false },
         );
+    },
+  );
+
+  it.for(["日本", ""])(
+    "skips a transient empty query when the IME commits '%s'",
+    async (commit, { setupEditor }) => {
+      const { editor } = await setupEditor({ mountType: "dom" });
+      const menu = editor.getExtension(SuggestionMenu)!;
+      menu.openSuggestionMenu("@", { deleteTriggerCharacter: true });
+      expect(menu.store.state?.query).toBe("");
+
+      const dom = editor.domElement!;
+      dom.dispatchEvent(new CompositionEvent("compositionstart"));
+      const start = editor.prosemirrorView.state.selection.from;
+      editor.transact((tr) => tr.insertText("にほん"));
+
+      // iOS deletes the marked text before inserting the committed word.
+      editor.transact((tr) => tr.delete(start, tr.selection.to));
+      expect(menu.store.state?.query).toBe("にほん");
+      if (commit) {
+        editor.transact((tr) => tr.insertText(commit));
+      }
+      dom.dispatchEvent(new CompositionEvent("compositionend"));
+
+      await new Promise(requestAnimationFrame);
+      expect(menu.store.state).toMatchObject({ show: true, query: commit });
     },
   );
 
@@ -247,6 +324,86 @@ describe("SuggestionMenu", () => {
       ]);
     },
   );
+
+  it.runIf(server.browser === "chromium")(
+    "clears a composing query across a hard break",
+    async ({ imeComposition, setupEditor }) => {
+      const { editor } = await setupEditor({
+        mountType: "dom",
+        initialContent: [
+          { id: "paragraph", type: "paragraph", content: "tail" },
+        ],
+      });
+      const menu = editor.getExtension(SuggestionMenu)!;
+      menu.addSuggestionMenu({ triggerCharacter: "/" });
+      editor.setTextCursorPosition("paragraph", "start");
+      editor.focus();
+      await userEvent.keyboard("/{Shift>}{Enter}{/Shift}b");
+      await imeComposition([{ type: "setComposition", text: "さ" }]);
+      await expect
+        .poll(() => menu.store.state)
+        .toMatchObject({ show: true, query: "bさ" });
+
+      menu.closeMenu();
+      menu.clearQuery();
+      expect(editor.getBlock("paragraph")?.content).toEqual([
+        { type: "text", text: "tail", styles: {} },
+      ]);
+    },
+  );
+
+  it.runIf(server.browser === "chromium").for(["explicit", "implicit"])(
+    "keeps text inserted before a composing query ($0)",
+    async (mode, { imeComposition, setupEditor }) => {
+      const { editor } = await setupEditor({
+        mountType: "dom",
+        initialContent: [{ id: "paragraph", type: "paragraph", content: "x" }],
+      });
+      const menu = editor.getExtension(SuggestionMenu)!;
+      editor.setTextCursorPosition("paragraph", "end");
+      menu.openSuggestionMenu("@", {
+        deleteTriggerCharacter: mode === "explicit",
+      });
+      await imeComposition([{ type: "setComposition", text: "あ" }]);
+      await expect
+        .poll(() => menu.store.state)
+        .toMatchObject({ show: true, query: "あ" });
+
+      editor.transact((tr) => tr.insertText("y", tr.selection.$from.start()));
+      expect(menu.store.state).toMatchObject({ show: true, query: "あ" });
+      menu.closeMenu();
+      menu.clearQuery();
+      expect(editor.getBlock("paragraph")?.content).toEqual([
+        { type: "text", text: "yx", styles: {} },
+      ]);
+    },
+  );
+
+  it("tracks edits before a temporarily removed trigger", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor({
+      mountType: "dom",
+      initialContent: [{ id: "paragraph", type: "paragraph", content: "x" }],
+    });
+    const menu = editor.getExtension(SuggestionMenu)!;
+    editor.setTextCursorPosition("paragraph", "end");
+    menu.openSuggestionMenu("@", { deleteTriggerCharacter: true });
+    const dom = editor.domElement!;
+    dom.dispatchEvent(new CompositionEvent("compositionstart"));
+    editor.transact((tr) =>
+      tr.delete(tr.selection.from - 1, tr.selection.from),
+    );
+    expect(menu.shown()).toBe(true);
+
+    editor.transact((tr) => tr.insertText("y", tr.selection.$from.start()));
+    expect(menu.shown()).toBe(true);
+    editor.insertInlineContent("@桜");
+    dom.dispatchEvent(new CompositionEvent("compositionend"));
+    await expect
+      .poll(() => menu.store.state)
+      .toMatchObject({ show: true, query: "桜" });
+  });
 
   it.for([
     { triggerCharacter: "/", shouldOpen: false },
