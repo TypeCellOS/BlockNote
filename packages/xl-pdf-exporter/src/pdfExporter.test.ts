@@ -91,6 +91,36 @@ function expectExported(
 }
 
 describe("PDFExporter", () => {
+  pdfTest(
+    "keeps every justified block in the PDF",
+    async ({ exporter, partialBlocksToBlocksForTesting }) => {
+      // Typst drops a block-level element placed inside a paragraph and only
+      // warns, so a justified heading, check item, or image would go missing
+      // from an export that otherwise succeeds.
+      const justified = { textAlignment: "justify" } as const;
+      const blocks = partialBlocksToBlocksForTesting(schema, [
+        {
+          type: "heading",
+          props: { level: 1, ...justified },
+          content: "Title",
+        },
+        { type: "paragraph", props: justified, content: "Body" },
+        { type: "bulletListItem", props: justified, content: "Bullet" },
+        { type: "numberedListItem", props: justified, content: "Numbered" },
+        { type: "checkListItem", props: justified, content: "Check" },
+        { type: "toggleListItem", props: justified, content: "Toggle" },
+      ]);
+      const result = expectExported(
+        await exporter().toPDF(blocks, { title: "Justified", lang: "en" }),
+      );
+      // The minimal font set warns about families it leaves out.
+      const ignored = result.compileWarnings.filter((w) =>
+        w.message.includes("was ignored"),
+      );
+      expect(ignored).toEqual([]);
+    },
+  );
+
   it("keeps body rows in place when a header span crosses into the body", async ({
     setupEditor,
   }) => {

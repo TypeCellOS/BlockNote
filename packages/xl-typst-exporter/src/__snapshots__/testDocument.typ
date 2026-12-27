@@ -64,7 +64,8 @@
 
 #align(center)[#block(width: 100%, inset: (top: 6.9pt, bottom: 6.9pt))[#"Centered paragraph"]]
 
-#block(width: 100%, inset: (top: 6.9pt, bottom: 6.9pt))[#par(justify: true)[#"justified paragraph. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat."]]
+#block(width: 100%, inset: (top: 6.9pt, bottom: 6.9pt))[#set par(justify: true)
+#"justified paragraph. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat."]
 
 #pagebreak(weak: true)
 
