@@ -455,11 +455,14 @@ function serializeBlock<
   let nextOrderedListRun: OrderedListRun | undefined;
   if (listType) {
     // The last list can also be one that was flattened out of the previous
-    // item's children, which this item is not a part of.
+    // block's children, which this item is not a part of. An ordered list is
+    // only continued if its run is known, as the item is numbered after it.
     const continuesLastList =
       canContinueList &&
       fragment.lastChild?.nodeName === listType &&
-      (!orderedListRun || fragment.lastChild === orderedListRun.list);
+      (orderedListRun
+        ? fragment.lastChild === orderedListRun.list
+        : listType === "UL");
     const number = orderedListRun
       ? orderedListRun.number + 1
       : Number(("start" in props && props.start) || 1);

@@ -200,6 +200,38 @@ describe("numbered list items with nested blocks", () => {
     ]);
   });
 
+  it("does not add an item to a list un-nested from a paragraph before it", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor({ mountType: false });
+
+    expect(
+      lists(
+        parseHTML(
+          editor.blocksToHTMLLossy([
+            {
+              type: "paragraph",
+              content: "intro",
+              children: [{ type: "numberedListItem", content: "X" }],
+            },
+            {
+              type: "numberedListItem",
+              content: "B",
+              children: [{ type: "paragraph", content: "note" }],
+            },
+            { type: "numberedListItem", content: "C" },
+          ]),
+        ),
+      ),
+    ).toEqual([
+      ["P", null, "intro"],
+      ["OL", null, "X"],
+      ["OL", null, "B"],
+      ["P", null, "note"],
+      ["OL", "2", "C"],
+    ]);
+  });
+
   it("starts at 1 again after a block that is not in the list", async ({
     setupEditor,
   }) => {
