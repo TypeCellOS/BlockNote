@@ -1,4 +1,3 @@
-import { createExtension } from "../../editor/BlockNoteExtension.js";
 import { createBlockConfig, createBlockSpec } from "../../schema/index.js";
 import {
   addDefaultPropsExternalHTML,
@@ -54,27 +53,4 @@ export const createParagraphBlockSpec = createBlockSpec(
     },
     runsBefore: ["default", "heading"],
   },
-  [
-    createExtension({
-      key: "paragraph-shortcuts",
-      keyboardShortcuts: {
-        "Mod-Alt-0": ({ editor }) => {
-          const cursorPosition = editor.getTextCursorPosition();
-
-          if (
-            editor.schema.blockSchema[cursorPosition.block.type].content !==
-            "inline"
-          ) {
-            return false;
-          }
-
-          editor.updateBlock(cursorPosition.block, {
-            type: "paragraph",
-            props: {},
-          });
-          return true;
-        },
-      },
-    }),
-  ],
 );

@@ -1,28 +1,43 @@
+import type { BlockNoteEditor } from "../../../../editor/BlockNoteEditor.js";
 import { findTable } from "prosemirror-tables";
 import { createExtension } from "../../../../editor/BlockNoteExtension.js";
+import {
+  createDeadKeyShortcutPlugin,
+  getBlockTypeShortcut,
+} from "../../../blockTypeShortcuts.js";
 import { CodeBlockOptions, getLanguageId } from "../../CodeBlockOptions.js";
+
+function convertToCodeBlock(
+  editor: BlockNoteEditor<any, any, any>,
+  blockType: string,
+): boolean {
+  const cursorPosition = editor.getTextCursorPosition();
+
+  if (
+    editor.schema.blockSchema[cursorPosition.block.type].content !== "inline"
+  ) {
+    return false;
+  }
+
+  editor.updateBlock(cursorPosition.block, {
+    type: blockType,
+    props: {},
+  });
+  return true;
+}
 
 export const CodeKeyboardShortcutsExtension =
   (options: CodeBlockOptions) => (key: string, blockType: string) =>
-    createExtension({
+    createExtension(({ editor }) => ({
       key,
+      prosemirrorPlugins: [
+        createDeadKeyShortcutPlugin({
+          Backquote: () => convertToCodeBlock(editor, blockType),
+        }),
+      ],
       keyboardShortcuts: {
-        "Mod-Alt-c": ({ editor }) => {
-          const cursorPosition = editor.getTextCursorPosition();
-
-          if (
-            editor.schema.blockSchema[cursorPosition.block.type].content !==
-            "inline"
-          ) {
-            return false;
-          }
-
-          editor.updateBlock(cursorPosition.block, {
-            type: blockType,
-            props: {},
-          });
-          return true;
-        },
+        [getBlockTypeShortcut("`")]: ({ editor }) =>
+          convertToCodeBlock(editor, blockType),
         Delete: ({ editor }) => {
           return editor.transact((tr) => {
             const { $from } = tr.selection;
@@ -145,4 +160,4 @@ export const CodeKeyboardShortcutsExtension =
           },
         },
       ],
-    });
+    }))();

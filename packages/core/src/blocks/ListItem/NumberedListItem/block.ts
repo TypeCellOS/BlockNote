@@ -1,6 +1,7 @@
 import { getBlockInfoFromSelection } from "../../../api/getBlockInfoFromPos.js";
 import { createExtension } from "../../../editor/BlockNoteExtension.js";
 import { createBlockConfig, createBlockSpec } from "../../../schema/index.js";
+import { getBlockTypeShortcut } from "../../blockTypeShortcuts.js";
 import {
   addDefaultPropsExternalHTML,
   defaultProps,
@@ -128,7 +129,7 @@ export const createNumberedListItemBlockSpec = createBlockSpec(
         },
       ],
       keyboardShortcuts: {
-        "Mod-Shift-7": ({ editor }) => {
+        [getBlockTypeShortcut("7")]: ({ editor }) => {
           const cursorPosition = editor.getTextCursorPosition();
 
           if (

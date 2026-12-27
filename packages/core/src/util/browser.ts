@@ -28,7 +28,7 @@ export const isAppleOS = () =>
 
 export function formatKeyboardShortcut(shortcut: string, ctrlText = "Ctrl") {
   if (isAppleOS()) {
-    return shortcut.replace("Mod", "⌘");
+    return shortcut.replace("Mod", "⌘").replace("Alt", "Opt");
   } else {
     return shortcut.replace("Mod", ctrlText);
   }

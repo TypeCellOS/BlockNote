@@ -532,9 +532,7 @@
       },
       "type": "paragraph",
     },
-    "extensions": [
-      [Function],
-    ],
+    "extensions": undefined,
     "implementation": {
       "keyboard": [Function],
       "meta": {
@@ -722,9 +720,7 @@
       },
       "type": "toggleListItem",
     },
-    "extensions": [
-      [Function],
-    ],
+    "extensions": undefined,
     "implementation": {
       "keyboard": [Function],
       "meta": {
