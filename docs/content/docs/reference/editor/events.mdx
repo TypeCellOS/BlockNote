@@ -131,12 +131,14 @@ See [Understanding Changes](#understanding-changes) for more information about t
 
 ## Understanding Changes
 
-The `getChanges()` function returns detailed information about what blocks were affected. It includes three types of changes:
+The `getChanges()` function returns detailed information about what blocks were affected. It includes four types of changes:
 
 - Insertions - When a new block is inserted
 - Deletions - When a block is deleted
 - Updates - When a block's content is changed
 - Moves - When a block is moved to a new position (which can also update the block's content)
+
+Adding a comment anchor or updating its resolved state can trigger `onChange` with an empty `getChanges()` result. If you save or index `editor.document`, you can skip that work when the list is empty. Keep persisting Yjs document updates in collaborative editors so comment anchors survive a reload.
 
 ```typescript
 /**

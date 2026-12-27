@@ -176,6 +176,9 @@ export const CommentsExtension = createExtension(
             }
           });
         });
+        if (tr.docChanged) {
+          tr.setMeta("addToHistory", false);
+        }
       });
     };
 
@@ -303,7 +306,21 @@ export const CommentsExtension = createExtension(
       ],
       threadStore: threadStore,
       mount() {
-        const unsubscribe = threadStore.subscribe(updateMarksFromThreads);
+        let pendingThreads: Map<string, ThreadData> | undefined;
+        const unsubscribe = threadStore.subscribe((threads) => {
+          // A synchronous notification can run inside a user's editor.transact.
+          // Change the marks after that transaction so its text stays undoable.
+          if (!pendingThreads) {
+            queueMicrotask(() => {
+              const snapshot = pendingThreads;
+              pendingThreads = undefined;
+              if (snapshot) {
+                updateMarksFromThreads(snapshot);
+              }
+            });
+          }
+          pendingThreads = threads;
+        });
         updateMarksFromThreads(threadStore.getThreads());
 
         const unsubscribeOnSelectionChange = editor.onSelectionChange(() => {
@@ -317,6 +334,7 @@ export const CommentsExtension = createExtension(
 
         return () => {
           unsubscribe();
+          pendingThreads = undefined;
           unsubscribeOnSelectionChange();
         };
       },
