@@ -671,6 +671,9 @@ NESTED BLOCKS
   border-radius: 0;
   box-shadow: none;
   color: transparent;
+  font-size: 16px;
+  font-style: normal;
+  font-weight: 400;
   height: 0;
   left: 0;
   margin-top: 4px;
