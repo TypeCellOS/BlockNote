@@ -138,6 +138,11 @@
   pointer-events: none;
 }
 
+/* @y/prosemirror supplies the collaborator's color on each selected range. */
+.bn-editor .ProseMirror-yjs-selection {
+  background-color: color-mix(in srgb, var(--user-color) 44%, transparent);
+}
+
 .bn-editor .bn-collaboration-cursor__base {
   position: relative;
 }
