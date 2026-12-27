@@ -32,21 +32,25 @@ function parseTableSpan(
 ): number {
   const raw = element.getAttribute(attribute) ?? "";
   const parsed = /^[0-9]+$/.test(raw) ? Number(raw) : 1;
-  const value = Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 1;
   if (attribute === "colspan") {
+    const value = Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 1;
     // HTML caps colspans at 1000; bound allocation before building a TableMap.
     return Math.min(value, 1000);
   }
 
   const row = element.closest("tr");
   const group = row?.parentElement;
-  if (!row || !group) {
+  if (!row || !group || !Number.isSafeInteger(parsed)) {
     return 1;
   }
   const rows = Array.from(group.children).filter(
     (child) => child.tagName === "TR",
   );
-  return Math.min(value, rows.length - rows.indexOf(row));
+  const remaining = rows.length - rows.indexOf(row);
+  if (parsed === 0) {
+    return remaining;
+  }
+  return Math.min(parsed > 0 ? parsed : 1, remaining);
 }
 
 function createTableCellNode(
