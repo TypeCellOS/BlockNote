@@ -582,6 +582,96 @@ describe.each(kinds)("$name", ({ toggle, newBlockTypeAfterClosedToggle }) => {
     });
   });
 
+  describe("Backspace after a closed toggle", () => {
+    const after = () => ({ block: "after", placement: "start" }) as const;
+
+    it("merges into the title, not into the hidden children", async () => {
+      mount(withChildren());
+
+      await press("{Backspace}", after());
+      await userEvent.keyboard("|");
+
+      expect(shape([editor.getBlock("t")!])).toMatch(
+        /^\w+"Title\|After"\[paragraph"One", paragraph"Two"\]$/,
+      );
+      expect(editor.document.map((block) => block.id)).not.toContain("after");
+      expect(isOpen("t")).toBe(false);
+    });
+
+    it("keeps a hidden block without text", async () => {
+      mount([
+        toggle("t", "Title", [{ id: "c1", type: "divider" }]),
+        { id: "after", type: "paragraph", content: "After" },
+      ]);
+
+      await press("{Backspace}", after());
+
+      expect(shape([editor.getBlock("t")!])).toMatch(
+        /^\w+"TitleAfter"\[divider""\]$/,
+      );
+    });
+
+    it("removes an empty block, and puts the caret in the title", async () => {
+      mount([
+        ...withChildren().slice(0, 1),
+        { id: "after", type: "paragraph" },
+      ]);
+
+      await press("{Backspace}", after());
+      await userEvent.keyboard("|");
+
+      expect(shape([editor.getBlock("t")!])).toMatch(
+        /^\w+"Title\|"\[paragraph"One", paragraph"Two"\]$/,
+      );
+    });
+  });
+
+  describe("Delete at the end of a closed toggle's title", () => {
+    const titleEnd = () => ({ block: "t", placement: "end" }) as const;
+
+    it("merges the next block into the title, keeping the children", async () => {
+      mount(withChildren());
+
+      await press("{Delete}", titleEnd());
+
+      expect(shape([editor.getBlock("t")!])).toMatch(
+        /^\w+"TitleAfter"\[paragraph"One", paragraph"Two"\]$/,
+      );
+      expect(isOpen("t")).toBe(false);
+    });
+
+    it("keeps a hidden block without text", async () => {
+      mount([
+        toggle("t", "Title", [{ id: "c1", type: "divider" }]),
+        { id: "after", type: "paragraph", content: "After" },
+      ]);
+
+      await press("{Delete}", titleEnd());
+
+      expect(shape([editor.getBlock("t")!])).toMatch(
+        /^\w+"TitleAfter"\[divider""\]$/,
+      );
+    });
+
+    it("keeps an empty toggle closed before a block without text", async () => {
+      mount([
+        toggle("t", "", [{ id: "c1", type: "paragraph", content: "One" }]),
+        { id: "after", type: "divider" },
+        { id: "last", type: "paragraph", content: "Last" },
+      ]);
+      const { type } = editor.getBlock("t")!;
+
+      await press("{Delete}", titleEnd());
+
+      expect(editor.getBlock("t")!.type).toBe(type);
+      expect(shape([editor.getBlock("t")!])).toMatch(
+        /^\w+""\[paragraph"One"\]$/,
+      );
+      expect(editor.getBlock("after")).toBeUndefined();
+      expect(isOpen("t")).toBe(false);
+    });
+  });
+
   // Shift-Mod-ArrowUp/Down, BlockNote's shortcuts for moving blocks.
   describe("moving blocks", () => {
     const moveUp = `{${MOD}>}{Shift>}{ArrowUp}{/Shift}{/${MOD}}`;

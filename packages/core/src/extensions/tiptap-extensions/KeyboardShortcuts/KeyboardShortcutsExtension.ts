@@ -123,16 +123,17 @@ function deleteBlockAndAppendContent(
   next: Extract<BlockInfo, { hasContent: true }>,
   remove: Pick<BlockInfo["block"], "beforePos" | "afterPos"> = next.block,
 ) {
-  return chain
+  const content = getMergeContent(current, next);
+  chain
     .insertContentAt(
       next.block.afterPos,
       next.children?.node.content || Fragment.empty,
     )
-    .deleteRange({ from: remove.beforePos, to: remove.afterPos })
-    .insertContentAt(current.contentEnd, getMergeContent(current, next) ?? null)
-    .setTextSelection(current.contentEnd)
-    .scrollIntoView()
-    .run();
+    .deleteRange({ from: remove.beforePos, to: remove.afterPos });
+  if (content?.size) {
+    chain.insertContentAt(current.contentEnd, content);
+  }
+  return chain.setTextSelection(current.contentEnd).scrollIntoView().run();
 }
 
 export const KeyboardShortcutsExtension = Extension.create<{
@@ -220,6 +221,13 @@ export const KeyboardShortcutsExtension = Extension.create<{
     function canOutdentFrom(doc: Node) {
       return (parent: Node) => keyboardOf(parent, doc).childrenCanOutdent;
     }
+    // Whether Enter leaves the block's children behind, as in a closed toggle.
+    function splitsAfterChildren(doc: Node) {
+      return (blockInfo: BlockInfo) => {
+        const keyboard = keyboardOf(blockInfo.block.node, doc);
+        return keyboard.enter === "split" && keyboard.splitKeepsChildren;
+      };
+    }
     // handleBackspace is partially adapted from https://github.com/ueberdosis/tiptap/blob/ed56337470efb4fd277128ab7ef792b37cfae992/packages/core/src/extensions/keymap.ts
     const handleBackspace = () =>
       // Undo a fresh conversion before deleting its selection (e.g. a divider).
@@ -265,7 +273,8 @@ export const KeyboardShortcutsExtension = Extension.create<{
             );
           }),
         // Merges at the start of the block, into the preceding sibling
-        // (or its deepest descendant) or parent. Both must have inline content.
+        // (or its deepest visible descendant) or parent. Both must have inline
+        // content.
         () =>
           commands.command(({ state }) => {
             const blockInfo = getBlockInfoFromSelection(state);
@@ -279,8 +288,8 @@ export const KeyboardShortcutsExtension = Extension.create<{
               blockInfo.block.beforePos,
             );
             // A preceding layout block takes the move branch below. Otherwise
-            // the block merges into the block above (its last descendant), or
-            // into its parent when it has no previous sibling;
+            // the block merges into the block above (its last visible
+            // descendant), or into its parent when it has no previous sibling;
             // mergeBlocksCommand decides whether their contents are
             // compatible.
             if (prevSibling && !prevSibling.hasContent) {
@@ -295,7 +304,12 @@ export const KeyboardShortcutsExtension = Extension.create<{
 
             if (selectionAtBlockStart && selectionEmpty) {
               return chain()
-                .command(mergeBlocksCommand(posBetweenBlocks))
+                .command(
+                  mergeBlocksCommand(
+                    posBetweenBlocks,
+                    splitsAfterChildren(state.doc),
+                  ),
+                )
                 .scrollIntoView()
                 .run();
             }
@@ -384,7 +398,10 @@ export const KeyboardShortcutsExtension = Extension.create<{
               ? getParentBlockInfo(state.doc, blockInfo.block.beforePos)
               : undefined;
             const target = prevBlockInfo
-              ? getLastDescendantBlockInfo(prevBlockInfo)
+              ? getLastDescendantBlockInfo(
+                  prevBlockInfo,
+                  splitsAfterChildren(state.doc),
+                )
               : parent;
             if (!target?.hasContent) {
               return false;
@@ -435,16 +452,21 @@ export const KeyboardShortcutsExtension = Extension.create<{
               // An emptied layout block has no content to merge with, so the
               // guard below rejects it — the merge branch above only fires
               // for a previous block with content of its own.
-              const bottomBlock = getLastDescendantBlockInfo(prevBlockInfo);
+              const bottomBlock = getLastDescendantBlockInfo(
+                prevBlockInfo,
+                splitsAfterChildren(state.doc),
+              );
 
               if (!bottomBlock.hasContent) {
                 return false;
               }
 
               const prevBlockNotTableAndNoContent =
-                bottomBlock.contentKind === "none" ||
-                (bottomBlock.contentKind === "inline" &&
-                  bottomBlock.isContentEmpty);
+                // Replacing it would delete its hidden children.
+                !bottomBlock.children &&
+                (bottomBlock.contentKind === "none" ||
+                  (bottomBlock.contentKind === "inline" &&
+                    bottomBlock.isContentEmpty));
 
               if (prevBlockNotTableAndNoContent) {
                 if (dispatch) {
@@ -503,7 +525,11 @@ export const KeyboardShortcutsExtension = Extension.create<{
         () =>
           commands.command(({ state }) => {
             const blockInfo = getBlockInfoFromSelection(state);
-            if (!blockInfo.hasContent || !blockInfo.children) {
+            if (
+              !blockInfo.hasContent ||
+              !blockInfo.children ||
+              splitsAfterChildren(state.doc)(blockInfo)
+            ) {
               return false;
             }
             const { children } = blockInfo;
@@ -567,7 +593,12 @@ export const KeyboardShortcutsExtension = Extension.create<{
 
             if (selectionAtBlockEnd && selectionEmpty) {
               return chain()
-                .command(mergeBlocksCommand(posBetweenBlocks))
+                .command(
+                  mergeBlocksCommand(
+                    posBetweenBlocks,
+                    splitsAfterChildren(state.doc),
+                  ),
+                )
                 .scrollIntoView()
                 .run();
             }

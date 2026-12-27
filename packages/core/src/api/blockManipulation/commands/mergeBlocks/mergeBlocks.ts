@@ -30,22 +30,25 @@ export function getMergeContent(
     : undefined;
 }
 
-/** Merge a first child into its parent, promoting descendants into its place. */
-function mergeIntoParent(
+/**
+ * Appends a block's content to an earlier block that has children. The block's
+ * own children take its place.
+ */
+function mergeIntoBlock(
   state: EditorState,
   dispatch: ((tr: Transaction) => void) | undefined,
-  parent: ContentBlockInfo,
-  child: ContentBlockInfo,
+  target: ContentBlockInfo,
+  source: ContentBlockInfo,
 ): boolean {
-  if (!parent.children) {
+  if (!target.children) {
     return false;
   }
-  const content = getMergeContent(parent, child);
+  const content = getMergeContent(target, source);
   if (
     content === undefined ||
     (content.size > 0 &&
-      !parent.content.node.type.validContent(
-        parent.content.node.content.append(content),
+      !target.content.node.type.validContent(
+        target.content.node.content.append(content),
       ))
   ) {
     return false;
@@ -53,16 +56,20 @@ function mergeIntoParent(
 
   if (dispatch) {
     const tr = state.tr;
-    if (parent.children.node.childCount === 1 && !child.children) {
-      tr.delete(parent.children.beforePos, parent.children.afterPos);
+    if (
+      target.children.childrenStart === source.block.beforePos &&
+      target.children.node.childCount === 1 &&
+      !source.children
+    ) {
+      tr.delete(target.children.beforePos, target.children.afterPos);
     } else {
       tr.replaceWith(
-        child.block.beforePos,
-        child.block.afterPos,
-        child.children?.node.content ?? Fragment.empty,
+        source.block.beforePos,
+        source.block.afterPos,
+        source.children?.node.content ?? Fragment.empty,
       );
     }
-    const cursorPos = parent.contentEnd;
+    const cursorPos = target.contentEnd;
     if (content.size > 0) {
       tr.insert(cursorPos, content);
     }
@@ -79,8 +86,9 @@ function mergeIntoParent(
  * @param posBetweenBlocks The position of the boundary between the two blocks:
  * the position just before the outer node of the block being merged upwards,
  * i.e. its `BlockInfo`'s `block.beforePos`. The block above is found by walking
- * back from there: the previous sibling's deepest descendant, or the parent
- * when the block is its first child.
+ * back from there: the previous sibling's deepest visible descendant, or the
+ * parent when the block is its first child.
+ * @param childrenHidden Whether a block's children are hidden.
  * @returns A tiptap command that returns `false` (leaving the doc untouched)
  * when the two blocks can't merge: no compatible text block above. The block
  * above may be empty. With the same type and props, the block moves up into
@@ -88,7 +96,10 @@ function mergeIntoParent(
  * id), as in Notion.
  */
 export const mergeBlocksCommand =
-  (posBetweenBlocks: number) =>
+  (
+    posBetweenBlocks: number,
+    childrenHidden?: (blockInfo: BlockInfo) => boolean,
+  ) =>
   ({
     state,
     dispatch,
@@ -113,17 +124,26 @@ export const mergeBlocksCommand =
       if (!parent?.hasContent) {
         return false;
       }
-      return mergeIntoParent(state, dispatch, parent, nextBlockInfo);
+      return mergeIntoBlock(state, dispatch, parent, nextBlockInfo);
     }
 
-    // The block we merge into is the last descendant of the previous block:
-    // visually, that's the block directly above the boundary.
-    const prevBlockInfo = getLastDescendantBlockInfo(prevSibling);
+    // The block we merge into is the last visible descendant of the previous
+    // block: that's the block directly above the boundary.
+    const prevBlockInfo = getLastDescendantBlockInfo(
+      prevSibling,
+      childrenHidden,
+    );
     if (!prevBlockInfo.hasContent) {
       return false;
     }
     if (getMergeContent(prevBlockInfo, nextBlockInfo) === undefined) {
       return false;
+    }
+
+    // Children left below it are hidden, and deleting the boundary between the
+    // two blocks would delete them.
+    if (prevBlockInfo.children) {
+      return mergeIntoBlock(state, dispatch, prevBlockInfo, nextBlockInfo);
     }
 
     // An empty block above with the same type and props adds nothing: the
