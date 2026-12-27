@@ -1355,18 +1355,23 @@ that wrap blocks get a per-block badge below instead.
 Block suggestions are decided *per block*, not per mark: a deleted parent holding
 a paragraph and an image should strike the paragraph text yet still flag the image
 as deleted. So when a mark wraps real blocks we drop the subtree-wide highlight
-(scoped with `:has(.bn-block-content)` so table row/cell suggestions keep the
-fallback above) and restyle each `.bn-block-content` on its own terms below — for
-insertions and deletions alike.
+for the wrapped blocks (so table row/cell suggestions keep the fallback above)
+and restyle each `.bn-block-content` on its own terms below — for insertions
+and deletions alike. `:has()` stays on the right of the combinator: on the left
+it makes Chromium restyle the whole document on every edit when the host page
+has any `:has()` rule of its own (see #3596).
 */
-.bn-suggestion-node:has(.bn-block-content) > *,
-.dark.bn-root .bn-suggestion-node:has(.bn-block-content) > * {
+.bn-suggestion-node > :is(.bn-block-content, :has(.bn-block-content)),
+.dark.bn-root
+  .bn-suggestion-node
+  > :is(.bn-block-content, :has(.bn-block-content)) {
   background-color: transparent;
 }
 
 /* The fallback "Deleted" badge (above) is only for deletions with no
    `.bn-block-content`; per-block deletions are flagged individually below. */
-.bn-suggestion-node--delete:has(.bn-block-content) > *:first-child::before {
+.bn-suggestion-node--delete
+  > :first-child:is(.bn-block-content, :has(.bn-block-content))::before {
   content: none;
 }
 

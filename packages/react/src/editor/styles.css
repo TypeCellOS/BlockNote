@@ -70,12 +70,19 @@ input.bn-embed-url-input,
   display: contents;
 }
 
-/* Indent line styling */
+/* Indent line styling. The guide is switched on via a custom property set on
+   the parent block instead of a `:has()` on the left of a combinator, which
+   makes Chromium restyle the whole document on every edit when the host page
+   has any `:has()` rule of its own (see #3596). */
+.bn-block:has(.bn-block-group):not(:has(.bn-toggle-wrapper)) {
+  --bn-indent-guide-style: solid;
+}
+
 .bn-block-group
-  .bn-block:not(:has(.bn-toggle-wrapper))
   .bn-block-group
   .bn-block-outer:not([data-prev-depth-changed])::before {
-  border-inline-start: 1px solid var(--bn-editor-indent-guide-color);
+  border-inline-start: 1px var(--bn-indent-guide-style, none)
+    var(--bn-editor-indent-guide-color);
 }
 
 /* Placeholder styling */
