@@ -85,6 +85,169 @@ describe("SuggestionMenu", () => {
     },
   );
 
+  it.runIf(server.browser === "chromium").for([
+    { typed: "/", marked: "さくら", commit: "桜", expected: "/桜" },
+    { typed: "@sa", marked: "@さくら", commit: "@桜", expected: "@桜" },
+    { typed: "@", marked: "@さくら", commit: "＠桜", expected: "＠桜" },
+  ])(
+    "filters $marked and commits $commit in an open menu",
+    async (
+      { typed, marked, commit, expected },
+      { imeComposition, setupEditor },
+    ) => {
+      const trigger = typed[0];
+      const { editor } = await setupEditor({
+        mountType: "dom",
+        initialContent: [{ id: "paragraph", type: "paragraph" }],
+      });
+      const menu = editor.getExtension(SuggestionMenu)!;
+      menu.addSuggestionMenu({ triggerCharacter: trigger });
+      editor.setTextCursorPosition("paragraph");
+      editor.focus();
+      await userEvent.keyboard(typed);
+      await expect.poll(() => menu.store.state?.show).toBe(true);
+
+      // The keyboard can also include the trigger in the marked text.
+      await imeComposition([
+        {
+          type: "setComposition",
+          text: marked,
+          selectionStart: 0,
+          selectionEnd: marked.length,
+          ...(marked.startsWith(trigger) && { replacementEnd: typed.length }),
+        },
+      ]);
+      await expect
+        .poll(() => menu.store.state)
+        .toMatchObject({ show: true, query: "さくら" });
+      expect(document.getSelection()?.toString()).toBe(marked);
+
+      await imeComposition([{ type: "commit", text: commit }]);
+      await expect
+        .poll(() => editor.getBlock("paragraph")?.content)
+        .toEqual([{ type: "text", text: expected, styles: {} }]);
+      await expect
+        .poll(() => menu.store.state)
+        .toMatchObject(
+          expected.startsWith(trigger)
+            ? { show: true, query: "桜" }
+            : { show: false },
+        );
+    },
+  );
+
+  it.for([
+    { inserted: "@桜", next: "@", query: "桜" },
+    { inserted: "", next: null, query: "" },
+    { inserted: "", next: "/", query: "" },
+  ])(
+    "handles a split composition commit with $next as the next menu",
+    async ({ inserted, next, query }, { setupEditor }) => {
+      const { editor } = await setupEditor({
+        mountType: "dom",
+        initialContent: [{ id: "paragraph", type: "paragraph" }],
+      });
+      const menu = editor.getExtension(SuggestionMenu)!;
+      menu.openSuggestionMenu("@", { deleteTriggerCharacter: true });
+      const content = editor.domElement!.querySelector(".bn-inline-content")!;
+
+      // Model the separate delete and insert events sent by the Kana keyboard.
+      function replace(text: string) {
+        const node = document.createTextNode(text);
+        content.replaceChildren(node);
+        document.getSelection()!.collapse(node, text.length);
+        content.dispatchEvent(
+          new InputEvent("input", {
+            inputType: text ? "insertFromComposition" : "deleteCompositionText",
+            bubbles: true,
+            isComposing: true,
+            data: text,
+          }),
+        );
+      }
+
+      content.dispatchEvent(
+        new CompositionEvent("compositionstart", { bubbles: true }),
+      );
+      replace("");
+      await expect
+        .poll(() => editor.getBlock("paragraph")?.content)
+        .toEqual([]);
+      expect(menu.shown()).toBe(true);
+      if (inserted) {
+        replace(inserted);
+      }
+      content.dispatchEvent(
+        new CompositionEvent("compositionend", { bubbles: true }),
+      );
+      if (next === "/") {
+        menu.openSuggestionMenu("/", { deleteTriggerCharacter: true });
+      }
+
+      // A pending dismissal must not close the menu opened in the same frame.
+      await new Promise(requestAnimationFrame);
+      expect(menu.store.state).toMatchObject(
+        next ? { show: true, triggerCharacter: next, query } : { show: false },
+      );
+    },
+  );
+
+  it.runIf(server.browser === "chromium").for(["item", "suffix", "block"])(
+    "limits clearing an IME query to its marked text ($0)",
+    async (target, { imeComposition, setupEditor }) => {
+      const { editor } = await setupEditor({
+        mountType: "dom",
+        initialContent: [
+          { id: "first", type: "paragraph", content: "tail" },
+          { id: "last", type: "paragraph", content: "next" },
+        ],
+      });
+      const menu = editor.getExtension(SuggestionMenu)!;
+      editor.setTextCursorPosition("first", "start");
+      menu.openSuggestionMenu("@", { deleteTriggerCharacter: true });
+      // The marked segment can move without changing the composing text.
+      const text = "さくら";
+      for (let i = 0; i < text.length; i++) {
+        await imeComposition([
+          {
+            type: "setComposition",
+            text,
+            selectionStart: i,
+            selectionEnd: i + 1,
+          },
+        ]);
+        await expect
+          .poll(() => menu.store.state)
+          .toMatchObject({
+            show: true,
+            query: text.slice(0, i + 1),
+          });
+      }
+
+      if (target === "item") {
+        menu.closeMenu();
+      } else if (target === "block") {
+        editor.setSelection("first", "last");
+      } else {
+        await userEvent.keyboard("{Shift>}{ArrowRight}{/Shift}");
+      }
+      await expect.poll(() => menu.shown()).toBe(false);
+
+      // A click already in progress must not clear a selection that moved away.
+      menu.clearQuery();
+      expect(editor.getBlock("first")?.content).toEqual([
+        {
+          type: "text",
+          text: target === "item" ? "tail" : "@さくらtail",
+          styles: {},
+        },
+      ]);
+      expect(editor.getBlock("last")?.content).toEqual([
+        { type: "text", text: "next", styles: {} },
+      ]);
+    },
+  );
+
   it.for([
     { triggerCharacter: "/", shouldOpen: false },
     { triggerCharacter: "@", shouldOpen: true },

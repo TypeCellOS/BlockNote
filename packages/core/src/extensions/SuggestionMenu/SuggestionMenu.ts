@@ -122,6 +122,16 @@ class SuggestionMenuView {
       };
 
       this.emitUpdate(this.pluginState!.triggerCharacter!);
+    } else if (
+      view.composing &&
+      this.state?.show &&
+      next &&
+      prev?.decorationId === next.decorationId &&
+      next.query !== this.state.query
+    ) {
+      // The IME replaced the decorated node. Keep filtering at the last position.
+      this.state.query = next.query;
+      this.emitUpdate(next.triggerCharacter);
     }
   }
 
@@ -138,17 +148,28 @@ class SuggestionMenuView {
       return;
     }
 
+    const queryStart = this.pluginState.queryStartPos();
+    const selection = this.editor.transact((tr) => tr.selection);
+    const composing = this.editor.prosemirrorView.composing;
+    if (
+      composing &&
+      (!selection.$from.sameParent(selection.$to) ||
+        selection.to !== queryStart + this.pluginState.query.length)
+    ) {
+      return;
+    }
+
     this.editor._tiptapEditor
       .chain()
       .focus()
       // TODO need to make an API for this
       .deleteRange({
         from:
-          this.pluginState.queryStartPos() -
+          queryStart -
           (this.pluginState.deleteTriggerCharacter
             ? this.pluginState.triggerCharacter!.length
             : 0),
-        to: this.editor.transact((tr) => tr.selection.from),
+        to: composing ? selection.to : selection.from,
       })
       .run();
   };
@@ -161,6 +182,8 @@ type SuggestionPluginState =
       queryStartPos: () => number;
       query: string;
       decorationId: string;
+      awaitingTrigger?: boolean;
+      compositionEnd?: number;
       ignoreQueryLength?: boolean;
     }
   | undefined;
@@ -181,7 +204,9 @@ export type SuggestionMenuOptions = {
   shouldOpen?: (tr: Transaction) => boolean;
 };
 
-const suggestionMenuPluginKey = new PluginKey("SuggestionMenuPlugin");
+const suggestionMenuPluginKey = new PluginKey<SuggestionPluginState>(
+  "SuggestionMenuPlugin",
+);
 
 /**
  * A ProseMirror plugin for suggestions, designed to make '/'-commands possible as well as mentions.
@@ -195,6 +220,7 @@ const suggestionMenuPluginKey = new PluginKey("SuggestionMenuPlugin");
  */
 export const SuggestionMenu = createExtension(({ editor }) => {
   const suggestionMenus = new Map<string, SuggestionMenuOptions>();
+  let composing = false;
   let view: SuggestionMenuView | undefined = undefined;
   const store = createStore<
     (SuggestionMenuState & { triggerCharacter: string }) | undefined
@@ -247,6 +273,7 @@ export const SuggestionMenu = createExtension(({ editor }) => {
         key: suggestionMenuPluginKey,
 
         view: (v) => {
+          composing = false;
           view = new SuggestionMenuView(
             editor,
             (triggerCharacter, state) => {
@@ -267,7 +294,7 @@ export const SuggestionMenu = createExtension(({ editor }) => {
           apply: (
             transaction,
             prev,
-            _oldState,
+            oldState,
             newState,
           ): SuggestionPluginState => {
             // Ignore transactions in code blocks.
@@ -320,41 +347,97 @@ export const SuggestionMenu = createExtension(({ editor }) => {
               return prev;
             }
 
-            // Checks if the menu should be hidden.
+            const { selection, doc } = newState;
+            const inComposition =
+              composing || transaction.getMeta("composition") !== undefined;
+            // A marked segment can move within the text inserted by the IME.
+            const compositionEnd = inComposition
+              ? transaction.mapping.map(
+                  prev.compositionEnd ?? oldState.selection.to,
+                )
+              : undefined;
+
             if (
-              // Highlighting text should hide the menu.
-              newState.selection.from !== newState.selection.to ||
-              // Transactions with plugin metadata should hide the menu.
+              (!selection.empty &&
+                (!inComposition ||
+                  !selection.$from.sameParent(selection.$to))) ||
+              (compositionEnd !== undefined && selection.to > compositionEnd) ||
               suggestionPluginTransactionMeta === null ||
-              // Certain mouse events should hide the menu.
-              // TODO: Change to global mousedown listener.
               transaction.getMeta("focus") ||
               transaction.getMeta("blur") ||
-              transaction.getMeta("pointer") ||
-              // Moving the caret before the character which triggered the menu should hide it.
-              (prev.triggerCharacter !== undefined &&
-                newState.selection.from < prev.queryStartPos()) ||
-              // Moving the caret to a new block should hide the menu.
-              !newState.selection.$from.sameParent(
-                newState.doc.resolve(prev.queryStartPos()),
-              )
+              transaction.getMeta("pointer")
             ) {
               return undefined;
             }
 
-            const next = { ...prev };
+            const queryStart = prev.queryStartPos();
+            const triggerStart =
+              queryStart -
+              (prev.deleteTriggerCharacter ? prev.triggerCharacter.length : 0);
+            if (selection.to < queryStart) {
+              // iOS can remove and reinsert the trigger during a single commit.
+              if (
+                composing &&
+                (transaction.docChanged || prev.awaitingTrigger) &&
+                selection.empty &&
+                selection.to === triggerStart
+              ) {
+                return { ...prev, compositionEnd, awaitingTrigger: true };
+              }
+              return undefined;
+            }
 
-            // Updates the current query.
-            next.query = newState.doc.textBetween(
-              prev.queryStartPos(),
-              newState.selection.from,
-            );
+            if (
+              !selection.$from.sameParent(doc.resolve(queryStart)) ||
+              selection.from < triggerStart ||
+              (prev.deleteTriggerCharacter &&
+                (inComposition || prev.awaitingTrigger) &&
+                doc.textBetween(triggerStart, queryStart) !==
+                  prev.triggerCharacter)
+            ) {
+              return undefined;
+            }
 
-            return next;
+            // The IME may keep the query selected until it is confirmed.
+            return {
+              ...prev,
+              compositionEnd,
+              awaitingTrigger: false,
+              query: doc.textBetween(queryStart, selection.to),
+            };
           },
         },
 
         props: {
+          handleDOMEvents: {
+            compositionstart() {
+              // ProseMirror flushes the new selection before view.composing is true.
+              composing = true;
+            },
+            blur() {
+              composing = false;
+            },
+            compositionend(pmView) {
+              composing = false;
+              const pending = suggestionMenuPluginKey.getState(pmView.state);
+              if (!pending?.awaitingTrigger) {
+                return;
+              }
+
+              // Let ProseMirror process the final insertion before dismissing.
+              const win = pmView.dom.ownerDocument.defaultView;
+              win?.requestAnimationFrame(() => {
+                if (
+                  !pmView.isDestroyed &&
+                  !pmView.composing &&
+                  suggestionMenuPluginKey.getState(pmView.state) === pending
+                ) {
+                  view?.closeMenu();
+                }
+              });
+            },
+          },
+
           handleTextInput(view, from, _to, text, deflt) {
             const doc = view.state.doc;
             // Sort triggers by length (longest first) so that a more specific
@@ -402,7 +485,10 @@ export const SuggestionMenu = createExtension(({ editor }) => {
               this as Plugin
             ).getState(state);
 
-            if (suggestionPluginState === undefined) {
+            if (
+              suggestionPluginState === undefined ||
+              suggestionPluginState.awaitingTrigger
+            ) {
               return null;
             }
 
