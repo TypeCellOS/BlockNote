@@ -176,7 +176,7 @@ export const FormattingToolbarExtension = createExtension(({ editor }) => {
       dom.addEventListener(
         "pointercancel",
         () => {
-          preventShowWhileMouseDown = true;
+          preventShowWhileMouseDown = false;
         },
         { signal, capture: true },
       );
