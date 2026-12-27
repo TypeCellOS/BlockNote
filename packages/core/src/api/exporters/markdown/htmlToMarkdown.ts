@@ -696,7 +696,15 @@ function serializeInlineContent(el: Element, inTable = false): string {
           const plainText = childEl.childElementCount
             ? null
             : childEl.textContent;
-          result += formatLink(text, href, plainText);
+          const content = text.replace(/(?:\\\n|\s)+$/, "").trimStart();
+          if (!content) {
+            result += formatLink(text, href, plainText);
+            break;
+          }
+          const start = text.indexOf(content);
+          const leading = text.slice(0, start);
+          const trailing = text.slice(start + content.length);
+          result += leading + formatLink(content, href, plainText) + trailing;
           break;
         }
         case "br":
