@@ -655,7 +655,7 @@ function serializeDetails(el: HTMLElement, ctx: SerializeContext): string {
 function serializeInlineContent(el: Element, inTable = false): string {
   let result = "";
 
-  mergeAdjacentItalicElements(el);
+  mergeAdjacentEmphasis(el);
 
   for (const child of Array.from(el.childNodes)) {
     if (child.nodeType === 3 /* Node.TEXT_NODE */) {
@@ -664,22 +664,16 @@ function serializeInlineContent(el: Element, inTable = false): string {
     } else if (child.nodeType === 1 /* Node.ELEMENT_NODE */) {
       const childEl = child as HTMLElement;
       const tag = childEl.tagName.toLowerCase();
+      const emphasis = emphasisDelimiter(tag);
+      if (emphasis) {
+        result += wrapWithDelimiter(
+          serializeInlineContent(childEl, inTable),
+          emphasis,
+        );
+        continue;
+      }
 
       switch (tag) {
-        case "strong":
-        case "b":
-          result += wrapWithDelimiter(
-            serializeInlineContent(childEl, inTable),
-            "**",
-          );
-          break;
-        case "em":
-        case "i":
-          result += wrapWithDelimiter(
-            serializeInlineContent(childEl, inTable),
-            "*",
-          );
-          break;
         case "s":
         case "del":
           result += wrapWithDelimiter(
@@ -748,23 +742,76 @@ function serializeInlineContent(el: Element, inTable = false): string {
 // Merge siblings in the temporary export DOM before serializing their children.
 // This turns `<em><s>a</s></em><em>b</em>` into `*~~a~~b*` instead of the
 // ambiguous `*~~a~~**b*`.
-function mergeAdjacentItalicElements(parent: Element) {
+function mergeAdjacentEmphasis(parent: Element) {
   for (const element of Array.from(parent.children)) {
     const previous = element.previousElementSibling;
-    if (
-      previous &&
-      previous === element.previousSibling &&
-      isItalicElement(previous) &&
-      isItalicElement(element)
-    ) {
-      previous.append(...Array.from(element.childNodes));
-      element.remove();
+    if (!previous || previous !== element.previousSibling) {
+      continue;
     }
+    const shared = emphasisDelimiter(previous.localName);
+    const outer = emphasisDelimiter(element.localName);
+    if (shared === "*" && outer === "*") {
+      appendChildren(previous, element);
+      continue;
+    }
+
+    const nested = element.firstElementChild;
+    const next = element.nextElementSibling;
+    if (
+      !shared ||
+      !outer ||
+      !nested ||
+      element.childNodes.length !== 1 ||
+      !next ||
+      next !== element.nextSibling ||
+      emphasisDelimiter(next.localName) !== shared ||
+      !isNonBlankText(previous.lastChild) ||
+      !isNonBlankText(next.firstChild)
+    ) {
+      continue;
+    }
+    const inner = emphasisDelimiter(nested.localName);
+    const text = nested.firstChild;
+    if (
+      !inner ||
+      inner === outer ||
+      !isNonBlankText(text) ||
+      text !== nested.lastChild
+    ) {
+      continue;
+    }
+    if (shared === outer) {
+      appendChildren(previous, element);
+    } else {
+      element.replaceChildren(text);
+      previous.append(element);
+    }
+    appendChildren(previous, next);
   }
 }
 
-function isItalicElement(element: Element): boolean {
-  return element.localName === "em" || element.localName === "i";
+function appendChildren(target: Element, source: Element) {
+  while (source.firstChild) {
+    target.append(source.firstChild);
+  }
+  source.remove();
+}
+
+function isNonBlankText(node: ChildNode | null): node is Text {
+  return node?.nodeType === 3 && /\S/.test(node.nodeValue ?? "");
+}
+
+function emphasisDelimiter(tag: string) {
+  switch (tag) {
+    case "em":
+    case "i":
+      return "*";
+    case "strong":
+    case "b":
+      return "**";
+    default:
+      return undefined;
+  }
 }
 
 function serializeCodeSpan(text: string): string {
