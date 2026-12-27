@@ -1,0 +1,6 @@
+/pkg/weavon.mjs
+/pkg/weavon.d.mts
+/pkg/weavon_wasm.wasm
+/pkg/LICENSE-*
+/pkg/THIRD_PARTY_NOTICES.md
+/pkg/third_party/

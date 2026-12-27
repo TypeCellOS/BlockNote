@@ -1,6 +1,8 @@
 import react from "@vitejs/plugin-react";
+import { execFile } from "node:child_process";
 import { mkdirSync, renameSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { promisify } from "node:util";
 import { webpackStats } from "rollup-plugin-webpack-stats";
 import Inspect from "vite-plugin-inspect";
 
@@ -31,7 +33,32 @@ function moveRelativeCIStats(): Plugin {
   };
 }
 
+function weavonWasm(): Plugin {
+  let build: Promise<unknown> | undefined;
+  return {
+    name: "blocknote-weavon-wasm",
+    apply: "serve",
+    async load(id) {
+      // Only contributors opening the conversion example need Rust. Share
+      // one build between the editor and its worker.
+      if (id.endsWith("/packages/import-export/pkg/index.mjs")) {
+        build ??= promisify(execFile)("vp", ["run", "build:wasm"], {
+          cwd: resolve(__dirname, "../packages/import-export"),
+        }).catch((error) => {
+          build = undefined;
+          throw error;
+        });
+        await build;
+      }
+    },
+  };
+}
+
 const devAliases: Record<string, string> = {
+  "@blocknote/import-export": resolve(
+    __dirname,
+    "../packages/import-export/src",
+  ),
   "@blocknote/core": resolve(__dirname, "../packages/core/src"),
   "@blocknote/react": resolve(__dirname, "../packages/react/src"),
   "@blocknote/ariakit": resolve(__dirname, "../packages/ariakit/src"),
@@ -114,6 +141,7 @@ export default defineConfig((conf): UserConfig => ({
     },
   },
   plugins: [
+    weavonWasm(),
     typescriptBuild("typecheck"),
     react(),
     // Only the RelativeCI upload in GitHub Actions consumes this report.
@@ -124,7 +152,7 @@ export default defineConfig((conf): UserConfig => ({
     tailwindcss(),
   ],
   optimizeDeps: {
-    // link: ['vite-react-ts-components'],
+    exclude: ["@blocknote/import-export"],
   },
   build: {
     outDir,
