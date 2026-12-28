@@ -48,7 +48,12 @@ export function SuggestionMenuWrapper<Item>(props: {
     getItems,
   );
 
-  useCloseSuggestionMenuNoItems(items, usedQuery, closeMenu);
+  // Backspace can restore the last completed query while a new lookup runs.
+  useCloseSuggestionMenuNoItems(
+    items,
+    loadingState === "loaded" && usedQuery === query ? query : undefined,
+    closeMenu,
+  );
 
   const { selectedIndex } = useSuggestionMenuKeyboardNavigation(
     editor,

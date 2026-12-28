@@ -1,6 +1,12 @@
 import { describe, expect } from "vite-plus/test";
 import { server, userEvent } from "vite-plus/test/browser";
 
+import * as Y14 from "@y/y";
+import { TextSelection } from "prosemirror-state";
+import * as Y from "yjs";
+import { withCollaboration as withY14 } from "../../y/extensions/index.js";
+import { withCollaboration } from "../../yjs/extensions/index.js";
+
 import { SuggestionMenu } from "./SuggestionMenu.js";
 
 describe("SuggestionMenu", () => {
@@ -375,6 +381,287 @@ describe("SuggestionMenu", () => {
       menu.clearQuery();
       expect(editor.getBlock("paragraph")?.content).toEqual([
         { type: "text", text: "yx", styles: {} },
+      ]);
+    },
+  );
+
+  it.runIf(server.browser === "chromium").for([
+    { trigger: "typed", selected: false },
+    { trigger: "typed", selected: true },
+    { trigger: "inserted", selected: false },
+    { trigger: "inserted", selected: true },
+  ])(
+    "keeps the IME query when a peer types before a trigger ($trigger, selected: $selected)",
+    async (
+      { trigger, selected },
+      { imeComposition, setupEditor, onTestFinished },
+    ) => {
+      const local = new Y.Doc();
+      const remote = new Y.Doc();
+      onTestFinished(() => {
+        local.destroy();
+        remote.destroy();
+      });
+      function mount(doc: Y.Doc, name: string) {
+        return setupEditor({
+          mountType: "dom",
+          ...withCollaboration({
+            extensions: [],
+            collaboration: {
+              fragment: doc.getXmlFragment("doc"),
+              user: { name, color: "#ff0000" },
+            },
+          }),
+        });
+      }
+
+      const { editor } = await mount(local, "Local");
+      editor.insertInlineContent("tail");
+      Y.applyUpdate(remote, Y.encodeStateAsUpdate(local));
+      const { editor: peer } = await mount(remote, "Remote");
+      const menu = editor.getExtension(SuggestionMenu)!;
+      editor.setTextCursorPosition(editor.document[0], "start");
+      editor.focus();
+      if (trigger === "typed") {
+        menu.addSuggestionMenu({ triggerCharacter: "@" });
+        await userEvent.keyboard("@");
+      } else {
+        menu.openSuggestionMenu("@", { deleteTriggerCharacter: true });
+      }
+      await imeComposition([
+        {
+          type: "setComposition",
+          text: "あ",
+          selectionStart: selected ? 0 : 1,
+          selectionEnd: 1,
+        },
+      ]);
+      await expect
+        .poll(() => menu.store.state)
+        .toMatchObject({ show: true, query: "あ" });
+
+      Y.applyUpdate(remote, Y.encodeStateAsUpdate(local));
+      peer.setTextCursorPosition(peer.document[0], "start");
+      peer.insertInlineContent("y");
+      Y.applyUpdate(local, Y.encodeStateAsUpdate(remote));
+      expect(menu.store.state).toMatchObject({ show: true, query: "あ" });
+
+      await imeComposition([{ type: "commit", text: "亜" }]);
+      await expect
+        .poll(() => menu.store.state)
+        .toMatchObject({ show: true, query: "亜" });
+      menu.closeMenu();
+      menu.clearQuery();
+      expect(editor.document[0].content).toEqual([
+        { type: "text", text: "ytail", styles: {} },
+      ]);
+    },
+  );
+
+  it("opens a menu without a trigger in a new collaborative document", async ({
+    setupEditor,
+    onTestFinished,
+  }) => {
+    const doc = new Y14.Doc();
+    onTestFinished(() => doc.destroy());
+    const { editor } = await setupEditor({
+      mountType: "dom",
+      ...withY14({
+        extensions: [],
+        collaboration: {
+          fragment: doc.get("doc"),
+          user: { name: "Local", color: "#ff0000" },
+        },
+      }),
+    });
+    const menu = editor.getExtension(SuggestionMenu)!;
+    editor.setTextCursorPosition(editor.document[0], "start");
+    menu.openSuggestionMenu("@");
+    editor.insertInlineContent("ab");
+    expect(menu.store.state).toMatchObject({ show: true, query: "ab" });
+
+    menu.closeMenu();
+    menu.clearQuery();
+    expect(editor.isEmpty).toBe(true);
+  });
+
+  it.for(["@", "img:", ""])(
+    "tracks the query after closing the menu (trigger: '%s')",
+    async (trigger, { setupEditor }) => {
+      const { editor } = await setupEditor({
+        mountType: "dom",
+        initialContent: [{ id: "paragraph", type: "paragraph", content: "x" }],
+      });
+      const menu = editor.getExtension(SuggestionMenu)!;
+      editor.setTextCursorPosition("paragraph", "end");
+      menu.openSuggestionMenu(trigger || "@", {
+        deleteTriggerCharacter: !!trigger,
+      });
+      editor.insertInlineContent("ab");
+      expect(menu.store.state).toMatchObject({ show: true, query: "ab" });
+
+      menu.closeMenu();
+      editor.transact((tr) => tr.insertText("y", tr.selection.$from.start()));
+      menu.clearQuery();
+
+      expect(editor.getBlock("paragraph")?.content).toEqual([
+        { type: "text", text: "yx", styles: {} },
+      ]);
+    },
+  );
+
+  it.for([
+    { replacement: "cd", expected: "x@cd" },
+    { replacement: "y@ab", expected: "x@y@ab" },
+  ])(
+    "keeps a closed query changed to '$replacement'",
+    async ({ replacement, expected }, { setupEditor }) => {
+      const { editor } = await setupEditor({
+        mountType: "dom",
+        initialContent: [{ id: "paragraph", type: "paragraph", content: "x" }],
+      });
+      const menu = editor.getExtension(SuggestionMenu)!;
+      editor.setTextCursorPosition("paragraph", "end");
+      menu.openSuggestionMenu("@", { deleteTriggerCharacter: true });
+      editor.insertInlineContent("ab");
+      menu.closeMenu();
+
+      editor.transact((tr) => {
+        const end = tr.selection.from;
+        tr.insertText(replacement, end - 2, end);
+      });
+      menu.clearQuery();
+
+      expect(editor.getBlock("paragraph")?.content).toEqual([
+        { type: "text", text: expected, styles: {} },
+      ]);
+    },
+  );
+
+  it.for([
+    { content: "x@ab", query: "ab", removed: "@ab", expected: "x@ab" },
+    { content: "x@", query: "", removed: "@", expected: "x@" },
+    { content: "x@", query: "ab", removed: "@", expected: "x@ab" },
+  ])(
+    "keeps an identical earlier match after removing $removed from $content@$query",
+    async ({ content, query, removed, expected }, { setupEditor }) => {
+      const { editor } = await setupEditor({
+        mountType: "dom",
+        initialContent: [{ id: "paragraph", type: "paragraph", content }],
+      });
+      const menu = editor.getExtension(SuggestionMenu)!;
+      editor.setTextCursorPosition("paragraph", "end");
+      menu.openSuggestionMenu("@", { deleteTriggerCharacter: true });
+      if (query) {
+        editor.insertInlineContent(query);
+      }
+      menu.closeMenu();
+
+      editor.transact((tr) => {
+        const start = tr.selection.from - query.length - 1;
+        tr.delete(start, start + removed.length);
+      });
+      menu.clearQuery();
+
+      expect(editor.getBlock("paragraph")?.content).toEqual([
+        { type: "text", text: expected, styles: {} },
+      ]);
+    },
+  );
+
+  it.for([
+    { edit: "insert a copy", expected: "x@ab@ab" },
+    { edit: "replace the block", expected: "x@ab" },
+    { edit: "clear in a transaction", expected: "x" },
+  ])(
+    "checks the original query in a collaborative editor ($edit)",
+    async ({ edit, expected }, { setupEditor, onTestFinished }) => {
+      const doc = new Y.Doc();
+      onTestFinished(() => doc.destroy());
+      const { editor } = await setupEditor({
+        mountType: "dom",
+        ...withCollaboration({
+          extensions: [],
+          collaboration: {
+            fragment: doc.getXmlFragment("doc"),
+            user: { name: "Local", color: "#ff0000" },
+          },
+        }),
+      });
+      editor.insertInlineContent("x");
+      const { id } = editor.document[0];
+      const menu = editor.getExtension(SuggestionMenu)!;
+      menu.openSuggestionMenu("@", { deleteTriggerCharacter: true });
+      editor.insertInlineContent("ab");
+      menu.closeMenu();
+
+      if (edit === "insert a copy") {
+        editor.transact((tr) => {
+          const end = tr.selection.from;
+          tr.insertText("@ab", end - 3);
+          tr.setSelection(TextSelection.create(tr.doc, end));
+        });
+      } else if (edit === "replace the block") {
+        editor.replaceBlocks(
+          [id],
+          [{ id, type: "paragraph", content: "x@ab" }],
+        );
+        editor.setTextCursorPosition(id, "end");
+      }
+
+      if (edit === "clear in a transaction") {
+        editor.transact(() => menu.clearQuery());
+      } else {
+        menu.clearQuery();
+      }
+
+      expect(editor.getBlock(id)?.content).toEqual([
+        { type: "text", text: expected, styles: {} },
+      ]);
+    },
+  );
+
+  it.for(["on close", "after close"])(
+    "does not clear matching text in another block when the original is removed %s",
+    async (when, { setupEditor, onTestFinished }) => {
+      const doc = new Y14.Doc();
+      onTestFinished(() => doc.destroy());
+      const { editor } = await setupEditor({
+        mountType: "dom",
+        ...withY14({
+          extensions: [],
+          collaboration: {
+            fragment: doc.get("doc"),
+            user: { name: "Local", color: "#ff0000" },
+          },
+        }),
+      });
+      editor.insertInlineContent("x");
+      const first = editor.document[0];
+      const [second] = editor.insertBlocks(
+        [{ type: "paragraph", content: "x@ab" }],
+        first,
+        "after",
+      );
+      const menu = editor.getExtension(SuggestionMenu)!;
+      editor.setTextCursorPosition(first, "end");
+      menu.openSuggestionMenu("@", { deleteTriggerCharacter: true });
+      editor.insertInlineContent("ab");
+
+      if (when === "after close") {
+        menu.closeMenu();
+      }
+      editor.transact(() => {
+        if (when === "on close") {
+          menu.closeMenu();
+        }
+        editor.removeBlocks([first]);
+        editor.setTextCursorPosition(second, "end");
+      });
+      menu.clearQuery();
+
+      expect(editor.getBlock(second)?.content).toEqual([
+        { type: "text", text: "x@ab", styles: {} },
       ]);
     },
   );

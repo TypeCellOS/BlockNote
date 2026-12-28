@@ -21,14 +21,7 @@ export function useCloseSuggestionMenuNoItems<Item>(
       return;
     }
 
-    // The IME can commit the same text without loading new items.
-    const dom = editor?.domElement;
-    if (dom && editor.prosemirrorView.composing) {
-      dom.addEventListener("compositionend", recheck);
-      return () => dom.removeEventListener("compositionend", recheck);
-    }
-
-    // Don't dismiss a converted query while its items are loading.
+    // The IME may have committed a different query before React renders it.
     const menu = editor?.getExtension(SuggestionMenu)?.store.state;
     if (menu?.show && menu.query !== usedQuery) {
       return;
@@ -36,12 +29,20 @@ export function useCloseSuggestionMenuNoItems<Item>(
 
     if (items.length > 0) {
       lastUsefulQueryLength.current = usedQuery.length;
-    } else if (
-      usedQuery.length - lastUsefulQueryLength.current >
-      invalidQueries
-    ) {
-      closeMenu();
+      return;
     }
+    if (usedQuery.length - lastUsefulQueryLength.current <= invalidQueries) {
+      return;
+    }
+
+    // The IME can commit the same text without loading new items.
+    const dom = editor?.domElement;
+    if (dom && editor.prosemirrorView.composing) {
+      dom.addEventListener("compositionend", recheck);
+      return () => dom.removeEventListener("compositionend", recheck);
+    }
+
+    closeMenu();
     return;
   }, [closeMenu, revision, editor, invalidQueries, items.length, usedQuery]);
 }

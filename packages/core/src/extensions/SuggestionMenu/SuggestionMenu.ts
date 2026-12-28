@@ -1,4 +1,4 @@
-import { findParentNode, posToDOMRect } from "@tiptap/core";
+import { type EditorEvents, findParentNode, posToDOMRect } from "@tiptap/core";
 import { EditorState, Plugin, PluginKey, Transaction } from "prosemirror-state";
 import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
 
@@ -20,8 +20,19 @@ export type SuggestionMenuState = UiElementPosition & {
 
 class SuggestionMenuView {
   public state?: SuggestionMenuState;
+  queryStartPos?: () => number;
   public emitUpdate: (triggerCharacter: string) => void;
   private rootEl?: Document | ShadowRoot;
+  private closedQuery?: {
+    doc: Transaction["doc"];
+    from: number;
+    to: number;
+    anchors?: {
+      start: () => number;
+      afterFirst: () => number;
+      end: () => number;
+    };
+  };
   pluginState: SuggestionPluginState;
 
   constructor(
@@ -42,6 +53,7 @@ class SuggestionMenuView {
       });
     };
 
+    this.editor._tiptapEditor.on("transaction", this.mapClosedQuery);
     this.rootEl = view.root;
 
     // Setting capture=true ensures that any parent container of the editor that
@@ -124,7 +136,36 @@ class SuggestionMenuView {
       return;
     }
 
+    // Opening a menu can itself insert the trigger. Wait for the view update
+    // to anchor the query to it, after Yjs has synced the transaction.
+    if (
+      !this.queryStartPos ||
+      next?.decorationId !== prev?.decorationId ||
+      (prev?.awaitingTrigger && !next?.awaitingTrigger)
+    ) {
+      // Opening without a trigger on a new document can precede the first
+      // Yjs item. In that case wait until there is text to track.
+      this.queryStartPos =
+        !next ||
+        !this.editor.getExtension("yPositionMapping") ||
+        (next.triggerStart === next.queryEnd && this.editor.isEmpty)
+          ? undefined
+          : trackPosition(
+              this.editor,
+              next.triggerStart +
+                (next.deleteTriggerCharacter
+                  ? next.triggerCharacter.length
+                  : 0),
+            );
+    }
+
     this.pluginState = stopped ? prev : next;
+    // Menu items can close before clearing the query. Its coordinates
+    // still refer to the document before the closing transaction.
+    this.closedQuery =
+      stopped && !prev.awaitingTrigger && prev.triggerStart < prev.queryEnd
+        ? { doc: prevState.doc, from: prev.triggerStart, to: prev.queryEnd }
+        : undefined;
 
     if (stopped || !this.editor.isEditable) {
       // If the menu was never actually shown (`state` is still undefined - e.g.
@@ -188,6 +229,7 @@ class SuggestionMenuView {
   }
 
   destroy() {
+    this.editor._tiptapEditor.off("transaction", this.mapClosedQuery);
     this.rootEl?.removeEventListener("scroll", this.handleScroll, true);
   }
 
@@ -195,30 +237,126 @@ class SuggestionMenuView {
     this.editor.transact((tr) => tr.setMeta(suggestionMenuPluginKey, null));
   };
 
+  private mapClosedQuery = ({
+    transaction,
+    appendedTransactions,
+  }: EditorEvents["transaction"]) => {
+    const range = this.closedQuery;
+    if (!range) {
+      return;
+    }
+    // An editor state can be applied speculatively. Only follow steps
+    // that were actually dispatched, including appended transactions.
+    this.closedQuery = undefined;
+    for (const tr of [transaction, ...appendedTransactions]) {
+      if (!tr.docChanged) {
+        continue;
+      }
+      if (tr.before !== range.doc) {
+        return;
+      }
+
+      if (getYSyncMeta(tr) || tr.getMeta("y-sync-transaction")) {
+        // Sync may replace the whole document. A deletion can collapse one
+        // side of the trigger, so verify both sides of its first character.
+        const anchors = range.anchors;
+        if (!anchors) {
+          return;
+        }
+        try {
+          range.from = anchors.start();
+          if (range.from + 1 !== anchors.afterFirst()) {
+            return;
+          }
+          range.to = anchors.end();
+        } catch (error) {
+          // A peer removed the block that owned the query.
+          if (
+            error instanceof Error &&
+            error.message === "Position not found, cannot track positions"
+          ) {
+            return;
+          }
+          throw error;
+        }
+      } else {
+        // Local steps distinguish insertions of identical text that Yjs can
+        // represent as a single insertion on either side of the query.
+        const from = tr.mapping.mapResult(range.from, 1);
+        const to = tr.mapping.mapResult(range.to, -1);
+        if (from.deleted || to.deleted) {
+          return;
+        }
+        range.from = from.pos;
+        range.to = to.pos;
+        range.anchors = undefined;
+      }
+      range.doc = tr.doc;
+    }
+    // Stop tracking as soon as the cursor leaves the query.
+    const { doc, selection } = this.view.state;
+    if (
+      range.doc !== doc ||
+      range.from >= range.to ||
+      (range.to !== selection.from && range.to !== selection.to)
+    ) {
+      return;
+    }
+    if (!range.anchors && this.editor.getExtension("yPositionMapping")) {
+      range.anchors = {
+        start: trackPosition(this.editor, range.from, "right"),
+        afterFirst: trackPosition(this.editor, range.from + 1),
+        end: trackPosition(this.editor, range.to),
+      };
+    }
+    this.closedQuery = range;
+  };
+
+  private matchesQuery(from: number, to: number) {
+    const closed = this.closedQuery;
+    if (closed) {
+      return (
+        closed.doc === this.view.state.doc &&
+        closed.from === from &&
+        closed.to === to
+      );
+    }
+    return (
+      this.pluginState === suggestionMenuPluginKey.getState(this.view.state) &&
+      to === this.pluginState?.queryEnd
+    );
+  }
+
   clearQuery = () => {
     if (this.pluginState === undefined || this.pluginState.awaitingTrigger) {
       return;
     }
 
-    const selection = this.editor.transact((tr) => tr.selection);
+    const {
+      triggerStart,
+      queryEnd,
+      triggerCharacter,
+      deleteTriggerCharacter,
+      query,
+    } = this.pluginState;
+    const { selection, doc } = this.editor.transact((tr) => tr);
     const composing = this.editor.prosemirrorView.composing;
+    const to = composing ? selection.to : selection.from;
+    const from = to - (queryEnd - triggerStart);
     if (
-      composing &&
-      (!selection.$from.sameParent(selection.$to) ||
-        selection.to !== this.pluginState.queryEnd)
+      doc !== this.view.state.doc ||
+      !selection.$from.sameParent(selection.$to) ||
+      from < selection.$from.start() ||
+      !this.matchesQuery(from, to) ||
+      doc.textBetween(from, to) !==
+        (deleteTriggerCharacter ? triggerCharacter : "") + query
     ) {
       return;
     }
 
-    this.editor._tiptapEditor
-      .chain()
-      .focus()
-      // TODO need to make an API for this
-      .deleteRange({
-        from: this.pluginState.triggerStart,
-        to: composing ? selection.to : selection.from,
-      })
-      .run();
+    this.closedQuery = undefined;
+    this.editor.transact((tr) => tr.delete(from, to).scrollIntoView());
+    this.editor.focus();
   };
 }
 
@@ -226,13 +364,13 @@ type SuggestionPluginState =
   | {
       triggerCharacter: string;
       deleteTriggerCharacter: boolean;
-      queryStartPos: () => number;
       triggerStart: number;
       queryEnd: number;
       query: string;
       decorationId: string;
       awaitingTrigger?: boolean;
       compositionEnd?: number;
+      triggerMovedDuringComposition?: boolean;
       ignoreQueryLength?: boolean;
     }
   | undefined;
@@ -378,11 +516,9 @@ export const SuggestionMenu = createExtension(({ editor }) => {
               // Some keyboards keep composed text selected, so use its end.
               const queryEnd = newState.selection.to;
               const triggerStart = queryEnd - triggerLength;
-              const trackedPosition = trackPosition(editor, triggerStart);
               return {
                 triggerCharacter,
                 deleteTriggerCharacter,
-                queryStartPos: () => trackedPosition() + triggerLength,
                 triggerStart,
                 queryEnd,
                 query: "",
@@ -427,9 +563,10 @@ export const SuggestionMenu = createExtension(({ editor }) => {
             const side = triggerLength > 0 && !prev.awaitingTrigger ? 1 : -1;
             // Yjs resolves relative positions during sync. The regular position
             // tracker only sees this transaction after the plugin has applied it.
-            const triggerStart = getYSyncMeta(transaction)
-              ? prev.queryStartPos() - triggerLength
-              : transaction.mapping.map(prev.triggerStart, side);
+            const triggerStart =
+              getYSyncMeta(transaction) && view?.queryStartPos
+                ? view.queryStartPos() - triggerLength
+                : transaction.mapping.map(prev.triggerStart, side);
             const queryStart = triggerStart + triggerLength;
             if (selection.to < queryStart) {
               // iOS can remove and reinsert the trigger during a single commit.
@@ -464,6 +601,8 @@ export const SuggestionMenu = createExtension(({ editor }) => {
             return {
               ...prev,
               compositionEnd,
+              triggerMovedDuringComposition:
+                inComposition && triggerStart !== prev.triggerStart,
               awaitingTrigger: false,
               triggerStart,
               queryEnd: selection.to,
@@ -575,6 +714,12 @@ export const SuggestionMenu = createExtension(({ editor }) => {
                 ]);
               }
             }
+            // Rewrapping a moving trigger can interrupt native composition
+            // and turn the commit into a second insertion.
+            if (suggestionPluginState.triggerMovedDuringComposition) {
+              return null;
+            }
+
             // Creates an inline decoration around the trigger character.
             return DecorationSet.create(state.doc, [
               Decoration.inline(

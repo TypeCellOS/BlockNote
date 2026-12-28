@@ -141,6 +141,63 @@ describe("SuggestionMenuController", () => {
       },
     );
 
+    it.runIf(server.browser === "chromium")(
+      "counts unmatched characters from the last match during composition",
+      async ({ setupEditor, page, userEvent, imeComposition }) => {
+        const { editor } = await setupEditor({ props, children: controller });
+        editor.focus();
+        await userEvent.keyboard("/");
+        await expect.element(page.getByRole("option")).toHaveLength(3);
+        await imeComposition([{ type: "setComposition", text: "first" }]);
+        await expect.element(page.getByRole("option")).toHaveLength(1);
+        await imeComposition([{ type: "setComposition", text: "firstx" }]);
+        const empty = editor.dictionary.suggestion_menu.no_items_title;
+        await expect.element(page.getByText(empty)).toBeVisible();
+        await imeComposition([{ type: "commit", text: "firstx" }]);
+
+        await userEvent.keyboard("yz");
+        expect(
+          editor.getExtension(SuggestionMenuExtension)?.store.state,
+        ).toMatchObject({
+          show: true,
+          query: "firstxyz",
+        });
+        await userEvent.keyboard("z");
+        await expect.element(page.getByRole("listbox")).not.toBeInTheDocument();
+      },
+    );
+
+    it.runIf(server.browser === "chromium")(
+      "rechecks empty results after returning to the same query",
+      async ({ setupEditor, page, userEvent, imeComposition, pressKey }) => {
+        const lookup = vi.fn(getItems);
+        const { editor } = await setupEditor({
+          props,
+          children: (
+            <SuggestionMenuController triggerCharacter="/" getItems={lookup} />
+          ),
+        });
+        editor.focus();
+        await userEvent.keyboard("/");
+        await expect.element(page.getByRole("option")).toHaveLength(3);
+        await imeComposition([{ type: "setComposition", text: "abcd" }]);
+        const empty = editor.dictionary.suggestion_menu.no_items_title;
+        await expect.element(page.getByText(empty)).toBeVisible();
+
+        const pending = Promise.withResolvers<[]>();
+        lookup.mockReturnValue(pending.promise);
+        await imeComposition([{ type: "commit", text: "abcde" }]);
+        await expect.poll(() => lookup.mock.calls.at(-1)?.[0]).toBe("abcde");
+        await pressKey("Backspace");
+        await expect.poll(() => lookup.mock.calls.at(-1)?.[0]).toBe("abcd");
+        expect(editor.getExtension(SuggestionMenuExtension)?.shown()).toBe(
+          true,
+        );
+        pending.resolve([]);
+        await expect.element(page.getByRole("listbox")).not.toBeInTheDocument();
+      },
+    );
+
     it("waits for the minimum query length before showing suggestions", async ({
       setupEditor,
       page,
