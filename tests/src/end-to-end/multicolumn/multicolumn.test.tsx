@@ -81,6 +81,37 @@ async function setupColumns(setupEditor: SetupEditor, after?: string) {
 }
 
 describe("Check Multi-Column Behaviour", () => {
+  it("does not animate an indent when wrapping paragraphs in columns", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor({
+      schema,
+      initialContent: [
+        { id: "first", type: "paragraph", content: "Monday" },
+        { id: "second", type: "paragraph", content: "Tuesday" },
+      ],
+    });
+    const paragraphs = editor.document;
+    editor.replaceBlocks(paragraphs, [
+      {
+        type: "columnList",
+        children: paragraphs.map((block) => ({
+          type: "column" as const,
+          children: [block],
+        })),
+      },
+    ]);
+
+    // Check before the next tick clears the previous-depth decorations.
+    const blocks = editor.domElement!.querySelectorAll(
+      ".bn-block-column > .bn-block-outer",
+    );
+    expect(blocks).toHaveLength(2);
+    for (const block of blocks) {
+      expect(getComputedStyle(block).marginInlineStart).toBe("0px");
+    }
+  });
+
   it("moves an empty paragraph into the preceding column on Backspace beforeinput", async ({
     setupEditor,
   }) => {
