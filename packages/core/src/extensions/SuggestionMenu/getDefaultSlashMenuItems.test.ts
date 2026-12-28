@@ -1,5 +1,6 @@
 import { describe, expect } from "vite-plus/test";
 
+import { layoutSchema } from "../../api/blockManipulation/layoutBlocks/layoutBlocks.fixture.js";
 import { installHeadlessPlugins } from "../testHeadlessEditor.js";
 import { insertOrUpdateBlockForSlashMenu } from "./getDefaultSlashMenuItems.js";
 
@@ -157,4 +158,115 @@ it("uses the cursor position set inside a transaction (#3536)", async ({
   });
   expect(editor.undo()).toBe(true);
   expect(editor.document).toEqual(before);
+});
+
+describe("cursor after inserting a block without content", () => {
+  it("moves to the start of the block that follows", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor({
+      initialContent: [
+        { id: "source", type: "paragraph" },
+        { id: "following", type: "paragraph", content: "Following text" },
+      ],
+    });
+    editor.setTextCursorPosition("source", "start");
+
+    insertOrUpdateBlockForSlashMenu(editor, { type: "divider" });
+
+    expect(editor.getTextCursorPosition().block.id).toBe("following");
+    expect(editor.transact((tr) => tr.selection.$from.parentOffset)).toBe(0);
+    expect(editor.document.map((block) => block.id)).toEqual([
+      "source",
+      "following",
+    ]);
+  });
+
+  it("enters a layout block that follows, at its first block", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor({
+      schema: layoutSchema,
+      initialContent: [
+        { id: "source", type: "paragraph" },
+        {
+          id: "grid",
+          type: "grid",
+          children: [
+            {
+              id: "cell-0",
+              type: "gridCell",
+              children: [{ id: "first", type: "paragraph", content: "First" }],
+            },
+            {
+              id: "cell-1",
+              type: "gridCell",
+              children: [
+                { id: "second", type: "paragraph", content: "Second" },
+              ],
+            },
+          ],
+        },
+        { id: "trailing", type: "paragraph", content: "Trailing" },
+      ],
+    });
+    editor.setTextCursorPosition("source", "start");
+
+    insertOrUpdateBlockForSlashMenu(editor, { type: "divider" });
+
+    expect(editor.getTextCursorPosition().block.id).toBe("first");
+    expect(editor.transact((tr) => tr.selection.$from.parentOffset)).toBe(0);
+    expect(editor.document.map((block) => block.id)).toEqual([
+      "source",
+      "grid",
+      "trailing",
+    ]);
+  });
+
+  it("adds a paragraph in the same layout block when nothing follows there", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor({
+      schema: layoutSchema,
+      initialContent: [
+        {
+          id: "grid",
+          type: "grid",
+          children: [
+            {
+              id: "cell-0",
+              type: "gridCell",
+              children: [
+                { id: "first", type: "paragraph", content: "First" },
+                { id: "source", type: "paragraph" },
+              ],
+            },
+            {
+              id: "cell-1",
+              type: "gridCell",
+              children: [
+                { id: "second", type: "paragraph", content: "Second" },
+              ],
+            },
+          ],
+        },
+        { id: "trailing", type: "paragraph", content: "Trailing" },
+      ],
+    });
+    editor.setTextCursorPosition("source", "start");
+
+    insertOrUpdateBlockForSlashMenu(editor, { type: "divider" });
+
+    const cell = editor.getBlock("cell-0")!.children;
+    expect(cell.map((block) => block.type)).toEqual([
+      "paragraph",
+      "divider",
+      "paragraph",
+    ]);
+    expect(editor.getTextCursorPosition().block.id).toBe(cell[2].id);
+    expect(editor.document.map((block) => block.id)).toEqual([
+      "grid",
+      "trailing",
+    ]);
+  });
 });

@@ -17,39 +17,38 @@ import { FormattingToolbarExtension } from "../FormattingToolbar/FormattingToolb
 import { DefaultSuggestionItem } from "./DefaultSuggestionItem.js";
 import { SuggestionMenu } from "./SuggestionMenu.js";
 
-// Sets the editor's text cursor position to the next content editable block,
-// so either a block with inline content or a table. If no such block exists
-// after the current one, an empty paragraph is appended to the end of the
-// document and the cursor is moved to it.
+// Sets the editor's text cursor position to the start of the next content
+// editable block, so either a block with inline content or a table. A layout
+// block (e.g. a column list) is entered, since its editable content is in its
+// children. If no such block follows in the same container, an empty paragraph
+// is inserted right after the current block and the cursor is moved to it.
 function setSelectionToNextContentEditableBlock<
   BSchema extends BlockSchema,
   I extends InlineContentSchema,
   S extends StyleSchema,
 >(editor: BlockNoteEditor<BSchema, I, S>) {
-  let block: Block<BSchema, I, S> | undefined =
-    editor.getTextCursorPosition().block;
-  let contentType = editor.schema.blockSchema[block.type].content;
+  let block: Block<BSchema, I, S> = editor.getTextCursorPosition().block;
 
-  while (contentType === "none") {
-    block = editor.getTextCursorPosition().nextBlock;
-    if (block === undefined) {
-      // No content editable block exists after the current one, so we append
-      // an empty paragraph to the end of the document and move the cursor to
-      // it.
-      const lastBlock = editor.document[editor.document.length - 1];
+  while (editor.schema.blockSchema[block.type].content === "none") {
+    const nextBlock = editor.getTextCursorPosition().nextBlock;
+
+    if (nextBlock === undefined) {
+      // Inserted after the current block rather than at the end of the
+      // document, so the cursor stays in the container it was in.
       const newBlock = editor.insertBlocks(
         [{ type: "paragraph" }],
-        lastBlock,
+        block,
         "after",
       )[0];
       editor.setTextCursorPosition(newBlock, "end");
       return;
     }
-    contentType = editor.schema.blockSchema[block.type].content as
-      | "inline"
-      | "table"
-      | "none";
-    editor.setTextCursorPosition(block, "end");
+
+    // Setting the cursor on a layout block lands it in the block's first
+    // child, so the block to judge is read back from the cursor rather than
+    // assumed to be `nextBlock`.
+    editor.setTextCursorPosition(nextBlock, "start");
+    block = editor.getTextCursorPosition().block;
   }
 }
 
