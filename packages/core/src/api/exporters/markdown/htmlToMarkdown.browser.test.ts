@@ -67,6 +67,19 @@ describe("htmlToMarkdown", () => {
     );
   });
 
+  // The exporter uses these characters as marks while it works.
+  it.each([
+    "<p>a\uFDD0b\uFDD1c\uFDD2d\uFDD3https://example.com/e</p>",
+    "<p><code>a\uFDD0b\uFDD1c\uFDD2d\uFDD3https://example.com/e</code></p>",
+    "<p><strong>a\uFDD4</strong>\uFDD0\uFDD5</p>",
+    '<p><a href="https://example.com/\uFDD0\uFDD1\uFDD2\uFDD3">link</a></p>',
+    "<pre><code>\uFDD0\uFDD1\uFDD2\uFDD3\uFDD4</code></pre>",
+  ])("keeps reserved characters of the document in %j", (html) => {
+    const marks = (text: string) => text.match(/[\uFDD0-\uFDD9]/g);
+
+    expect(marks(htmlToMarkdown(html))).toEqual(marks(html));
+  });
+
   // Unescaped, the text would come back as a quote, heading, list or divider.
   it.each([
     ["<p>&gt;10% of orders failed</p>", "\\>10% of orders failed\n"],

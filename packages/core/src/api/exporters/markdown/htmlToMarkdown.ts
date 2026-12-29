@@ -2,6 +2,8 @@ import { parseLinkFigure } from "../../../blocks/File/helpers/parse/parseLinkFig
 import { detachedDoc } from "../../../util/detachedDoc.js";
 import { parseAutolinkLiteral } from "../../parsers/markdown/autolink.js";
 import { formatLinkDestination } from "./formatLinkDestination.js";
+import { decodeLiteralMarks, encodeLiteralMarks } from "./literalMarks.js";
+import { CLOSES, OPENS, separateDelimiters } from "./separateDelimiters.js";
 import { wrapWithDelimiter } from "./wrapWithDelimiter.js";
 
 /**
@@ -20,12 +22,12 @@ export function htmlToMarkdown(html: string): string {
   // server (JSDOM) environments, unlike `new DOMParser()` which may not be
   // globally available in Node.js.
   const container = detachedDoc().createElement("div");
-  container.innerHTML = html;
+  container.innerHTML = encodeLiteralMarks(html);
   const result = serializeChildren(container, {
     indent: "",
     inListItem: false,
   });
-  return result.trim() + "\n";
+  return decodeLiteralMarks(result.trim()) + "\n";
 }
 
 /** A serialized hard break: a backslash at the end of the line. */
@@ -668,24 +670,15 @@ function serializeInlineContent(el: Element, inTable = false): string {
       switch (tag) {
         case "strong":
         case "b":
-          result += wrapWithDelimiter(
-            serializeInlineContent(childEl, inTable),
-            "**",
-          );
+          result += serializeStyledContent(childEl, "**", inTable);
           break;
         case "em":
         case "i":
-          result += wrapWithDelimiter(
-            serializeInlineContent(childEl, inTable),
-            "*",
-          );
+          result += serializeStyledContent(childEl, "*", inTable);
           break;
         case "s":
         case "del":
-          result += wrapWithDelimiter(
-            serializeInlineContent(childEl, inTable),
-            "~~",
-          );
+          result += serializeStyledContent(childEl, "~~", inTable);
           break;
         case "code":
           result += serializeCodeSpan(childEl.textContent ?? "");
@@ -735,6 +728,18 @@ function serializeInlineContent(el: Element, inTable = false): string {
   }
 
   return result;
+}
+
+function serializeStyledContent(
+  el: Element,
+  delimiter: string,
+  inTable: boolean,
+): string {
+  return wrapWithDelimiter(
+    serializeInlineContent(el, inTable),
+    OPENS + delimiter,
+    delimiter + CLOSES,
+  );
 }
 
 // Merge siblings in the temporary export DOM before serializing their children.
@@ -812,7 +817,9 @@ function serializeBlockText(
   el: Element,
   breakStyle: "native" | "html" | "table" = "native",
 ): string {
-  const content = serializeInlineContent(el, breakStyle === "table");
+  const content = separateDelimiters(
+    serializeInlineContent(el, breakStyle === "table"),
+  );
   if (!content.includes(HARD_BREAK)) {
     return content;
   }

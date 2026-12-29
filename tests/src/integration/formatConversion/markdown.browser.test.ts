@@ -1,7 +1,13 @@
+import { micromark } from "micromark";
+import { gfm, gfmHtml } from "micromark-extension-gfm";
+import type { BlockNoteEditor } from "@blocknote/core";
 import { describe, expect } from "vite-plus/test";
 
 import { partialBlocksToBlocksForTesting } from "../../commands/node/formatConversion.js";
-import { useFileTestEditor } from "../support/testEditorOptions.js";
+import {
+  type testEditorOptions,
+  useFileTestEditor,
+} from "../support/testEditorOptions.js";
 import { testOptionsHost } from "../support/testOptions.js";
 import type { CoreExportCase } from "./export/exportTestInstances.js";
 import { prepareConversionBlocks } from "./prepareConversionBlocks.js";
@@ -65,6 +71,26 @@ function tableText(text: string) {
 
 describe("Markdown export and reimport", () => {
   it.for<RoundTripCase>([
+    {
+      name: "separates a style from a letter only where GFM needs it",
+      input: [
+        {
+          type: "paragraph",
+          content: [
+            "see",
+            {
+              type: "link",
+              href: "https://example.com",
+              content: [{ type: "text", text: "Docs", styles: { bold: true } }],
+            },
+            ", un",
+            { type: "text", text: "believ", styles: { bold: true } },
+            "able",
+          ],
+        },
+      ],
+      markdown: `see<!-- -->**[Docs](https://example.com)**, un**believ**able\n`,
+    },
     {
       name: "keeps spaces on both sides of inline code",
       input: [
@@ -477,4 +503,155 @@ describe("Markdown import", () => {
     (testOptionsHost.__TEST_OPTIONS ??= {}).mockID = 0;
     expect(editor.tryParseMarkdownToBlocks(markdown)).toStrictEqual(expected);
   });
+});
+
+type InlineContent = Exclude<
+  NonNullable<Blocks[number]["content"]>,
+  string | { type: "tableContent" }
+>;
+type InlineItem = Exclude<InlineContent[number], string>;
+type Styles = {
+  bold?: true;
+  italic?: true;
+  strike?: true;
+  underline?: true;
+  code?: true;
+};
+type Editor = Pick<
+  BlockNoteEditor<
+    (typeof testEditorOptions)["schema"]["blockSchema"],
+    (typeof testEditorOptions)["schema"]["inlineContentSchema"],
+    (typeof testEditorOptions)["schema"]["styleSchema"]
+  >,
+  "blocksToHTMLLossy" | "blocksToMarkdownLossy" | "tryParseMarkdownToBlocks"
+>;
+type ReadText = { text: string; styles: string; href: string };
+
+function styledText(text: string, styles: Styles = {}): InlineItem {
+  return { type: "text", text, styles };
+}
+
+function link(href: string, text: string, styles: Styles = {}): InlineItem {
+  return { type: "link", href, content: [{ type: "text", text, styles }] };
+}
+
+function paragraph(content: InlineItem[]): Blocks {
+  return [{ type: "paragraph", content }];
+}
+
+const styleOfTag: Record<string, string> = {
+  STRONG: "bold ",
+  EM: "italic ",
+  S: "strike ",
+  DEL: "strike ",
+  CODE: "code ",
+};
+
+/** What a reader sees: the text with its styles and links. */
+function readHTML(html: string): ReadText[] {
+  const { body } = new DOMParser().parseFromString(
+    // micromark adds a line ending after a break.
+    html.replace(/(<br[^>]*>)\n/g, "$1"),
+    "text/html",
+  );
+  const result: ReadText[] = [];
+  const add = (text: string, styles: string, href: string) => {
+    const previous = result.at(-1);
+    if (previous?.styles === styles && previous.href === href) {
+      previous.text += text;
+    } else if (text) {
+      result.push({ text, styles, href });
+    }
+  };
+  const read = (node: Node, styles: Set<string>, href: string) => {
+    if (node instanceof Text) {
+      for (const part of node.data.split(/(\s+)/)) {
+        // Whether a space is bold cannot be seen, and the export moves spaces.
+        const isSpace = part.trim() === "" && !href;
+        add(part, isSpace ? "" : [...styles].sort().join(""), href);
+      }
+    } else if (node instanceof HTMLBRElement) {
+      add("\n", "", "");
+    } else if (node instanceof Element) {
+      const style = styleOfTag[node.tagName];
+      // micromark percent-encodes some characters, such as `\`.
+      const target = decodeURI(node.getAttribute("href") ?? href);
+      for (const child of node.childNodes) {
+        read(child, style ? new Set([...styles, style]) : styles, target);
+      }
+    }
+  };
+  read(body, new Set(), "");
+  // Markdown drops whitespace at the edges of a block.
+  const first = result[0];
+  const last = result.at(-1);
+  if (first && last) {
+    first.text = first.text.trimStart();
+    last.text = last.text.trimEnd();
+  }
+  return result.filter(({ text }) => text !== "");
+}
+
+/** Documents that BlockNote or a GFM parser reads differently after the export. */
+function findMisread(editor: Editor, documents: Blocks[]) {
+  return documents.flatMap((blocks) => {
+    const markdown = editor.blocksToMarkdownLossy(blocks);
+    const expected = readHTML(editor.blocksToHTMLLossy(blocks));
+    const imported = readHTML(
+      editor.blocksToHTMLLossy(editor.tryParseMarkdownToBlocks(markdown)),
+    );
+    const asGFM = readHTML(
+      micromark(markdown, {
+        allowDangerousHtml: true,
+        extensions: [gfm()],
+        htmlExtensions: [gfmHtml()],
+      }),
+    );
+    const wanted = JSON.stringify(expected);
+    return JSON.stringify(imported) === wanted &&
+      JSON.stringify(asGFM) === wanted
+      ? []
+      : [{ markdown, expected, imported, asGFM }];
+  });
+}
+
+describe("Markdown export of styled text next to other content", () => {
+  const neighbors: InlineItem[][] = [
+    [],
+    [styledText("code", { code: true })],
+    ...["a", " a ", "は", "😀", "€", ".", "(", ")", "-", "*", "\nb"].map(
+      (text) => [styledText(text)],
+    ),
+    ...(["bold", "italic", "strike"] as const).flatMap((style) => [
+      [styledText("a", { [style]: true })],
+      [styledText(".", { [style]: true })],
+    ]),
+  ];
+
+  it.for<{ name: string; styles: Styles }>([
+    { name: "bold", styles: { bold: true } },
+    { name: "italic", styles: { italic: true } },
+    { name: "struck", styles: { strike: true } },
+    { name: "bold and italic", styles: { bold: true, italic: true } },
+    { name: "bold and struck", styles: { bold: true, strike: true } },
+  ])(
+    "is read the same here and by GFM: $name",
+    { timeout: 60_000 },
+    ({ styles }, { editor }) => {
+      const contents = [
+        styledText("b", styles),
+        styledText("[b]", styles),
+        styledText(".", styles),
+        styledText("😀", styles),
+        link("https://example.com/", "Label", styles),
+      ];
+      const documents = contents.flatMap((content) =>
+        neighbors.flatMap((before) =>
+          neighbors.map((after) => paragraph([...before, content, ...after])),
+        ),
+      );
+
+      expect(findMisread(editor, documents)).toEqual([]);
+    },
+  );
 });

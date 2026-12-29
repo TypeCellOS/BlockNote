@@ -37,6 +37,8 @@
     "@zip.js/zip.js": "^2.8.8",
     "axe-core": "4.13.0",
     "htmlfy": "^0.6.7",
+    "micromark": "^4.0.2",
+    "micromark-extension-gfm": "^3.0.0",
     "pdfjs-dist": "^4.10.38",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
