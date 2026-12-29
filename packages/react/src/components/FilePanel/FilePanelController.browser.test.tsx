@@ -202,6 +202,58 @@ describe("FilePanelController", () => {
   });
 
   describe("keyboard", () => {
+    it("returns focus to the editor after embedding a URL with Enter", async ({
+      setupEditor,
+      page,
+      pressKey,
+    }) => {
+      const { editor } = await setupEditor({
+        initialContent,
+        props: viewProps,
+        children: controller,
+      });
+      editor.setTextCursorPosition("text", "end");
+      const extension = editor.getExtension(FilePanelExtension);
+      assert(extension);
+      extension.showMenu("file");
+      await page
+        .getByPlaceholder("Enter URL")
+        .fill("https://example.com/report.txt");
+
+      await pressKey("Enter");
+
+      await expect.element(page.getByRole("tabpanel")).not.toBeInTheDocument();
+      await expect.element(page.getByRole("textbox")).toHaveFocus();
+      await pressKey(".");
+      await expect
+        .element(page.getByText("Keep this text.", { exact: true }))
+        .toBeVisible();
+    });
+
+    it("keeps focus in the URL input when the editor rejects the change", async ({
+      setupEditor,
+      page,
+      pressKey,
+      onTestFinished,
+    }) => {
+      const { editor } = await setupEditor({
+        initialContent,
+        props: viewProps,
+        children: controller,
+      });
+      const extension = editor.getExtension(FilePanelExtension);
+      assert(extension);
+      extension.showMenu("file");
+      const input = page.getByPlaceholder("Enter URL");
+      await input.fill("https://example.com/report.txt");
+      onTestFinished(editor.onBeforeChange(() => false));
+
+      await pressKey("Enter");
+
+      await expect.element(input).toHaveFocus();
+      expect(editor.getBlock("file")?.props).toMatchObject({ url: "" });
+    });
+
     it("dismisses with Escape and returns focus to the editor without changing content", async ({
       setupEditor,
       page,
