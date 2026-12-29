@@ -593,39 +593,58 @@ function escapeHtmlText(value: string): string {
 function serializeBlockLink(el: HTMLElement, ctx: SerializeContext): string {
   const href = el.getAttribute("href") || "";
   const plainText = el.textContent?.trim() || "";
-  const text = escapeMarkdownText(plainText, false);
-  if (!href) {
-    return ctx.indent + text + "\n\n";
-  }
-  return ctx.indent + formatLink(text, href, plainText) + "\n\n";
+  const text = escapeMarkdownText(plainText);
+  const content = href
+    ? unwrapBareUrls(formatLink(text, href, plainText))
+    : text;
+  return ctx.indent + escapePlainUrls(content) + "\n\n";
 }
 
 /**
- * Render a link, mirroring the remark-stringify behavior from
- * TypeCellOS/BlockNote#2661: when the link label equals the URL (or is
- * empty), emit the bare URL so that pasting the link into another input
- * produces a valid href instead of `<url>`-autolink brackets or redundant
- * `[url](url)` markup. Otherwise emit `[text](url)` with the URL escaped so
- * a `)` inside the URL does not prematurely close the destination.
+ * Render a link. If its label equals the URL (or is empty):
+ * - A web URL becomes a marked `<url>`, which `unwrapBareUrls` turns into a
+ *   bare URL where that is safe. A bare URL can be pasted into another input as
+ *   is (see TypeCellOS/BlockNote#2661).
+ * - Another address, such as a path or `mailto:`, is written as plain text.
+ *
+ * All other links, including web URLs that parsers would not read back
+ * unchanged, become `[text](url)` with the URL escaped, so that a `)` inside it
+ * does not close the destination.
  */
 function formatLink(
   text: string,
   href: string,
   plainText: string | null,
 ): string {
-  if (!text) {
-    return href;
-  }
-  if (plainText === href) {
+  if (!text || plainText === href) {
+    if (!/^(https?:\/\/|www\.)/i.test(href)) {
+      return escapeBackslashes(href);
+    }
     const autolink = parseAutolinkLiteral(href);
     if (
-      !/^(https?:\/\/|www\.)/i.test(href) ||
-      (autolink?.href === href && autolink.value === href)
+      autolink?.href === href &&
+      autolink.value === href &&
+      !/[<>]/.test(href)
     ) {
-      return href;
+      return `${BARE_URL_MARK}<${href}>`;
     }
   }
-  return `[${text}](${formatLinkDestination(href)})`;
+  const label = text || escapeMarkdownText(href);
+  return `[${label}](${formatLinkDestination(href)})`;
+}
+
+// Put before a `<url>` that may become a bare URL once the text around it is
+// known. Unicode reserves this character for internal use (see `OPENS`).
+const BARE_URL_MARK = "\uFDD2";
+
+/**
+ * Write a marked `<url>` bare where whitespace, the edge of the text or ordinary
+ * punctuation makes clear where it starts and ends, and remove the marks.
+ */
+function unwrapBareUrls(text: string): string {
+  return text
+    .replace(/(?<=^|[\s(])\uFDD2<([^>]*)>(?=[.,:;!?]*(?:\s|$))/g, "$1")
+    .replaceAll(BARE_URL_MARK, "");
 }
 
 function serializeDetails(el: HTMLElement, ctx: SerializeContext): string {
@@ -654,7 +673,7 @@ function serializeDetails(el: HTMLElement, ctx: SerializeContext): string {
 
 // ─── Inline Content Serializer ───────────────────────────────────────────────
 
-function serializeInlineContent(el: Element, inTable = false): string {
+function serializeInlineContent(el: Element): string {
   let result = "";
 
   mergeAdjacentItalicElements(el);
@@ -662,7 +681,7 @@ function serializeInlineContent(el: Element, inTable = false): string {
   for (const child of Array.from(el.childNodes)) {
     if (child.nodeType === 3 /* Node.TEXT_NODE */) {
       const text = child.textContent || "";
-      result += escapeMarkdownText(text, inTable);
+      result += escapeMarkdownText(text);
     } else if (child.nodeType === 1 /* Node.ELEMENT_NODE */) {
       const childEl = child as HTMLElement;
       const tag = childEl.tagName.toLowerCase();
@@ -670,22 +689,22 @@ function serializeInlineContent(el: Element, inTable = false): string {
       switch (tag) {
         case "strong":
         case "b":
-          result += serializeStyledContent(childEl, "**", inTable);
+          result += serializeStyledContent(childEl, "**");
           break;
         case "em":
         case "i":
-          result += serializeStyledContent(childEl, "*", inTable);
+          result += serializeStyledContent(childEl, "*");
           break;
         case "s":
         case "del":
-          result += serializeStyledContent(childEl, "~~", inTable);
+          result += serializeStyledContent(childEl, "~~");
           break;
         case "code":
           result += serializeCodeSpan(childEl.textContent ?? "");
           break;
         case "a": {
           const href = childEl.getAttribute("href") || "";
-          const text = serializeInlineContent(childEl, inTable);
+          const text = serializeInlineContent(childEl);
           const plainText = childEl.childElementCount
             ? null
             : childEl.textContent;
@@ -721,7 +740,7 @@ function serializeInlineContent(el: Element, inTable = false): string {
           break;
         default:
           // Strip the tag and keep the content (e.g. spans and underlines).
-          result += serializeInlineContent(childEl, inTable);
+          result += serializeInlineContent(childEl);
           break;
       }
     }
@@ -730,13 +749,9 @@ function serializeInlineContent(el: Element, inTable = false): string {
   return result;
 }
 
-function serializeStyledContent(
-  el: Element,
-  delimiter: string,
-  inTable: boolean,
-): string {
+function serializeStyledContent(el: Element, delimiter: string): string {
   return wrapWithDelimiter(
-    serializeInlineContent(el, inTable),
+    serializeInlineContent(el),
     OPENS + delimiter,
     delimiter + CLOSES,
   );
@@ -787,25 +802,39 @@ function serializeCodeSpan(text: string): string {
 
 /**
  * Escape literal inline punctuation before joining it with syntax generated
- * by other nodes. Double preceding backslashes so they remain literal.
+ * by other nodes, and mark each URL for `escapePlainUrls`.
  */
-function escapeMarkdownText(text: string, inTable: boolean): string {
-  const escaped = text
-    .replace(
-      /(?<!\\)(\\*)([`*_~[\]]|<(?=[A-Za-z/!?]))/g,
-      (_, backslashes: string, punctuation: string) =>
-        `${backslashes}${backslashes}\\${punctuation}`,
-    )
-    // A bare autolink would consume the new escapes as part of the URL.
-    // Escape the prefix punctuation so an unlinked URL remains plain text.
-    .replace(
-      /\b(https?:(?=\/\/)|www\.)([^\s<>]+)/gi,
-      (url, prefix: string, rest: string) =>
-        /\\[_~]/.test(rest) ? `${prefix.replace(/[:.]$/, "\\$&")}${rest}` : url,
-    );
-  // The table layer adds one more escape before the pipe. An odd run keeps
-  // the pipe in the cell, leaving the inline parser to read these backslashes.
-  return inTable ? escaped.replace(/\\+(?=\|)/g, "$&$&") : escaped;
+function escapeMarkdownText(text: string): string {
+  return escapeBackslashes(text)
+    .replace(/[`*_~[\]]|<(?=[A-Za-z/!?])/g, "\\$&")
+    .replace(/https?:(?=\/\/)|www\./gi, `${PLAIN_URL_MARK}$&`);
+}
+
+/**
+ * Double each literal backslash that would escape what follows it: punctuation,
+ * or any syntax after the end of the text, even past spaces, which may move out
+ * of a style. A line ending after a backslash would read as a hard break, so
+ * write it as one.
+ */
+function escapeBackslashes(text: string): string {
+  return text
+    .replace(/\\(?=[!-/:-@[-`{-~\n]|\s*$)/g, "\\\\")
+    .replace(/\\\n/g, `\\${HARD_BREAK}`);
+}
+
+// Put before a URL in plain text. Unicode reserves this character for internal
+// use (see `OPENS`).
+const PLAIN_URL_MARK = "\uFDD3";
+
+/**
+ * Keep parsers from linking a URL in plain text that runs into an escape or a
+ * hard break: they would read the backslash as part of the URL. Remove the marks.
+ */
+function escapePlainUrls(text: string): string {
+  return text.replace(/\uFDD3[^\s<]*\n?/g, (run) => {
+    const hasEscape = /\\[!-/:-@[-`{-~\n]/.test(run);
+    return run.replace(/\uFDD3(https?|www)/gi, hasEscape ? "$1\\" : "$1");
+  });
 }
 
 /**
@@ -818,10 +847,10 @@ function serializeBlockText(
   breakStyle: "native" | "html" | "table" = "native",
 ): string {
   const content = separateDelimiters(
-    serializeInlineContent(el, breakStyle === "table"),
+    unwrapBareUrls(serializeInlineContent(el)),
   );
   if (!content.includes(HARD_BREAK)) {
-    return content;
+    return escapePlainUrls(content);
   }
 
   const lines = content.split("\n");
@@ -854,16 +883,13 @@ function serializeBlockText(
         /^[ \t]/.test(lines[i + 1]) ||
         couldStartMarkdownBlock(lines[i + 1]))
     ) {
-      // Double any literal backslashes so they do not escape the tag's `<`.
-      result += line.replace(
-        /(?<!\\)\\+$/,
-        (run) => "\\".repeat(2 * (run.length - 1)) + "<br>",
-      );
+      result += line.slice(0, -1) + "<br>";
     } else {
       result += line + "\n";
     }
   }
-  return result + lines[last];
+  // A `<br>` ends a URL, so this has to wait for the breaks.
+  return escapePlainUrls(result + lines[last]);
 }
 
 function couldStartMarkdownBlock(line: string): boolean {

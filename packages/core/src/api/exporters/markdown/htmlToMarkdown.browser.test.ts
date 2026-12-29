@@ -57,6 +57,42 @@ describe("htmlToMarkdown", () => {
     expect(markdownToHtml(htmlToMarkdown(html))).toBe(html);
   });
 
+  // BlockNote's own links always have a label, so this test uses HTML.
+  it('labels a "www." link without text with its address', () => {
+    expect(
+      htmlToMarkdown('<p><a href="www.example.com/a_b"></a><br>End</p>'),
+    ).toBe("[www\\.example.com/a\\_b](www.example.com/a_b)\\\nEnd\n");
+  });
+
+  it.each([
+    ["linked path", '<a href="C:\\dir\\">C:\\dir\\</a>', "C:\\dir\\"],
+    ["unlinked URL", "https://example.com/a\\", "https://example.com/a\\"],
+  ])(
+    "keeps a backslash at the end of the %s and the break after it",
+    (_, html, text) => {
+      const reimport = (content: string) =>
+        markdownToHtml(htmlToMarkdown(`<p>${content}</p>`));
+
+      expect(reimport(html)).toBe(`<p>${text}</p>`);
+      expect(reimport(`${html}<br>End`)).toBe(`<p>${text}<br>End</p>`);
+    },
+  );
+
+  it.each(["\n", "\r\n", "\r"])(
+    "keeps backslashes before a raw line ending (%j)",
+    (lineEnding) => {
+      expect(htmlToMarkdown(`<p>a\\\\${lineEnding}# b</p>`)).toBe(
+        "a\\\\\\\\<br># b\n",
+      );
+    },
+  );
+
+  it("writes a standalone link whose text is its URL as a bare URL", () => {
+    const url = "https://example.com/a";
+
+    expect(htmlToMarkdown(`<a href="${url}">${url}</a>`)).toBe(`${url}\n`);
+  });
+
   it("keeps literal punctuation in a standalone link label", () => {
     const markdown = htmlToMarkdown(
       '<a href="https://example.com/draft.pdf">_draft_</a>',

@@ -34,6 +34,7 @@ const italic = {
   styles: { italic: true },
 } as const;
 
+const bareUrl = "https://example.com/a_b";
 const spacedLink = {
   type: "link",
   content: "Link",
@@ -72,6 +73,37 @@ function tableText(text: string) {
 describe("Markdown export and reimport", () => {
   it.for<RoundTripCase>([
     {
+      name: "delimits a bare URL before a hard break or an escape",
+      input: [
+        {
+          type: "paragraph",
+          content: [
+            "[",
+            { type: "link", content: bareUrl, href: bareUrl },
+            "]\n",
+            { type: "link", content: bareUrl, href: bareUrl },
+            ".\nEnd",
+          ],
+        },
+      ],
+      markdown: `\\[<${bareUrl}>\\]<br><${bareUrl}>.\\\nEnd\n`,
+    },
+    {
+      name: "keeps a bare URL before a space or a full stop",
+      input: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "link", content: bareUrl, href: bareUrl },
+            " and ",
+            { type: "link", content: bareUrl, href: bareUrl },
+            ".",
+          ],
+        },
+      ],
+      markdown: `${bareUrl} and ${bareUrl}.\n`,
+    },
+    {
       name: "separates a style from a letter only where GFM needs it",
       input: [
         {
@@ -90,6 +122,26 @@ describe("Markdown export and reimport", () => {
         },
       ],
       markdown: `see<!-- -->**[Docs](https://example.com)**, un**believ**able\n`,
+    },
+    {
+      name: "delimits a styled bare URL",
+      input: [
+        {
+          type: "paragraph",
+          content: [
+            "(see",
+            {
+              type: "link",
+              href: bareUrl,
+              content: [
+                { type: "text", text: bareUrl, styles: { bold: true } },
+              ],
+            },
+            ")",
+          ],
+        },
+      ],
+      markdown: `(see<!-- -->**<${bareUrl}>**)\n`,
     },
     {
       name: "keeps spaces on both sides of inline code",
@@ -593,14 +645,18 @@ function readHTML(html: string): ReadText[] {
 }
 
 /** Documents that BlockNote or a GFM parser reads differently after the export. */
-function findMisread(editor: Editor, documents: Blocks[]) {
+function findMisread(
+  editor: Editor,
+  documents: Blocks[],
+  read: (html: string) => unknown = readHTML,
+) {
   return documents.flatMap((blocks) => {
     const markdown = editor.blocksToMarkdownLossy(blocks);
-    const expected = readHTML(editor.blocksToHTMLLossy(blocks));
-    const imported = readHTML(
+    const expected = read(editor.blocksToHTMLLossy(blocks));
+    const imported = read(
       editor.blocksToHTMLLossy(editor.tryParseMarkdownToBlocks(markdown)),
     );
-    const asGFM = readHTML(
+    const asGFM = read(
       micromark(markdown, {
         allowDangerousHtml: true,
         extensions: [gfm()],
@@ -652,6 +708,230 @@ describe("Markdown export of styled text next to other content", () => {
       );
 
       expect(findMisread(editor, documents)).toEqual([]);
+    },
+  );
+});
+
+describe("Markdown export of a link next to other content", () => {
+  // What can come directly before and after a link.
+  const neighbors: InlineItem[][] = [
+    [],
+    [link("https://example.org/c", "https://example.org/c")],
+    [styledText("code", { code: true })],
+    ...[
+      "a",
+      " a ",
+      ", a",
+      ".",
+      "a\\",
+      "[",
+      "]",
+      "(",
+      ")",
+      "*",
+      "_",
+      "~",
+      "/",
+      "&",
+      "<",
+      "|",
+      "\n",
+      "\nEnd",
+    ].map((text) => [styledText(text)]),
+    ...["a", " a ", ", a", ".", "a\\", "a\\ ", "\nEnd"].flatMap((text) => [
+      [styledText(text, { bold: true })],
+      [styledText(text, { italic: true })],
+    ]),
+  ];
+  const urlLink = (url: string, styles?: Styles) => link(url, url, styles);
+
+  it.for<{
+    name: string;
+    item: InlineItem;
+    toBlocks?: (content: InlineItem[]) => Blocks;
+  }>([
+    { name: "plain", item: urlLink(bareUrl) },
+    { name: "bold", item: urlLink(bareUrl, { bold: true }) },
+    { name: "italic", item: urlLink(bareUrl, { italic: true }) },
+    { name: "struck", item: urlLink(bareUrl, { strike: true }) },
+    { name: "underlined", item: urlLink(bareUrl, { underline: true }) },
+    { name: "with parentheses", item: urlLink("https://example.com/a_(b)") },
+    {
+      name: "with a full stop at the end",
+      item: urlLink("https://example.com/a."),
+    },
+    { name: "with an angle bracket", item: urlLink("https://example.com/a>b") },
+    {
+      name: "with a backslash at the end",
+      item: urlLink("https://example.com/a\\"),
+    },
+    { name: "without a scheme", item: urlLink("www.example.com/a") },
+    { name: "with a label", item: link(bareUrl, "Label") },
+    {
+      name: "in a heading",
+      item: urlLink(bareUrl),
+      toBlocks: (content) => [{ type: "heading", content }],
+    },
+    {
+      name: "in a table cell",
+      item: urlLink(bareUrl),
+      toBlocks: (content) => [
+        {
+          type: "table",
+          content: { type: "tableContent", rows: [{ cells: [content] }] },
+        },
+      ],
+    },
+  ])(
+    "is read the same here and by GFM: $name",
+    { timeout: 60_000 },
+    ({ item, toBlocks = paragraph }, { editor }) => {
+      const documents = neighbors.flatMap((before) =>
+        neighbors.map((after) => toBlocks([...before, item, ...after])),
+      );
+
+      expect(findMisread(editor, documents)).toEqual([]);
+    },
+  );
+});
+
+// Every sequence of three of these is imported and exported twice. Left out,
+// because one round trip does not settle them yet: empty list items and
+// headings, and blank lines at the end of a code block.
+const markdownFragments = [
+  "a",
+  "b_c",
+  "_",
+  "*",
+  "**",
+  "~~a~~",
+  "`",
+  "[",
+  "]",
+  "(",
+  ")",
+  "![",
+  "<",
+  ">",
+  "|",
+  "&amp;",
+  "\\_",
+  "\\\\",
+  ".",
+  " a",
+  "\n",
+  "\n\n",
+  "\\\n",
+  "<br>",
+  "* a",
+  "1. a",
+  "- [ ] a",
+  "# a",
+  "> a",
+  "\n```\na_b\n```\n",
+  "https://example.com/a_(b)",
+  "[a](https://example.com/a_(b))",
+];
+
+describe("Markdown export of plain text with backslashes or URLs", () => {
+  // Parsers turn a URL in plain text into a link, so this compares text only.
+  const readText = (html: string) =>
+    readHTML(html)
+      .map(({ text }) => text)
+      .join("");
+  const neighbors = [
+    "",
+    "a",
+    " a",
+    ", a",
+    "\\",
+    "[x]",
+    "(",
+    ")",
+    "*",
+    "_",
+    "|",
+    "<",
+    "\nEnd",
+    "https://example.org/b\\",
+  ];
+
+  it("keeps every character here and in GFM", ({ editor }) => {
+    const documents: Blocks[] = [];
+    for (const text of [
+      "\\",
+      "\\(",
+      "a\\\\b",
+      "C:\\dir\\",
+      "https://example.com/a",
+      "https://example.com/a\\",
+      "www.example.com/a",
+    ]) {
+      for (const before of neighbors) {
+        for (const after of neighbors) {
+          // An underline has no markdown, but splits the text in the HTML.
+          const content = [
+            ...(before ? [styledText(before)] : []),
+            styledText(text, { underline: true }),
+            ...(after ? [styledText(after)] : []),
+          ];
+          documents.push(paragraph(content), [{ type: "heading", content }]);
+          // In a table cell, micromark does not unescape a `\|` within a URL.
+          if (after !== "|" || !text.includes("example.com")) {
+            documents.push([
+              {
+                type: "table",
+                content: { type: "tableContent", rows: [{ cells: [content] }] },
+              },
+            ]);
+          }
+        }
+      }
+    }
+
+    expect(findMisread(editor, documents, readText)).toEqual([]);
+  });
+
+  it("leaves a URL clickable unless it runs into an escape", ({ editor }) => {
+    const toMarkdown = (text: string) =>
+      editor.blocksToMarkdownLossy(paragraph([styledText(text)]));
+
+    expect(toMarkdown("https://example.com/a, b")).toBe(
+      "https://example.com/a, b\n",
+    );
+    expect(toMarkdown("https://example.com/a[b]")).toBe(
+      "https\\://example.com/a\\[b\\]\n",
+    );
+    expect(toMarkdown("https://example.com/a\nb")).toBe(
+      "https\\://example.com/a\\\nb\n",
+    );
+  });
+});
+
+describe("Markdown import and export", () => {
+  it(
+    "changes nothing in a second round trip",
+    { timeout: 60_000 },
+    ({ editor }) => {
+      const roundTrip = (markdown: string) =>
+        editor.blocksToMarkdownLossy(editor.tryParseMarkdownToBlocks(markdown));
+
+      const unstable: { markdown: string; first: string; second: string }[] =
+        [];
+      for (const a of markdownFragments) {
+        for (const b of markdownFragments) {
+          for (const c of markdownFragments) {
+            const markdown = a + b + c;
+            const first = roundTrip(markdown);
+            const second = roundTrip(first);
+            if (second !== first) {
+              unstable.push({ markdown, first, second });
+            }
+          }
+        }
+      }
+
+      expect(unstable).toEqual([]);
     },
   );
 });
