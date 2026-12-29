@@ -1,7 +1,7 @@
 import { BlockNoteSchema } from "../blocks/BlockNoteSchema.js";
 import { COLORS_DEFAULT } from "../editor/defaultColors.js";
 import type { Dictionary } from "../i18n/dictionary.js";
-import { en } from "../i18n/locales/index.js";
+import { en } from "../i18n/locales/en.js";
 import {
   BlockNoDefaults,
   BlockSchema,
