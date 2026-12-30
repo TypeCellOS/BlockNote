@@ -227,4 +227,53 @@ describe("markdownToHtml", () => {
       );
     });
   });
+
+  // The markdown exporter writes a block without text as its marker alone, and
+  // the export has no white space at its end. Such a block keeps its type.
+  describe("a block without text", () => {
+    it.each([
+      ["#", "<h1></h1>"],
+      ["## ", "<h2></h2>"],
+      ["Title\n\n###\n\nText", "<p>Title</p><h3></h3><p>Text</p>"],
+      ["#######", "<p>#######</p>"],
+    ])("is a heading for %j", (markdown, html) => {
+      expect(markdownToHtml(markdown)).toBe(html);
+    });
+
+    it.each([
+      ["*", "<ul><li><p></p></li></ul>"],
+      ["* a\n*", "<ul><li><p>a</p></li><li><p></p></li></ul>"],
+      ["1. a\n2.", "<ol><li><p>a</p></li><li><p></p></li></ol>"],
+      ["* a\n  *", "<ul><li><p>a</p><ul><li><p></p></li></ul></li></ul>"],
+      ["1. a\n  -", "<ol><li><p>a</p><ul><li><p></p></li></ul></li></ol>"],
+      [
+        "- [ ] a\n- [x]\n- [ ]",
+        '<ul><li><input type="checkbox" disabled><p>a</p></li>' +
+          '<li><input type="checkbox" disabled checked><p></p></li>' +
+          '<li><input type="checkbox" disabled><p></p></li></ul>',
+      ],
+      [
+        "*\n\n  ```\n  code\n  ```",
+        "<ul><li><p></p><pre><code>code</code></pre></li></ul>",
+      ],
+    ])("is a list item for %j", (markdown, html) => {
+      expect(markdownToHtml(markdown)).toBe(html);
+    });
+
+    it("is not a list item in a paragraph outside a list", () => {
+      expect(markdownToHtml("text\n*")).toBe("<p>text<br>*</p>");
+    });
+
+    // A wrapped line of a list item can be a number that ends a sentence.
+    it.each([
+      [
+        "* Defaults to\n  0.\n* b",
+        "<ul><li><p>Defaults to<br>0.</p></li><li><p>b</p></li></ul>",
+      ],
+      ["1. see step\n   2.", "<ol><li><p>see step<br>2.</p></li></ol>"],
+      ["* a\n  1.", "<ul><li><p>a</p><ol><li><p></p></li></ol></li></ul>"],
+    ])("reads a number in the text of a list item for %j", (markdown, html) => {
+      expect(markdownToHtml(markdown)).toBe(html);
+    });
+  });
 });

@@ -407,6 +407,50 @@ describe("Markdown export and reimport", () => {
         },
       ],
     },
+    {
+      name: "keeps a heading without text",
+      input: [
+        { type: "heading", props: { level: 2 }, content: [] },
+        { type: "paragraph", content: "Text" },
+        { type: "heading", content: [] },
+      ],
+      markdown: "## \n\nText\n\n#\n",
+    },
+    {
+      name: "keeps a list item without text at the end of the document",
+      input: [
+        { type: "bulletListItem", content: "Bullet" },
+        { type: "bulletListItem", content: [] },
+      ],
+      markdown: "* Bullet\n*\n",
+    },
+    {
+      name: "keeps a numbered list item without text at the end of the document",
+      input: [
+        { type: "numberedListItem", content: "Numbered" },
+        { type: "numberedListItem", content: [] },
+      ],
+      markdown: "1. Numbered\n2.\n",
+    },
+    {
+      name: "keeps a check list item without text at the end of the document",
+      input: [
+        { type: "checkListItem", content: "Check" },
+        { type: "checkListItem", props: { checked: true }, content: [] },
+      ],
+      markdown: "* [ ] Check\n* [x]\n",
+    },
+    {
+      name: "keeps a nested list item without text at the end of the document",
+      input: [
+        {
+          type: "bulletListItem",
+          content: "Parent",
+          children: [{ type: "bulletListItem", content: [] }],
+        },
+      ],
+      markdown: "* Parent\n  *\n",
+    },
   ])("$name", ({ input, output = input, markdown }, { editor }) => {
     const exported = editor.blocksToMarkdownLossy(
       prepareConversionBlocks(input),

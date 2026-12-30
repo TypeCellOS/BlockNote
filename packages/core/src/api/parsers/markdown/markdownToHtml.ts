@@ -920,6 +920,12 @@ function laterBacktickCloserLengths(lines: string[]): number[] {
 }
 
 const QUOTE_MARKER = /^ {0,3}>[ \t]?/;
+// A list marker with nothing after it: the marker line of an empty list item.
+const EMPTY_LIST_ITEM = /^(?:[-*+]|\d+[.)])$/;
+// The same on a line indented as the text of a list item. Such a line can be
+// a number that ends a wrapped sentence ("Defaults to\n   0."), so only the
+// number 1 starts a list there, as in CommonMark.
+const EMPTY_NESTED_LIST_ITEM = /^(?:[-*+]|1[.)])$/;
 
 function endsInQuotedParagraph(tokens: Token[]): boolean {
   let last = tokens.at(-1);
@@ -1010,12 +1016,15 @@ function tokenize(markdown: string): Token[] {
     // - Closing `#` sequence requires a preceding space (so `### foo###`
     //   keeps the trailing #s as text, while `### foo ###` strips them).
     // - Trailing whitespace is always stripped from the heading content.
-    const headingMatch = line.match(/^(#{1,6})\s+(.+?)(?:\s+#+\s*|\s*)$/);
+    // - A heading can be empty: only the `#`s, or the `#`s and whitespace.
+    const headingMatch = line.match(
+      /^(#{1,6})(?:\s+(.+?)(?:\s+#+\s*|\s*)|\s*)$/,
+    );
     if (headingMatch) {
       tokens.push({
         type: "heading",
         level: headingMatch[1].length,
-        content: headingMatch[2],
+        content: headingMatch[2] ?? "",
       });
       i++;
       continue;
@@ -1106,9 +1115,10 @@ function tokenize(markdown: string): Token[] {
       continue;
     }
 
-    // List item (bullet, ordered, or task)
+    // List item (bullet, ordered, or task). An empty item can end right after
+    // its marker or its checkbox.
     const listItemMatch = line.match(
-      /^(\s*)([-*+]|\d+[.)])(\s+)(\[[ xX]\] )?(.*)$/,
+      /^(\s*)([-*+]|\d+[.)])(\s+|$)(\[[ xX]\](?: |$))?(.*)$/,
     );
     if (listItemMatch) {
       const indent = listItemMatch[1].length;
@@ -1131,8 +1141,10 @@ function tokenize(markdown: string): Token[] {
         listType = "bullet";
       }
 
-      // The checkbox is inline content, not part of the list marker.
-      const contentIndent = indent + marker.length + markerSpaces.length;
+      // The checkbox is inline content, not part of the list marker. The
+      // content of an item that ends at its marker starts one column after it.
+      const contentIndent =
+        indent + marker.length + Math.max(markerSpaces.length, 1);
 
       // Minimum indent for child content: anything indented past the marker
       // (sub-lists can start at indent > marker position)
@@ -1146,10 +1158,17 @@ function tokenize(markdown: string): Token[] {
         while (i < lines.length) {
           const cur = lines[i];
           const unindented = cur.trimStart();
-          if (!canContinueParagraph(unindented)) {
+          const lineIndent = cur.length - unindented.length;
+          // In a list, a line with only a marker is an empty item, not text.
+          if (
+            !canContinueParagraph(unindented) ||
+            (lineIndent < contentIndent
+              ? EMPTY_LIST_ITEM
+              : EMPTY_NESTED_LIST_ITEM
+            ).test(unindented)
+          ) {
             break;
           }
-          const lineIndent = cur.length - unindented.length;
           itemParagraph.push(cur.slice(Math.min(contentIndent, lineIndent)));
           i++;
         }
@@ -1172,7 +1191,7 @@ function tokenize(markdown: string): Token[] {
         if (
           lineIndent < contentIndent &&
           (lineIndent < minChildIndent ||
-            !/^([-*+]|\d+[.)])\s+/.test(unindented))
+            !/^([-*+]|\d+[.)])(?:\s+|$)/.test(unindented))
         ) {
           break;
         }
