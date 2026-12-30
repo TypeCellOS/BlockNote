@@ -962,6 +962,12 @@ function canContinueParagraph(line: string): boolean {
   );
 }
 
+// A line without the quote marker is not in the quoted paragraph, so a list
+// marker alone on it starts a list after the quote, as in CommonMark.
+function isLazyContinuation(line: string): boolean {
+  return canContinueParagraph(line) && !EMPTY_LIST_ITEM.test(line.trim());
+}
+
 function tokenize(markdown: string): Token[] {
   // A line ends with "\n", "\r\n" or "\r" (CommonMark). A file from Windows
   // has "\r\n".
@@ -1088,7 +1094,7 @@ function tokenize(markdown: string): Token[] {
         if (
           i < lines.length &&
           lastLine.trim() &&
-          canContinueParagraph(lines[i])
+          isLazyContinuation(lines[i])
         ) {
           // The previous lazy line already established an open paragraph.
           // Inspect only the newly marked lines for an interruption.
@@ -1104,7 +1110,7 @@ function tokenize(markdown: string): Token[] {
           }
           do {
             quoteLines.push(lines[i++]);
-          } while (i < lines.length && canContinueParagraph(lines[i]));
+          } while (i < lines.length && isLazyContinuation(lines[i]));
           continuedParagraph = true;
         }
       } while (i < lines.length && QUOTE_MARKER.test(lines[i]));

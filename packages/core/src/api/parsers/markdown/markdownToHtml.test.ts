@@ -264,6 +264,19 @@ describe("markdownToHtml", () => {
       expect(markdownToHtml("text\n*")).toBe("<p>text<br>*</p>");
     });
 
+    it.each([
+      [
+        "> - a\n-",
+        "<blockquote><ul><li><p>a</p></li></ul></blockquote><ul><li><p></p></li></ul>",
+      ],
+      [
+        "> - a\n> -",
+        "<blockquote><ul><li><p>a</p></li><li><p></p></li></ul></blockquote>",
+      ],
+    ])("is in the quote only with a quote marker for %j", (markdown, html) => {
+      expect(markdownToHtml(markdown)).toBe(html);
+    });
+
     // A wrapped line of a list item can be a number that ends a sentence.
     it.each([
       [
