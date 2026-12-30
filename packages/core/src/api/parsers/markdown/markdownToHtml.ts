@@ -963,9 +963,12 @@ function canContinueParagraph(line: string): boolean {
 }
 
 // A line without the quote marker is not in the quoted paragraph, so a list
-// marker alone on it starts a list after the quote, as in CommonMark.
+// marker alone on it starts a list after the quote, as in CommonMark. With an
+// indent of 4 or a number of 10 digits it is not a list marker, but text.
 function isLazyContinuation(line: string): boolean {
-  return canContinueParagraph(line) && !EMPTY_LIST_ITEM.test(line.trim());
+  return (
+    canContinueParagraph(line) && !/^ {0,3}(?:[-*+]|\d{1,9}[.)])$/.test(line)
+  );
 }
 
 function tokenize(markdown: string): Token[] {

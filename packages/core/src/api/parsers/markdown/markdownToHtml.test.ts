@@ -273,6 +273,8 @@ describe("markdownToHtml", () => {
         "> - a\n> -",
         "<blockquote><ul><li><p>a</p></li><li><p></p></li></ul></blockquote>",
       ],
+      // Four spaces: not a list marker, so the line is text of the paragraph.
+      ["> a\n    -", "<blockquote><p>a<br>-</p></blockquote>"],
     ])("is in the quote only with a quote marker for %j", (markdown, html) => {
       expect(markdownToHtml(markdown)).toBe(html);
     });
