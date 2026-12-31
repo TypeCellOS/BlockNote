@@ -33,6 +33,7 @@ export function htmlToMarkdown(html: string): string {
 
 /** A serialized hard break: a backslash at the end of the line. */
 const HARD_BREAK = "\\\n";
+const AUTOLINK_PREFIX = /^(https?:\/\/|www\.)/i;
 
 interface SerializeContext {
   indent: string; // current indentation prefix for list nesting
@@ -620,13 +621,16 @@ function formatLink(
   if (plainText === href) {
     const autolink = parseAutolinkLiteral(href);
     if (
-      !/^(https?:\/\/|www\.)/i.test(href) ||
+      !AUTOLINK_PREFIX.test(href) ||
       (autolink?.href === href && autolink.value === href)
     ) {
       return href;
     }
   }
-  return `[${text}](${formatLinkDestination(href)})`;
+  const label = text.endsWith("\\")
+    ? text.replace(/(?<!\\)\\+$/, "$&$&")
+    : text;
+  return `[${label}](${formatLinkDestination(href)})`;
 }
 
 function serializeDetails(el: HTMLElement, ctx: SerializeContext): string {
@@ -698,10 +702,11 @@ function serializeInlineContent(el: Element, inTable = false): string {
             result += formatLink(text, href, plainText);
             break;
           }
-          result +=
-            leading +
-            formatLink(content, href, plainText ? plainText.trim() : null) +
-            trailing;
+          const label =
+            plainText && leading && trailing && AUTOLINK_PREFIX.test(href)
+              ? plainText.trim()
+              : plainText;
+          result += leading + formatLink(content, href, label) + trailing;
           break;
         }
         case "br":

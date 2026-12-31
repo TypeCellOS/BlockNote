@@ -9,16 +9,19 @@ export function splitBoundaryWhitespace(text: string): {
   trailing: string;
 } {
   // Keep each serialized <br> (backslash + newline) intact when trimming the end.
-  const content = text.replace(/(?:\\\n|\s)+$/, "").trimStart();
-  if (!content) {
+  let end = text.length;
+  while (end > 0 && /\s/.test(text[end - 1])) {
+    end -= text.endsWith("\\\n", end) ? 2 : 1;
+  }
+  if (!end) {
     return { leading: text, content: "", trailing: "" };
   }
 
-  const start = text.indexOf(content);
+  const content = text.slice(0, end).trimStart();
   return {
-    leading: text.slice(0, start),
+    leading: text.slice(0, end - content.length),
     content,
-    trailing: text.slice(start + content.length),
+    trailing: text.slice(end),
   };
 }
 
