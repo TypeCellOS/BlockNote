@@ -129,4 +129,53 @@ describe("htmlToMarkdown", () => {
     expect(markdown).toBe("Text\n\n![](video.mp4)\n");
     expect(createElement).not.toHaveBeenCalled();
   });
+
+  it.each([
+    [
+      '<p>a<a href="https://example.com"> link </a>b</p>',
+      "a [link](https://example.com) b\n",
+    ],
+    [
+      '<p>a<a href="https://example.com"> https://example.com </a>b</p>',
+      "a https://example.com b\n",
+    ],
+    [
+      '<p><em><a href="https://example.com">link </a></em>next</p>',
+      "*[link](https://example.com)* next\n",
+    ],
+    [
+      '<p><a href="https://example.com">link<br></a>next</p>',
+      "[link](https://example.com)\\\nnext\n",
+    ],
+    [
+      '<p><a href="https://example.com">   </a></p>',
+      "[   ](https://example.com)\n",
+    ],
+  ])("moves link edge whitespace outside %s", (html, markdown) => {
+    expect(htmlToMarkdown(html)).toBe(markdown);
+  });
+
+  it.each([
+    [
+      "<p><em>Read </em><strong><em>this</em></strong><em>, please.</em></p>",
+      "*Read **this**, please.*\n",
+      "<p><em>Read <strong>this</strong>, please.</em></p>",
+    ],
+    [
+      "<p><strong>Read </strong><em><strong>this</strong></em><strong>, please.</strong></p>",
+      "**Read *this*, please.**\n",
+      "<p><strong>Read <em>this</em>, please.</strong></p>",
+    ],
+    [
+      "<p><strong>Read </strong><strong><em>this</em></strong><strong>, please.</strong></p>",
+      "**Read *this*, please.**\n",
+      "<p><strong>Read <em>this</em>, please.</strong></p>",
+    ],
+  ])(
+    "preserves shared emphasis around a bold-italic run in %s",
+    (html, markdown, expectedHtml) => {
+      expect(htmlToMarkdown(html)).toBe(markdown);
+      expect(markdownToHtml(markdown)).toBe(expectedHtml);
+    },
+  );
 });
