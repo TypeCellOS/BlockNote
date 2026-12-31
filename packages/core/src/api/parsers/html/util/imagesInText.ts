@@ -5,10 +5,10 @@ import { detachedDoc } from "../../../../util/detachedDoc.js";
 const TEXT_BLOCKS = "p, blockquote, h1, h2, h3, h4, h5, h6";
 const CUSTOM_INLINE_CONTENT = "[data-inline-content-type]";
 
-// Removes the line breaks and the white space that are next to the image on
-// one side: they have no meaning at the edge of a block.
-function trimNextTo(image: Element, side: "previousSibling" | "nextSibling") {
-  for (let node = image[side]; node; node = image[side]) {
+// Removes the line breaks and the white space that are next to the lifted
+// element on one side: they have no meaning at the edge of a block.
+function trimNextTo(element: Element, side: "previousSibling" | "nextSibling") {
+  for (let node = element[side]; node; node = element[side]) {
     if (node.nodeName !== "BR") {
       // Only a text node (type 3) can have white space.
       if (node.nodeType !== 3) {
@@ -31,7 +31,7 @@ function hasRemainingContent(
 ) {
   // Splitting moves nodes from the start of the parent. Reuse the first
   // meaningful node until it moves out, rather than scanning the whole tail
-  // for every image. Trimming cannot remove a non-whitespace text node.
+  // for every lifted element. Trimming cannot remove a non-whitespace text node.
   const previous = contentNodes.get(parent);
   if (previous && parent.contains(previous)) {
     return true;
@@ -52,20 +52,17 @@ function hasRemainingContent(
   return false;
 }
 
-/** Splits enclosing text blocks around the image. */
-function liftImageOutOfText(
-  image: HTMLImageElement,
-  contentNodes: WeakMap<Element, Node>,
-) {
-  let parent = image.parentElement;
+/** Splits enclosing text blocks around the element. */
+function liftOutOfText(element: Element, contentNodes: WeakMap<Element, Node>) {
+  let parent = element.parentElement;
   while (parent?.closest(TEXT_BLOCKS)) {
-    trimNextTo(image, "previousSibling");
-    trimNextTo(image, "nextSibling");
+    trimNextTo(element, "previousSibling");
+    trimNextTo(element, "nextSibling");
     const before = detachedDoc().importNode(parent, false);
-    while (parent.firstChild && parent.firstChild !== image) {
+    while (parent.firstChild && parent.firstChild !== element) {
       before.append(parent.firstChild);
     }
-    parent.before(before, image);
+    parent.before(before, element);
     // Custom inline content can be meaningful without text.
     if (
       !before.textContent?.trim() &&
@@ -76,7 +73,7 @@ function liftImageOutOfText(
     if (!hasRemainingContent(parent, contentNodes)) {
       parent.replaceWith(...parent.childNodes);
     }
-    parent = image.parentElement;
+    parent = element.parentElement;
   }
 }
 
@@ -114,6 +111,24 @@ export function moveImagesOutOfText(root: HTMLElement) {
       }
       continue;
     }
-    liftImageOutOfText(image, contentNodes);
+    liftOutOfText(image, contentNodes);
+  }
+}
+
+/**
+ * Moves each display math element out of enclosing text blocks so ProseMirror
+ * can parse it as a block node instead of dropping or flattening it.
+ */
+export function moveBlockMathOutOfText(root: HTMLElement) {
+  const contentNodes = new WeakMap<Element, Node>();
+  for (const math of root.querySelectorAll('math[display="block"]')) {
+    if (
+      math.closest(
+        `${CUSTOM_INLINE_CONTENT}, [data-content-type], summary, figcaption, td, th`,
+      )
+    ) {
+      continue;
+    }
+    liftOutOfText(math, contentNodes);
   }
 }
