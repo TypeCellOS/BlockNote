@@ -11,7 +11,7 @@ export const BlockMathMLElement = ({
   editor,
 }: ReactCustomBlockRenderProps<MathBlockConfig>) => {
   const source = plainContentToString(block.content);
-  const render = editor.getExtension<MathRenderer>("math-render")?.render;
+  const renderer = editor.getExtension<MathRenderer>("math-render");
 
   // `math` isn't part of React's built-in JSX types, so we alias it to a
   // component type to render it as a JSX element.
@@ -28,7 +28,7 @@ export const BlockMathMLElement = ({
       display="block"
       alttext={source}
       dangerouslySetInnerHTML={{
-        __html: mathMLExportContent(source, false, render),
+        __html: mathMLExportContent(source, false, renderer),
       }}
     />
   );

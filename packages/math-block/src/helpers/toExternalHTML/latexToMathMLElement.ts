@@ -18,10 +18,11 @@ export const latexToMathMLElement = (
   const wrapper = document.createElement("template");
   wrapper.innerHTML = mathMLString;
   const mathMLElement = wrapper.content.querySelector("math");
-  const hasTexAnnotation =
+  if (
+    render !== latexToHTMLString &&
     mathMLElement?.querySelector('annotation[encoding="application/x-tex"]')
-      ?.textContent === latex;
-  if (render !== latexToHTMLString && !hasTexAnnotation) {
+      ?.textContent !== latex
+  ) {
     return error !== undefined
       ? { error }
       : latexToMathMLElement(latex, inline);

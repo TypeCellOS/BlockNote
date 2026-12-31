@@ -52,20 +52,31 @@ const editor = useCreateBlockNote({
 
 ## Custom renderer
 
-Both specs register the `math-render` extension. Supply your own extension with
-that key to customize previews and external HTML for both block and inline math:
+Both specs register the `math-render` extension. Override it to customize previews
+and external HTML for both block and inline math. This example uses KaTeX's
+MathML output for previews too, so the browser typesets the equations:
 
 ```tsx
-import { createExtension } from "@blocknote/core";
-import type { MathRenderer } from "@blocknote/math-block";
+import { BlockNoteEditor, BlockNoteSchema, createExtension } from "@blocknote/core";
+import {
+  createReactInlineMathSpec,
+  createReactMathBlockSpec,
+  latexToHTMLString,
+  type MathRenderer,
+} from "@blocknote/math-block";
+import "@blocknote/math-block/style.css";
+
+const schema = BlockNoteSchema.create().extend({
+  blockSpecs: { mathBlock: createReactMathBlockSpec() },
+  inlineContentSpecs: { math: createReactInlineMathSpec() },
+});
 
 const customMath = createExtension({
   key: "math-render",
-  render: (latex, inline = false, external = false) =>
-    myTypesetter(latex, { displayMode: !inline, external }),
+  render: (latex, inline) => latexToHTMLString(latex, inline, true),
 } satisfies MathRenderer);
 
-const editor = useCreateBlockNote({ schema, extensions: [customMath] });
+const editor = BlockNoteEditor.create({ schema, extensions: [customMath] });
 ```
 
 Return `{ htmlString, error }` synchronously. Use `undefined` for `error` on
@@ -73,7 +84,7 @@ success. For invalid input return a safe error message and a string for
 `htmlString` (which can be empty). Only return trusted markup. MathML-only
 previews rely on the browser's MathML Core support.
 
-For `external: true`, include a `<math>` element with the original LaTeX in
+Export calls `render(latex, inline, true)`. Include a `<math>` element with the original LaTeX in
 `<annotation encoding="application/x-tex">`. HTML import and Markdown export
 read that annotation. If a renderer succeeds without a matching annotation,
 export falls back to KaTeX so preview-only renderers can keep working. The
