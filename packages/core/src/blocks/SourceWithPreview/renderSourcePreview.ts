@@ -11,16 +11,18 @@ export function renderSourcePreviewDOM(
 ): HTMLElement {
   const { inline = false, content } = options;
   const doc = content.ownerDocument;
-  const wrapper = doc.createElement(inline ? "span" : "div");
+  const html = "http://www.w3.org/1999/xhtml";
+  const tag = inline ? "span" : "div";
+  const wrapper = doc.createElementNS(html, tag);
   wrapper.className = sourcePreviewClassName;
   wrapper.dataset.open = "false";
-  const container = doc.createElement(inline ? "span" : "div");
+  const container = doc.createElementNS(html, tag);
   container.className = sourcePreviewContainerClassName;
   container.contentEditable = "false";
   container.appendChild(content);
   wrapper.appendChild(container);
   if (inline) {
-    const section = doc.createElement("span");
+    const section = doc.createElementNS(html, "span");
     section.className = "bn-inline-content-section";
     section.appendChild(wrapper);
     return section;

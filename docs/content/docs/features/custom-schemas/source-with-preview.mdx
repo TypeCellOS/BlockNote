@@ -102,48 +102,6 @@ Inline content works the same way, with two differences: the component takes the
 
 The spec is created with `createReactInlineContentSpec`, opting in via `meta: { code: true, hasPreview: true }`. Unlike blocks — which toggle the popup on click — inline content opens its popup exactly while the selection is inside its source, so it's always shown when selected.
 
-## Static preview wrapper
-
-For DOM-only specs and read-only full HTML (`blocksToFullHTML`), wrap the
-rendered preview with `renderSourcePreviewDOM` from `@blocknote/core` instead of
-copying the preview wrapper classes and DOM structure:
-
-```ts
-import {
-  createBlockSpec,
-  createInlineContentSpec,
-  plainContentToString,
-  renderSourcePreviewDOM,
-} from "@blocknote/core";
-
-const createPreviewBlock = createBlockSpec(myBlockConfig, {
-  render: (block) => ({
-    dom: renderSourcePreviewDOM({
-      content: renderMyPreview(plainContentToString(block.content)),
-    }),
-  }),
-  toExternalHTML: (block) => ({
-    dom: renderMyPreview(plainContentToString(block.content)),
-  }),
-});
-
-const renderInlineContent = createInlineContentSpec(myInlineConfig, {
-  render: (node) => ({
-    dom: renderSourcePreviewDOM({
-      inline: true,
-      content: renderMyPreview(node.content),
-    }),
-  }),
-  toExternalHTML: (node) => ({ dom: renderMyPreview(node.content) }),
-});
-```
-
-Here both configs use `content: "plain"` and `renderMyPreview` returns a fresh
-HTML element. Pass `inline: true` for inline content so the wrapper uses `span`
-elements. This helper displays only the preview. It omits the source and popup,
-so keep the original blocks for editing. Use `toExternalHTML` to export the
-semantic element without the editor wrappers.
-
 ## Example
 
 A complete implementation of both — a CSV table block and a color chip inline content:
@@ -151,3 +109,36 @@ A complete implementation of both — a CSV table block and a color chip inline 
 <Example name="custom-schema/source-with-preview" />
 
 The `@blocknote/math-block` and `@blocknote/diagram-block` packages are production implementations of the same pattern.
+
+## Static preview wrapper
+
+For read-only HTML (`blocksToFullHTML`), `renderSourcePreviewDOM` gives a DOM
+spec the same preview wrappers as the React components. This inline spec displays
+a keyboard shortcut and exports just the `<kbd>` element to external HTML:
+
+```ts
+import { createInlineContentSpec, renderSourcePreviewDOM } from "@blocknote/core";
+
+function shortcut(source: string) {
+  const key = document.createElement("kbd");
+  key.textContent = source;
+  return key;
+}
+
+const shortcutSpec = createInlineContentSpec(
+  { type: "shortcut", propSchema: {}, content: "plain" },
+  {
+    render: (node) => ({
+      dom: renderSourcePreviewDOM({
+        inline: true,
+        content: shortcut(node.content),
+      }),
+    }),
+    toExternalHTML: (node) => ({ dom: shortcut(node.content) }),
+  },
+);
+```
+
+For a block spec, omit `inline` to get `div` wrappers. The helper moves the
+supplied node into a non-editable container. It omits the source and popup,
+so keep the original blocks for editing.
