@@ -74,4 +74,17 @@ describe("Formatting toolbar focus", () => {
     expect(editor.getSelectedText()).toBe("Selected");
     expect(toolbar.store.state).toBe(true);
   });
+
+  it("shows the toolbar again for a new selection after pointercancel", ({
+    focusFixture: { editor },
+    selectText,
+  }) => {
+    const toolbar = editor.getExtension(FormattingToolbarExtension)!;
+    editor.focus();
+    editor.domElement!.dispatchEvent(new PointerEvent("pointerdown"));
+    editor.domElement!.dispatchEvent(new PointerEvent("pointercancel"));
+
+    selectText(editor, "Selected");
+    expect(toolbar.store.state).toBe(true);
+  });
 });
