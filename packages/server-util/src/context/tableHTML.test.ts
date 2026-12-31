@@ -117,6 +117,75 @@ describe("table HTML conversion without a mounted editor", () => {
     });
   });
 
+  const image = `<img src="https://example.com/a.png" alt="Alt">`;
+  const imageBlock = {
+    type: "image",
+    props: { url: "https://example.com/a.png" },
+  };
+
+  it.each([
+    ["alone", image, [imageBlock]],
+    [
+      "in a paragraph",
+      `<p>Before ${image} after</p>`,
+      [
+        { type: "paragraph", content: [{ text: "Before" }] },
+        imageBlock,
+        { type: "paragraph", content: [{ text: "after" }] },
+      ],
+    ],
+    [
+      "in a figure",
+      `<figure>${image}<figcaption>Caption</figcaption></figure>`,
+      [{ type: "image", props: { ...imageBlock.props, caption: "Caption" } }],
+    ],
+  ])(
+    "keeps an image %s in the cell of a block table",
+    async (_name, cell, blocks) => {
+      expect(
+        await rich.tryParseHTMLToBlocks(
+          `<table><tr><th>${cell}</th><td>${cell}</td></tr></table>`,
+        ),
+      ).toMatchObject([
+        {
+          type: "blockTable",
+          content: {
+            rows: [{ cells: [{ content: blocks }, { content: blocks }] }],
+          },
+        },
+      ]);
+    },
+  );
+
+  it("replaces an image with a link when the table parses as a simple table", async () => {
+    expect(
+      await mixed.tryParseHTMLToBlocks(
+        `<table><tr><td>${image}</td></tr></table>`,
+      ),
+    ).toMatchObject([
+      {
+        type: "table",
+        content: {
+          rows: [
+            {
+              cells: [
+                {
+                  content: [
+                    {
+                      type: "link",
+                      href: "https://example.com/a.png",
+                      content: [{ text: "Alt" }],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      },
+    ]);
+  });
+
   it.each([
     ['<div data-content-type="blockTable"><table>', "</table></div>"],
     ['<table data-content-type="blockTable">', "</table>"],

@@ -85,10 +85,14 @@ function liftImageOutOfText(
  * ProseMirror drops a block that is in the text of a block.
  *
  * A paragraph, a quote and a heading split around the image, and the parts
- * keep the attributes of the element. A table cell cannot hold a block, thus
- * a link replaces the image there, if the URL of the image can be a link.
+ * keep the attributes of the element. Set `cellsHoldBlocks` to do the same in
+ * the cells of block tables. The cell of a simple table cannot hold a block,
+ * thus a link replaces the image there, if the URL of the image can be a link.
  */
-export function moveImagesOutOfText(root: HTMLElement) {
+export function moveImagesOutOfText(
+  root: HTMLElement,
+  { cellsHoldBlocks = false }: { cellsHoldBlocks?: boolean } = {},
+) {
   const contentNodes = new WeakMap<Element, Node>();
   for (const image of root.querySelectorAll("img")) {
     // BlockNote's own HTML stays as it is: custom inline content can hold an
@@ -102,7 +106,7 @@ export function moveImagesOutOfText(root: HTMLElement) {
     ) {
       continue;
     }
-    if (image.closest("td, th")) {
+    if (!cellsHoldBlocks && image.closest("td, th")) {
       // Not each URL can be a link (for example `file:` and `data:`). Such an
       // image stays, and the parse of the cell drops it.
       const url = image.src;
