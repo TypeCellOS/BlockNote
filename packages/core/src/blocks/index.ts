@@ -21,6 +21,7 @@ export * from "./Code/helpers/render/createCodeBlock.js";
 export * from "./Code/helpers/toExternalHTML/createPreCode.js";
 export * from "./ToggleWrapper/createToggleFrame.js";
 export * from "./PageBreak/getPageBreakSlashMenuItems.js";
+export * from "./SourceWithPreview/renderSourcePreview.js";
 
 export * from "./BlockNoteSchema.js";
 export * from "./defaultBlockHelpers.js";

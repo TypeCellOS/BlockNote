@@ -1,5 +1,9 @@
 /* eslint-disable react/refs -- This render-phase cache commits preview errors without a stale-preview frame on popup close. */
-import { BlockNoteEditor } from "@blocknote/core";
+import {
+  BlockNoteEditor,
+  sourcePreviewClassName,
+  sourcePreviewContainerClassName,
+} from "@blocknote/core";
 import {
   autoUpdate,
   flip,
@@ -301,13 +305,13 @@ export const SourceWithPreview = (
   return (
     <Wrapper
       className={
-        "bn-preview-with-source-popup" +
+        sourcePreviewClassName +
         (popup.isSelected ? " ProseMirror-selectednode" : "")
       }
       data-open={popup.isOpen ? "true" : "false"}
     >
       <PreviewContainer
-        className="bn-preview-container"
+        className={sourcePreviewContainerClassName}
         contentEditable={false}
         ref={isFloating ? refs.setReference : undefined}
         // When no source code is available, the "Add source" button should have the appropriate role.
