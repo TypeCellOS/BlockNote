@@ -287,6 +287,43 @@ describe("importing HTML tables", () => {
     });
   });
 
+  it("resolves rowspan=0 to the end of its row group", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor({ mountType: false });
+    expect(
+      editor.tryParseHTMLToBlocks(`
+      <table>
+        <thead><tr><th rowspan="0">Header</th><th>Other</th></tr></thead>
+        <tbody>
+          <tr><td rowspan="0">Merged</td><td>First</td></tr>
+          <tr><td>Second</td></tr>
+          <tr><td>Third</td></tr>
+        </tbody>
+      </table>
+    `)[0],
+    ).toMatchObject({
+      content: {
+        rows: [
+          {
+            cells: [
+              { props: { rowspan: 1 }, content: [{ text: "Header" }] },
+              { content: [{ text: "Other" }] },
+            ],
+          },
+          {
+            cells: [
+              { props: { rowspan: 3 }, content: [{ text: "Merged" }] },
+              { content: [{ text: "First" }] },
+            ],
+          },
+          { cells: [{ content: [{ text: "Second" }] }] },
+          { cells: [{ content: [{ text: "Third" }] }] },
+        ],
+      },
+    });
+  });
+
   it("does not count nested rows toward the outer rowspan or lose surrounding cell text", async ({
     setupEditor,
   }) => {
