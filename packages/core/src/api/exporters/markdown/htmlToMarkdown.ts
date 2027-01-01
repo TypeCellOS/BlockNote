@@ -2,7 +2,10 @@ import { parseLinkFigure } from "../../../blocks/File/helpers/parse/parseLinkFig
 import { detachedDoc } from "../../../util/detachedDoc.js";
 import { parseAutolinkLiteral } from "../../parsers/markdown/autolink.js";
 import { formatLinkDestination } from "./formatLinkDestination.js";
-import { wrapWithDelimiter } from "./wrapWithDelimiter.js";
+import {
+  splitBoundaryWhitespace,
+  wrapWithDelimiter,
+} from "./wrapWithDelimiter.js";
 
 /**
  * Custom HTML-to-Markdown serializer for BlockNote.
@@ -30,6 +33,7 @@ export function htmlToMarkdown(html: string): string {
 
 /** A serialized hard break: a backslash at the end of the line. */
 const HARD_BREAK = "\\\n";
+const AUTOLINK_PREFIX = /^(https?:\/\/|www\.)/i;
 
 interface SerializeContext {
   indent: string; // current indentation prefix for list nesting
@@ -617,13 +621,16 @@ function formatLink(
   if (plainText === href) {
     const autolink = parseAutolinkLiteral(href);
     if (
-      !/^(https?:\/\/|www\.)/i.test(href) ||
+      !AUTOLINK_PREFIX.test(href) ||
       (autolink?.href === href && autolink.value === href)
     ) {
       return href;
     }
   }
-  return `[${text}](${formatLinkDestination(href)})`;
+  const label = text.endsWith("\\")
+    ? text.replace(/(?<!\\)\\+$/, "$&$&")
+    : text;
+  return `[${label}](${formatLinkDestination(href)})`;
 }
 
 function serializeDetails(el: HTMLElement, ctx: SerializeContext): string {
@@ -655,7 +662,7 @@ function serializeDetails(el: HTMLElement, ctx: SerializeContext): string {
 function serializeInlineContent(el: Element, inTable = false): string {
   let result = "";
 
-  mergeAdjacentItalicElements(el);
+  mergeAdjacentEmphasis(el);
 
   for (const child of Array.from(el.childNodes)) {
     if (child.nodeType === 3 /* Node.TEXT_NODE */) {
@@ -664,22 +671,16 @@ function serializeInlineContent(el: Element, inTable = false): string {
     } else if (child.nodeType === 1 /* Node.ELEMENT_NODE */) {
       const childEl = child as HTMLElement;
       const tag = childEl.tagName.toLowerCase();
+      const emphasis = emphasisDelimiter(tag);
+      if (emphasis) {
+        result += wrapWithDelimiter(
+          serializeInlineContent(childEl, inTable),
+          emphasis,
+        );
+        continue;
+      }
 
       switch (tag) {
-        case "strong":
-        case "b":
-          result += wrapWithDelimiter(
-            serializeInlineContent(childEl, inTable),
-            "**",
-          );
-          break;
-        case "em":
-        case "i":
-          result += wrapWithDelimiter(
-            serializeInlineContent(childEl, inTable),
-            "*",
-          );
-          break;
         case "s":
         case "del":
           result += wrapWithDelimiter(
@@ -696,7 +697,16 @@ function serializeInlineContent(el: Element, inTable = false): string {
           const plainText = childEl.childElementCount
             ? null
             : childEl.textContent;
-          result += formatLink(text, href, plainText);
+          const { leading, content, trailing } = splitBoundaryWhitespace(text);
+          if (!content) {
+            result += formatLink(text, href, plainText);
+            break;
+          }
+          const label =
+            plainText && leading && trailing && AUTOLINK_PREFIX.test(href)
+              ? plainText.trim()
+              : plainText;
+          result += leading + formatLink(content, href, label) + trailing;
           break;
         }
         case "br":
@@ -738,25 +748,81 @@ function serializeInlineContent(el: Element, inTable = false): string {
 }
 
 // Merge siblings in the temporary export DOM before serializing their children.
-// This turns `<em><s>a</s></em><em>b</em>` into `*~~a~~b*` instead of the
-// ambiguous `*~~a~~**b*`.
-function mergeAdjacentItalicElements(parent: Element) {
+// Adjacent italics (`<em><s>a</s></em><em>b</em>`) merge into `*~~a~~b*`
+// instead of the ambiguous `*~~a~~**b*`. A single bold-italic text run sitting
+// directly between two runs with the same emphasis keeps that shared style
+// outside, e.g. `<em>Read </em><strong><em>this</em></strong><em>, please.</em>`
+// -> `*Read **this**, please.*`.
+function mergeAdjacentEmphasis(parent: Element) {
   for (const element of Array.from(parent.children)) {
     const previous = element.previousElementSibling;
-    if (
-      previous &&
-      previous === element.previousSibling &&
-      isItalicElement(previous) &&
-      isItalicElement(element)
-    ) {
-      previous.append(...Array.from(element.childNodes));
-      element.remove();
+    if (!previous || previous !== element.previousSibling) {
+      continue;
     }
+    const shared = emphasisDelimiter(previous.localName);
+    const outer = emphasisDelimiter(element.localName);
+    if (shared === "*" && outer === "*") {
+      appendChildren(previous, element);
+      continue;
+    }
+
+    const nested = element.firstElementChild;
+    const next = element.nextElementSibling;
+    if (
+      !shared ||
+      !outer ||
+      !nested ||
+      element.childNodes.length !== 1 ||
+      !next ||
+      next !== element.nextSibling ||
+      emphasisDelimiter(next.localName) !== shared ||
+      !isNonBlankText(previous.lastChild) ||
+      !isNonBlankText(next.firstChild)
+    ) {
+      continue;
+    }
+    const inner = emphasisDelimiter(nested.localName);
+    const text = nested.firstChild;
+    if (
+      !inner ||
+      inner === outer ||
+      !isNonBlankText(text) ||
+      text !== nested.lastChild
+    ) {
+      continue;
+    }
+    if (shared === outer) {
+      appendChildren(previous, element);
+    } else {
+      element.replaceChildren(text);
+      previous.append(element);
+    }
+    appendChildren(previous, next);
   }
 }
 
-function isItalicElement(element: Element): boolean {
-  return element.localName === "em" || element.localName === "i";
+function appendChildren(target: Element, source: Element) {
+  while (source.firstChild) {
+    target.append(source.firstChild);
+  }
+  source.remove();
+}
+
+function isNonBlankText(node: ChildNode | null): node is Text {
+  return node?.nodeType === 3 && /\S/.test(node.nodeValue ?? "");
+}
+
+function emphasisDelimiter(tag: string) {
+  switch (tag) {
+    case "em":
+    case "i":
+      return "*";
+    case "strong":
+    case "b":
+      return "**";
+    default:
+      return undefined;
+  }
 }
 
 function serializeCodeSpan(text: string): string {
