@@ -35,6 +35,12 @@ function heading(level: number, content: string, styles?: { italic?: true }) {
   };
 }
 
+function blockTypeShortcut(key: string) {
+  return MOD === "Meta"
+    ? `{Meta>}{Alt>}${key}{/Alt}{/Meta}`
+    : `{Control>}{Shift>}${key}{/Shift}{/Control}`;
+}
+
 function listItem(
   type: "numberedListItem" | "bulletListItem" | "checkListItem",
   content: string,
@@ -330,7 +336,7 @@ describe("Check Keyboard Handlers' Behaviour", () => {
     const { editor } = await setupEditor();
     await focusOnEditor();
     await userEvent.keyboard("Paragraph");
-    await userEvent.keyboard(`{${MOD}>}{Alt>}1{/Alt}{/${MOD}}`);
+    await userEvent.keyboard(blockTypeShortcut("1"));
 
     expect(editor.document).toMatchObject([heading(1, "Paragraph")]);
   });
@@ -338,7 +344,7 @@ describe("Check Keyboard Handlers' Behaviour", () => {
     const { editor } = await setupEditor();
     await focusOnEditor();
     await userEvent.keyboard("Paragraph");
-    await userEvent.keyboard(`{${MOD}>}{Alt>}2{/Alt}{/${MOD}}`);
+    await userEvent.keyboard(blockTypeShortcut("2"));
 
     expect(editor.document).toMatchObject([heading(2, "Paragraph")]);
   });
@@ -346,7 +352,7 @@ describe("Check Keyboard Handlers' Behaviour", () => {
     const { editor } = await setupEditor();
     await focusOnEditor();
     await userEvent.keyboard("Paragraph");
-    await userEvent.keyboard(`{${MOD}>}{Alt>}3{/Alt}{/${MOD}}`);
+    await userEvent.keyboard(blockTypeShortcut("3"));
 
     expect(editor.document).toMatchObject([heading(3, "Paragraph")]);
   });
@@ -354,7 +360,7 @@ describe("Check Keyboard Handlers' Behaviour", () => {
     const { editor } = await setupEditor();
     await focusOnEditor();
     await userEvent.keyboard("Paragraph");
-    await userEvent.keyboard(`{${MOD}>}{Shift>}7{/Shift}{/${MOD}}`);
+    await userEvent.keyboard(blockTypeShortcut("7"));
 
     expect(editor.document).toMatchObject([
       listItem("numberedListItem", "Paragraph"),
@@ -364,7 +370,7 @@ describe("Check Keyboard Handlers' Behaviour", () => {
     const { editor } = await setupEditor();
     await focusOnEditor();
     await userEvent.keyboard("Paragraph");
-    await userEvent.keyboard(`{${MOD}>}{Shift>}8{/Shift}{/${MOD}}`);
+    await userEvent.keyboard(blockTypeShortcut("8"));
 
     expect(editor.document).toMatchObject([
       listItem("bulletListItem", "Paragraph"),
@@ -374,7 +380,7 @@ describe("Check Keyboard Handlers' Behaviour", () => {
     const { editor } = await setupEditor();
     await focusOnEditor();
     await userEvent.keyboard("Paragraph");
-    await userEvent.keyboard(`{${MOD}>}{Shift>}9{/Shift}{/${MOD}}`);
+    await userEvent.keyboard(blockTypeShortcut("9"));
 
     expect(editor.document).toMatchObject([
       { ...listItem("checkListItem", "Paragraph"), props: { checked: false } },

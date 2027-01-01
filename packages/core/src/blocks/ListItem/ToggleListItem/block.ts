@@ -1,4 +1,3 @@
-import { createExtension } from "../../../editor/BlockNoteExtension.js";
 import { createBlockConfig, createBlockSpec } from "../../../schema/index.js";
 import {
   addDefaultPropsExternalHTML,
@@ -114,27 +113,4 @@ export const createToggleListItemBlockSpec = createBlockSpec(
       };
     },
   },
-  [
-    createExtension({
-      key: "toggle-list-item-shortcuts",
-      keyboardShortcuts: {
-        "Mod-Shift-6": ({ editor }) => {
-          const cursorPosition = editor.getTextCursorPosition();
-
-          if (
-            editor.schema.blockSchema[cursorPosition.block.type].content !==
-            "inline"
-          ) {
-            return false;
-          }
-
-          editor.updateBlock(cursorPosition.block, {
-            type: "toggleListItem",
-            props: {},
-          });
-          return true;
-        },
-      },
-    }),
-  ],
 );

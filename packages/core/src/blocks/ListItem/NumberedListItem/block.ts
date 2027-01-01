@@ -2,6 +2,10 @@ import { getBlockInfoFromSelection } from "../../../api/getBlockInfoFromPos.js";
 import { createExtension } from "../../../editor/BlockNoteExtension.js";
 import { createBlockConfig, createBlockSpec } from "../../../schema/index.js";
 import {
+  getBlockTypeShortcut,
+  toggleBlockType,
+} from "../../blockTypeShortcuts.js";
+import {
   addDefaultPropsExternalHTML,
   defaultProps,
   parseDefaultProps,
@@ -128,22 +132,8 @@ export const createNumberedListItemBlockSpec = createBlockSpec(
         },
       ],
       keyboardShortcuts: {
-        "Mod-Shift-7": ({ editor }) => {
-          const cursorPosition = editor.getTextCursorPosition();
-
-          if (
-            editor.schema.blockSchema[cursorPosition.block.type].content !==
-            "inline"
-          ) {
-            return false;
-          }
-
-          editor.updateBlock(cursorPosition.block, {
-            type: "numberedListItem",
-            props: {},
-          });
-          return true;
-        },
+        [getBlockTypeShortcut("7")]: ({ editor }) =>
+          toggleBlockType(editor, "numberedListItem"),
       },
       prosemirrorPlugins: [NumberedListIndexingDecorationPlugin()],
     }),

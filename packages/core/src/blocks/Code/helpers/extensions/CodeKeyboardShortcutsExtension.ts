@@ -1,28 +1,32 @@
 import { findTable } from "prosemirror-tables";
+import type { BlockNoteEditor } from "../../../../editor/BlockNoteEditor.js";
 import { createExtension } from "../../../../editor/BlockNoteExtension.js";
+import {
+  createDeadKeyShortcutPlugin,
+  getBlockTypeShortcut,
+  toggleBlockType,
+} from "../../../blockTypeShortcuts.js";
 import { CodeBlockOptions, getLanguageId } from "../../CodeBlockOptions.js";
+
+function toggleCodeBlock(
+  editor: BlockNoteEditor<any, any, any>,
+  blockType: string,
+): boolean {
+  return toggleBlockType(editor, blockType);
+}
 
 export const CodeKeyboardShortcutsExtension =
   (options: CodeBlockOptions) => (key: string, blockType: string) =>
-    createExtension({
+    createExtension(({ editor }) => ({
       key,
+      prosemirrorPlugins: [
+        createDeadKeyShortcutPlugin({
+          Backquote: () => toggleCodeBlock(editor, blockType),
+        }),
+      ],
       keyboardShortcuts: {
-        "Mod-Alt-c": ({ editor }) => {
-          const cursorPosition = editor.getTextCursorPosition();
-
-          if (
-            editor.schema.blockSchema[cursorPosition.block.type].content !==
-            "inline"
-          ) {
-            return false;
-          }
-
-          editor.updateBlock(cursorPosition.block, {
-            type: blockType,
-            props: {},
-          });
-          return true;
-        },
+        [getBlockTypeShortcut("`")]: ({ editor }) =>
+          toggleCodeBlock(editor, blockType),
         Delete: ({ editor }) => {
           return editor.transact((tr) => {
             const { $from } = tr.selection;
@@ -145,4 +149,4 @@ export const CodeKeyboardShortcutsExtension =
           },
         },
       ],
-    });
+    }))();

@@ -722,9 +722,7 @@
       },
       "type": "toggleListItem",
     },
-    "extensions": [
-      [Function],
-    ],
+    "extensions": undefined,
     "implementation": {
       "keyboard": [Function],
       "meta": {
