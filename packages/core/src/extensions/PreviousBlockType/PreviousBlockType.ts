@@ -1,9 +1,11 @@
 import { findChildrenInRange } from "@tiptap/core";
+import type { ResolvedPos } from "prosemirror-model";
 import { Plugin, PluginKey } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
 import { getNodeId } from "../../api/getBlockInfoFromPos.js";
 import { getChangedRangeWithAttrs } from "../../api/getChangedRangeWithAttrs.js";
 import { createExtension } from "../../editor/BlockNoteExtension.js";
+import { isLayoutNode } from "../../schema/blocks/children.js";
 
 const PLUGIN_KEY = new PluginKey(`previous-blocks`);
 
@@ -17,6 +19,17 @@ const nodeAttributes: Record<string, string> = {
   depth: "depth",
   "depth-change": "depth-change",
 };
+
+// Layout nodes such as columnList and column.
+function countLayoutAncestors($pos: ResolvedPos) {
+  let count = 0;
+  for (let depth = $pos.depth; depth > 0; depth--) {
+    if (isLayoutNode($pos.node(depth).type)) {
+      count++;
+    }
+  }
+  return count;
+}
 
 /**
  * This plugin tracks transformation of Block node attributes, so we can support CSS transitions.
@@ -119,18 +132,28 @@ export const PreviousBlockTypeExtension = createExtension(() => {
               const newContentNode = node.node.firstChild;
 
               if (oldNode && oldContentNode && newContentNode) {
+                const $oldPos = oldState.doc.resolve(oldNode.pos);
+                const $newPos = newState.doc.resolve(node.pos);
+                // A block that moves into or out of a layout, such as a column,
+                // changes depth without being indented.
+                const depthChange =
+                  countLayoutAncestors($oldPos) ===
+                  countLayoutAncestors($newPos)
+                    ? $oldPos.depth - $newPos.depth
+                    : 0;
+
                 const newAttrs = {
                   index: newContentNode.attrs.index,
                   level: newContentNode.attrs.level,
                   type: newContentNode.type.name,
-                  depth: newState.doc.resolve(node.pos).depth,
+                  depth: $newPos.depth,
                 };
 
                 const oldAttrs = {
                   index: oldContentNode.attrs.index,
                   level: oldContentNode.attrs.level,
                   type: oldContentNode.type.name,
-                  depth: oldState.doc.resolve(oldNode.pos).depth,
+                  depth: $oldPos.depth,
                 };
 
                 currentTransactionOriginalOldBlockAttrs[nodeId] = oldAttrs;
@@ -141,10 +164,9 @@ export const PreviousBlockTypeExtension = createExtension(() => {
                   oldAttrs.index !== newAttrs.index ||
                   oldAttrs.level !== newAttrs.level ||
                   oldAttrs.type !== newAttrs.type ||
-                  oldAttrs.depth !== newAttrs.depth
+                  depthChange !== 0
                 ) {
-                  (oldAttrs as any)["depth-change"] =
-                    oldAttrs.depth - newAttrs.depth;
+                  (oldAttrs as any)["depth-change"] = depthChange;
 
                   prev.updatedBlocks.add(nodeId);
                 }
