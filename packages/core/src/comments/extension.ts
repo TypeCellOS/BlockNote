@@ -304,7 +304,14 @@ export const CommentsExtension = createExtension(
       threadStore: threadStore,
       mount() {
         const unsubscribe = threadStore.subscribe(updateMarksFromThreads);
-        updateMarksFromThreads(threadStore.getThreads());
+        // A store that loads its threads asynchronously is still empty here.
+        // Orphaning every anchor now and restoring them when the threads arrive
+        // writes to the document in every client that opens it, and marks can
+        // get lost when those writes are synced concurrently.
+        const threads = threadStore.getThreads();
+        if (threads.size > 0) {
+          updateMarksFromThreads(threads);
+        }
 
         const unsubscribeOnSelectionChange = editor.onSelectionChange(() => {
           if (store.state.pendingComment) {
