@@ -73,14 +73,30 @@ const PROTOCOL_RE = /(?:https?|ftp|ftps):\/\/[^\s]+/g;
 // Mailto URLs: mailto:...
 const MAILTO_RE = /mailto:[^\s]+/g;
 
+// Latin letters, with and without accents: `münchen.de` is one address. Letters
+// of scripts that put no spaces between words are not included, so that
+// `example.com` is still found in `访问example.com查看`.
+const LETTER =
+  "a-zA-Z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u024F\\u1E00-\\u1EFF";
+// An accent can also be a separate character after the letter.
+const ACCENT = "\\u0300-\\u036F";
+
+// One or more labels separated by dots, with a dot after each
+const LABELS = `(?:[${LETTER}0-9](?:[${LETTER}${ACCENT}0-9-]*[${LETTER}${ACCENT}0-9])?\\.)+`;
+const TLD = `[${LETTER}${ACCENT}]{2,}`;
+const PORT_AND_PATH = "(?::\\d{1,5})?(?:[/?#][^\\s]*)?";
+
 // Bare email addresses: user@domain.tld
 //
 // Only group 1 is an address. The second alternative consumes a run of
 // local-part characters in which no address starts. Without it, the search
 // tries the run again from each of its characters: quadratic time for a long
 // token.
-const EMAIL_RE =
-  /([a-zA-Z0-9._%+-]+@(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+[a-zA-Z]{2,})|[a-zA-Z0-9._%+-]+/g;
+const LOCAL_PART = `[${LETTER}${ACCENT}0-9._%+-]+`;
+const EMAIL_RE = new RegExp(
+  `(${LOCAL_PART}@${LABELS}${TLD})|${LOCAL_PART}`,
+  "g",
+);
 
 // Schemeless URLs: domain.tld with optional port and path
 // Hostname: one or more labels separated by dots, TLD is alpha-only 2+ chars
@@ -89,8 +105,13 @@ const EMAIL_RE =
 // starts: labels with no TLD after them, or one run of label characters.
 // Without them, the search tries that text again from each of its
 // characters: quadratic time for a long token.
-const SCHEMELESS_RE =
-  /((?:[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}(?::\d{1,5})?(?:[/?#][^\s]*)?)|(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+|[a-zA-Z0-9][a-zA-Z0-9-]*/g;
+const SCHEMELESS_RE = new RegExp(
+  `(${LABELS}${TLD}${PORT_AND_PATH})|${LABELS}|[${LETTER}0-9][${LETTER}${ACCENT}0-9-]*`,
+  "g",
+);
+
+// The same, for a text that is nothing but one URL. Group 1 is the TLD.
+const SINGLE_SCHEMELESS_RE = new RegExp(`^${LABELS}(${TLD})${PORT_AND_PATH}$`);
 
 // ---------------------------------------------------------------------------
 // Post-processing helpers
@@ -378,9 +399,7 @@ function isSingleUrl(text: string): boolean {
   }
 
   // Schemeless URLs: hostname.tld with optional port and path
-  const schemelessFull =
-    /^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+([a-zA-Z]{2,})(?::\d{1,5})?(?:[/?#][^\s]*)?$/;
-  const match = text.match(schemelessFull);
+  const match = text.match(SINGLE_SCHEMELESS_RE);
   if (match) {
     const tld = match[1].toLowerCase();
     // TLD must be a-z only (no numbers) and recognized
