@@ -8,8 +8,9 @@ description: Build custom blocks and inline content that are authored as source 
 Some blocks are authored as source code but are more useful shown as the thing that code produces — a LaTeX formula rendered as a formula, or Mermaid source rendered as a diagram. Unlike a [code block](/docs/features/blocks/code-blocks), these blocks show the rendered preview in place, while the source is edited in a popup.
 
 <Callout type="info">
-  The components on this page are only available in React
-  (`@blocknote/react`).
+  The interactive components on this page are only available in React
+  (`@blocknote/react`). For static DOM specs, use `renderSourcePreviewDOM`
+  from `@blocknote/core`.
 </Callout>
 
 BlockNote's [math](/docs/features/blocks/math) and [diagram](/docs/features/blocks/diagrams) blocks are built on this pattern, and the same building blocks are available to create your own:
@@ -108,3 +109,36 @@ A complete implementation of both — a CSV table block and a color chip inline 
 <Example name="custom-schema/source-with-preview" />
 
 The `@blocknote/math-block` and `@blocknote/diagram-block` packages are production implementations of the same pattern.
+
+## Static preview wrapper
+
+For read-only HTML (`blocksToFullHTML`), `renderSourcePreviewDOM` gives a DOM
+spec the same preview wrappers as the React components. This inline spec displays
+a keyboard shortcut and exports just the `<kbd>` element to external HTML:
+
+```ts
+import { createInlineContentSpec, renderSourcePreviewDOM } from "@blocknote/core";
+
+function shortcut(source: string) {
+  const key = document.createElement("kbd");
+  key.textContent = source;
+  return key;
+}
+
+const shortcutSpec = createInlineContentSpec(
+  { type: "shortcut", propSchema: {}, content: "plain" },
+  {
+    render: (node) => ({
+      dom: renderSourcePreviewDOM({
+        inline: true,
+        content: shortcut(node.content),
+      }),
+    }),
+    toExternalHTML: (node) => ({ dom: shortcut(node.content) }),
+  },
+);
+```
+
+For a block spec, omit `inline` to get `div` wrappers. The helper moves the
+supplied node into a non-editable container. It omits the source and popup,
+so keep the original blocks for editing.
