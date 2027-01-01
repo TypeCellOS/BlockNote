@@ -57,6 +57,42 @@ describe("htmlToMarkdown", () => {
     expect(markdownToHtml(htmlToMarkdown(html))).toBe(html);
   });
 
+  // BlockNote's own links always have a label, so this test uses HTML.
+  it('labels a "www." link without text with its address', () => {
+    expect(
+      htmlToMarkdown('<p><a href="www.example.com/a_b"></a><br>End</p>'),
+    ).toBe("[www\\.example.com/a\\_b](www.example.com/a_b)\\\nEnd\n");
+  });
+
+  it.each([
+    ["linked path", '<a href="C:\\dir\\">C:\\dir\\</a>', "C:\\dir\\"],
+    ["unlinked URL", "https://example.com/a\\", "https://example.com/a\\"],
+  ])(
+    "keeps a backslash at the end of the %s and the break after it",
+    (_, html, text) => {
+      const reimport = (content: string) =>
+        markdownToHtml(htmlToMarkdown(`<p>${content}</p>`));
+
+      expect(reimport(html)).toBe(`<p>${text}</p>`);
+      expect(reimport(`${html}<br>End`)).toBe(`<p>${text}<br>End</p>`);
+    },
+  );
+
+  it.each(["\n", "\r\n", "\r"])(
+    "keeps backslashes before a raw line ending (%j)",
+    (lineEnding) => {
+      expect(htmlToMarkdown(`<p>a\\\\${lineEnding}# b</p>`)).toBe(
+        "a\\\\\\\\<br># b\n",
+      );
+    },
+  );
+
+  it("writes a standalone link whose text is its URL as a bare URL", () => {
+    const url = "https://example.com/a";
+
+    expect(htmlToMarkdown(`<a href="${url}">${url}</a>`)).toBe(`${url}\n`);
+  });
+
   it("keeps literal punctuation in a standalone link label", () => {
     const markdown = htmlToMarkdown(
       '<a href="https://example.com/draft.pdf">_draft_</a>',
@@ -65,6 +101,19 @@ describe("htmlToMarkdown", () => {
     expect(markdownToHtml(markdown)).toBe(
       '<p><a href="https://example.com/draft.pdf">_draft_</a></p>',
     );
+  });
+
+  // The exporter uses these characters as marks while it works.
+  it.each([
+    "<p>a\uFDD0b\uFDD1c\uFDD2d\uFDD3https://example.com/e</p>",
+    "<p><code>a\uFDD0b\uFDD1c\uFDD2d\uFDD3https://example.com/e</code></p>",
+    "<p><strong>a\uFDD4</strong>\uFDD0\uFDD5</p>",
+    '<p><a href="https://example.com/\uFDD0\uFDD1\uFDD2\uFDD3">link</a></p>',
+    "<pre><code>\uFDD0\uFDD1\uFDD2\uFDD3\uFDD4</code></pre>",
+  ])("keeps reserved characters of the document in %j", (html) => {
+    const marks = (text: string) => text.match(/[\uFDD0-\uFDD9]/g);
+
+    expect(marks(htmlToMarkdown(html))).toEqual(marks(html));
   });
 
   // Unescaped, the text would come back as a quote, heading, list or divider.
