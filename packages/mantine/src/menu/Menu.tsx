@@ -1,11 +1,14 @@
 import {
   CheckIcon as MantineCheckIcon,
   Menu as MantineMenu,
+  useDirection,
 } from "@mantine/core";
 
-import { assertEmpty } from "@blocknote/core";
-import { ComponentProps } from "@blocknote/react";
+import { assertEmpty, mergeCSSClasses } from "@blocknote/core";
+import { ComponentProps, useUIMode } from "@blocknote/react";
 import { createContext, forwardRef, useContext } from "react";
+import { EditorDirectionProvider } from "../EditorDirectionProvider.js";
+import { physicalPosition } from "../physicalPosition.js";
 
 const SubMenuContext = createContext<
   | {
@@ -16,6 +19,8 @@ const SubMenuContext = createContext<
 >(undefined);
 
 export const Menu = (props: ComponentProps["Generic"]["Menu"]["Root"]) => {
+  const { dir } = useDirection();
+  const isMobile = useUIMode() === "mobile";
   const {
     children,
     onOpenChange,
@@ -28,13 +33,20 @@ export const Menu = (props: ComponentProps["Generic"]["Menu"]["Root"]) => {
 
   assertEmpty(rest);
 
+  const opensAbove = isMobile && position === undefined;
+
   if (sub) {
     return (
       <MantineMenu.Sub
         transitionProps={{ duration: 250, exitDelay: 250 }}
-        middlewares={{ flip: true, shift: true, inline: false, size: true }}
+        middlewares={{
+          flip: { fallbackStrategy: "bestFit" },
+          shift: true,
+          inline: false,
+          size: true,
+        }}
         onChange={onOpenChange}
-        position={position}
+        position={physicalPosition(dir, position)}
       >
         {children}
       </MantineMenu.Sub>
@@ -42,19 +54,33 @@ export const Menu = (props: ComponentProps["Generic"]["Menu"]["Root"]) => {
   }
 
   return (
-    <MantineMenu
-      withinPortal={!!portalElement}
-      portalProps={portalElement ? { target: portalElement } : undefined}
-      // Do not move focus to the dropdown when requested (mobile), as it blurs
-      // the editor's contentEditable and dismisses the on-screen keyboard.
-      trapFocus={preventFocusOnOpen ? false : undefined}
-      middlewares={{ flip: true, shift: true, inline: false, size: true }}
-      onChange={onOpenChange}
-      position={position}
-      returnFocus={false}
-    >
-      {children}
-    </MantineMenu>
+    <EditorDirectionProvider element={portalElement}>
+      {(direction) => (
+        <MantineMenu
+          withinPortal={!!portalElement}
+          portalProps={portalElement ? { target: portalElement } : undefined}
+          // Do not move focus to the dropdown when requested (mobile), as it blurs
+          // the editor's contentEditable and dismisses the on-screen keyboard.
+          trapFocus={preventFocusOnOpen ? false : undefined}
+          // Size mobile menus to the space above the keyboard. For other
+          // menus, keep choosing the roomiest side when neither side fits.
+          middlewares={{
+            flip: opensAbove ? false : { fallbackStrategy: "bestFit" },
+            shift: true,
+            inline: false,
+            size: true,
+          }}
+          onChange={onOpenChange}
+          position={physicalPosition(
+            direction,
+            opensAbove ? "top-start" : position,
+          )}
+          returnFocus={false}
+        >
+          {children}
+        </MantineMenu>
+      )}
+    </EditorDirectionProvider>
   );
 };
 
@@ -80,7 +106,7 @@ export const MenuItem = forwardRef<
   if (subTrigger) {
     return (
       <MantineMenu.Sub.Item
-        className={className}
+        className={mergeCSSClasses("bn-menu-item", className)}
         ref={ref}
         leftSection={icon}
         rightSection={
@@ -101,7 +127,7 @@ export const MenuItem = forwardRef<
 
   return (
     <MantineMenu.Item
-      className={className}
+      className={mergeCSSClasses("bn-menu-item", className)}
       ref={ref}
       leftSection={icon}
       rightSection={

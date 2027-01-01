@@ -1,0 +1,35 @@
+.track {
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  animation-play-state: paused;
+}
+
+[data-visible] > .track {
+  animation-play-state: running;
+}
+
+.vertical {
+  flex-direction: column;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .horizontal {
+    animation-name: scroll-x;
+  }
+
+  .vertical {
+    animation-name: scroll-y;
+  }
+}
+
+@keyframes scroll-x {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes scroll-y {
+  to {
+    transform: translateY(-50%);
+  }
+}

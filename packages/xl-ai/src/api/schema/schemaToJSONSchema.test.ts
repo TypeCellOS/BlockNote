@@ -1,12 +1,13 @@
-import { BlockNoteEditor } from "@blocknote/core";
+import { BlockNoteSchema } from "@blocknote/core";
+import { blockTable } from "@blocknote/core/blocks/block-table";
 import { expect, it } from "vite-plus/test";
 import { blockNoteSchemaToJSONSchema } from "./schemaToJSONSchema.js";
 
 it("creates json schema", () => {
-  // eslint-disable-next-line no-console
-  const editor = BlockNoteEditor.create();
-
-  const jsonSchema = blockNoteSchemaToJSONSchema(editor.schema);
+  const schema = BlockNoteSchema.create();
+  const jsonSchema = blockNoteSchemaToJSONSchema(schema);
   expect(jsonSchema).toMatchSnapshot();
-  // console.log(JSON.stringify(blockNoteSchemaToJSONSchema(editor.schema), undefined, 2));
+  expect(
+    blockNoteSchemaToJSONSchema(schema.extend({ blockSpecs: { blockTable } })),
+  ).toEqual(jsonSchema);
 });

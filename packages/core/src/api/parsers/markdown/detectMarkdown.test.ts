@@ -185,6 +185,10 @@ describe("isMarkdown", () => {
       expect(isMarkdown("| Header 1 | Header 2\n")).toBe(false); // missing closing pipe
       expect(isMarkdown("Header 1 | Header 2 |\n")).toBe(false); // missing opening pipe
     });
+
+    it("should not detect a row with many pipes and no closing pipe", () => {
+      expect(isMarkdown("|" + " a |".repeat(60) + " x")).toBe(false);
+    });
   });
 
   describe("Edge cases and combinations", () => {
@@ -200,6 +204,31 @@ describe("isMarkdown", () => {
       ).toBe(false);
       expect(isMarkdown("")).toBe(false);
       expect(isMarkdown("   \n   \n   ")).toBe(false); // only whitespace
+    });
+
+    it("does not mistake raw HTML for Markdown", () => {
+      expect(
+        isMarkdown('<div class="my_section"><p>**Literal text**</p></div>'),
+      ).toBe(false);
+    });
+
+    it("rejects BlockNote clipboard HTML containing Markdown-like text", () => {
+      expect(
+        isMarkdown(
+          '<template data-blocknote-clipboard="true"></template>**Literal text**',
+        ),
+      ).toBe(false);
+    });
+
+    it("does not mistake HTML starting with a template for Markdown", () => {
+      expect(
+        isMarkdown("<template><span>**Literal text**</span></template>"),
+      ).toBe(false);
+    });
+
+    it("still detects Markdown with inline HTML or fenced HTML examples", () => {
+      expect(isMarkdown("<span>HTML</span> and **Markdown**")).toBe(true);
+      expect(isMarkdown("```html\n<div><p>Example</p></div>\n```")).toBe(true);
     });
 
     it("should handle special characters", () => {

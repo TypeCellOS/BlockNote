@@ -113,7 +113,7 @@ const CommentEditorActionsComponent = memo(
               {dict.comments.save_button_text}
             </Components.Generic.Toolbar.Button>
             <Components.Generic.Toolbar.Button
-              className={"bn-button"}
+              className={"bn-toolbar-button"}
               mainTooltip={dict.comments.cancel_button_text}
               variant="compact"
               onClick={onEditCancel}
@@ -339,11 +339,6 @@ export const Comment = ({
     );
   }
 
-  const timeString = comment.createdAt.toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-  });
-
   if (!comment.body) {
     throw new Error("soft deletes are not yet supported");
   }
@@ -351,7 +346,7 @@ export const Comment = ({
   return (
     <Components.Comments.Comment
       authorInfo={user ?? "loading"}
-      timeString={timeString}
+      timestamp={comment.createdAt}
       edited={comment.updatedAt.getTime() !== comment.createdAt.getTime()}
       showActions={moreActionsOpen || "hover"}
       actions={actions}

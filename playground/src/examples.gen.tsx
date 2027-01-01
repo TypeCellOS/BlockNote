@@ -143,6 +143,9 @@ export const examples = {
           docs: true,
           author: "matthewlipski",
           tags: ["Basic"],
+          dependencies: {
+            "@blocknote/ariakit": "latest",
+          } as any,
         },
         title: "Use with Ariakit",
         group: {
@@ -163,6 +166,9 @@ export const examples = {
           tags: ["Basic"],
           tailwind: true,
           stackBlitz: false,
+          dependencies: {
+            "@blocknote/shadcn": "latest",
+          } as any,
         },
         title: "Use with ShadCN",
         group: {
@@ -315,6 +321,24 @@ export const examples = {
         },
         readme:
           "This example shows how to disable the automatic creation of a trailing block at the end of the editor by setting the `trailingBlock` option to `false`.\n\n**Relevant Docs:**\n\n- [Editor Setup](/docs/getting-started/editor-setup)",
+      },
+      {
+        projectSlug: "rtl",
+        fullSlug: "basic/rtl",
+        pathFromRoot: "examples/01-basic/18-rtl",
+        config: {
+          playground: true,
+          docs: false,
+          author: "",
+          tags: ["Basic"],
+        },
+        title: "Right-to-left (RTL)",
+        group: {
+          pathFromRoot: "examples/01-basic",
+          slug: "basic",
+        },
+        readme:
+          'Switch between Hebrew, Arabic, and Persian to try localized UI and sample content; changing language resets any edits. Use the selected dictionary, Mantine\'s `DirectionProvider`, and `dir="rtl"` on `BlockNoteView` to localize the UI and mirror the layout while keeping code left-to-right. The provider uses `initialDirection="rtl"` and `detectDirection={false}` so this example stays RTL independently of the surrounding playground.\n\n**Try it out!** Edit the nested lists, open a block menu, edit the link, or type `/` and `:sm` in the empty paragraph to try the slash menu and emoji picker.\n\n**Relevant Docs:**\n\n- [Editor Setup](/docs/getting-started/editor-setup)\n- [Localization](/docs/features/localization)\n- [Mantine RTL setup](https://mantine.dev/styles/rtl/)',
       },
       {
         projectSlug: "testing",
@@ -506,9 +530,6 @@ export const examples = {
           docs: true,
           author: "matthewlipski",
           tags: ["Intermediate", "Blocks", "UI Components", "Block Side Menu"],
-          dependencies: {
-            "react-icons": "^5.5.0",
-          } as any,
         },
         title: "Adding Drag Handle Menu Items",
         group: {
@@ -591,7 +612,6 @@ export const examples = {
             "@uppy/screen-capture": "^3.2.0",
             "@uppy/status-bar": "^3.1.1",
             "@uppy/webcam": "^3.4.2",
-            "@uppy/xhr-upload": "^3.4.0",
             "react-icons": "^5.5.0",
           } as any,
           pro: true,
@@ -817,6 +837,31 @@ export const examples = {
         readme:
           "By default, BlockNote's floating components (formatting toolbar, slash menu, table handles, etc.) mount next to the editor, inside its `bn-container` (or inside whatever you render `BlockNoteViewEditor` into). The `portalElements` prop on `BlockNoteView` lets you change that: globally via `default`, or per component by key. The menus and popovers a floating component opens follow it wherever it mounts.\n\nThis example renders two editors side-by-side, both wrapped in a small `overflow: hidden` container. The left editor uses the default, so the slash menu is clipped by the editor's bounds. The right editor passes `portalElements={{ default: document.body }}` so the floating components escape the wrapper and render fully.\n\n```tsx\n<BlockNoteView editor={editor} portalElements={{ default: document.body }} />\n```\n\n**Relevant Docs:**\n\n- [UI Components](/docs/react/components)\n- [Mobile Formatting Toolbar](/docs/react/components/formatting-toolbar#mobile-formatting-toolbar)",
       },
+      {
+        projectSlug: "table-reordering-visualization",
+        fullSlug: "ui-components/table-reordering-visualization",
+        pathFromRoot:
+          "examples/03-ui-components/21-table-reordering-visualization",
+        config: {
+          playground: true,
+          docs: false,
+          author: "must",
+          tags: [
+            "Intermediate",
+            "UI Components",
+            "Tables",
+            "Drag & Drop",
+            "Appearance & Styling",
+          ],
+        },
+        title: "Table Reordering Visualization",
+        group: {
+          pathFromRoot: "examples/03-ui-components",
+          slug: "ui-components",
+        },
+        readme:
+          "BlockNote highlights the rows or columns being moved, marks the drop edge, and shows a preview as you drag. This example uses a Microsoft Loop-inspired palette to style the table and those cues in light and dark mode.\n\n> **Try me out!** Hover a cell and drag one of its handles to rearrange the project plan.\n\nThe `.bn-table-drag-preview` wrapper contains the snapshot. Its table picks up the same palette as the editor. Set `--bn-table-drag-source-color` and `--bn-table-drag-source-outline` to style the source highlight, and `--bn-table-drop-cursor-color` to style the drop marker.\n\n**Relevant Docs:**\n\n- [Tables](/docs/features/blocks/tables)\n- [Overriding CSS](/docs/react/styling-theming/overriding-css)",
+      },
     ],
   },
   theming: {
@@ -944,7 +989,6 @@ export const examples = {
           author: "nperez0111",
           tags: ["Basic"],
           dependencies: {
-            "@blocknote/code-block": "latest",
             "@shikijs/core": "^4.4.3",
             "@shikijs/engine-javascript": "^4.4.3",
             "@shikijs/langs-precompiled": "^4.4.3",
@@ -1373,6 +1417,24 @@ export const examples = {
           'In this example, we create a custom `Alert` block which is used to emphasize text, same as in the [minimal `Alert` block example](/examples/custom-schema/alert-block). However, in this example, we also add a command to insert the block via the Slash Menu, and an entry in the Formatting Toolbar\'s Block Type Select to change the current block to an `Alert`.\n\n**Try it out:** Press the "/" key to open the Slash Menu and insert an `Alert` block! Or highlight text in a paragraph, then change the block type to an `Alert` using the Block Type Select in the Formatting Toolbar!\n\n**Relevant Docs:**\n\n- [Minimal Alert Block Example](/examples/custom-schema/alert-block)\n- [Alert Block with Title and Body](/examples/custom-schema/alert-block-with-title-and-body)\n- [Changing Slash Menu Items](/docs/react/components/suggestion-menus)\n- [Changing Block Type Select Items](/docs/react/components/formatting-toolbar)\n- [Custom Blocks](/docs/features/custom-schemas/custom-blocks)\n- [Editor Setup](/docs/getting-started/editor-setup)',
       },
       {
+        projectSlug: "block-table",
+        fullSlug: "custom-schema/block-table",
+        pathFromRoot: "examples/06-custom-schema/06-block-table",
+        config: {
+          playground: true,
+          docs: true,
+          author: "nperez0111",
+          tags: ["Advanced", "Blocks", "Custom Schemas"],
+        },
+        title: "Images in Table Cells",
+        group: {
+          pathFromRoot: "examples/06-custom-schema",
+          slug: "custom-schema",
+        },
+        readme:
+          "This photo review table uses `blockTable` so each photo and its title can share a cell. The cell's `content` contains an `image` block followed by a `paragraph` block.\n\n**Try it out:** Edit the title below a photo, then press Tab to move to its review notes. Check off “Edits approved” when you're done.\n\n**Relevant Docs:**\n\n- [Block Tables](/docs/features/blocks/tables#block-tables)\n- [Custom Schemas](/docs/features/custom-schemas)",
+      },
+      {
         projectSlug: "configuring-blocks",
         fullSlug: "custom-schema/configuring-blocks",
         pathFromRoot: "examples/06-custom-schema/07-configuring-blocks",
@@ -1453,7 +1515,6 @@ export const examples = {
           dependencies: {
             "@blocknote/code-block": "latest",
             "@blocknote/math-block": "latest",
-            "react-icons": "^5.5.0",
           } as any,
         },
         title: "Math Block",
@@ -1482,7 +1543,6 @@ export const examples = {
           dependencies: {
             "@blocknote/code-block": "latest",
             "@blocknote/diagram-block": "latest",
-            "react-icons": "^5.5.0",
           } as any,
         },
         title: "Diagram Block",
@@ -1798,6 +1858,7 @@ export const examples = {
           author: "nperez0111",
           tags: ["Advanced", "Development", "Collaboration"],
           dependencies: {
+            "prosemirror-view": "^1.42.5",
             "y-partykit": "^0.0.25",
             yjs: "^13.6.33",
           } as any,
@@ -1866,7 +1927,6 @@ export const examples = {
             "@y/protocols": "^1.0.6-rc.1",
             "@y/y": "^14.0.0-rc.26",
             "@y/prosemirror": "^2.0.0-15",
-            "@y/websocket": "^4.0.0-rc.2",
           } as any,
         },
         title: "Suggestions (Experimental)",
@@ -1960,6 +2020,7 @@ export const examples = {
         pathFromRoot: "examples/07-collaboration/14-suggestion-gallery",
         config: {
           playground: true,
+          sharedTestDocument: true,
           docs: false,
           author: "yousefed",
           tags: ["Advanced", "Development", "Collaboration"],
@@ -2002,6 +2063,32 @@ export const examples = {
         readme:
           "This example uses [YHub](https://github.com/yjs/yhub) and Yjs v14 to sync a BlockNote document and share user cursors over WebSocket. It connects to a public demo server, so don't enter private information.\n\n**Try it out:** Open this page in another browser tab or window to edit the same document together.\n\n**Relevant Docs:**\n\n- [Editor Setup](/docs/getting-started/editor-setup)\n- [Collaboration](/docs/features/collaboration)\n- [YHub](https://github.com/yjs/yhub)",
       },
+      {
+        projectSlug: "comments-with-sidebar-shadcn",
+        fullSlug: "collaboration/comments-with-sidebar-shadcn",
+        pathFromRoot:
+          "examples/07-collaboration/16-comments-with-sidebar-shadcn",
+        config: {
+          playground: true,
+          docs: true,
+          author: "yousefed",
+          tags: ["Advanced", "Comments", "Collaboration"],
+          tailwind: true,
+          stackBlitz: false,
+          dependencies: {
+            "@blocknote/shadcn": "latest",
+            "y-partykit": "^0.0.25",
+            yjs: "^13.6.33",
+          } as any,
+        },
+        title: "Threads Sidebar with ShadCN",
+        group: {
+          pathFromRoot: "examples/07-collaboration",
+          slug: "collaboration",
+        },
+        readme:
+          'This example is the [Threads Sidebar](/examples/collaboration/comments-with-sidebar) example with the ShadCN components instead of Mantine. You can add comments to the document while collaborating with others, and the comments are shown in a separate sidebar using the `ThreadsSidebar` component.\n\n**Try it out:** Click the "Add comment" button in\nthe [Formatting Toolbar](/docs/react/components/formatting-toolbar) to add a\ncomment!\n\n**Relevant Docs:**\n\n- [Comments Sidebar](/docs/features/collaboration/comments#sidebar-view)\n- [Getting Started with ShadCN](/docs/getting-started/shadcn)\n- [Real-time collaboration](/docs/features/collaboration)',
+      },
     ],
   },
   extensions: {
@@ -2019,7 +2106,7 @@ export const examples = {
           tags: ["Extension"],
           pro: true,
           dependencies: {
-            "@tiptap/core": "^3.31.3",
+            "@tiptap/core": "^3.31.4",
           } as any,
         },
         title: "TipTap extension (arrow InputRule)",
@@ -2164,6 +2251,7 @@ export const examples = {
             "@blocknote/xl-ai": "latest",
             "@mantine/core": "^9.0.2",
             ai: "^7.0.153",
+            "prosemirror-view": "^1.42.5",
             "y-partykit": "^0.0.25",
             yjs: "^13.6.33",
           } as any,
@@ -2188,9 +2276,6 @@ export const examples = {
           dependencies: {
             "@blocknote/xl-ai": "latest",
             "@mantine/core": "^9.0.2",
-            ai: "^7.0.153",
-            "y-partykit": "^0.0.25",
-            yjs: "^13.6.33",
           } as any,
         },
         title: "AI manual execution",

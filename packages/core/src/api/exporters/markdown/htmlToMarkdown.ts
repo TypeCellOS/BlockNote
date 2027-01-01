@@ -1,4 +1,7 @@
+import { parseLinkFigure } from "../../../blocks/File/helpers/parse/parseLinkFigure.js";
+import { detachedDoc } from "../../../util/detachedDoc.js";
 import { parseAutolinkLiteral } from "../../parsers/markdown/autolink.js";
+import { formatLinkDestination } from "./formatLinkDestination.js";
 import { wrapWithDelimiter } from "./wrapWithDelimiter.js";
 
 /**
@@ -16,7 +19,7 @@ export function htmlToMarkdown(html: string): string {
   // Use a temporary element to parse HTML. This works in both browser and
   // server (JSDOM) environments, unlike `new DOMParser()` which may not be
   // globally available in Node.js.
-  const container = document.createElement("div");
+  const container = detachedDoc().createElement("div");
   container.innerHTML = html;
   const result = serializeChildren(container, {
     indent: "",
@@ -24,6 +27,9 @@ export function htmlToMarkdown(html: string): string {
   });
   return result.trim() + "\n";
 }
+
+/** A serialized hard break: a backslash at the end of the line. */
+const HARD_BREAK = "\\\n";
 
 interface SerializeContext {
   indent: string; // current indentation prefix for list nesting
@@ -37,10 +43,7 @@ interface SerializeContext {
 
 function serializeChildren(node: Node, ctx: SerializeContext): string {
   let result = "";
-  const children = Array.from(node.childNodes);
-
-  for (let i = 0; i < children.length; i++) {
-    const child = children[i];
+  for (const child of Array.from(node.childNodes)) {
     result += serializeNode(child, ctx);
   }
 
@@ -74,9 +77,8 @@ function serializeNode(node: Node, ctx: SerializeContext): string {
     case "pre":
       return serializeCodeBlock(el, ctx);
     case "ul":
-      return serializeUnorderedList(el, ctx);
     case "ol":
-      return serializeOrderedList(el, ctx);
+      return serializeList(el, ctx);
     case "table":
       return serializeTable(el, ctx);
     case "hr":
@@ -98,9 +100,6 @@ function serializeNode(node: Node, ctx: SerializeContext): string {
       return serializeBlockLink(el, ctx);
     case "details":
       return serializeDetails(el, ctx);
-    case "div":
-      // Page break or generic container — serialize children
-      return serializeChildren(el, ctx);
     case "br":
       return "";
     default:
@@ -111,48 +110,40 @@ function serializeNode(node: Node, ctx: SerializeContext): string {
 // ─── Block Serializers ───────────────────────────────────────────────────────
 
 function serializeParagraph(el: HTMLElement, ctx: SerializeContext): string {
-  const content = serializeInlineContent(el);
-  // Trim leading/trailing hard breaks (matching remark behavior)
-  const trimmed = trimHardBreaks(content);
+  const content = escapeBlockStart(serializeBlockText(el));
   if (ctx.inListItem) {
-    return trimmed;
+    return content;
   }
-  return ctx.indent + trimmed + "\n\n";
+  return ctx.indent + content + "\n\n";
 }
 
 function serializeHeading(el: HTMLElement, ctx: SerializeContext): string {
   const level = parseInt(el.tagName[1], 10);
   const prefix = "#".repeat(level) + " ";
-  const content = serializeInlineContent(el);
+  // A trailing run of hashes after whitespace would close the ATX heading.
+  const content = serializeBlockText(el, "html").replace(
+    /(^|[ \t])(?=#+[ \t]*$)/,
+    "$1\\",
+  );
   return ctx.indent + prefix + content + "\n\n";
 }
 
 function serializeBlockquote(el: HTMLElement, ctx: SerializeContext): string {
-  // Check if blockquote contains block-level elements (like <p>)
-  const blockChildren = Array.from(el.children).filter((child) => {
+  const parts: string[] = [];
+  const innerCtx: SerializeContext = { indent: "", inListItem: false };
+  for (const child of Array.from(el.children)) {
     const tag = child.tagName.toLowerCase();
-    return ["p", "ul", "ol", "pre", "blockquote", "table", "hr"].includes(tag);
-  });
-
-  let content: string;
-  if (blockChildren.length > 0) {
-    // Has block-level children — serialize each
-    const parts: string[] = [];
-    for (const child of blockChildren) {
-      const tag = child.tagName.toLowerCase();
-      if (tag === "p") {
-        parts.push(serializeInlineContent(child as HTMLElement));
-      } else {
-        const innerCtx: SerializeContext = { indent: "", inListItem: false };
-        parts.push(serializeNode(child, innerCtx).trim());
-      }
+    if (tag === "p") {
+      parts.push(escapeBlockStart(serializeBlockText(child)));
+    } else if (["ul", "ol", "pre", "blockquote", "table", "hr"].includes(tag)) {
+      parts.push(serializeNode(child, innerCtx).trim());
     }
-    content = parts.join("\n\n");
-  } else {
-    // No block-level children — treat entire content as inline
-    content = serializeInlineContent(el);
   }
 
+  // With no block-level children, treat the entire quote as inline content.
+  const content = parts.length
+    ? parts.join("\n\n")
+    : escapeBlockStart(serializeBlockText(el));
   const lines = content.split("\n");
   return lines.map((line) => ctx.indent + "> " + line).join("\n") + "\n\n";
 }
@@ -165,22 +156,25 @@ function serializeCodeBlock(el: HTMLElement, ctx: SerializeContext): string {
 
   const language =
     codeEl.getAttribute("data-language") ||
-    extractLanguageFromClass(codeEl.className) ||
-    "";
+    extractLanguageFromClass(codeEl.className);
 
   // Extract code content, handling <br> elements as newlines
   const code = extractCodeContent(codeEl);
 
-  // Use a fence longer than the longest backtick run in the code
-  const longestRun = Math.max(
-    0,
-    ...(code.match(/`+/g) ?? []).map((run) => run.length),
-  );
-  const fence = "`".repeat(Math.max(3, longestRun + 1));
+  // A backtick fence cannot have a backtick in its info string.
+  const fenceCharacter = language.includes("`") ? "~" : "`";
+  const fenceRuns = fenceCharacter === "~" ? /~+/g : /`+/g;
+  let fenceLength = 3;
+  for (const [run] of code.matchAll(fenceRuns)) {
+    fenceLength = Math.max(fenceLength, run.length + 1);
+  }
+  const fence = fenceCharacter.repeat(fenceLength);
+  const opening =
+    fence + (language.startsWith(fenceCharacter) ? " " : "") + language;
 
   // For empty code blocks, don't add a newline between the fences
   if (!code) {
-    return ctx.indent + fence + language + "\n" + ctx.indent + fence + "\n\n";
+    return ctx.indent + opening + "\n" + ctx.indent + fence + "\n\n";
   }
 
   // Every (non-blank) line carries the indent - inside a list item or
@@ -188,7 +182,7 @@ function serializeCodeBlock(el: HTMLElement, ctx: SerializeContext): string {
   // lines stay blank: they don't terminate an indented fence, and indenting
   // them would add trailing whitespace.
   const lines = [
-    fence + language,
+    opening,
     ...(code.endsWith("\n") ? code.slice(0, -1) : code).split("\n"),
     fence,
   ];
@@ -240,40 +234,24 @@ function extractLanguageFromClass(className: string): string {
   return match ? match[1] : "";
 }
 
-function serializeUnorderedList(
-  el: HTMLElement,
-  ctx: SerializeContext,
-): string {
+function serializeList(el: HTMLElement, ctx: SerializeContext): string {
+  const ordered = el.tagName.toLowerCase() === "ol";
   let result = "";
+  if (ordered && el.previousElementSibling?.tagName.toLowerCase() === "ol") {
+    // A blank line alone would join these lists and lose the second start.
+    result = (ctx.inListItem ? "\n" : "") + ctx.indent + "<!-- -->\n\n";
+  }
   const items = Array.from(el.children).filter(
     (child) => child.tagName.toLowerCase() === "li",
   );
-
-  for (const item of items) {
-    result += serializeListItem(item as HTMLElement, "bullet", ctx);
+  const startNum = ordered ? parseInt(el.getAttribute("start") || "1", 10) : 1;
+  for (const [index, item] of items.entries()) {
+    const marker = ordered ? `${startNum + index}. ` : "* ";
+    result += serializeListItem(item, marker, ctx);
   }
 
-  // Trailing blank line separates the list from the next block. Skip when
-  // this list is nested inside another list item — adding it would convert
-  // the parent list into a "loose" list (or break tightness).
-  if (!ctx.inListItem) {
-    result += "\n";
-  }
-  return result;
-}
-
-function serializeOrderedList(el: HTMLElement, ctx: SerializeContext): string {
-  let result = "";
-  const items = Array.from(el.children).filter(
-    (child) => child.tagName.toLowerCase() === "li",
-  );
-  const startNum = parseInt(el.getAttribute("start") || "1", 10);
-
-  for (let i = 0; i < items.length; i++) {
-    const num = startNum + i;
-    result += serializeListItem(items[i] as HTMLElement, "ordered", ctx, num);
-  }
-
+  // Separate top-level lists from the next block. Inside an item, the blank
+  // line could turn the parent list into a loose list.
   if (!ctx.inListItem) {
     result += "\n";
   }
@@ -281,57 +259,39 @@ function serializeOrderedList(el: HTMLElement, ctx: SerializeContext): string {
 }
 
 function serializeListItem(
-  el: HTMLElement,
-  listType: "bullet" | "ordered",
+  el: Element,
+  marker: string,
   ctx: SerializeContext,
-  num?: number,
 ): string {
-  // Check for checkbox (task list) - direct children only
+  const children = Array.from(el.children);
   let checkbox: HTMLInputElement | null = null;
-  let details: HTMLElement | null = null;
+  let details: Element | null = null;
+  let firstContentEl: Element | null = null;
 
-  for (const child of Array.from(el.children)) {
+  for (const child of children) {
     const tag = child.tagName.toLowerCase();
     if (tag === "input" && (child as HTMLInputElement).type === "checkbox") {
       checkbox = child as HTMLInputElement;
-    }
-    if (tag === "details") {
-      details = child as HTMLElement;
+    } else if (tag === "details") {
+      details = child;
+    } else if (!firstContentEl && (tag === "p" || tag === "span")) {
+      firstContentEl = child;
     }
   }
 
-  let marker: string;
-  let markerWidth: number;
-
+  let markerWidth = marker.length;
   if (checkbox) {
-    const state = checkbox.checked ? "[x]" : "[ ]";
-    marker = `* ${state} `;
+    marker = checkbox.checked ? "* [x] " : "* [ ] ";
     // For child indentation, use bullet width (2), not full checkbox marker width
     markerWidth = 2;
-  } else if (listType === "ordered") {
-    marker = `${num}. `;
-    markerWidth = marker.length;
-  } else {
-    marker = "* ";
-    markerWidth = 2;
   }
 
-  // Collect the item's inline content
-  let inlineContent: string;
-  let firstContentEl: Element | null;
-
-  if (details) {
-    // Toggle item: get content from summary
-    const summary = details.querySelector("summary");
-    const summaryP = summary?.querySelector("p");
-    firstContentEl = details;
-    inlineContent = summaryP ? serializeInlineContent(summaryP) : "";
-  } else {
-    firstContentEl = getFirstContentElement(el, checkbox);
-    inlineContent = firstContentEl
-      ? serializeInlineContent(firstContentEl)
-      : "";
-  }
+  // A toggle item uses the summary paragraph as its marker line.
+  const summary = details?.querySelector("summary");
+  const inlineEl = details ? summary?.querySelector("p") : firstContentEl;
+  const inlineContent = inlineEl
+    ? escapeBlockStart(serializeBlockText(inlineEl, "html"))
+    : "";
 
   // The marker line ends with a single `\n` so that consecutive list items
   // produce a "tight" list (no blank line between markers). Continuation
@@ -345,33 +305,24 @@ function serializeListItem(
 
   // For toggle items, also serialize children inside the details element
   if (details) {
-    const summary = details.querySelector("summary");
     for (const child of Array.from(details.children)) {
       if (child === summary) {
         continue;
       }
       const childTag = child.tagName.toLowerCase();
       if (childTag === "p") {
-        const content = serializeInlineContent(child as HTMLElement);
-        // Continuation paragraph needs a blank line to separate it from the
-        // previous content; CommonMark would otherwise treat it as a soft
-        // wrap of that content.
-        result += "\n" + childIndent + content + "\n";
+        result += serializeListContinuation(child, childIndent);
       } else {
         result += serializeNode(child, childCtx);
       }
     }
   }
 
-  const children = Array.from(el.children);
   for (const child of children) {
     const childTag = child.tagName.toLowerCase();
 
-    // Skip the first content element and checkbox
-    if (child === firstContentEl || (child as HTMLElement) === checkbox) {
-      continue;
-    }
-    if (childTag === "input") {
+    // The marker line and task checkbox have already been handled.
+    if (child === (details ?? firstContentEl) || childTag === "input") {
       continue;
     }
 
@@ -380,10 +331,7 @@ function serializeListItem(
       // Nested list flows directly under the parent marker — no blank line.
       result += serializeNode(child, childCtx);
     } else if (childTag === "p") {
-      // Continuation paragraph within list item — requires blank line before
-      // so it isn't read as part of the marker line's text.
-      const content = serializeInlineContent(child as HTMLElement);
-      result += "\n" + childIndent + content + "\n";
+      result += serializeListContinuation(child, childIndent);
     } else {
       // Other block-level children (code blocks, blockquotes, etc.) already
       // emit their own separating newlines; prefix with a blank line so they
@@ -395,54 +343,33 @@ function serializeListItem(
   return result;
 }
 
-function getFirstContentElement(
-  li: HTMLElement,
-  checkbox: HTMLInputElement | null,
-): HTMLElement | null {
-  for (const child of Array.from(li.children)) {
-    if (child === checkbox) {
-      continue;
-    }
-    if (child.tagName.toLowerCase() === "input") {
-      continue;
-    }
-    const tag = child.tagName.toLowerCase();
-    if (tag === "p" || tag === "span") {
-      return child as HTMLElement;
-    }
-  }
-  return null;
+function serializeListContinuation(el: Element, indent: string): string {
+  // Separate the paragraph from the marker line and keep every line in the item.
+  const content = escapeBlockStart(serializeBlockText(el)).replaceAll(
+    "\n",
+    "\n" + indent,
+  );
+  return "\n" + indent + content + "\n";
 }
 
 // ─── Table Serializer ────────────────────────────────────────────────────────
 
 function serializeTable(el: HTMLElement, ctx: SerializeContext): string {
-  // First, determine column count from colgroup or first row
-  const colgroup = el.querySelector("colgroup");
-  let colCount = 0;
-
-  if (colgroup) {
-    colCount = colgroup.querySelectorAll("col").length;
-  }
-
-  const rows: string[][] = [];
+  let colCount =
+    el.querySelector("colgroup")?.querySelectorAll("col").length ?? 0;
   let hasHeader = false;
 
-  // Collect all rows, handling colspan/rowspan
-  const trElements = el.querySelectorAll("tr");
-  // Build a grid to handle colspan/rowspan
-  const grid: (string | null)[][] = [];
+  // Build a grid to handle colspan/rowspan, leaving gaps for missing cells.
+  const rows: string[][] = [];
 
-  trElements.forEach((tr, rowIdx) => {
-    if (!grid[rowIdx]) {
-      grid[rowIdx] = [];
-    }
+  el.querySelectorAll("tr").forEach((tr, rowIdx) => {
+    const row = (rows[rowIdx] ??= []);
     const cellElements = tr.querySelectorAll("th, td");
     let gridCol = 0;
 
     cellElements.forEach((cell) => {
       // Find next empty column in this row
-      while (grid[rowIdx][gridCol] !== undefined) {
+      while (row[gridCol] !== undefined) {
         gridCol++;
       }
 
@@ -450,106 +377,67 @@ function serializeTable(el: HTMLElement, ctx: SerializeContext): string {
         hasHeader = true;
       }
 
-      const content = escapeTableCell(
-        serializeInlineContent(cell as HTMLElement).trim(),
-      );
+      const content = serializeBlockText(cell, "table")
+        .trim()
+        .replaceAll("|", "\\|");
       const colspan = parseInt(cell.getAttribute("colspan") || "1", 10);
       const rowspan = parseInt(cell.getAttribute("rowspan") || "1", 10);
 
       // Fill the grid
       for (let r = 0; r < rowspan; r++) {
         for (let c = 0; c < colspan; c++) {
-          const ri = rowIdx + r;
-          if (!grid[ri]) {
-            grid[ri] = [];
-          }
-          grid[ri][gridCol + c] = r === 0 && c === 0 ? content : "";
+          const spanRow = (rows[rowIdx + r] ??= []);
+          spanRow[gridCol + c] = r === 0 && c === 0 ? content : "";
         }
       }
 
       gridCol += colspan;
     });
 
-    // Update colCount
-    if (grid[rowIdx]) {
-      colCount = Math.max(colCount, grid[rowIdx].length);
-    }
+    colCount = Math.max(colCount, row.length);
   });
-
-  // Convert grid to rows
-  for (const gridRow of grid) {
-    const row: string[] = [];
-    for (let c = 0; c < colCount; c++) {
-      row.push(gridRow && gridRow[c] !== undefined ? (gridRow[c] ?? "") : "");
-    }
-    rows.push(row);
-  }
 
   if (rows.length === 0) {
     return "";
   }
 
-  // Determine column widths
+  // Use minimum of 10 to match remark output.
   const colWidths: number[] = [];
   for (let c = 0; c < colCount; c++) {
-    let maxWidth = 3; // minimum width for separator "---"
+    let maxWidth = 10;
     for (const row of rows) {
-      const cellWidth = c < row.length ? row[c].length : 0;
-      maxWidth = Math.max(maxWidth, cellWidth);
+      maxWidth = Math.max(maxWidth, row[c]?.length ?? 0);
     }
-    // Use minimum of 10 to match remark output
-    colWidths.push(Math.max(maxWidth, 10));
+    colWidths.push(maxWidth);
   }
 
-  let result = "";
-
-  if (hasHeader) {
-    result += ctx.indent + formatTableRow(rows[0], colWidths, colCount) + "\n";
-    result += ctx.indent + formatSeparatorRow(colWidths, colCount) + "\n";
-    for (let r = 1; r < rows.length; r++) {
-      result +=
-        ctx.indent + formatTableRow(rows[r], colWidths, colCount) + "\n";
-    }
-  } else {
-    // No header — emit empty header + separator
-    const emptyRow = new Array(colCount).fill("");
-    result += ctx.indent + formatTableRow(emptyRow, colWidths, colCount) + "\n";
-    result += ctx.indent + formatSeparatorRow(colWidths, colCount) + "\n";
-    for (const row of rows) {
-      result += ctx.indent + formatTableRow(row, colWidths, colCount) + "\n";
-    }
+  const header = hasHeader ? rows[0] : [];
+  const separator = colWidths.map((width) => "-".repeat(width));
+  let result = ctx.indent + formatTableRow(header, colWidths) + "\n";
+  result += ctx.indent + formatTableRow(separator, colWidths) + "\n";
+  for (let r = hasHeader ? 1 : 0; r < rows.length; r++) {
+    result += ctx.indent + formatTableRow(rows[r], colWidths) + "\n";
   }
 
-  result += "\n";
-  return result;
+  return result + "\n";
 }
 
-function escapeTableCell(text: string): string {
-  return text.replace(/\|/g, "\\|");
-}
-
-function formatTableRow(
-  cells: string[],
-  colWidths: number[],
-  colCount: number,
-): string {
-  const parts: string[] = [];
-  for (let c = 0; c < colCount; c++) {
-    const cell = c < cells.length ? cells[c] : "";
-    parts.push(" " + cell.padEnd(colWidths[c]) + " ");
-  }
-  return "|" + parts.join("|") + "|";
-}
-
-function formatSeparatorRow(colWidths: number[], colCount: number): string {
-  const parts: string[] = [];
-  for (let c = 0; c < colCount; c++) {
-    parts.push(" " + "-".repeat(colWidths[c]) + " ");
-  }
+function formatTableRow(cells: string[], colWidths: number[]): string {
+  const parts = colWidths.map((width, column) => {
+    const cell = cells[column] ?? "";
+    return " " + cell.padEnd(width) + " ";
+  });
   return "|" + parts.join("|") + "|";
 }
 
 // ─── Media Serializers ───────────────────────────────────────────────────────
+
+function formatImageLink(label: string, src: string): string {
+  // Old bare media destinations wrote backslashes literally. Use the angle
+  // form when escaping a new destination so the importer can distinguish it.
+  const destination = formatLinkDestination(src, /[\\()]/.test(src));
+  return `![${label.replace(/[\\[\]]/g, "\\$&")}](${destination})`;
+}
 
 function serializeImage(el: HTMLElement, ctx: SerializeContext): string {
   const src = el.getAttribute("src") || "";
@@ -559,16 +447,22 @@ function serializeImage(el: HTMLElement, ctx: SerializeContext): string {
   if (!src) {
     return "\n\n";
   }
-  return ctx.indent + `![${alt}](${src})\n\n`;
+  return ctx.indent + formatImageLink(alt, src) + "\n\n";
 }
 
 function serializeVideo(el: HTMLElement, ctx: SerializeContext): string {
-  const src = el.getAttribute("src") || el.getAttribute("data-url") || "";
-  const name = el.getAttribute("data-name") || el.getAttribute("title") || "";
+  const { src, name } = readVideoAttributes(el);
   if (!src) {
     return "\n\n";
   }
-  return ctx.indent + `![${name}](${src})\n\n`;
+  return ctx.indent + formatImageLink(name, src) + "\n\n";
+}
+
+function readVideoAttributes(el: Element) {
+  return {
+    src: el.getAttribute("src") || el.getAttribute("data-url") || "",
+    name: el.getAttribute("data-name") || el.getAttribute("title") || "",
+  };
 }
 
 function serializeAudio(el: HTMLElement, ctx: SerializeContext): string {
@@ -589,7 +483,7 @@ function serializeEmbed(el: HTMLElement, ctx: SerializeContext): string {
   if (!src) {
     return "\n\n";
   }
-  return ctx.indent + `[](${src})\n\n`;
+  return ctx.indent + `[](${formatLinkDestination(src)})\n\n`;
 }
 
 function serializeFigure(el: HTMLElement, ctx: SerializeContext): string {
@@ -611,10 +505,7 @@ function serializeFigure(el: HTMLElement, ctx: SerializeContext): string {
     );
   }
   if (video) {
-    const src =
-      video.getAttribute("src") || video.getAttribute("data-url") || "";
-    const name =
-      video.getAttribute("data-name") || video.getAttribute("title") || "";
+    const { src, name } = readVideoAttributes(video);
     return serializeMediaFigure("video", src, name, captionText, ctx);
   }
   if (audio) {
@@ -626,6 +517,16 @@ function serializeFigure(el: HTMLElement, ctx: SerializeContext): string {
       ctx,
     );
   }
+  const linkFigure = parseLinkFigure(el);
+  if (linkFigure) {
+    return serializeMediaFigure(
+      "a",
+      linkFigure.url,
+      linkFigure.name || linkFigure.url,
+      linkFigure.caption,
+      ctx,
+    );
+  }
   if (link) {
     return serializeBlockLink(link as HTMLElement, ctx);
   }
@@ -633,7 +534,7 @@ function serializeFigure(el: HTMLElement, ctx: SerializeContext): string {
 }
 
 function serializeMediaFigure(
-  kind: "img" | "video" | "audio",
+  kind: "img" | "video" | "audio" | "a",
   src: string,
   descriptor: string,
   captionText: string,
@@ -644,8 +545,8 @@ function serializeMediaFigure(
   }
 
   // No caption + has a markdown shorthand → use it.
-  if (!captionText && kind !== "audio") {
-    return ctx.indent + `![${descriptor}](${src})\n\n`;
+  if (!captionText && (kind === "img" || kind === "video")) {
+    return ctx.indent + formatImageLink(descriptor, src) + "\n\n";
   }
 
   // The descriptor (alt / data-name) is dropped when it duplicates the
@@ -664,20 +565,20 @@ function serializeMediaFigure(
   const tag =
     kind === "img"
       ? `<img${descAttr} src="${escapeHtmlAttr(src)}">`
-      : `<${kind} src="${escapeHtmlAttr(src)}"${descAttr} controls></${kind}>`;
+      : kind === "a"
+        ? `<a href="${escapeHtmlAttr(src)}">${escapeHtmlText(descriptor)}</a>`
+        : `<${kind} src="${escapeHtmlAttr(src)}"${descAttr} controls></${kind}>`;
 
+  // A line feed is a character reference, so that the figure stays on one
+  // line: an empty line in the caption would end the HTML block in markdown.
   const captionPart = captionText
-    ? `<figcaption>${escapeHtmlText(captionText)}</figcaption>`
+    ? `<figcaption>${escapeHtmlText(captionText).replace(/\n/g, "&#10;")}</figcaption>`
     : "";
   return ctx.indent + `<figure>${tag}${captionPart}</figure>\n\n`;
 }
 
 function escapeHtmlAttr(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/"/g, "&quot;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+  return escapeHtmlText(value).replace(/"/g, "&quot;");
 }
 
 function escapeHtmlText(value: string): string {
@@ -689,11 +590,12 @@ function escapeHtmlText(value: string): string {
 
 function serializeBlockLink(el: HTMLElement, ctx: SerializeContext): string {
   const href = el.getAttribute("href") || "";
-  const text = el.textContent?.trim() || "";
+  const plainText = el.textContent?.trim() || "";
+  const text = escapeMarkdownText(plainText, false);
   if (!href) {
     return ctx.indent + text + "\n\n";
   }
-  return ctx.indent + formatLink(text, href) + "\n\n";
+  return ctx.indent + formatLink(text, href, plainText) + "\n\n";
 }
 
 /**
@@ -704,11 +606,15 @@ function serializeBlockLink(el: HTMLElement, ctx: SerializeContext): string {
  * `[url](url)` markup. Otherwise emit `[text](url)` with the URL escaped so
  * a `)` inside the URL does not prematurely close the destination.
  */
-function formatLink(text: string, href: string): string {
+function formatLink(
+  text: string,
+  href: string,
+  plainText: string | null,
+): string {
   if (!text) {
     return href;
   }
-  if (text === href) {
+  if (plainText === href) {
     const autolink = parseAutolinkLiteral(href);
     if (
       !/^(https?:\/\/|www\.)/i.test(href) ||
@@ -717,11 +623,7 @@ function formatLink(text: string, href: string): string {
       return href;
     }
   }
-  return `[${text}](${escapeLinkDestination(href)})`;
-}
-
-function escapeLinkDestination(url: string): string {
-  return url.replace(/[\\()]/g, "\\$&");
+  return `[${text}](${formatLinkDestination(href)})`;
 }
 
 function serializeDetails(el: HTMLElement, ctx: SerializeContext): string {
@@ -750,12 +652,15 @@ function serializeDetails(el: HTMLElement, ctx: SerializeContext): string {
 
 // ─── Inline Content Serializer ───────────────────────────────────────────────
 
-function serializeInlineContent(el: Element): string {
+function serializeInlineContent(el: Element, inTable = false): string {
   let result = "";
+
+  mergeAdjacentItalicElements(el);
 
   for (const child of Array.from(el.childNodes)) {
     if (child.nodeType === 3 /* Node.TEXT_NODE */) {
-      result += escapeHtmlLikeText(child.textContent || "");
+      const text = child.textContent || "";
+      result += escapeMarkdownText(text, inTable);
     } else if (child.nodeType === 1 /* Node.ELEMENT_NODE */) {
       const childEl = child as HTMLElement;
       const tag = childEl.tagName.toLowerCase();
@@ -763,39 +668,39 @@ function serializeInlineContent(el: Element): string {
       switch (tag) {
         case "strong":
         case "b":
-          result += wrapWithDelimiter(serializeInlineContent(childEl), "**");
+          result += wrapWithDelimiter(
+            serializeInlineContent(childEl, inTable),
+            "**",
+          );
           break;
         case "em":
         case "i":
-          result += wrapWithDelimiter(serializeInlineContent(childEl), "*");
+          result += wrapWithDelimiter(
+            serializeInlineContent(childEl, inTable),
+            "*",
+          );
           break;
         case "s":
         case "del":
-          result += wrapWithDelimiter(serializeInlineContent(childEl), "~~");
-          break;
-        case "code": {
-          const text = childEl.textContent || "";
-          const longestRun = Math.max(
-            0,
-            ...(text.match(/`+/g) ?? []).map((run) => run.length),
+          result += wrapWithDelimiter(
+            serializeInlineContent(childEl, inTable),
+            "~~",
           );
-          const fence = "`".repeat(longestRun + 1);
-          const needsPadding = text.startsWith("`") || text.endsWith("`");
-          result += fence + (needsPadding ? ` ${text} ` : text) + fence;
           break;
-        }
-        case "u":
-          // No markdown equivalent — strip the tag, keep content
-          result += serializeInlineContent(childEl);
+        case "code":
+          result += serializeCodeSpan(childEl.textContent ?? "");
           break;
         case "a": {
           const href = childEl.getAttribute("href") || "";
-          const text = serializeInlineContent(childEl);
-          result += formatLink(text, href);
+          const text = serializeInlineContent(childEl, inTable);
+          const plainText = childEl.childElementCount
+            ? null
+            : childEl.textContent;
+          result += formatLink(text, href, plainText);
           break;
         }
         case "br":
-          result += "\\\n";
+          result += HARD_BREAK;
           break;
         case "math": {
           // Inline math — emit its LaTeX source as a math span. Collapsed to
@@ -807,37 +712,23 @@ function serializeInlineContent(el: Element): string {
           result += `$${latex}$`;
           break;
         }
-        case "span":
-          // Color spans, etc. — strip the tag, keep content
-          result += serializeInlineContent(childEl);
-          break;
         case "img": {
           const src = childEl.getAttribute("src") || "";
           const alt = childEl.getAttribute("alt") || "";
-          result += `![${alt}](${src})`;
+          result += formatImageLink(alt, src);
           break;
         }
         case "video": {
-          const src =
-            childEl.getAttribute("src") ||
-            childEl.getAttribute("data-url") ||
-            "";
-          const name =
-            childEl.getAttribute("data-name") ||
-            childEl.getAttribute("title") ||
-            "";
-          result += `![${name}](${src})`;
+          const { src, name } = readVideoAttributes(childEl);
+          result += formatImageLink(name, src);
           break;
         }
-        case "p":
-          // Paragraph inside inline context (e.g., table cell)
-          result += serializeInlineContent(childEl);
-          break;
         case "input":
           // Checkbox in task list — handled at block level
           break;
         default:
-          result += serializeInlineContent(childEl);
+          // Strip the tag and keep the content (e.g. spans and underlines).
+          result += serializeInlineContent(childEl, inTable);
           break;
       }
     }
@@ -846,33 +737,168 @@ function serializeInlineContent(el: Element): string {
   return result;
 }
 
+// Merge siblings in the temporary export DOM before serializing their children.
+// This turns `<em><s>a</s></em><em>b</em>` into `*~~a~~b*` instead of the
+// ambiguous `*~~a~~**b*`.
+function mergeAdjacentItalicElements(parent: Element) {
+  for (const element of Array.from(parent.children)) {
+    const previous = element.previousElementSibling;
+    if (
+      previous &&
+      previous === element.previousSibling &&
+      isItalicElement(previous) &&
+      isItalicElement(element)
+    ) {
+      previous.append(...Array.from(element.childNodes));
+      element.remove();
+    }
+  }
+}
+
+function isItalicElement(element: Element): boolean {
+  return element.localName === "em" || element.localName === "i";
+}
+
+function serializeCodeSpan(text: string): string {
+  if (!text) {
+    return "";
+  }
+  // Markdown code spans normalize line endings to spaces. Do it here so the
+  // surrounding block serializer can handle only actual Markdown line breaks.
+  const code = text.replace(/\r\n?|\n/g, " ");
+  let delimiterLength = 1;
+  for (const [run] of code.matchAll(/`+/g)) {
+    delimiterLength = Math.max(delimiterLength, run.length + 1);
+  }
+  const delimiter = "`".repeat(delimiterLength);
+  // Separate edge backticks from the delimiter. Also pad both ends when the
+  // parser would otherwise strip an existing space from each end.
+  const needsPadding =
+    code.startsWith("`") ||
+    code.endsWith("`") ||
+    (code.startsWith(" ") && code.endsWith(" ") && /[^ ]/.test(code));
+  return `${delimiter}${needsPadding ? ` ${code} ` : code}${delimiter}`;
+}
+
 /**
- * Escape `<` where the markdown parser would read raw HTML or an autolink, so
- * text like `<details>` loads back as text. A `<` before a space or digit
- * stays as is, as in `1 < 2`. Backslashes right before an escaped `<` are
- * doubled too, so `\<details>` doesn't become an escaped backslash plus HTML.
+ * Escape literal inline punctuation before joining it with syntax generated
+ * by other nodes. Double preceding backslashes so they remain literal.
  */
-function escapeHtmlLikeText(text: string): string {
-  return text.replace(
-    /(\\*)<(?=[A-Za-z/!?])/g,
-    (_, backslashes: string) => `${backslashes}${backslashes}\\<`,
+function escapeMarkdownText(text: string, inTable: boolean): string {
+  const escaped = text
+    .replace(
+      /(?<!\\)(\\*)([`*_~[\]]|<(?=[A-Za-z/!?]))/g,
+      (_, backslashes: string, punctuation: string) =>
+        `${backslashes}${backslashes}\\${punctuation}`,
+    )
+    // A bare autolink would consume the new escapes as part of the URL.
+    // Escape the prefix punctuation so an unlinked URL remains plain text.
+    .replace(
+      /\b(https?:(?=\/\/)|www\.)([^\s<>]+)/gi,
+      (url, prefix: string, rest: string) =>
+        /\\[_~]/.test(rest) ? `${prefix.replace(/[:.]$/, "\\$&")}${rest}` : url,
+    );
+  // The table layer adds one more escape before the pipe. An odd run keeps
+  // the pipe in the cell, leaving the inline parser to read these backslashes.
+  return inTable ? escaped.replace(/\\+(?=\|)/g, "$&$&") : escaped;
+}
+
+/**
+ * Keep backslash-newline in ordinary prose. Use `<br>` in single-line contexts
+ * (headings, list markers, and table cells), at block edges, after a literal
+ * backslash, or before text that could open a new Markdown block.
+ */
+function serializeBlockText(
+  el: Element,
+  breakStyle: "native" | "html" | "table" = "native",
+): string {
+  const content = serializeInlineContent(el, breakStyle === "table");
+  if (!content.includes(HARD_BREAK)) {
+    return content;
+  }
+
+  const lines = content.split("\n");
+  const last = lines.length - 1;
+  // A suffix of breaks and horizontal whitespace has no following prose.
+  let trailingBreak = last;
+  if (/^[ \t]*$/.test(lines[last])) {
+    while (trailingBreak > 0 && lines[trailingBreak - 1].endsWith("\\")) {
+      trailingBreak--;
+      if (!/^[ \t]*\\+$/.test(lines[trailingBreak])) {
+        break;
+      }
+    }
+    if (trailingBreak < last) {
+      lines[last] = "";
+    }
+  }
+
+  let leading = true;
+  let result = "";
+  for (let i = 0; i < last; i++) {
+    const line = lines[i];
+    leading &&= line === "\\";
+    if (
+      line.endsWith("\\") &&
+      (breakStyle !== "native" ||
+        leading ||
+        i >= trailingBreak ||
+        line.endsWith("\\\\") ||
+        /^[ \t]/.test(lines[i + 1]) ||
+        couldStartMarkdownBlock(lines[i + 1]))
+    ) {
+      // Double any literal backslashes so they do not escape the tag's `<`.
+      result += line.replace(
+        /(?<!\\)\\+$/,
+        (run) => "\\".repeat(2 * (run.length - 1)) + "<br>",
+      );
+    } else {
+      result += line + "\n";
+    }
+  }
+  return result + lines[last];
+}
+
+function couldStartMarkdownBlock(line: string): boolean {
+  // Headings (including Setext), quotes, tables, HTML, and code fences.
+  if (/^[ \t]*(?:[#>=|<]|`{3}|~{3})/.test(line)) {
+    return true;
+  }
+  // List markers and possible thematic breaks.
+  return /^[ \t]*(?:(?:[-*+]|\d+[.)])(?:[ \t]|$)|(?:[-*_][ \t]*){3})/.test(
+    line,
   );
 }
 
 /**
- * Escape leading character after emphasis if it could break parsing.
- * For example, "Heading" after "**Bold **" — the 'H' should be escaped
- * if the trailing space was escaped.
+ * Escape a marker at the start of a block's text that would open a quote, ATX
+ * heading, list item or thematic break, such as `>10%` or `2024. Revenue`.
+ * Inline escaping already covers the other markers, such as `*`, `_` and
+ * backticks. The lines after a hard break use `<br>` instead (see
+ * `couldStartMarkdownBlock`).
  */
+function escapeBlockStart(text: string): string {
+  // Check past any indentation: the importer has no indented code blocks,
+  // and the export trims the indentation of the first block.
+  const content = text.replace(/^[ \t]*/, "");
+  const indentLength = text.length - content.length;
 
-/**
- * Trim leading/trailing hard breaks from inline content.
- * Matches remark behavior where <br> at start/end of paragraph is dropped.
- */
-function trimHardBreaks(content: string): string {
-  // Remove leading hard breaks
-  let result = content.replace(/^(\\\n)+/, "");
-  // Remove trailing hard breaks produced by `<br>`
-  result = result.replace(/(\\\n)+$/, "");
-  return result;
+  // Escape the delimiter of an ordered list marker (`2024\.`).
+  const orderedMarker = /^\d+[.)](?=[ \t]|$)/.exec(content);
+  if (orderedMarker) {
+    const delimiterIndex = indentLength + orderedMarker[0].length - 1;
+    return text.slice(0, delimiterIndex) + "\\" + text.slice(delimiterIndex);
+  }
+
+  // Quotes, headings, bullets and thematic breaks escape their first character.
+  if (
+    content.startsWith(">") ||
+    /^#{1,6}(?:[ \t]|$)/.test(content) ||
+    /^[-+](?:[ \t]|$)/.test(content) ||
+    /^(?:-[ \t]*){3,}$/.test(content)
+  ) {
+    return text.slice(0, indentLength) + "\\" + content;
+  }
+
+  return text;
 }

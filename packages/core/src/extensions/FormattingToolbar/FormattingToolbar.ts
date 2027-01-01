@@ -1,5 +1,7 @@
 import { NodeSelection, Selection, TextSelection } from "prosemirror-state";
+import { CellSelection } from "prosemirror-tables";
 
+import { getSelectedCellRectangle } from "../../blocks/Table/cellCommands.js";
 import {
   createExtension,
   createStore,
@@ -11,7 +13,16 @@ export const FormattingToolbarExtension = createExtension(({ editor }) => {
   const store = createStore(false);
 
   const shouldShow = () => {
+    if (!editor.isEditable) {
+      return false;
+    }
+
     return editor.transact((tr) => {
+      // Rectangles target cells even when their content includes plain text.
+      if (tr.selection instanceof CellSelection) {
+        return !!getSelectedCellRectangle(tr.selection);
+      }
+
       // Don't show if the selection is empty, or is a text selection with no
       // text.
       if (tr.selection.empty) {

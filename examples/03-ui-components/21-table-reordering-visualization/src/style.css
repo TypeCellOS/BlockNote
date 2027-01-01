@@ -1,0 +1,47 @@
+.project-plan {
+  --plan-grid: #dedee8;
+  --plan-header: #f0eff7;
+  --plan-hover: #f7f6fc;
+  --bn-table-drop-cursor-color: #5145bd;
+  --bn-table-drag-source-color: rgb(81 69 189 / 16%);
+  --bn-table-drag-source-outline: var(--bn-table-drop-cursor-color);
+}
+
+.project-plan[data-color-scheme="dark"] {
+  --plan-grid: #444252;
+  --plan-header: #343243;
+  --plan-hover: #2d2b3a;
+  --bn-table-drop-cursor-color: #aaa1ff;
+  --bn-table-drag-source-color: rgb(170 161 255 / 22%);
+}
+
+.project-plan [data-content-type="table"] table {
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--plan-grid);
+  border-radius: 8px;
+  background-color: var(--bn-editor-background);
+  color: inherit;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 10%);
+}
+
+.project-plan [data-content-type="table"] :is(td, th) {
+  padding: 8px 12px;
+  border: 0 solid var(--plan-grid);
+}
+
+.project-plan [data-content-type="table"] :is(td, th):not(:last-child) {
+  border-inline-end-width: 1px;
+}
+
+.project-plan [data-content-type="table"] tr:not(:last-child) > :is(td, th) {
+  border-block-end-width: 1px;
+}
+
+.project-plan [data-content-type="table"] th {
+  background-color: var(--plan-header);
+}
+
+.project-plan [data-content-type="table"] tr:hover > td {
+  background-color: var(--plan-hover);
+}

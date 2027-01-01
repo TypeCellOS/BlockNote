@@ -1,10 +1,8 @@
-export const parseFigureElement = (
+export function parseFigureElement<Tag extends keyof HTMLElementTagNameMap>(
   figureElement: HTMLElement,
-  targetTag: string,
-) => {
-  const targetElement = figureElement.querySelector(
-    targetTag,
-  ) as HTMLElement | null;
+  targetTag: Tag,
+) {
+  const targetElement = figureElement.querySelector(targetTag);
   if (!targetElement) {
     return undefined;
   }
@@ -13,4 +11,4 @@ export const parseFigureElement = (
   const caption = captionElement?.textContent ?? undefined;
 
   return { targetElement, caption };
-};
+}

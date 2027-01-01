@@ -9,6 +9,7 @@ import { Gapcursor } from "@tiptap/extensions/gap-cursor";
 import { createDropFileExtension } from "../../../api/clipboard/fromClipboard/fileDropExtension.js";
 import { createPasteFromClipboardExtension } from "../../../api/clipboard/fromClipboard/pasteExtension.js";
 import { createCopyToClipboardExtension } from "../../../api/clipboard/toClipboard/copyExtension.js";
+import { ListAccessibilityExtension } from "../../../extensions/ListAccessibility/ListAccessibility.js";
 import {
   BlockChangeExtension,
   DropCursorExtension,
@@ -29,6 +30,7 @@ import {
   SourceInlineContentWithPreviewExtension,
   SuggestionMenu,
   TableHandlesExtension,
+  TableReorderExtension,
   TrailingNodeExtension,
 } from "../../../extensions/index.js";
 import {
@@ -190,13 +192,22 @@ export function getDefaultExtensions(
     ...(options.trailingBlock !== false ? [TrailingNodeExtension()] : []),
   ] as ExtensionFactoryInstance[];
 
-  if ("table" in editor.schema.blockSpecs) {
-    extensions.push(TableHandlesExtension(options));
+  if (
+    "table" in editor.schema.blockSpecs ||
+    "blockTable" in editor.schema.blockSpecs
+  ) {
+    extensions.push(TableHandlesExtension(options), TableReorderExtension());
   }
 
   if (options.animations !== false) {
     extensions.push(PreviousBlockTypeExtension());
   }
+
+  extensions.push(
+    ListAccessibilityExtension({
+      preserveOuterId: options.setIdAttribute === true,
+    }),
+  );
 
   return extensions;
 }

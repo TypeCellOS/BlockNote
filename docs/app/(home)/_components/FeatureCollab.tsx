@@ -18,12 +18,14 @@ export const FeatureCollab: React.FC<{
     },
     comments: {
       type: "image",
-      src: "/img/screenshots/home/comments.png",
+      src: "/img/screenshots/home/comments.webp",
+      darkSrc: "/img/screenshots/home/comments-dark.webp",
       alt: "Comments",
     },
     suggestions: {
       type: "image",
-      src: "/img/screenshots/home/versioning.png",
+      src: "/img/screenshots/home/versioning.webp",
+      darkSrc: "/img/screenshots/home/versioning-dark.webp",
       alt: "Versioning",
     },
   };

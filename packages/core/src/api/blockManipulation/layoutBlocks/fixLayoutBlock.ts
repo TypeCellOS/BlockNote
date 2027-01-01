@@ -8,6 +8,7 @@ import {
   minChildren,
 } from "../../../schema/blocks/children.js";
 import { getNodeById } from "../../nodeUtil.js";
+import { deleteBlockNode } from "../commands/replaceBlocks/deleteBlockNode.js";
 
 /**
  * Whether `node` is a layout block child the user has emptied out: a layout block
@@ -53,7 +54,8 @@ export function isEmptyLayoutChild(node: Node): boolean {
  * @internal
  */
 export function fixLayoutBlock(tr: Transaction, layoutBlockPos: number) {
-  const layoutBlock = tr.doc.resolve(layoutBlockPos).nodeAfter;
+  const $layoutBlock = tr.doc.resolve(layoutBlockPos);
+  const layoutBlock = $layoutBlock.nodeAfter;
   if (!layoutBlock || !isLayoutNode(layoutBlock.type)) {
     throw new Error(
       "Invalid layoutBlockPos: does not point to a layout block node.",
@@ -98,6 +100,10 @@ export function fixLayoutBlock(tr: Transaction, layoutBlockPos: number) {
 
   // Too few children left for the layout block to mean anything, so it is
   // replaced by its surviving children.
+  if (survivors.length === 0) {
+    deleteBlockNode(tr, $layoutBlock);
+    return;
+  }
 
   // A single survivor supplying the whole replacement is an unwrap, and doing
   // it as a `ReplaceAroundStep` leaves that content in place in the document:
@@ -112,6 +118,10 @@ export function fixLayoutBlock(tr: Transaction, layoutBlockPos: number) {
     const gap = isNamedOnly(survivor.type)
       ? { from: survivorPos + 1, to: survivorPos + survivor.nodeSize - 1 }
       : { from: survivorPos, to: survivorPos + survivor.nodeSize };
+    if (gap.from === gap.to) {
+      deleteBlockNode(tr, $layoutBlock);
+      return;
+    }
 
     tr.step(
       new ReplaceAroundStep(
@@ -141,6 +151,10 @@ export function fixLayoutBlock(tr: Transaction, layoutBlockPos: number) {
     } else {
       replacement.push(survivor);
     }
+  }
+  if (replacement.length === 0) {
+    deleteBlockNode(tr, $layoutBlock);
+    return;
   }
 
   tr.replaceWith(

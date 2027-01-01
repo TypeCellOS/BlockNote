@@ -48,9 +48,7 @@ export type ColumnState =
   | ColumnResizeState;
 
 // Exported for tests only - not part of the package's public API.
-export const columnResizePluginKey = new PluginKey<ColumnState>(
-  "ColumnResizePlugin",
-);
+const columnResizePluginKey = new PluginKey<ColumnState>("ColumnResizePlugin");
 
 function isAdjacentColumnPair(
   doc: Node,
@@ -113,6 +111,7 @@ function refreshColumnState(state: ColumnState, doc: Node): ColumnState {
 class ColumnResizePluginView implements PluginView {
   editor: BlockNoteEditor<any, any, any>;
   view: EditorView;
+  private resizePointerDown = false;
 
   readonly RESIZE_MARGIN_WIDTH_PX = 20;
   readonly COLUMN_MIN_WIDTH_PERCENT = 0.5;
@@ -182,12 +181,14 @@ class ColumnResizePluginView implements PluginView {
 
     // The column element before or after the one hovered by the cursor,
     // depending on which side the cursor is on.
+    const rtl = getComputedStyle(columnListElement).direction === "rtl";
+    const atStart = cursorElementSide === (rtl ? "right" : "left");
     const adjacentColumnElement =
-      cursorElementSide === "left"
-        ? columnElement.previousElementSibling
-        : cursorElementSide === "right"
-          ? columnElement.nextElementSibling
-          : undefined;
+      cursorElementSide === "none"
+        ? undefined
+        : atStart
+          ? columnElement.previousElementSibling
+          : columnElement.nextElementSibling;
 
     // If the cursor is not within the resize margin, or if there is no
     // column before or after the one hovered by the cursor (depending on
@@ -196,15 +197,13 @@ class ColumnResizePluginView implements PluginView {
       return { type: "hover-column-list", columnList };
     }
 
-    const leftColumnElement =
-      cursorElementSide === "left"
-        ? (adjacentColumnElement as HTMLElement)
-        : columnElement;
+    const leftColumnElement = atStart
+      ? (adjacentColumnElement as HTMLElement)
+      : columnElement;
 
-    const rightColumnElement =
-      cursorElementSide === "left"
-        ? columnElement
-        : (adjacentColumnElement as HTMLElement);
+    const rightColumnElement = atStart
+      ? columnElement
+      : (adjacentColumnElement as HTMLElement);
 
     const leftColumnId = leftColumnElement.getAttribute("data-id")!;
     const rightColumnId = rightColumnElement.getAttribute("data-id")!;
@@ -283,6 +282,7 @@ class ColumnResizePluginView implements PluginView {
       this.view.state.tr.setMeta(columnResizePluginKey, newState),
     );
 
+    this.resizePointerDown = true;
     this.editor.getExtension(SideMenuExtension)?.freezeMenu();
   };
 
@@ -310,7 +310,7 @@ class ColumnResizePluginView implements PluginView {
       ) {
         if (
           pluginState.type === "hover-column" &&
-          event.target.closest(".bn-button")
+          event.target.closest(".bn-side-menu-button")
         ) {
           this.view.dispatch(
             this.view.state.tr.setMeta(columnResizePluginKey, {
@@ -367,7 +367,12 @@ class ColumnResizePluginView implements PluginView {
       return;
     }
 
-    const widthChangePx = event.clientX - pluginState.startPos;
+    // leftColumn/rightColumn are in document order, which runs right-to-left
+    // in RTL. Reverse the delta, not the physical pointer coordinates.
+    const rtl =
+      getComputedStyle(pluginState.columnList.element).direction === "rtl";
+    const widthChangePx =
+      (event.clientX - pluginState.startPos) * (rtl ? -1 : 1);
     // We need to scale the width change by the left column's width in
     // percent, otherwise the rate at which the resizing happens will change
     // based on the width of the left column.
@@ -417,19 +422,21 @@ class ColumnResizePluginView implements PluginView {
   // or hover, depending on where the mouse cursor is, when the user
   // releases the mouse button.
   mouseUpHandler = (event: MouseEvent) => {
-    const pluginState = columnResizePluginKey.getState(this.view.state);
-    if (!pluginState || pluginState.type !== "resize") {
+    if (!this.resizePointerDown) {
       return;
     }
+    this.resizePointerDown = false;
 
-    const newState = this.getColumnHoverOrDefaultState(event);
+    if (columnResizePluginKey.getState(this.view.state)?.type === "resize") {
+      this.view.dispatch(
+        this.view.state.tr.setMeta(
+          columnResizePluginKey,
+          this.getColumnHoverOrDefaultState(event),
+        ),
+      );
+    }
 
-    // Revert plugin state to default or hover, depending on where the mouse
-    // cursor is.
-    this.view.dispatch(
-      this.view.state.tr.setMeta(columnResizePluginKey, newState),
-    );
-
+    // Document edits can cancel the resize state before the pointer is released.
     this.editor.getExtension(SideMenuExtension)?.unfreezeMenu();
   };
 

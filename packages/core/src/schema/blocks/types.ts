@@ -70,6 +70,13 @@ export interface BlockConfigMeta<
   isolating?: boolean;
 
   /**
+   * Request a gap cursor next to this block when the other side also permits
+   * one. Defaults to true for code, previews and contentless blocks.
+   * Atomic and isolating nodes remain gap boundaries in ProseMirror.
+   */
+  gapCursor?: boolean;
+
+  /**
    * Whether this block type gets a side menu drag handle (and can be dragged
    * by it). Applies to any block type, layout block or not: e.g. a
    * "locked" block can opt out of dragging entirely. A block that opts out is
@@ -99,6 +106,13 @@ export interface BlockConfigMeta<
    * block's source is hidden behind its preview and edited via the popup.
    */
   hasPreview?: boolean;
+
+  /**
+   * Expose consecutive sibling blocks of this type as an accessible list in
+   * the editor and full HTML output. Applies to regular (non-layout) blocks.
+   * @default false
+   */
+  listItem?: boolean;
 }
 
 /**
@@ -112,7 +126,12 @@ export type ResolvedBlockConfigMeta<
   Required<
     Pick<
       BlockConfigMeta<TName, TProps>,
-      "selectable" | "code" | "defining" | "isolating" | "draggable"
+      | "selectable"
+      | "code"
+      | "defining"
+      | "isolating"
+      | "draggable"
+      | "gapCursor"
     >
   >;
 
@@ -405,6 +424,7 @@ export type LooseBlockSpec<
           contentDOM?: HTMLElement;
           childrenDOM?: HTMLElement;
         }
+      | null
       | undefined;
 
     node: Node;
@@ -478,6 +498,7 @@ export type BlockSpecs = {
             contentDOM?: HTMLElement;
             childrenDOM?: HTMLElement;
           }
+        | null
         | undefined;
     };
     extensions?: BlockSpec<k>["extensions"];
@@ -539,6 +560,25 @@ export type TableContent<
   }[];
 };
 
+export type BlockTableCell<
+  B extends BlockSchema,
+  I extends InlineContentSchema,
+  S extends StyleSchema,
+> = {
+  type: "blockTableCell";
+  props: TableCellProps;
+  content: BlockNoDefaults<B, I, S>[];
+};
+
+export type BlockTableContent<
+  B extends BlockSchema,
+  I extends InlineContentSchema,
+  S extends StyleSchema,
+> = Omit<TableContent<I, S>, "type" | "rows"> & {
+  type: "blockTableContent";
+  rows: { cells: BlockTableCell<B, I, S>[] }[];
+};
+
 // The content of a block with "plain" content (e.g. a code block): unstyled
 // text, represented as StyledText items whose `styles` is always empty.
 export type PlainContent = (StyledText<{}> & {
@@ -576,6 +616,13 @@ export type BlockFromConfigNoChildren<
   B extends BlockConfig,
   I extends InlineContentSchema,
   S extends StyleSchema,
+> = BlockWithTableContent<B, I, S, BlockTableContent<BlockSchema, I, S>>;
+
+type BlockWithTableContent<
+  B extends BlockConfig,
+  I extends InlineContentSchema,
+  S extends StyleSchema,
+  BlockTablePayload,
 > = {
   id: string;
   type: B["type"];
@@ -583,7 +630,9 @@ export type BlockFromConfigNoChildren<
   content: B["content"] extends "inline"
     ? InlineContent<I, S>[]
     : B["content"] extends "table"
-      ? TableContent<I, S>
+      ? B["type"] extends "blockTable"
+        ? BlockTablePayload
+        : TableContent<I, S>
       : B["content"] extends "plain"
         ? PlainContent
         : B["content"] extends "none"
@@ -602,12 +651,18 @@ export type BlockFromConfig<
 // Converts each block spec into a Block object without children. We later merge
 // them into a union type and add a children property to create the Block and
 // PartialBlock objects we use in the external API.
+// Block-table cells need the whole schema to resolve the blocks they can hold.
 type BlocksWithoutChildren<
   BSchema extends BlockSchema,
   I extends InlineContentSchema,
   S extends StyleSchema,
 > = {
-  [BType in keyof BSchema]: BlockFromConfigNoChildren<BSchema[BType], I, S>;
+  [BType in keyof BSchema]: BlockWithTableContent<
+    BSchema[BType],
+    I,
+    S,
+    BlockTableContent<BSchema, I, S>
+  >;
 };
 
 // Converts each block spec into a Block object without children, merges them
@@ -658,10 +713,41 @@ export type PartialTableContent<
   }[];
 };
 
+export type PartialBlockTableCell<
+  B extends BlockSchema,
+  I extends InlineContentSchema,
+  S extends StyleSchema,
+> = {
+  type: "blockTableCell";
+  props?: Partial<TableCellProps>;
+  content?: PartialBlockNoDefaults<B, I, S>[];
+};
+
+export type PartialBlockTableContent<
+  B extends BlockSchema,
+  I extends InlineContentSchema,
+  S extends StyleSchema,
+> = Omit<PartialTableContent<I, S>, "type" | "rows"> & {
+  type: "blockTableContent";
+  rows: { cells: PartialBlockTableCell<B, I, S>[] }[];
+};
+
 type PartialBlockFromConfigNoChildren<
   B extends BlockConfig,
   I extends InlineContentSchema,
   S extends StyleSchema,
+> = PartialBlockWithTableContent<
+  B,
+  I,
+  S,
+  PartialBlockTableContent<BlockSchema, I, S>
+>;
+
+type PartialBlockWithTableContent<
+  B extends BlockConfig,
+  I extends InlineContentSchema,
+  S extends StyleSchema,
+  BlockTablePayload,
 > = {
   id?: string;
   type?: B["type"];
@@ -669,7 +755,9 @@ type PartialBlockFromConfigNoChildren<
   content?: B["content"] extends "inline"
     ? PartialInlineContent<I, S>
     : B["content"] extends "table"
-      ? PartialTableContent<I, S>
+      ? B["type"] extends "blockTable"
+        ? BlockTablePayload
+        : PartialTableContent<I, S>
       : B["content"] extends "plain"
         ? PartialPlainContent
         : B["content"] extends "none"
@@ -682,10 +770,11 @@ type PartialBlocksWithoutChildren<
   I extends InlineContentSchema,
   S extends StyleSchema,
 > = {
-  [BType in keyof BSchema]: PartialBlockFromConfigNoChildren<
+  [BType in keyof BSchema]: PartialBlockWithTableContent<
     BSchema[BType],
     I,
-    S
+    S,
+    PartialBlockTableContent<BSchema, I, S>
   >;
 };
 
@@ -869,9 +958,15 @@ export type BlockImplementation<
     | undefined;
 
   /**
-   * Exports block to external HTML. If not defined, the output will be the same
-   * as `render(...).dom`, inside the block's frame (`renderFrame`) if it has
-   * one. When defined, it replaces both.
+   * Controls how this block is exported to external HTML.
+   *
+   * - Return `undefined` (or omit this hook) to use the default export:
+   *   `render` inside the block's frame if it has one, or just the frame for
+   *   a layout-only block.
+   * - Return `null` to omit the block itself. Any child blocks are still
+   *   exported in its place. For example, a media block without a URL can omit
+   *   its upload placeholder.
+   * - Return a DOM result to replace the default export, including the frame.
    */
   toExternalHTML?: (
     this: Partial<{
@@ -891,6 +986,7 @@ export type BlockImplementation<
         contentDOM?: HTMLElement;
         childrenDOM?: HTMLElement;
       }
+    | null
     | undefined;
 
   /**

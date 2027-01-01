@@ -26,7 +26,7 @@ tryParseHTMLToBlocks(html: string): Block[];
 const blocksFromHTML = editor.tryParseHTMLToBlocks(html);
 ```
 
-`returns:` The blocks parsed from the HTML string.
+`returns:` The blocks parsed from the HTML string. If the input produces no blocks, the result is an empty array (`[]`). For example, both `""` and `"<video></video>"` return `[]`.
 
 Tries to create `Block` objects out of any HTML block-level elements, and `InlineContent` objects from any HTML inline elements, though not all HTML tags are recognized. If BlockNote doesn't recognize an element's tag, it will parse it as a paragraph or plain text.
 

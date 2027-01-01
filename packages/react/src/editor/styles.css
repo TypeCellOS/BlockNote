@@ -1,6 +1,12 @@
 @import url("@blocknote/core/style.css");
 @import url("./theme.css");
 
+/* Adapters apply className to either the input or its wrapper. */
+input.bn-embed-url-input,
+.bn-embed-url-input input {
+  direction: ltr;
+}
+
 /* Give TipTap's empty content element the contentRef's minimum dimensions so
    native input lands inside it, not beside it (#2142). Leave populated content
    inline so text and formatting can wrap normally. */
@@ -69,11 +75,12 @@
   .bn-block:not(:has(.bn-toggle-wrapper))
   .bn-block-group
   .bn-block-outer:not([data-prev-depth-changed])::before {
-  border-left: 1px solid var(--bn-editor-indent-guide-color);
+  border-inline-start: 1px solid var(--bn-editor-indent-guide-color);
 }
 
 /* Placeholder styling */
-.bn-block-content:has(.ProseMirror-trailingBreak:only-child):after {
+.bn-has-placeholder.bn-block-content::after,
+.bn-has-placeholder > .bn-block-content::after {
   color: var(--bn-editor-placeholder-color);
 }
 
@@ -241,6 +248,10 @@ SideMenuController offsets its position to keep it centered on the line. */
   flex-direction: column;
   gap: 10px;
   overflow: auto;
+  /* The sidebar scrolls, and it cuts off what is outside its content box.
+     The padding keeps the ring, shadow and focus outline of a thread
+     visible (a 2px outline with a 2px offset). */
+  padding: 4px;
 }
 
 .bn-thread-expand-prompt .mantine-Text-root,
@@ -375,6 +386,26 @@ SideMenuController offsets its position to keep it centered on the line. */
   cursor: pointer;
 }
 
+.bn-inline-emoji-picker {
+  min-width: 0;
+  max-width: inherit;
+}
+
+.bn-inline-emoji-picker [frimousse-viewport] {
+  overflow-x: auto;
+}
+
+.bn-inline-emoji-picker [frimousse-list] {
+  /* Scroll the list when there isn't room for nine 24px cells plus padding. */
+  min-width: calc(var(--frimousse-list-columns) * 24px + 12px);
+}
+
+.bn-inline-emoji-picker [frimousse-list] [frimousse-emoji] {
+  /* Keep columns aligned even when a category ends with a partial row. */
+  flex: none;
+  max-width: calc(100% / var(--frimousse-list-columns));
+}
+
 .bn-frimousse-picker [frimousse-emoji]:hover,
 .bn-frimousse-picker [frimousse-emoji][data-active],
 .bn-frimousse-picker [frimousse-emoji][data-selected] {
@@ -449,6 +480,16 @@ SideMenuController offsets its position to keep it centered on the line. */
   touch-action: pan-x;
 }
 
+/* Indentation and start/end alignment follow the reading direction. */
+.bn-indent-button:dir(rtl) svg,
+.bn-text-align-button:dir(rtl):is(
+    [data-test="alignTextLeft"],
+    [data-test="alignTextRight"]
+  )
+  svg {
+  transform: scaleX(-1);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bn-mobile-formatting-toolbar {
     transition: none;
@@ -474,6 +515,18 @@ SideMenuController offsets its position to keep it centered on the line. */
      slides with the finger and the toolbar drifts up from the keyboard and
      snaps back. */
   overscroll-behavior: contain;
+}
+
+/* End the scrollport above the pinned toolbar so the editor can scroll the
+   caret (including the last line) into view. 48px rounds up Mantine's 46px
+   strip: 40px buttons plus 2px padding and 1px border on each side. */
+.bn-scroll-container[data-bn-mobile-toolbar] {
+  /* A page-level minimum height (e.g. min-h-screen) would undo the inset. */
+  min-height: 0;
+  height: calc(
+    var(--bn-vv-height, 100dvh) - (48px + env(safe-area-inset-bottom, 0px)) /
+      var(--bn-vv-scale, 1)
+  );
 }
 
 /* The one exception: at the top with the keyboard closed, the overscroll must

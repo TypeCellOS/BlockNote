@@ -13,11 +13,9 @@ const template = (project: Project) => ({
     preview: "vite preview",
   },
   dependencies: {
-    "@blocknote/ariakit": "latest",
     "@blocknote/core": "latest",
     "@blocknote/mantine": "latest",
     "@blocknote/react": "latest",
-    "@blocknote/shadcn": "latest",
     "@mantine/core": "^9.0.2",
     "@mantine/hooks": "^9.0.2",
     react: "^19.2.3",
@@ -33,12 +31,12 @@ const template = (project: Project) => ({
   devDependencies: {
     ...(project.config.tailwind
       ? {
-          "@tailwindcss/vite": "^4.1.14",
+          "@tailwindcss/vite": "^4.3.5",
         }
       : {}),
     "@types/react": "^19.2.3",
     "@types/react-dom": "^19.2.3",
-    "@vitejs/plugin-react": "^6.0.1",
+    "@vitejs/plugin-react": "^6.3.1",
     vite: getCatalogVersion("vite"),
     ...(project.config?.devDependencies || {}),
   },

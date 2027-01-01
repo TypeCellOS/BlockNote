@@ -13,7 +13,7 @@ import {
   StyledText,
   StyleSchema,
 } from "../index.js";
-import { Exporter } from "./Exporter.js";
+import { Exporter, tableColumnCount } from "./Exporter.js";
 import { BlockMapping, InlineContentMapping, StyleMapping } from "./mapping.js";
 
 /**
@@ -85,10 +85,9 @@ describe("Exporter mapping typing", () => {
           { content: "none", type: "extraBlock", propSchema: {} },
           {
             render: () => {
-              const dom = document.createElement("div");
-              return { dom, contentDOM: dom };
+              throw new Error("Exporter mapping does not use block rendering");
             },
-          } as any,
+          },
         )(),
       },
     });
@@ -201,8 +200,7 @@ const box = createBlockSpec(
   },
   {
     renderFrame: () => {
-      const dom = document.createElement("div");
-      return { dom, slot: dom };
+      throw new Error("Exporter mapping does not use frame rendering");
     },
   },
 )();
@@ -251,5 +249,17 @@ describe("Exporter child placement", () => {
     expect(
       new EmptyMappingsExporter().placesChildren({ type: "mathBlock" }),
     ).toBe(false);
+  });
+});
+
+describe("tableColumnCount", () => {
+  it("includes tracks displaced by a previous row span", () => {
+    const cell = { props: {} };
+    expect(
+      tableColumnCount([
+        [{ props: { rowspan: 2, colspan: 2 } }, cell],
+        [cell, cell],
+      ]),
+    ).toBe(4);
   });
 });

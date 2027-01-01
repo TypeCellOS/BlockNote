@@ -4,17 +4,17 @@ import { Sponsors } from "./Sponsors";
 
 export const Pricing: React.FC = () => {
   return (
-    <section className="bg-gradient-to-b from-white to-stone-50 py-24">
+    <section className="from-fd-background to-fd-secondary bg-gradient-to-b py-24">
       <div className="mx-auto max-w-4xl px-6">
         {/* Header */}
         <div className="mb-12 text-center">
-          <p className="mb-4 text-xs font-bold tracking-widest text-purple-600 uppercase">
+          <p className="mb-4 text-xs font-bold tracking-widest text-purple-600 uppercase dark:text-purple-300">
             Transparent pricing
           </p>
-          <h2 className="mb-6 font-serif text-4xl text-stone-900 md:text-5xl">
+          <h2 className="text-fd-foreground mb-6 font-serif text-4xl md:text-5xl">
             Subscribe to BlockNote XL.
           </h2>
-          <p className="mx-auto max-w-2xl text-lg text-stone-500">
+          <p className="text-fd-muted-foreground mx-auto max-w-2xl text-lg">
             BlockNote is 100% open source. Here&apos;s how licensing works.
           </p>
         </div>
@@ -22,44 +22,44 @@ export const Pricing: React.FC = () => {
         {/* Two-part explainer */}
         <div className="mb-12 grid gap-6 md:grid-cols-2">
           {/* Core */}
-          <div className="rounded-2xl border border-stone-200 bg-white p-8">
+          <div className="border-fd-border bg-fd-card rounded-2xl border p-8">
             <div className="mb-4 flex items-center gap-3">
               <span className="text-2xl">💚</span>
-              <h3 className="text-xl font-semibold text-stone-900">
+              <h3 className="text-fd-foreground text-xl font-semibold">
                 Core Editor
               </h3>
             </div>
-            <p className="mb-6 text-stone-600">
+            <p className="mb-6 text-stone-600 dark:text-stone-300">
               The majority of BlockNote (including all blocks, real-time
               collaboration, comments, and UI components) are liberally
               licensed.
             </p>
-            <p className="mb-6 text-stone-600">
+            <p className="mb-6 text-stone-600 dark:text-stone-300">
               Free to use in any project; personal, open source, or commercial.
             </p>
-            <p className="text-sm font-medium text-green-600">
+            <p className="text-sm font-medium text-green-600 dark:text-green-300">
               ✓ Free for everyone
             </p>
           </div>
 
           {/* XL */}
-          <div className="rounded-2xl border border-purple-200 bg-purple-50/50 p-8">
+          <div className="rounded-2xl border border-purple-200 bg-purple-50/50 p-8 dark:border-purple-800 dark:bg-purple-950/40">
             <div className="mb-4 flex items-center gap-3">
               <span className="text-2xl">⚡</span>
-              <h3 className="text-xl font-semibold text-stone-900">
+              <h3 className="text-fd-foreground text-xl font-semibold">
                 XL Packages
               </h3>
             </div>
-            <p className="mb-4 text-stone-600">
+            <p className="mb-4 text-stone-600 dark:text-stone-300">
               Advanced features like <strong>AI integration</strong>,{" "}
               <strong>PDF / Word / ODT exports</strong>, and{" "}
               <strong>multi-column layouts</strong>.
             </p>
-            <p className="mb-6 text-stone-600">
+            <p className="mb-6 text-stone-600 dark:text-stone-300">
               Free for open source projects under GPL-3.0. Closed source
               projects require a subscription.
             </p>
-            <p className="text-sm font-medium text-purple-600">
+            <p className="text-sm font-medium text-purple-600 dark:text-purple-300">
               ✓ Free for open source
             </p>
           </div>

@@ -33,6 +33,8 @@ function isDarkColor(bgColor: string): boolean {
 }
 
 function defaultCursorRender(user: CollaborationUser) {
+  const color = typeof user.color === "string" ? user.color : "#ffa500";
+  const textColor = isDarkColor(color) ? "white" : "black";
   const cursorElement = document.createElement("span");
 
   cursorElement.classList.add("bn-collaboration-cursor__base");
@@ -40,22 +42,14 @@ function defaultCursorRender(user: CollaborationUser) {
   const caretElement = document.createElement("span");
   caretElement.setAttribute("contentedEditable", "false");
   caretElement.classList.add("bn-collaboration-cursor__caret");
-  caretElement.setAttribute(
-    "style",
-    `background-color: ${user.color}; color: ${
-      isDarkColor(user.color) ? "white" : "black"
-    }`,
-  );
+  caretElement.style.backgroundColor = color;
+  caretElement.style.color = textColor;
 
   const labelElement = document.createElement("span");
 
   labelElement.classList.add("bn-collaboration-cursor__label");
-  labelElement.setAttribute(
-    "style",
-    `background-color: ${user.color}; color: ${
-      isDarkColor(user.color) ? "white" : "black"
-    }`,
-  );
+  labelElement.style.backgroundColor = color;
+  labelElement.style.color = textColor;
   labelElement.insertBefore(document.createTextNode(user.name), null);
 
   caretElement.insertBefore(labelElement, null);
@@ -137,7 +131,15 @@ export const YCursorExtension = createExtension(
       prosemirrorPlugins: [
         awareness
           ? yCursorPlugin(awareness, {
-              selectionBuilder: defaultSelectionBuilder,
+              selectionBuilder(user: CollaborationUser) {
+                // y-prosemirror appends an alpha byte to a six-digit hex color.
+                const color =
+                  typeof user.color === "string" &&
+                  /^#[0-9a-f]{6}$/i.test(user.color)
+                    ? user.color
+                    : "#ffa500";
+                return defaultSelectionBuilder({ color });
+              },
               cursorBuilder(user: CollaborationUser, clientID: number) {
                 let cursorData = recentlyUpdatedCursors.get(clientID);
 

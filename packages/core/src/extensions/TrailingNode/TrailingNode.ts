@@ -216,6 +216,7 @@ export const TrailingNodeExtension = createExtension(
               const rootGroup = view.state.doc.lastChild;
               if (
                 !editor.isEditable ||
+                selection.$head.parent.type.spec.createGapCursor ||
                 !rootGroup ||
                 !containerNeedsTrailingWidget(rootGroup)
               ) {

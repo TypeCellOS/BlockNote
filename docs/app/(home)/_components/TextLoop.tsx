@@ -40,15 +40,29 @@ export function TextLoop({
       return;
     }
 
-    const intervalMs = interval * 1000;
-    const timer = setInterval(() => {
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let timer: number | undefined;
+
+    function advance() {
       setCurrentIndex((current) => {
         const next = (current + 1) % items.length;
         onIndexChange?.(next);
         return next;
       });
-    }, intervalMs);
-    return () => clearInterval(timer);
+    }
+
+    function syncMotion() {
+      window.clearInterval(timer);
+      if (!motion.matches) {
+        timer = window.setInterval(advance, interval * 1000);
+      }
+    }
+    syncMotion();
+    motion.addEventListener("change", syncMotion);
+    return () => {
+      window.clearInterval(timer);
+      motion.removeEventListener("change", syncMotion);
+    };
   }, [items.length, interval, onIndexChange, trigger]);
 
   const motionVariants: Variants = {

@@ -34,6 +34,7 @@ export const createBulletListItemBlockSpec = createBlockSpec(
     },
     meta: {
       isolating: false,
+      listItem: true,
     },
     parse(element) {
       if (element.tagName !== "LI") {

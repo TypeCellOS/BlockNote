@@ -13,16 +13,15 @@
     "resolveJsonModule": true,
     "isolatedModules": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "jsx": "react-jsx",
     "composite": true,
     "types": ["node"],
-    "rootDir": "..",
-    "paths": {
-      "@shared/*": ["../shared/*"]
-    }
+    "rootDir": ".."
   },
   "include": [
     "src",
+    "recordings",
     "../examples",
     "./vite.config.ts",
     "../scripts/build-cache-inputs.ts"

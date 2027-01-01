@@ -1,11 +1,16 @@
 import {
+  Block,
   BlockNoteSchema,
   defaultBlockSpecs,
   createPageBreakBlockSpec,
   PartialBlock,
 } from "@blocknote/core";
+import { blockTable } from "@blocknote/core/blocks/block-table";
 import { de } from "@blocknote/core/locales";
-import { testDocument } from "@shared/testDocument.js";
+import { readFileSync } from "node:fs";
+import { nestedTable } from "../../../../tests/src/fixtures/exporters/nestedTable.js";
+import { testDocument } from "../../../../tests/src/fixtures/exporters/testDocument.js";
+import { unreadableFontBlob } from "../../../../tests/src/fixtures/exporters/unreadableFont.js";
 import {
   BlobReader,
   Entry,
@@ -22,60 +27,449 @@ import {
   TableRow,
   TextRun,
 } from "docx";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect } from "vite-plus/test";
 import xmlFormat from "xml-formatter";
 import { docxDefaultSchemaMappings } from "./defaultSchema/index.js";
 import { DOCXExporter } from "./docxExporter.js";
 import { createDOCXParagraph } from "./mapping.js";
 import { ColumnBlock, ColumnListBlock } from "@blocknote/xl-multi-column";
-import { partialBlocksToBlocksForTesting } from "@shared/formatConversionTestUtil.js";
-import { testResolveFileUrl } from "@shared/util/testFileResolver.js";
-import { readDocumentImages } from "./imageRelationships.testUtil.js";
+import {
+  readDocumentImages,
+  readExportedImages,
+} from "./imageRelationships.testUtil.js";
 
-const getZIPEntryContent = (entries: Entry[], fileName: string) => {
-  const entry = entries.find((entry) => {
-    return entry.filename === fileName && !entry.directory;
-  }) as FileEntry | undefined;
+const schema = BlockNoteSchema.create();
+const fullDocumentSchema = BlockNoteSchema.create({
+  blockSpecs: {
+    ...defaultBlockSpecs,
+    pageBreak: createPageBreakBlockSpec(),
+    column: ColumnBlock,
+    columnList: ColumnListBlock,
+  },
+});
 
-  if (!entry) {
-    return "";
+// The full-document snapshots still use the default embedded fonts. For
+// focused XML assertions, don't repeatedly compress those unrelated binaries.
+const xmlOnlyOptions = {
+  sectionOptions: {},
+  documentOptions: { fonts: [] },
+};
+
+function getZIPEntryContent(entries: Entry[], fileName: string) {
+  const entry = entries.find(
+    (entry): entry is FileEntry =>
+      entry.filename === fileName && !entry.directory,
+  );
+  if (!entry?.getData) {
+    throw new Error(`Missing DOCX entry: ${fileName}`);
   }
 
-  return entry.getData!(new TextWriter());
-};
+  return entry.getData(new TextWriter());
+}
+
 describe("exporter", () => {
-  it("should export a document", { timeout: 10000 }, async () => {
-    const exporter = new DOCXExporter(
-      BlockNoteSchema.create({
-        blockSpecs: {
-          ...defaultBlockSpecs,
-          pageBreak: createPageBreakBlockSpec(),
-          column: ColumnBlock,
-          columnList: ColumnListBlock,
-        },
-      }),
-      docxDefaultSchemaMappings,
-      { resolveFileUrl: testResolveFileUrl },
+  it("rejects a TrueType table that points past the font file", async () => {
+    const regular = readFileSync(
+      new URL(
+        "../../../../shared/assets/fonts/GeistMono-Regular.ttf",
+        import.meta.url,
+      ),
     );
-    const doc = await exporter.toDocxJsDocument(testDocument, {
-      sectionOptions: {},
-      documentOptions: {},
-      locale: "en-US",
+    regular.writeUInt32BE(regular.length + 4, 20);
+    const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
+      fonts: [{ name: "Geist Mono", regular }],
     });
-
-    const blob = await Packer.toBlob(doc);
-    const zip = new ZipReader(new BlobReader(blob));
-    const entries = await zip.getEntries();
-
-    await expect(
-      prettify(await getZIPEntryContent(entries, "word/document.xml")),
-    ).toMatchFileSnapshot("__snapshots__/basic/document.xml");
-    await expect(
-      prettify(await getZIPEntryContent(entries, "word/styles.xml")),
-    ).toMatchFileSnapshot(await stylesSnapshotPath("basic"));
+    await expect(exporter.toBlob([])).rejects.toThrow(
+      "Invalid TrueType table directory.",
+    );
   });
 
-  it("should resolve distinct and repeated images to their original bytes in drawing order", async () => {
+  it("identifies an unreadable face in the export error", async () => {
+    const regular = await unreadableFontBlob();
+    const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
+      fonts: [{ name: "Marianne", regular }],
+    });
+    await expect(exporter.toBlob([])).rejects.toMatchObject({
+      name: "FontEmbeddingError",
+      family: "Marianne",
+      face: "regular",
+      message: expect.stringContaining("Could not read the font file."),
+    });
+  });
+
+  it("rejects duplicate custom font families before reading their faces", async () => {
+    const font = { name: "Marianne", regular: new Blob([]) };
+    const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
+      fonts: [font, font],
+    });
+    await expect(exporter.toBlob([])).rejects.toThrow(
+      'duplicate font family "Marianne"',
+    );
+  });
+
+  it("fails export when a supplied face is a webfont", async () => {
+    const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
+      fonts: [
+        { name: "Marianne", regular: new Blob(["wOF2"], { type: "font/ttf" }) },
+      ],
+    });
+    await expect(exporter.toBlob([])).rejects.toMatchObject({
+      name: "FontEmbeddingError",
+      message: expect.stringContaining("Marianne regular: WOFF2"),
+    });
+    await expect(exporter.toBlob([], xmlOnlyOptions)).resolves.toBeInstanceOf(
+      Blob,
+    );
+  });
+
+  it("packs native rich cells with independent list runs across overlapping exports", async ({
+    onTestFinished,
+    setupEditor,
+  }) => {
+    const mixedSchema = schema.extend({ blockSpecs: { blockTable } });
+    const { editor } = await setupEditor({
+      schema: mixedSchema,
+      initialContent: [
+        nestedTable(
+          {
+            type: "numberedListItem",
+            props: { start: 7 },
+            content: "Nested rich",
+          },
+          {
+            cells: [
+              {
+                type: "blockTableCell",
+                content: [{ type: "paragraph", content: "Row heading" }],
+              },
+              { type: "blockTableCell" },
+              { type: "blockTableCell" },
+            ],
+          },
+        ),
+        { type: "numberedListItem", content: "Outside" },
+      ],
+    });
+    const exporter = new DOCXExporter(mixedSchema, {
+      ...docxDefaultSchemaMappings,
+      blockMapping: {
+        ...docxDefaultSchemaMappings.blockMapping,
+        quote: (block, exporter) =>
+          new Paragraph({
+            children: [
+              new TextRun("Mapped: "),
+              ...exporter.transformInlineContent(block.content),
+            ],
+          }),
+      },
+    });
+    const blocks = editor.document;
+    const outer = blocks[0];
+    if (outer.type !== "blockTable") {
+      throw new Error("Missing table");
+    }
+    outer.content.headerCols = 3;
+    outer.content.rows[1].cells[0].props.textColor = "#123456";
+    const [blob, overlappingBlob] = await Promise.all([
+      exporter.toBlob(blocks, xmlOnlyOptions),
+      exporter.toBlob(blocks.slice(-1), xmlOnlyOptions),
+    ]);
+    const zip = new ZipReader(new BlobReader(blob));
+    onTestFinished(() => zip.close());
+    const entries = await zip.getEntries();
+    const xml = await getZIPEntryContent(entries, "word/document.xml");
+
+    expect(xml).toContain(
+      '<w:gridCol w:w="1350"/><w:gridCol w:w="1800"/><w:gridCol w:w="1800"/>',
+    );
+    expect(xml).toContain("<w:tblHeader/>");
+    expect(xml).toMatch(
+      /<w:tcPr><w:tcW w:type="dxa" w:w="3150"\/><w:gridSpan w:val="2"\/><w:vMerge w:val="restart"\/><w:shd[^>]*w:fill="[^"]+"/,
+    );
+    expect(xml).toMatch(
+      /<w:tr><w:tc><w:tcPr>[^]*?<w:vMerge w:val="continue"\/>[^]*?<\/w:tc><w:tc>[^]*?>One<\/w:t>/,
+    );
+    const paragraphs = [...xml.matchAll(/<w:p>.*?<\/w:p>/g)].map(([p]) => p);
+    const heading = paragraphs.find((p) => p.includes(">Heading</w:t>"));
+    expect(heading).toContain('<w:jc w:val="center"/>');
+    expect(heading).toContain("<w:b/>");
+    expect(heading).toContain("<w:color ");
+    for (const label of ["Nested simple", "Nested rich"]) {
+      const start = xml.indexOf(`>${label}</w:t>`);
+      const run = xml.slice(xml.lastIndexOf("<w:r>", start), start);
+      expect(run).toContain("<w:b/>");
+      expect(run).toContain('w:color w:val="123456"');
+    }
+    expect(paragraphs.find((p) => p.includes(">Row heading</w:t>"))).toContain(
+      "<w:b/>",
+    );
+    expect(paragraphs.find((p) => p.includes(">Custom quote</w:t>"))).toContain(
+      ">Mapped: </w:t>",
+    );
+    expect(xml.match(/<w:gridCol w:w="1500"\/>/g)).toHaveLength(2);
+    expect(xml).toMatch(/Nested rich<\/w:t>[^]*?<\/w:tbl><w:p\/><\/w:tc>/);
+    expect(
+      renderListNumbers(
+        xml,
+        await getZIPEntryContent(entries, "word/numbering.xml"),
+      ),
+    ).toEqual(["5. Five", "6. Six", "1. One", "7. Nested rich", "1. Outside"]);
+    const overlappingZip = new ZipReader(new BlobReader(overlappingBlob));
+    onTestFinished(() => overlappingZip.close());
+    const overlappingEntries = await overlappingZip.getEntries();
+    expect(
+      renderListNumbers(
+        await getZIPEntryContent(overlappingEntries, "word/document.xml"),
+        await getZIPEntryContent(overlappingEntries, "word/numbering.xml"),
+      ),
+    ).toEqual(["1. Outside"]);
+  });
+
+  it("supports replacing or delegating to the stock rich table mapping", async ({
+    onTestFinished,
+    setupEditor,
+  }) => {
+    const mixedSchema = schema.extend({ blockSpecs: { blockTable } });
+    const { editor } = await setupEditor({
+      schema: mixedSchema,
+      initialContent: [
+        nestedTable({
+          type: "numberedListItem",
+          props: { start: 9 },
+          content: "Nested rich",
+        }),
+      ],
+    });
+    const stockMapping = docxDefaultSchemaMappings.blockMapping.blockTable;
+    if (typeof stockMapping !== "function") {
+      throw new Error("Expected a stock DOCX blockTable mapping function");
+    }
+
+    const replacement = new DOCXExporter(mixedSchema, {
+      ...docxDefaultSchemaMappings,
+      blockMapping: {
+        ...docxDefaultSchemaMappings.blockMapping,
+        blockTable: () => new Paragraph("Replacement table"),
+      },
+    });
+    const blob = await replacement.toBlob(editor.document, xmlOnlyOptions);
+    const zip = new ZipReader(new BlobReader(blob));
+    onTestFinished(() => zip.close());
+    const xml = await getZIPEntryContent(
+      await zip.getEntries(),
+      "word/document.xml",
+    );
+    expect(xml).toContain("Replacement table");
+    expect(xml).not.toContain("<w:tbl>");
+
+    const delegating = new DOCXExporter(mixedSchema, {
+      ...docxDefaultSchemaMappings,
+      blockMapping: {
+        ...docxDefaultSchemaMappings.blockMapping,
+        blockTable: (block, ...args) =>
+          stockMapping({ ...block, content: { ...block.content } }, ...args),
+      },
+    });
+    const delegatedBlob = await delegating.toBlob(
+      editor.document,
+      xmlOnlyOptions,
+    );
+    const delegatedZip = new ZipReader(new BlobReader(delegatedBlob));
+    onTestFinished(() => delegatedZip.close());
+    const entries = await delegatedZip.getEntries();
+    const delegatedXml = await getZIPEntryContent(entries, "word/document.xml");
+    expect(
+      renderListNumbers(
+        delegatedXml,
+        await getZIPEntryContent(entries, "word/numbering.xml"),
+      ),
+    ).toEqual(["5. Five", "6. Six", "1. One", "9. Nested rich"]);
+    expect(delegatedXml.match(/<w:gridCol w:w="1500"\/>/g)).toHaveLength(2);
+  });
+
+  it(
+    "should export a document",
+    { timeout: 10000 },
+    async ({ testResolveFileUrl }) => {
+      const exporter = new DOCXExporter(
+        fullDocumentSchema,
+        docxDefaultSchemaMappings,
+        { resolveFileUrl: testResolveFileUrl },
+      );
+      const doc = await exporter.toDocxJsDocument(testDocument, {
+        sectionOptions: {},
+        documentOptions: {},
+        locale: "en-US",
+      });
+
+      const blob = await Packer.toBlob(doc);
+      const zip = new ZipReader(new BlobReader(blob));
+      const entries = await zip.getEntries();
+
+      const fontTable = await getZIPEntryContent(entries, "word/fontTable.xml");
+      const inter = fontTable.match(
+        /<w:font w:name="Inter 18pt">.*?<\/w:font>/,
+      )?.[0];
+      for (const variant of ["Regular", "Bold", "Italic", "BoldItalic"]) {
+        expect(inter).toContain(`<w:embed${variant} `);
+      }
+      const geist = fontTable.match(
+        /<w:font w:name="Geist Mono">.*?<\/w:font>/,
+      )?.[0];
+      expect(geist).toContain("<w:embedRegular ");
+      expect(
+        entries.filter((entry) => entry.filename.endsWith(".odttf")),
+      ).toHaveLength(5);
+
+      await expect(
+        prettify(await getZIPEntryContent(entries, "word/document.xml")),
+      ).toMatchFileSnapshot("__snapshots__/basic/document.xml");
+      await expect(
+        prettify(await getZIPEntryContent(entries, "word/styles.xml")),
+      ).toMatchFileSnapshot(await stylesSnapshotPath("basic"));
+    },
+  );
+
+  it("keeps a grid track for each invalid or missing column width", async ({
+    partialBlocksToBlocksForTesting,
+    testResolveFileUrl,
+  }) => {
+    const [table] = partialBlocksToBlocksForTesting(schema, [
+      {
+        type: "table",
+        content: {
+          type: "tableContent",
+          rows: [
+            {
+              cells: [
+                { type: "tableCell", props: { colspan: 8 }, content: "Header" },
+              ],
+            },
+            { cells: ["A", "B", "C", "D", "E", "F", "G", "H"] },
+          ],
+        },
+      },
+    ]);
+    if (table.type !== "table") {
+      throw new Error("expected a table");
+    }
+    const widths = [80, NaN, Infinity, -Infinity, -48, 0];
+    widths[7] = 104.5; // Leave a hole at index 6.
+    Object.freeze(widths);
+    table.content.columnWidths = widths;
+    const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
+      resolveFileUrl: testResolveFileUrl,
+    });
+    const blob = await exporter.toBlob([table], xmlOnlyOptions);
+    const zip = new ZipReader(new BlobReader(blob));
+    const xml = await getZIPEntryContent(
+      await zip.getEntries(),
+      "word/document.xml",
+    );
+    await zip.close();
+    expect(
+      Array.from(xml.matchAll(/<w:gridCol w:w="([^"]+)"\/>/g), ([, w]) => w),
+    ).toEqual(["1200", "1800", "1800", "1800", "1800", "0", "1800", "1567"]);
+    expect(xml).toContain('<w:gridSpan w:val="8"/>');
+  });
+
+  it.each(["blob", "arrayBuffer", "uint8Array"] as const)(
+    "selects installed families independently of embedded families supplied as %s",
+    async (source) => {
+      const geist = new Uint8Array(
+        readFileSync(
+          new URL(
+            "../../../../shared/assets/fonts/GeistMono-Regular.ttf",
+            import.meta.url,
+          ),
+        ),
+      );
+      const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
+        fontFamily: "Geist Mono",
+        monoFontFamily: "Code & Mono",
+        fonts: [
+          {
+            name: "Geist Mono",
+            regular: {
+              blob: new Blob([geist]),
+              arrayBuffer: geist.buffer,
+              uint8Array: geist,
+            }[source],
+          },
+        ],
+      });
+      const zip = new ZipReader(new BlobReader(await exporter.toBlob([])));
+      try {
+        const entries = await zip.getEntries();
+        const styles = await getZIPEntryContent(entries, "word/styles.xml");
+        const fonts = await getZIPEntryContent(entries, "word/fontTable.xml");
+        expect(styles).toContain('w:ascii="Geist Mono"');
+        expect(styles).toContain('w:ascii="Code &amp; Mono"');
+        expect(fonts).not.toContain("Code &amp; Mono");
+        expect(fonts).not.toContain("Inter 18pt");
+        expect(
+          entries.filter((entry) => entry.filename.endsWith(".odttf")),
+        ).toHaveLength(1);
+        expect(fonts.match(/<w:font w:name="Geist Mono">/g)).toHaveLength(1);
+      } finally {
+        await zip.close();
+      }
+    },
+  );
+
+  it("uses fallback widths for unspecified, zero, and overflowing rich-table tracks", async ({
+    onTestFinished,
+    partialBlocksToBlocksForTesting,
+  }) => {
+    const schema = BlockNoteSchema.create()
+      .except({ blockSpecs: ["table"] })
+      .extend({ blockSpecs: { blockTable } });
+    const [table] = partialBlocksToBlocksForTesting(schema, [
+      {
+        type: "blockTable",
+        content: {
+          type: "blockTableContent",
+          rows: [
+            {
+              cells: [
+                {
+                  type: "blockTableCell",
+                  props: { colspan: 4 },
+                },
+              ],
+            },
+          ],
+        },
+      },
+    ]);
+    if (table.type !== "blockTable") {
+      throw new Error("expected a block table");
+    }
+    // Exported blocks can come from storage without editor width normalization.
+    table.content.columnWidths = [80, 0, undefined, Number.MAX_VALUE];
+
+    const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings);
+    const blob = await exporter.toBlob([table], xmlOnlyOptions);
+    const zip = new ZipReader(new BlobReader(blob));
+    onTestFinished(() => zip.close());
+    const xml = await getZIPEntryContent(
+      await zip.getEntries(),
+      "word/document.xml",
+    );
+    expect(
+      Array.from(
+        xml.matchAll(/<w:gridCol w:w="([^"]+)"\/>/g),
+        ([, width]) => width,
+      ),
+    ).toEqual(["1200", "1800", "1800", "1800"]);
+    expect(xml).toContain(
+      '<w:tcW w:type="dxa" w:w="6600"/><w:gridSpan w:val="4"/>',
+    );
+  });
+
+  it("should resolve distinct and repeated images to their original bytes in drawing order", async ({
+    partialBlocksToBlocksForTesting,
+  }) => {
     const first = Uint8Array.from(
       Buffer.from(
         "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
@@ -84,7 +478,6 @@ describe("exporter", () => {
     );
     const second = first.slice();
     second[13] = 255; // Different palette, still a complete 1x1 GIF.
-    const schema = BlockNoteSchema.create();
     const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
       resolveFileUrl: async (url) =>
         new Blob([url === "first.gif" ? first : second], { type: "image/gif" }),
@@ -108,19 +501,100 @@ describe("exporter", () => {
     ).toHaveLength(2);
   });
 
+  it("embeds native images with their actual formats and pixel aspect ratios", async ({
+    partialBlocksToBlocksForTesting,
+  }) => {
+    const png = Uint8Array.from(
+      Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAABgAAAAMCAYAAAB4MH11AAAAJUlEQVR4nGN8KKn8n4EEIP/8LiMp6plIUUwOGLVg1IJRC4aDBQAHagQYwFnk8gAAAABJRU5ErkJggg==",
+        "base64",
+      ),
+    );
+    const svg = new TextEncoder().encode(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0, 0,  24, 12"><rect width="12" height="12"/></svg>',
+    );
+    // 24×12 JPEG with EXIF orientation 6 (90° clockwise).
+    const jpeg = Uint8Array.from(
+      Buffer.from(
+        "/9j/4AAQSkZJRgABAQAAAQABAAD/4QAiRXhpZgAATU0AKgAAAAgAAQESAAMAAAABAAYAAAAAAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAAMABgBAREA/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAA/AIYAP//Z",
+        "base64",
+      ),
+    );
+    // 24×12 BMP with a BITMAPCOREHEADER (16-bit dimensions).
+    const bmp = Uint8Array.from(
+      Buffer.from(
+        "Qk1QAAAAAAAAACAAAAAMAAAAGAAMAAEAAQAAAAD///8AAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wAAAP8AAAD/AAAA/wA=",
+        "base64",
+      ),
+    );
+    const sources = new Map([
+      ["first", png],
+      ["second", svg],
+      ["third", jpeg],
+      ["fourth", bmp],
+    ]);
+    const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
+      // Neither the file name nor the Blob's MIME type is reliable.
+      resolveFileUrl: async (url) =>
+        new Blob([sources.get(url)!], { type: "image/gif" }),
+    });
+
+    const docx = await exporter.toBlob(
+      partialBlocksToBlocksForTesting(schema, [
+        { type: "image", props: { url: "first", previewWidth: 96 } },
+        { type: "image", props: { url: "second", previewWidth: 96 } },
+        { type: "image", props: { url: "third", previewWidth: 96 } },
+        { type: "image", props: { url: "fourth", previewWidth: 96 } },
+      ]),
+      xmlOnlyOptions,
+    );
+    const { images, relationships, document } = await readExportedImages(docx);
+
+    expect(images).toEqual([png, expect.any(Uint8Array), svg, jpeg, bmp]);
+    expect(relationships.match(/Target="media\/[^"]+\.png"/g)).toHaveLength(2);
+    expect(relationships).toMatch(/Target="media\/[^"]+\.svg"/);
+    expect(relationships).toMatch(/Target="media\/[^"]+\.jpg"/);
+    expect(relationships).toMatch(/Target="media\/[^"]+\.bmp"/);
+    expect(document.match(/<wp:extent cx="914400" cy="457200"/g)).toHaveLength(
+      4,
+    );
+  });
+
+  it("links to WebP when exporting headlessly without a converted image", async ({
+    partialBlocksToBlocksForTesting,
+  }) => {
+    const url = "https://example.test/image.webp";
+    const webp = Uint8Array.from(
+      Buffer.from(
+        "UklGRigAAABXRUJQVlA4TBsAAAAvF8ACEA8wGRM+I/Mf8BASEB74v1a3IKL/kQwA",
+        "base64",
+      ),
+    );
+    const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
+      resolveFileUrl: async () => new Blob([webp], { type: "image/webp" }),
+    });
+
+    const docx = await exporter.toBlob(
+      partialBlocksToBlocksForTesting(schema, [
+        { type: "image", props: { url, name: "Example", caption: "Caption" } },
+      ]),
+      xmlOnlyOptions,
+    );
+    const { images, relationships, document } = await readExportedImages(docx);
+
+    expect(images).toEqual([]);
+    expect(relationships).toContain(`Target="${url}" TargetMode="External"`);
+    expect(document).toContain("<w:hyperlink");
+    expect(document).toContain(">Example</w:t>");
+    expect(document).toContain(">Caption</w:t>");
+  });
+
   it(
     "should export a document with custom document options",
     { timeout: 10000 },
-    async () => {
+    async ({ testResolveFileUrl }) => {
       const exporter = new DOCXExporter(
-        BlockNoteSchema.create({
-          blockSpecs: {
-            ...defaultBlockSpecs,
-            pageBreak: createPageBreakBlockSpec(),
-            column: ColumnBlock,
-            columnList: ColumnListBlock,
-          },
-        }),
+        fullDocumentSchema,
         docxDefaultSchemaMappings,
         { resolveFileUrl: testResolveFileUrl },
       );
@@ -179,8 +653,10 @@ describe("exporter", () => {
     },
   );
 
-  it("should indent nested paragraphs but not list items", async () => {
-    const schema = BlockNoteSchema.create();
+  it("should indent nested paragraphs but not list items", async ({
+    testResolveFileUrl,
+    partialBlocksToBlocksForTesting,
+  }) => {
     const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
       resolveFileUrl: testResolveFileUrl,
     });
@@ -209,7 +685,7 @@ describe("exporter", () => {
           ],
         },
       ]),
-      { sectionOptions: {}, documentOptions: {}, locale: "en-US" },
+      { ...xmlOnlyOptions, locale: "en-US" },
     );
     const zip = new ZipReader(new BlobReader(await Packer.toBlob(doc)));
     const xml = await getZIPEntryContent(
@@ -236,8 +712,9 @@ describe("exporter", () => {
     ]);
   });
 
-  it("should use mapping-declared indentation instead of block names", async () => {
-    const schema = BlockNoteSchema.create();
+  it("should use mapping-declared indentation instead of block names", async ({
+    partialBlocksToBlocksForTesting,
+  }) => {
     const exporter = new DOCXExporter(schema, {
       ...docxDefaultSchemaMappings,
       blockMapping: {
@@ -272,6 +749,7 @@ describe("exporter", () => {
           ],
         },
       ]),
+      xmlOnlyOptions,
     );
     const zip = new ZipReader(new BlobReader(await Packer.toBlob(doc)));
     const xml = await getZIPEntryContent(
@@ -292,8 +770,9 @@ describe("exporter", () => {
     ]);
   });
 
-  it("should pass real paragraphs to custom child-placement mappings", async () => {
-    const schema = BlockNoteSchema.create();
+  it("should pass real paragraphs to custom child-placement mappings", async ({
+    partialBlocksToBlocksForTesting,
+  }) => {
     const exporter = new DOCXExporter(schema, {
       ...docxDefaultSchemaMappings,
       blockMapping: {
@@ -330,6 +809,7 @@ describe("exporter", () => {
           ],
         },
       ]),
+      xmlOnlyOptions,
     );
     const zip = new ZipReader(new BlobReader(await Packer.toBlob(doc)));
     const xml = await getZIPEntryContent(
@@ -339,21 +819,17 @@ describe("exporter", () => {
     expect((xml.match(/<w:numPr>/g) ?? []).length).toBe(2);
   });
 
-  it.each(["document", "columnList", "column"] as const)(
+  it.for(["document", "columnList", "column"] as const)(
     "should reject invalid layout results in a %s",
-    async (context) => {
-      const schema = BlockNoteSchema.create({
-        blockSpecs: {
-          ...defaultBlockSpecs,
-          column: ColumnBlock,
-          columnList: ColumnListBlock,
-        },
-      });
-      const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings);
+    async (context, { partialBlocksToBlocksForTesting }) => {
+      const exporter = new DOCXExporter(
+        fullDocumentSchema,
+        docxDefaultSchemaMappings,
+      );
       const blocks: PartialBlock<
-        typeof schema.blockSchema,
-        typeof schema.inlineContentSchema,
-        typeof schema.styleSchema
+        typeof fullDocumentSchema.blockSchema,
+        typeof fullDocumentSchema.inlineContentSchema,
+        typeof fullDocumentSchema.styleSchema
       >[] =
         context === "document"
           ? [{ type: "column", children: [{ type: "paragraph" }] }]
@@ -373,7 +849,7 @@ describe("exporter", () => {
           : `DOCX ${context} cannot contain a column directly`;
       await expect(
         exporter.transformBlocks(
-          partialBlocksToBlocksForTesting(schema, blocks),
+          partialBlocksToBlocksForTesting(fullDocumentSchema, blocks),
         ),
       ).rejects.toThrow(error);
     },
@@ -382,11 +858,7 @@ describe("exporter", () => {
   it(
     "should clamp list nesting deeper than DOCX supports",
     { timeout: 10000 },
-    async () => {
-      const schema = BlockNoteSchema.create({
-        blockSpecs: { ...defaultBlockSpecs },
-      });
-
+    async ({ testResolveFileUrl, partialBlocksToBlocksForTesting }) => {
       // A list nested `depth` items deep, i.e. nesting levels 0..depth-1.
       const nestedList = (depth: number) => {
         type SchemaPartialBlock = PartialBlock<
@@ -417,7 +889,7 @@ describe("exporter", () => {
       // export fails.
       const doc = await exporter.toDocxJsDocument(
         partialBlocksToBlocksForTesting(schema, nestedList(12)),
-        { sectionOptions: {}, documentOptions: {}, locale: "en-US" },
+        { ...xmlOnlyOptions, locale: "en-US" },
       );
 
       const blob = await Packer.toBlob(doc);
@@ -442,11 +914,7 @@ describe("exporter", () => {
   it(
     "should use distinct bullet symbols per nesting level",
     { timeout: 10000 },
-    async () => {
-      const schema = BlockNoteSchema.create({
-        blockSpecs: { ...defaultBlockSpecs },
-      });
-
+    async ({ testResolveFileUrl, partialBlocksToBlocksForTesting }) => {
       const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
         resolveFileUrl: testResolveFileUrl,
       });
@@ -455,7 +923,7 @@ describe("exporter", () => {
         partialBlocksToBlocksForTesting(schema, [
           { type: "bulletListItem", content: "level 0" },
         ]),
-        { sectionOptions: {}, documentOptions: {}, locale: "en-US" },
+        { ...xmlOnlyOptions, locale: "en-US" },
       );
 
       const numberingXml = await getZIPEntryContent(
@@ -492,10 +960,9 @@ describe("exporter", () => {
     },
   );
 
-  it.each(["plain parent", "legacy parent", "legacy child"] as const)(
+  it.for(["plain parent", "legacy parent", "legacy child"] as const)(
     "should restart nested lists with a custom %s mapping",
-    async (variant) => {
-      const schema = BlockNoteSchema.create();
+    async (variant, { partialBlocksToBlocksForTesting }) => {
       const exporter = new DOCXExporter(schema, {
         ...docxDefaultSchemaMappings,
         blockMapping: {
@@ -548,7 +1015,7 @@ describe("exporter", () => {
         },
       ]);
       const entries = await new ZipReader(
-        new BlobReader(await exporter.toBlob(blocks)),
+        new BlobReader(await exporter.toBlob(blocks, xmlOnlyOptions)),
       ).getEntries();
       const xml = await getZIPEntryContent(entries, "word/document.xml");
       const childIds = [...xml.matchAll(/<w:p[ >][\s\S]*?<\/w:p>/g)]
@@ -565,8 +1032,9 @@ describe("exporter", () => {
     },
   );
 
-  it("should keep concurrent exports' numbering definitions independent", async () => {
-    const schema = BlockNoteSchema.create();
+  it("should keep concurrent exports' numbering definitions independent", async ({
+    partialBlocksToBlocksForTesting,
+  }) => {
     const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings);
     const documents = (["bulletListItem", "numberedListItem"] as const).map(
       (type) =>
@@ -581,19 +1049,22 @@ describe("exporter", () => {
     const expected = [];
     for (const blocks of documents) {
       expected.push(
-        await numberingXml(await exporter.toDocxJsDocument(blocks)),
+        await numberingXml(
+          await exporter.toDocxJsDocument(blocks, xmlOnlyOptions),
+        ),
       );
     }
     const concurrent = await Promise.all(
-      documents.map((blocks) => exporter.toDocxJsDocument(blocks)),
+      documents.map((blocks) =>
+        exporter.toDocxJsDocument(blocks, xmlOnlyOptions),
+      ),
     );
     expect(await Promise.all(concurrent.map(numberingXml))).toEqual(expected);
   });
 
-  it.each(["bulletListItem", "numberedListItem"] as const)(
+  it.for(["bulletListItem", "numberedListItem"] as const)(
     "should keep mixed descendants in the %s parent's numbering instance",
-    async (type) => {
-      const schema = BlockNoteSchema.create();
+    async (type, { partialBlocksToBlocksForTesting }) => {
       const childType =
         type === "bulletListItem" ? "numberedListItem" : "bulletListItem";
       const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings);
@@ -620,7 +1091,7 @@ describe("exporter", () => {
       ]);
       // Reusing an exporter must not retain a previous document's definitions.
       for (let attempt = 0; attempt < 2; attempt++) {
-        const doc = await exporter.toDocxJsDocument(blocks);
+        const doc = await exporter.toDocxJsDocument(blocks, xmlOnlyOptions);
         const entries = await new ZipReader(
           new BlobReader(await Packer.toBlob(doc)),
         ).getEntries();
@@ -678,8 +1149,9 @@ describe("exporter", () => {
     },
   );
 
-  it("should isolate incompatible child runs without restarting their parent", async () => {
-    const schema = BlockNoteSchema.create();
+  it("should isolate incompatible child runs without restarting their parent", async ({
+    partialBlocksToBlocksForTesting,
+  }) => {
     const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings);
     const doc = await exporter.toDocxJsDocument(
       partialBlocksToBlocksForTesting(schema, [
@@ -709,6 +1181,7 @@ describe("exporter", () => {
           children: [{ type: "bulletListItem", content: "compatible child" }],
         },
       ]),
+      xmlOnlyOptions,
     );
     const entries = await new ZipReader(
       new BlobReader(await Packer.toBlob(doc)),
@@ -760,11 +1233,7 @@ describe("exporter", () => {
   it(
     "should give each list its own numbering instance",
     { timeout: 10000 },
-    async () => {
-      const schema = BlockNoteSchema.create({
-        blockSpecs: { ...defaultBlockSpecs },
-      });
-
+    async ({ testResolveFileUrl, partialBlocksToBlocksForTesting }) => {
       // Two separate numbered lists split by a paragraph, then a bullet list.
       // Each is a distinct list and must not continue the previous one, so each
       // needs its own `w:numId`. A nested item stays part of its parent list.
@@ -791,7 +1260,7 @@ describe("exporter", () => {
 
       const doc = await exporter.toDocxJsDocument(
         partialBlocksToBlocksForTesting(schema, blocks),
-        { sectionOptions: {}, documentOptions: {}, locale: "en-US" },
+        { ...xmlOnlyOptions, locale: "en-US" },
       );
 
       const documentXml = await getZIPEntryContent(
@@ -836,11 +1305,7 @@ describe("exporter", () => {
   it(
     "should start each numbered list at its start number",
     { timeout: 10000 },
-    async () => {
-      const schema = BlockNoteSchema.create({
-        blockSpecs: { ...defaultBlockSpecs },
-      });
-
+    async ({ testResolveFileUrl, partialBlocksToBlocksForTesting }) => {
       // Like in the editor, the first item of a list sets the number it starts
       // at; a start number on a later item is ignored. Two lists that start at
       // the same number each start there, and so does each nested list, also
@@ -899,7 +1364,7 @@ describe("exporter", () => {
 
       const doc = await exporter.toDocxJsDocument(
         partialBlocksToBlocksForTesting(schema, blocks),
-        { sectionOptions: {}, documentOptions: {}, locale: "en-US" },
+        { ...xmlOnlyOptions, locale: "en-US" },
       );
 
       const entries = await new ZipReader(
@@ -930,54 +1395,32 @@ describe("exporter", () => {
     },
   );
 
-  async function exportAndGetStylesEntries(locale?: string) {
-    const exporter = new DOCXExporter(
-      BlockNoteSchema.create({
-        blockSpecs: {
-          ...defaultBlockSpecs,
-          pageBreak: createPageBreakBlockSpec(),
-          column: ColumnBlock,
-          columnList: ColumnListBlock,
-        },
-      }),
-      docxDefaultSchemaMappings,
-      { resolveFileUrl: testResolveFileUrl },
-    );
-    const doc = await exporter.toDocxJsDocument(testDocument, {
-      sectionOptions: {},
-      documentOptions: {},
-      ...(locale && { locale }),
+  async function exportAndGetStylesEntries(blocks: Block[], locale?: string) {
+    const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings);
+    const doc = await exporter.toDocxJsDocument(blocks, {
+      ...xmlOnlyOptions,
+      locale,
     });
-
-    const blob = await Packer.toBlob(doc);
-    const zip = new ZipReader(new BlobReader(blob));
-    return zip.getEntries();
+    return new ZipReader(new BlobReader(await Packer.toBlob(doc))).getEntries();
   }
 
   it(
     "should export file links with the configured dictionary",
     { timeout: 10000 },
-    async () => {
+    async ({ partialBlocksToBlocksForTesting }) => {
       // Exporter strings are never hardcoded - the file link text comes
       // from the `exporter` section of the configured dictionary (English
       // when not configured).
-      const exporter = new DOCXExporter(
-        BlockNoteSchema.create({
-          blockSpecs: {
-            ...defaultBlockSpecs,
-            pageBreak: createPageBreakBlockSpec(),
-            column: ColumnBlock,
-            columnList: ColumnListBlock,
-          },
-        }),
-        docxDefaultSchemaMappings,
-        { resolveFileUrl: testResolveFileUrl, dictionary: de },
-      );
-      const doc = await exporter.toDocxJsDocument(testDocument, {
-        sectionOptions: {},
-        documentOptions: {},
-        locale: "de-DE",
+      const exporter = new DOCXExporter(schema, docxDefaultSchemaMappings, {
+        dictionary: de,
       });
+      const doc = await exporter.toDocxJsDocument(
+        partialBlocksToBlocksForTesting(schema, [
+          { type: "video", props: { url: "https://example.com/video.webm" } },
+          { type: "audio", props: { url: "https://example.com/audio.mp3" } },
+        ]),
+        { ...xmlOnlyOptions, locale: "de-DE" },
+      );
 
       const zip = new ZipReader(new BlobReader(await Packer.toBlob(doc)));
       const documentXML = await getZIPEntryContent(
@@ -985,9 +1428,6 @@ describe("exporter", () => {
         "word/document.xml",
       );
 
-      // The document's empty file block exports as nothing (placeholder,
-      // not content), so the dictionary wiring shows through the video /
-      // audio links instead.
       expect(documentXML).toContain("Video öffnen");
       expect(documentXML).toContain("Audio öffnen");
       expect(documentXML).not.toContain("Open video file");
@@ -997,8 +1437,10 @@ describe("exporter", () => {
   it(
     "should export a document without w:lang when no locale is provided",
     { timeout: 10000 },
-    async () => {
-      const entries = await exportAndGetStylesEntries();
+    async ({ partialBlocksToBlocksForTesting }) => {
+      const entries = await exportAndGetStylesEntries(
+        partialBlocksToBlocksForTesting(schema, [{ type: "paragraph" }]),
+      );
       const styles = await getZIPEntryContent(entries, "word/styles.xml");
 
       expect(styles).not.toMatch(/<w:lang\b/);
@@ -1011,8 +1453,11 @@ describe("exporter", () => {
   it(
     "should export a document with w:lang when locale is provided",
     { timeout: 10000 },
-    async () => {
-      const entries = await exportAndGetStylesEntries("fr-FR");
+    async ({ partialBlocksToBlocksForTesting }) => {
+      const entries = await exportAndGetStylesEntries(
+        partialBlocksToBlocksForTesting(schema, [{ type: "paragraph" }]),
+        "fr-FR",
+      );
       const styles = await getZIPEntryContent(entries, "word/styles.xml");
 
       expect(styles).toContain('<w:lang w:val="fr-FR"');
@@ -1023,9 +1468,9 @@ describe("exporter", () => {
   );
 });
 
-async function stylesSnapshotPath(
-  scenario: "basic" | "noLocale" | "withLocale",
-) {
+let stylesSnapshotFile: Promise<string> | undefined;
+
+async function detectStylesSnapshotFile() {
   // docx 9.14 adds Bibliography, TOC1-9 and LineNumber defaults. Keep full
   // reviewed snapshots for both default sets, rather than stripping styles or
   // making the locked 9.9 output adopt newer defaults. Probe a separate plain
@@ -1036,9 +1481,15 @@ async function stylesSnapshotPath(
     new BlobReader(await Packer.toBlob(control)),
   ).getEntries();
   const styles = await getZIPEntryContent(entries, "word/styles.xml");
-  const file = styles.includes('w:styleId="TOC1"')
+  return styles.includes('w:styleId="TOC1"')
     ? "styles-docx-9.14.xml"
     : "styles.xml";
+}
+
+async function stylesSnapshotPath(
+  scenario: "basic" | "noLocale" | "withLocale",
+) {
+  const file = await (stylesSnapshotFile ??= detectStylesSnapshotFile());
   return `__snapshots__/${scenario}/${file}`;
 }
 

@@ -14,27 +14,17 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noImplicitReturns": true,
-    "outDir": "dist",
-    "declaration": true,
-    "declarationDir": "types",
-    "composite": true,
     "skipLibCheck": true,
-    "types": ["node"],
-    "paths": {
-      "@shared/*": ["../shared/*"]
-    }
+    "types": ["node"]
   },
-  "include": ["src"],
-  "exclude": ["src/unit/**/*.test.*"],
+  "include": ["src", "vitestSetup.browser-fixtures.ts"],
+  "exclude": ["src/integration/**/*.test.*"],
   "references": [
     {
       "path": "../packages/core"
     },
     {
       "path": "../packages/react"
-    },
-    {
-      "path": "../shared"
     }
   ]
 }

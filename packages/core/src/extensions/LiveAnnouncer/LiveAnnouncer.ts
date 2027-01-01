@@ -21,9 +21,14 @@ export const LiveAnnouncerExtension = createExtension(() => {
       liveRegion.setAttribute("aria-live", "polite");
       liveRegion.setAttribute("aria-atomic", "true");
       // Visually hidden, but still exposed to assistive technologies. Inline
-      // so it holds without any stylesheet.
+      // so it holds without any stylesheet. `top` and `left` put the region in
+      // the corner of its containing block. Without them, it stays below all
+      // editor content, and can make an outer element (e.g. the page) taller
+      // when the editor scrolls in its own element.
       Object.assign(liveRegion.style, {
         position: "absolute",
+        top: "0",
+        left: "0",
         width: "1px",
         height: "1px",
         overflow: "hidden",

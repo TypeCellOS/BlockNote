@@ -1,4 +1,11 @@
-import { Fragment, Node, NodeRange, NodeType, Slice } from "prosemirror-model";
+import {
+  Fragment,
+  Node,
+  NodeRange,
+  NodeType,
+  type ResolvedPos,
+  Slice,
+} from "prosemirror-model";
 import { Transaction } from "prosemirror-state";
 import { canJoin, liftTarget, ReplaceAroundStep } from "prosemirror-transform";
 
@@ -17,13 +24,43 @@ import { nodeToBlock } from "../../../nodeConversions/nodeToBlock.js";
  * and `liftItem`'s parent is a `blockGroup` rather than a `blockContainer`, so
  * both bail. Skipping it lets the walk continue out to the `blockGroup` the
  * list sits in, and Tab across two columns indents the list as a unit.
+ * A block table's cell wrapper is also a sibling list, but is internal and
+ * does not belong to the group for ordinary `block.children`.
  */
 function holdsItems(node: Node, itemType: NodeType) {
   return (
     node.childCount > 0 &&
-    node.type.isInGroup(CHILD_CONTAINER_GROUP) &&
+    (node.type.isInGroup(CHILD_CONTAINER_GROUP) ||
+      node.type.name === "blockTableCellContent") &&
     node.type.contentMatch.matchType(itemType) !== null
   );
+}
+
+function blockTableCellDepth($pos: ResolvedPos) {
+  for (let depth = $pos.depth; depth > 0; depth--) {
+    if ($pos.node(depth).firstChild?.type.name === "blockTableCellContent") {
+      return depth;
+    }
+  }
+  return undefined;
+}
+
+function getNestingRange(tr: Transaction, itemType: NodeType) {
+  const { $from, $to } = tr.selection;
+  const fromCell = blockTableCellDepth($from);
+  const toCell = blockTableCellDepth($to);
+  if (
+    fromCell !== toCell ||
+    (fromCell !== undefined && $from.start(fromCell) !== $to.start(fromCell))
+  ) {
+    return null;
+  }
+
+  const range = $from.blockRange($to, (node) => holdsItems(node, itemType));
+  // blockRange can climb past isolating nodes if it doesn't find a match.
+  return range && (fromCell === undefined || range.depth >= fromCell)
+    ? range
+    : null;
 }
 
 /**
@@ -41,8 +78,7 @@ function holdsItems(node: Node, itemType: NodeType) {
  *    list), which a `blockContainer` can't be joined onto.
  */
 function sinkItem(tr: Transaction, itemType: NodeType, groupType: NodeType) {
-  const { $from, $to } = tr.selection;
-  const range = $from.blockRange($to, (node) => holdsItems(node, itemType)); // change 1
+  const range = getNestingRange(tr, itemType); // change 1
   if (!range) {
     return false;
   }
@@ -192,13 +228,12 @@ export function liftItem(
   // `keyboard.childrenCanOutdent` setting).
   canOutdentFrom: (parent: Node) => boolean,
 ) {
-  const { $from, $to } = tr.selection;
-  const range = $from.blockRange($to, (node) => holdsItems(node, itemType)); // change 1
+  const range = getNestingRange(tr, itemType); // change 1
   if (!range) {
     return false;
   }
 
-  const parent = $from.node(range.depth - 1);
+  const parent = range.$from.node(range.depth - 1);
   // A block whose children can't be outdented keeps them: unnesting stops at
   // its edge rather than lifting the block out of it.
   if (parent.type === itemType && !canOutdentFrom(parent)) {

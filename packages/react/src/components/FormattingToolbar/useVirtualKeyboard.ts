@@ -1,4 +1,6 @@
-import { useLayoutEffect, useState } from "react";
+import { isDOMElement } from "@blocknote/core";
+import { useContext, useLayoutEffect, useState } from "react";
+import { FormattingToolbarInputContext } from "./FormattingToolbarInputContext.js";
 
 // The tallest layout-equivalent viewport height seen so far — our stand-in for
 // "keyboard closed" — and the layout width it was measured at. Module scope so
@@ -83,9 +85,14 @@ const VIEWPORT_PROPERTIES = [
 let viewportPublishers = 0;
 
 export function useVirtualKeyboard(): boolean {
-  const [open, setOpen] = useState(isVirtualKeyboardOpen);
+  const input = useContext(FormattingToolbarInputContext);
+  const external = input !== undefined;
+  const [open, setOpen] = useState(() => !external && isVirtualKeyboardOpen());
 
   useLayoutEffect(() => {
+    if (external) {
+      return;
+    }
     const html = document.documentElement;
     const vp = window.visualViewport;
     const scrollContainers = () =>
@@ -109,7 +116,7 @@ export function useVirtualKeyboard(): boolean {
     // top with the keyboard closed, where the overscroll must reach the
     // document for the browser's pull-to-refresh to fire (see the rules in
     // `editor/styles.css`).
-    const markPullToRefresh = (container: HTMLElement, keyboardOpen: boolean) =>
+    const markPullToRefresh = (container: Element, keyboardOpen: boolean) =>
       container.toggleAttribute(
         "data-bn-allow-pull-to-refresh",
         !keyboardOpen && container.scrollTop <= 0,
@@ -134,7 +141,7 @@ export function useVirtualKeyboard(): boolean {
     // Scroll events don't bubble; capture them to track the pinned containers.
     const onScroll = (event: Event) => {
       if (
-        event.target instanceof HTMLElement &&
+        isDOMElement(event.target) &&
         event.target.classList.contains("bn-scroll-container")
       ) {
         markPullToRefresh(event.target, isVirtualKeyboardOpen());
@@ -166,7 +173,7 @@ export function useVirtualKeyboard(): boolean {
         baselineLayoutWidth = 0;
       }
     };
-  }, []);
+  }, [external]);
 
-  return open;
+  return input?.keyboardOpen ?? open;
 }

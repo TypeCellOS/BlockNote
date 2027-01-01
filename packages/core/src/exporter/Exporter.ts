@@ -183,3 +183,31 @@ export abstract class Exporter<
     );
   }
 }
+
+/** Count logical tracks, including cells displaced by earlier row spans. */
+export function tableColumnCount(
+  rows: readonly (readonly {
+    props: { colspan?: number; rowspan?: number };
+  }[])[],
+) {
+  const coveredUntil: number[] = [];
+  let width = 1;
+  for (const [row, cells] of rows.entries()) {
+    let column = 0;
+    for (const {
+      props: { colspan = 1, rowspan = 1 },
+    } of cells) {
+      while (coveredUntil[column] > row) {
+        column++;
+      }
+      if (rowspan > 1) {
+        for (let i = column; i < column + colspan; i++) {
+          coveredUntil[i] = row + rowspan;
+        }
+      }
+      column += colspan;
+    }
+    width = Math.max(width, column);
+  }
+  return width;
+}

@@ -1,11 +1,15 @@
 import { Block, PartialBlock } from "../../../blocks/defaultBlocks.js";
-import type { BlockNoteEditor } from "../../../editor/BlockNoteEditor";
+import type { BlockNoteEditor } from "../../../editor/BlockNoteEditor.js";
 import {
   BlockSchema,
   InlineContentSchema,
   StyleSchema,
 } from "../../../schema/index.js";
-import { getBlockInfoNearPos, getNodeId } from "../../getBlockInfoFromPos.js";
+import {
+  getBlockInfoNearPos,
+  getInsertionPos,
+  getNodeId,
+} from "../../getBlockInfoFromPos.js";
 import { acceptedMIMETypes } from "./acceptedMIMETypes.js";
 
 function checkFileExtensionsMatch(
@@ -189,6 +193,30 @@ export async function handleFileInsertion<
           const existingBlock = editor.getBlock(id);
           if (!existingBlock) {
             return;
+          }
+
+          // Between two columns, or below the last block of one, the nearest
+          // block is the column itself, which can't have a file beside it. The
+          // file goes inside instead, next to the column's first or last block.
+          if (
+            !blockInfo.hasContent &&
+            !getInsertionPos(
+              tr.doc,
+              blockInfo,
+              "after",
+              tr.doc.type.schema.nodes["blockContainer"],
+            )
+          ) {
+            const atStart = pos.pos <= blockInfo.children.childrenStart;
+            const child = existingBlock.children.at(atStart ? 0 : -1);
+            if (child) {
+              return insertOrUpdateBlock(
+                editor,
+                child,
+                fileBlock,
+                atStart ? "before" : "after",
+              );
+            }
           }
 
           // Drops within the block that resolve to its text end belong after

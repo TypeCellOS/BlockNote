@@ -50,9 +50,21 @@ export function validateBlockFunction(
     };
   }
 
-  if (block.children) {
-    // LLM tools are not supposed to edit children at this moment
-    // return false; TODO, bringing this back breaks markdown tests
+  function containsBlockTable(value: unknown): boolean {
+    if (!value || typeof value !== "object") {
+      return false;
+    }
+    return (
+      ("type" in value && value.type === "blockTable") ||
+      ("children" in value &&
+        Array.isArray(value.children) &&
+        value.children.some(containsBlockTable))
+    );
+  }
+
+  // An explicit replacement type can differ from the existing update target.
+  if (fallbackType === "blockTable" || containsBlockTable(block)) {
+    return { ok: false, error: "AI editing is unsupported for block tables" };
   }
 
   if (blockConfig.content === "none") {
@@ -80,7 +92,7 @@ export function validateBlockFunction(
       };
     }
 
-    if (blockConfig.content === "table") {
+    if (blockConfig.content === "table" && blockConfig.type !== "blockTable") {
       // no validation for table content (TODO)
       return {
         ok: true,

@@ -1,11 +1,12 @@
-import { isPdf, TEST_PNG_BYTES } from "@shared/util/testBytesUtil.js";
-import { describe, expect, test } from "vite-plus/test";
+import { TEST_PNG_BYTES } from "../../../../tests/src/fixtures/exporters/testPngBytes.js";
+import { describe, expect } from "vite-plus/test";
 
 import { compileTypstToPdf } from "./compileTypst.js";
 
 // Bundled wasm so the compiler initializes fully offline.
 // eslint-disable-next-line import/no-unresolved
 import compilerWasmUrl from "@blocknote/xl-typst-compiler/wasm?url";
+import fontUrl from "../../../../shared/assets/fonts/GeistMono-Regular.ttf?url";
 
 // Browser unit tests for the actual production compile path - the wasm
 // compiler the exporters ship to the browser, loaded through the bundler
@@ -27,20 +28,24 @@ function expectPdf(
 }
 
 describe("compileTypstToPdf", () => {
-  test("compiles markup with mapped assets", { timeout: 60000 }, async () => {
-    const pdf = expectPdf(
-      await compileTypstToPdf(
-        `#set document(title: "t")\nHello #image("/assets/a.png", width: 10pt, alt: "a")`,
-        { ...OPTIONS, assets: new Map([["/assets/a.png", TEST_PNG_BYTES]]) },
-      ),
-    );
-    expect(isPdf(pdf)).toBe(true);
-  });
+  it(
+    "compiles markup with mapped assets",
+    { timeout: 60000 },
+    async ({ isPdf }) => {
+      const pdf = expectPdf(
+        await compileTypstToPdf(
+          `#set document(title: "t")\nHello #image("/assets/a.png", width: 10pt, alt: "a")`,
+          { ...OPTIONS, assets: new Map([["/assets/a.png", TEST_PNG_BYTES]]) },
+        ),
+      );
+      expect(isPdf(pdf)).toBe(true);
+    },
+  );
 
-  test(
+  it(
     "keeps concurrent compiles with different assets independent",
     { timeout: 60000 },
-    async () => {
+    async ({ isPdf }) => {
       // Assets are per-compile inputs (not shared compiler state), so
       // overlapping exports - the debounced re-export scenario - cannot
       // read each other's files.
@@ -61,19 +66,19 @@ describe("compileTypstToPdf", () => {
     },
   );
 
-  test(
+  it(
     "accepts different fonts on later compiles",
     { timeout: 60000 },
-    async () => {
+    async ({ isPdf }) => {
       // A per-compile font set was impossible under the previous
       // page-singleton engine (fonts were fixed by the first compile);
       // compilers are now per-font-set instances, so this must just work.
-      // Invalid font bytes are ignored (0 faces), not fatal.
       const first = expectPdf(await compileTypstToPdf("one", OPTIONS));
+      const font = await (await fetch(fontUrl)).arrayBuffer();
       const second = expectPdf(
         await compileTypstToPdf("two", {
           ...OPTIONS,
-          fonts: [new Uint8Array([1, 2, 3])],
+          fonts: [font],
         }),
       );
       expect(isPdf(first)).toBe(true);
@@ -81,7 +86,18 @@ describe("compileTypstToPdf", () => {
     },
   );
 
-  test(
+  it("rejects invalid font bytes with a typed diagnostic", async () => {
+    const result = await compileTypstToPdf("text", {
+      ...OPTIONS,
+      fonts: [new Uint8Array([1, 2, 3])],
+    });
+    expect(result).toMatchObject({
+      error: "compile-failed",
+      compileErrors: [{ message: "Body font 1: Unrecognized font format." }],
+    });
+  });
+
+  it(
     "returns typed diagnostics instead of output for broken markup",
     { timeout: 60000 },
     async () => {
@@ -96,7 +112,7 @@ describe("compileTypstToPdf", () => {
     },
   );
 
-  test(
+  it(
     "produces declared PDF/UA-1 with the ua-1 standard",
     { timeout: 60000 },
     async () => {

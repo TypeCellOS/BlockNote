@@ -11,7 +11,7 @@ const ESC: Record<string, string> = {
 };
 
 /** Escape a JS string for use inside a Typst string literal "...". */
-export function escStr(s: string): string {
+function escStr(s: string): string {
   // CRLF and lone CR both mean a line break - dropping the CR outright would
   // silently merge lines (e.g. in code blocks from old-Mac clipboards).
   return String(s)
@@ -75,7 +75,10 @@ export function colorHex(
     string,
     { text: string; background: string } | undefined
   >;
-  return colors[name]?.[kind];
+  return (
+    colors[name]?.[kind] ??
+    (/^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(name) ? name : undefined)
+  );
 }
 
 /**

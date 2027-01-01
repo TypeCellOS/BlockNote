@@ -165,6 +165,14 @@ class EditorStateManager<
  * })
  * ```
  */
+export function useEditorState<
+  TSelectorResult,
+  TEditor extends BlockNoteEditor<any, any, any>,
+>(
+  options: UseEditorStateOptions<TSelectorResult, TEditor> & {
+    editor: TEditor;
+  },
+): TSelectorResult;
 export function useEditorState<TSelectorResult>(
   options: UseEditorStateOptions<
     TSelectorResult,

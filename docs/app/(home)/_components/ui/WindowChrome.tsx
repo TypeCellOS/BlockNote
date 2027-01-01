@@ -13,7 +13,9 @@ export const WindowChrome: React.FC<WindowChromeProps> = ({
   return (
     <div
       className={`flex items-center justify-between border-b px-4 py-3 ${
-        isDark ? "border-white/5 bg-[#18181B]" : "border-gray-100 bg-gray-50"
+        isDark
+          ? "border-white/5 bg-[#18181B]"
+          : "border-fd-border bg-fd-secondary"
       }`}
     >
       <div className="flex gap-1.5">
@@ -24,7 +26,7 @@ export const WindowChrome: React.FC<WindowChromeProps> = ({
       {title && (
         <span
           className={`font-mono text-xs ${
-            isDark ? "text-stone-500" : "text-gray-400"
+            isDark ? "text-stone-400" : "text-fd-muted-foreground"
           }`}
         >
           {title}

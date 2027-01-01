@@ -36,10 +36,10 @@ export const FeatureSection: React.FC<FeatureSectionProps> = ({
     >
       {/* Left Text & Tabs */}
       <div className="flex-1">
-        <h2 className="mb-6 font-serif text-3xl text-stone-900 md:text-4xl">
+        <h2 className="text-fd-foreground mb-6 font-serif text-3xl md:text-4xl">
           {title}
         </h2>
-        <p className="mb-8 text-lg leading-relaxed text-stone-500">
+        <p className="text-fd-muted-foreground mb-8 text-lg leading-relaxed">
           {description}
         </p>
 
@@ -58,15 +58,15 @@ export const FeatureSection: React.FC<FeatureSectionProps> = ({
                 onClick={() => onTabChange(tab.id)}
                 className={`flex w-full cursor-pointer items-center gap-4 rounded-xl border p-4 text-left transition-all duration-300 ${
                   isActive
-                    ? "border-stone-200 bg-stone-50 shadow-sm"
-                    : "border-transparent bg-white hover:bg-stone-50"
+                    ? "border-fd-border bg-fd-secondary shadow-sm"
+                    : "bg-fd-card hover:bg-fd-secondary border-transparent"
                 }`}
               >
                 <div
                   className={`flex h-10 w-10 items-center justify-center rounded-lg text-xl ${
                     isActive
-                      ? "bg-white text-stone-900 shadow-sm"
-                      : "bg-stone-100 text-stone-400"
+                      ? "bg-fd-card text-fd-foreground shadow-sm"
+                      : "bg-fd-muted text-fd-muted-foreground"
                   }`}
                 >
                   {tab.icon}
@@ -74,12 +74,14 @@ export const FeatureSection: React.FC<FeatureSectionProps> = ({
                 <div>
                   <div
                     className={`font-bold ${
-                      isActive ? "text-stone-900" : "text-stone-500"
+                      isActive
+                        ? "text-fd-foreground"
+                        : "text-fd-muted-foreground"
                     }`}
                   >
                     {tab.label}
                   </div>
-                  <div className="text-xs text-stone-400">
+                  <div className="text-fd-muted-foreground text-xs">
                     {tab.description}
                   </div>
                 </div>
@@ -91,8 +93,7 @@ export const FeatureSection: React.FC<FeatureSectionProps> = ({
 
       {/* Right Visual */}
       <div className="perspective-1000 group relative w-full flex-1 lg:pt-16">
-        {/* <div className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-stone-200 to-purple-200 opacity-20 blur transition duration-1000 group-hover:opacity-40"></div> */}
-        <div className="relative transform overflow-hidden rounded-xl border border-stone-200 bg-white shadow-2xl transition-transform duration-500 group-hover:rotate-y-2">
+        <div className="border-fd-border bg-fd-card relative transform overflow-hidden rounded-xl border shadow-2xl transition-transform duration-500 motion-safe:group-hover:rotate-y-2">
           {children}
         </div>
       </div>

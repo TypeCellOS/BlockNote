@@ -27,6 +27,12 @@ function removeUndefined<T extends Record<string, any> | undefined>(obj: T): T {
   ) as T;
 }
 
+type SchemaSpecs = {
+  blockSpecs: BlockSpecs;
+  inlineContentSpecs: InlineContentSpecs;
+  styleSpecs: StyleSpecs;
+};
+
 type InitializedBlockSpecs<BSchema extends BlockSchema> = {
   [K in keyof BSchema]: K extends string
     ? LooseBlockSpec<K, BSchema[K]["propSchema"], BSchema[K]["content"]>
@@ -59,13 +65,15 @@ export class CustomBlockNoteSchema<
   public inlineContentSchema: ISchema;
   public styleSchema: SSchema;
 
-  constructor(
-    private opts: {
-      blockSpecs: BlockSpecs;
-      inlineContentSpecs: InlineContentSpecs;
-      styleSpecs: StyleSpecs;
-    },
-  ) {
+  private readonly opts: SchemaSpecs;
+
+  constructor(opts: SchemaSpecs) {
+    // Keep defaults and caller-owned maps isolated while sharing individual specs.
+    this.opts = {
+      blockSpecs: { ...opts.blockSpecs },
+      inlineContentSpecs: { ...opts.inlineContentSpecs },
+      styleSpecs: { ...opts.styleSpecs },
+    };
     const {
       blockSpecs,
       inlineContentSpecs,
@@ -73,7 +81,7 @@ export class CustomBlockNoteSchema<
       blockSchema,
       inlineContentSchema,
       styleSchema,
-    } = this.init();
+    } = this.init(this.opts);
     this.blockSpecs = blockSpecs;
     this.styleSpecs = styleSpecs;
     this.styleSchema = styleSchema;
@@ -82,7 +90,7 @@ export class CustomBlockNoteSchema<
     this.inlineContentSchema = inlineContentSchema;
   }
 
-  private init(): {
+  private init(specs: SchemaSpecs): {
     blockSpecs: InitializedBlockSpecs<BSchema>;
     blockSchema: BSchema;
     inlineContentSpecs: InlineContentSpecs;
@@ -92,9 +100,9 @@ export class CustomBlockNoteSchema<
   } {
     const getPriority = sortByDependencies(
       Object.entries({
-        ...this.opts.blockSpecs,
-        ...this.opts.inlineContentSpecs,
-        ...this.opts.styleSpecs,
+        ...specs.blockSpecs,
+        ...specs.inlineContentSpecs,
+        ...specs.styleSpecs,
       }).map(([key, val]) => ({
         key: key,
         runsBefore: val.implementation?.runsBefore ?? [],
@@ -103,10 +111,10 @@ export class CustomBlockNoteSchema<
 
     // Validation runs before the nodes are built, so the misconfigurations
     // ProseMirror cannot report on its own surface as clear errors.
-    validateChildrenConfigs(this.opts.blockSpecs);
+    validateChildrenConfigs(specs.blockSpecs);
 
     const blockSpecs = Object.fromEntries(
-      Object.entries(this.opts.blockSpecs).map(([key, blockSpec]) => {
+      Object.entries(specs.blockSpecs).map(([key, blockSpec]) => {
         return [
           key,
           addNodeAndExtensionsToSpec(
@@ -120,7 +128,7 @@ export class CustomBlockNoteSchema<
     ) as InitializedBlockSpecs<BSchema>;
 
     const inlineContentSpecs = Object.fromEntries(
-      Object.entries(this.opts.inlineContentSpecs).map(
+      Object.entries(specs.inlineContentSpecs).map(
         ([key, inlineContentSpec]) => {
           // Case for text and links.
           if (typeof inlineContentSpec.config !== "object") {
@@ -144,7 +152,7 @@ export class CustomBlockNoteSchema<
     ) as InlineContentSpecs;
 
     const styleSpecs = Object.fromEntries(
-      Object.entries(this.opts.styleSpecs).map(([key, styleSpec]) => [
+      Object.entries(specs.styleSpecs).map(([key, styleSpec]) => [
         key,
         {
           ...styleSpec,
@@ -172,6 +180,51 @@ export class CustomBlockNoteSchema<
       ) as any,
       styleSchema: getStyleSchemaFromSpecs(styleSpecs) as any,
     };
+  }
+
+  private update(specs: SchemaSpecs) {
+    // A rejected change must not leak into the next builder call.
+    const initialized = this.init(specs);
+    Object.assign(this.opts, specs);
+    Object.assign(this, initialized);
+  }
+
+  /**
+   * Removes the named specs in place. Use the returned schema for its narrowed types.
+   * The built-in `text` and `link` inline specs are required.
+   */
+  public except<
+    BlockName extends keyof BSchema & string = never,
+    InlineName extends Exclude<keyof ISchema & string, "text" | "link"> = never,
+    StyleName extends keyof SSchema & string = never,
+  >(opts: {
+    blockSpecs?: readonly BlockName[];
+    inlineContentSpecs?: readonly InlineName[];
+    styleSpecs?: readonly StyleName[];
+  }) {
+    function without<T extends object>(specs: T, names?: readonly string[]) {
+      if (!names?.length) {
+        return specs;
+      }
+      const next = { ...specs };
+      for (const name of names) {
+        Reflect.deleteProperty(next, name);
+      }
+      return next;
+    }
+    this.update({
+      blockSpecs: without(this.opts.blockSpecs, opts.blockSpecs),
+      inlineContentSpecs: without(
+        this.opts.inlineContentSpecs,
+        opts.inlineContentSpecs,
+      ),
+      styleSpecs: without(this.opts.styleSpecs, opts.styleSpecs),
+    });
+    return this as CustomBlockNoteSchema<
+      Omit<BSchema, BlockName>,
+      Omit<ISchema, InlineName>,
+      Omit<SSchema, StyleName>
+    >;
   }
 
   /**
@@ -213,35 +266,14 @@ export class CustomBlockNoteSchema<
           [K in keyof AdditionalStyleSpecs]: AdditionalStyleSpecs[K]["config"];
         }
   > {
-    // Merge the new specs with the existing ones into fresh objects. The
-    // existing spec objects must not be written to: `BlockNoteSchema.create()`
-    // passes the module-level default specs by reference, so mutating them
-    // would leak the added specs (and the editor extensions they register) into
-    // every default-schema editor created afterwards.
-    this.opts = {
+    this.update({
       blockSpecs: { ...this.opts.blockSpecs, ...opts.blockSpecs },
       inlineContentSpecs: {
         ...this.opts.inlineContentSpecs,
         ...opts.inlineContentSpecs,
       },
       styleSpecs: { ...this.opts.styleSpecs, ...opts.styleSpecs },
-    };
-
-    // Reinitialize the block specs with the merged specs
-    const {
-      blockSpecs,
-      inlineContentSpecs,
-      styleSpecs,
-      blockSchema,
-      inlineContentSchema,
-      styleSchema,
-    } = this.init();
-    this.blockSpecs = blockSpecs;
-    this.styleSpecs = styleSpecs;
-    this.styleSchema = styleSchema;
-    this.inlineContentSpecs = inlineContentSpecs;
-    this.blockSchema = blockSchema;
-    this.inlineContentSchema = inlineContentSchema;
+    });
 
     return this as any;
   }

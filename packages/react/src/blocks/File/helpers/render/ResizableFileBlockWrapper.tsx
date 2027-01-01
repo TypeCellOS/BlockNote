@@ -11,7 +11,6 @@ export const ResizableFileBlockWrapper = (
       BlockConfig<
         FileBlockConfig["type"],
         FileBlockConfig["propSchema"] & {
-          showPreview?: { default: true };
           previewWidth?: { default: number };
           textAlignment?: { default: "left" };
         },
@@ -165,7 +164,7 @@ export const ResizableFileBlockWrapper = (
       onMouseEnter={wrapperMouseEnterHandler}
       onMouseLeave={wrapperMouseLeaveHandler}
       style={
-        props.block.props.url && !showLoader && props.block.props.showPreview
+        props.block.props.url && !showLoader
           ? {
               width: width ? `${width}px` : "fit-content",
             }
@@ -178,7 +177,9 @@ export const ResizableFileBlockWrapper = (
         ref={ref}
       >
         {props.children}
+        {/* Pointer-only handles; accessible resizing needs a separate control. */}
         <div
+          aria-hidden="true"
           className={"bn-resize-handle"}
           style={{
             left: "4px",
@@ -188,6 +189,7 @@ export const ResizableFileBlockWrapper = (
           onTouchStart={leftResizeHandleMouseDownHandler}
         />
         <div
+          aria-hidden="true"
           className={"bn-resize-handle"}
           style={{
             right: "4px",

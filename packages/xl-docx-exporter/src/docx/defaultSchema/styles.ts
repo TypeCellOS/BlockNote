@@ -1,3 +1,4 @@
+import { docxPaletteColor } from "../util/styles.js";
 import { DefaultStyleSchema, StyleMapping } from "@blocknote/core";
 import { IRunPropertiesOptions, ShadingType } from "docx";
 
@@ -58,12 +59,12 @@ export const docxStyleMappingForDefaultSchema: StyleMapping<
     if (!val) {
       return {};
     }
-    const color = exporter.options.colors[val]?.text;
+    const color = docxPaletteColor(exporter.options.colors, val, "text");
     if (!color) {
       return {};
     }
     return {
-      color: color.slice(1),
+      color,
     };
   },
   code: (val) => {

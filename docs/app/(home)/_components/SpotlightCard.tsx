@@ -1,16 +1,20 @@
 "use client";
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 export const SpotlightCard: React.FC<{
   children: React.ReactNode;
   className?: string;
 }> = ({ children, className = "" }) => {
   const divRef = useRef<HTMLDivElement>(null);
+  const motion = useRef<MediaQueryList | null>(null);
+  useEffect(() => {
+    motion.current = window.matchMedia("(prefers-reduced-motion: reduce)");
+  }, []);
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [opacity, setOpacity] = useState(0);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!divRef.current) {
+    if (!divRef.current || motion.current?.matches) {
       return;
     }
     const rect = divRef.current.getBoundingClientRect();
@@ -27,10 +31,10 @@ export const SpotlightCard: React.FC<{
       ref={divRef}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
-      className={`relative overflow-hidden rounded-2xl border border-stone-200 bg-white ${className}`}
+      className={`border-fd-border bg-fd-card relative overflow-hidden rounded-2xl border ${className}`}
     >
       <div
-        className="pointer-events-none absolute -inset-px opacity-0 transition duration-300"
+        className="pointer-events-none absolute -inset-px opacity-0 transition duration-300 motion-reduce:hidden"
         style={{
           opacity,
           background: `radial-gradient(600px circle at ${position.x}px ${position.y}px, rgba(168, 85, 247, 0.1), transparent 40%)`,

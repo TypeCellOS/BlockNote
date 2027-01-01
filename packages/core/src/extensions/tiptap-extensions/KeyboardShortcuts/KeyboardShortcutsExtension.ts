@@ -1,12 +1,14 @@
 import { type ChainedCommands, Extension } from "@tiptap/core";
-import { GapCursor } from "@tiptap/pm/gapcursor";
+import { GapCursor } from "prosemirror-gapcursor";
 import { Fragment, type Node, type ResolvedPos } from "prosemirror-model";
 import {
   NodeSelection,
+  Plugin,
   Selection,
   TextSelection,
   Transaction,
 } from "prosemirror-state";
+import { cellAround, findTable, TableMap } from "prosemirror-tables";
 
 import {
   mergeBlocksCommand,
@@ -59,6 +61,40 @@ function nestingLevel($pos: ResolvedPos) {
   return level;
 }
 
+function selectAdjacentBlockTableCell(
+  tr: Transaction,
+  table: NonNullable<ReturnType<typeof findTable>>,
+  cellPos: number,
+  direction: -1 | 1,
+) {
+  // Spans repeat the same offset in the grid. Their first occurrence gives
+  // the traversal order and rows covered entirely by spans add no stops.
+  const offsets = [...new Set(TableMap.get(table.node).map)];
+  const index = offsets.indexOf(cellPos - table.start);
+  if (index === -1) {
+    return false;
+  }
+
+  for (
+    let next = index + direction;
+    next >= 0 && next < offsets.length;
+    next += direction
+  ) {
+    const cellPos = table.start + offsets[next];
+    const target = tr.doc.nodeAt(cellPos);
+    if (target?.firstChild?.type.name !== "blockTableCellContent") {
+      continue;
+    }
+    const selection = Selection.findFrom(tr.doc.resolve(cellPos + 2), 1);
+    if (selection && selection.to < cellPos + target.nodeSize) {
+      tr.setSelection(selection).scrollIntoView();
+      return true;
+    }
+  }
+
+  return false;
+}
+
 // Move a block across a layout block boundary, repair its former ancestors, and
 // map the caret through any repairs that change the insertion position.
 function moveBlockOutAndPlaceCaret(
@@ -105,6 +141,70 @@ export const KeyboardShortcutsExtension = Extension.create<{
   selectAllBehavior: "block-first" | "document";
 }>({
   priority: 50,
+
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        props: {
+          handleDOMEvents: {
+            beforeinput(view, event) {
+              const window = view.dom.ownerDocument.defaultView;
+              if (
+                !window ||
+                !view.editable ||
+                !event.cancelable ||
+                event.isComposing
+              ) {
+                return false;
+              }
+
+              // Some input methods delete without a Backspace keydown.
+              // Route empty paragraphs through the keymap before native
+              // deletion reaches the preceding block's text (#2035).
+              let key: "Backspace" | "Enter";
+              if (event.inputType === "deleteContentBackward") {
+                const { selection } = view.state;
+                if (
+                  view.composing ||
+                  !(selection instanceof TextSelection) ||
+                  selection.$cursor?.parent.type.name !== "paragraph" ||
+                  selection.$cursor.parent.content.size !== 0 ||
+                  getBlockInfoFromSelection(view.state).children
+                ) {
+                  return false;
+                }
+                key = "Backspace";
+              } else if (
+                event.inputType === "insertText" &&
+                event.data === "\n" &&
+                /Android.*Chrome\//i.test(window.navigator.userAgent)
+              ) {
+                // Android IMEs can commit Enter as text without a keydown.
+                // ProseMirror's DOM fallback skips it after a dispatched key.
+                key = "Enter";
+              } else {
+                return false;
+              }
+
+              const keydown = new window.KeyboardEvent("keydown", {
+                key,
+                keyCode: key === "Backspace" ? 8 : 13,
+              });
+              if (
+                !view.someProp("handleKeyDown", (handler) =>
+                  handler(view, keydown),
+                )
+              ) {
+                return false;
+              }
+              event.preventDefault();
+              return true;
+            },
+          },
+        },
+      }),
+    ];
+  },
 
   // TODO: The shortcuts need a refactor. Do we want to use a command priority
   //  design as there is now, or clump the logic into a single function?
@@ -1066,17 +1166,8 @@ export const KeyboardShortcutsExtension = Extension.create<{
       ]);
     };
 
-    const options = this.options;
-    function handleTab(shift: boolean) {
-      const { editor, tabBehavior } = options;
-      if (
-        tabBehavior !== "prefer-indent" &&
-        (editor.getExtension(FormattingToolbarExtension)?.store.state ||
-          editor.getExtension(FilePanelExtension)?.store.state !== undefined)
-      ) {
-        // Let the browser navigate into and out of an open toolbar.
-        return false;
-      }
+    const { editor, tabBehavior } = this.options;
+    function indentSelection(shift: boolean) {
       const previousDoc = editor.prosemirrorState.doc;
       const moved = shift ? unnestBlock(editor) : nestBlock(editor);
       const state = editor.prosemirrorState;
@@ -1097,6 +1188,44 @@ export const KeyboardShortcutsExtension = Extension.create<{
           );
       }
       return moved;
+    }
+
+    function handleTab(shift: boolean) {
+      if (
+        tabBehavior !== "prefer-indent" &&
+        (editor.getExtension(FormattingToolbarExtension)?.store.state ||
+          editor.getExtension(FilePanelExtension)?.store.state !== undefined)
+      ) {
+        // Let the browser navigate into and out of an open toolbar.
+        return false;
+      }
+      const state = editor.prosemirrorState;
+      const { selection } = state;
+      const cell = cellAround(selection.$head);
+      const table = cell && findTable(cell);
+      if (cell && table?.node.type.name === "blockTable") {
+        // Indent a single list item. Ranges across blocks still navigate the
+        // grid, since the nesting commands can move non-list blocks in a range.
+        if (
+          selection instanceof NodeSelection ||
+          (selection instanceof TextSelection &&
+            selection.$from.sameParent(selection.$to))
+        ) {
+          const block = getBlockInfoNearPos(state, selection.from);
+          if (
+            block.hasContent &&
+            editor.schema.blockSpecs[block.blockNoteType].implementation.meta
+              .listItem &&
+            indentSelection(shift)
+          ) {
+            return true;
+          }
+        }
+        return editor.transact((tr) =>
+          selectAdjacentBlockTableCell(tr, table, cell.pos, shift ? -1 : 1),
+        );
+      }
+      return indentSelection(shift);
     }
 
     return {

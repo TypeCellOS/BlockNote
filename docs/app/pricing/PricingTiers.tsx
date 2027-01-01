@@ -16,7 +16,9 @@ export function PricingTiers({ tiers }: { tiers: Tier[] }) {
         <span
           className={cn(
             "text-sm font-medium transition-colors",
-            frequency === "month" ? "text-stone-900" : "text-stone-400",
+            frequency === "month"
+              ? "text-fd-foreground"
+              : "text-fd-muted-foreground",
           )}
         >
           Monthly
@@ -30,7 +32,9 @@ export function PricingTiers({ tiers }: { tiers: Tier[] }) {
           }
           className={cn(
             "relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors",
-            frequency === "year" ? "bg-purple-600" : "bg-stone-300",
+            frequency === "year"
+              ? "bg-purple-600"
+              : "bg-stone-300 dark:bg-stone-600",
           )}
         >
           <span
@@ -43,12 +47,14 @@ export function PricingTiers({ tiers }: { tiers: Tier[] }) {
         <span
           className={cn(
             "text-sm font-medium transition-colors",
-            frequency === "year" ? "text-stone-900" : "text-stone-400",
+            frequency === "year"
+              ? "text-fd-foreground"
+              : "text-fd-muted-foreground",
           )}
         >
           Yearly
         </span>
-        <span className="rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-semibold text-green-700">
+        <span className="rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-semibold text-green-700 dark:bg-green-900/40 dark:text-green-300">
           Save 50%
         </span>
       </div>

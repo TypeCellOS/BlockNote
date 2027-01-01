@@ -11,23 +11,20 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@blocknote/ariakit": "latest",
     "@blocknote/core": "latest",
     "@blocknote/mantine": "latest",
     "@blocknote/react": "latest",
-    "@blocknote/shadcn": "latest",
     "@mantine/core": "^9.0.2",
     "@mantine/hooks": "^9.0.2",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
     "@blocknote/code-block": "latest",
-    "@blocknote/diagram-block": "latest",
-    "react-icons": "^5.5.0"
+    "@blocknote/diagram-block": "latest"
   },
   "devDependencies": {
     "@types/react": "^19.2.3",
     "@types/react-dom": "^19.2.3",
-    "@vitejs/plugin-react": "^6.0.1",
-    "vite": "^8.0.0"
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "8.4.4"
   }
 }

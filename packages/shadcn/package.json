@@ -11,7 +11,7 @@
     "directory": "packages/shadcn"
   },
   "license": "MPL-2.0",
-  "version": "0.57.0",
+  "version": "0.59.0",
   "files": [
     "dist",
     "types",
@@ -30,8 +30,7 @@
     "!**/testUtil/**",
     "!**/testUtils/**",
     "!**/test-utils/**",
-    "!**/*.tsbuildinfo",
-    "!dist/webpack-stats.json"
+    "!**/*.tsbuildinfo"
   ],
   "keywords": [
     "react",
@@ -76,20 +75,18 @@
     "@blocknote/react": "workspace:^",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "tailwind-merge": "^2.6.0"
+    "tailwind-merge": "^3.5.0"
   },
   "devDependencies": {
     "@types/node": "^20.19.22",
     "lucide-react": "^0.525.0",
     "@types/react": "^19.2.3",
     "@types/react-dom": "^19.2.3",
-    "@vitejs/plugin-react": "^6.0.1",
+    "@vitejs/plugin-react": "^6.3.1",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
     "rimraf": "^5.0.10",
-    "rollup-plugin-webpack-stats": "^0.2.6",
     "typescript": "^7.0.2",
-    "vite-plugin-externalize-deps": "^0.10.0",
     "vite-plus": "catalog:"
   },
   "peerDependencies": {

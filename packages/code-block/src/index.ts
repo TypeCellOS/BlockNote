@@ -2,6 +2,7 @@ import type { CodeBlockOptions } from "@blocknote/core";
 import { SyntaxHighlightingExtension } from "@blocknote/core/extensions";
 import { createHighlighter } from "./shiki.bundle.js";
 
+// Keep the emitted declaration from referencing core's ProseMirror dependencies directly.
 /**
  * A ready-to-use syntax highlighting extension, pre-configured with this
  * package's bundled Shiki highlighter (the languages in `codeBlockOptions` and
@@ -14,24 +15,26 @@ import { createHighlighter } from "./shiki.bundle.js";
  * useCreateBlockNote({ extensions: [syntaxHighlighter] });
  * ```
  */
-export const syntaxHighlighter = SyntaxHighlightingExtension({
-  createHighlighter: () =>
-    createHighlighter({
-      themes: ["github-dark", "github-light"],
-      langs: [],
-    }),
-});
+export const syntaxHighlighter: ReturnType<typeof SyntaxHighlightingExtension> =
+  SyntaxHighlightingExtension({
+    createHighlighter: () =>
+      createHighlighter({
+        themes: ["github-dark", "github-light"],
+        langs: [],
+      }),
+  });
 
 export const codeBlockOptions = {
   defaultLanguage: "javascript",
+  // The language picker displays these in order, so sort by display name.
   supportedLanguages: {
-    text: {
-      name: "Plain Text",
-      aliases: ["text", "txt", "plain"],
-    },
     c: {
       name: "C",
       aliases: ["c"],
+    },
+    csharp: {
+      name: "C#",
+      aliases: ["c#", "csharp", "cs"],
     },
     cpp: {
       name: "C++",
@@ -49,9 +52,9 @@ export const codeBlockOptions = {
       name: "GraphQL",
       aliases: ["graphql", "gql"],
     },
-    haml: {
-      name: "Ruby Haml",
-      aliases: ["haml"],
+    haskell: {
+      name: "Haskell",
+      aliases: ["haskell", "hs"],
     },
     html: {
       name: "HTML",
@@ -69,13 +72,13 @@ export const codeBlockOptions = {
       name: "JSON",
       aliases: ["json"],
     },
-    jsonc: {
-      name: "JSON with Comments",
-      aliases: ["jsonc"],
-    },
     jsonl: {
       name: "JSON Lines",
       aliases: ["jsonl"],
+    },
+    jsonc: {
+      name: "JSON with Comments",
+      aliases: ["jsonc"],
     },
     jsx: {
       name: "JSX",
@@ -85,9 +88,21 @@ export const codeBlockOptions = {
       name: "Julia",
       aliases: ["julia", "jl"],
     },
+    kotlin: {
+      name: "Kotlin",
+      aliases: ["kotlin", "kt", "kts"],
+    },
+    latex: {
+      name: "LaTeX",
+      aliases: ["latex"],
+    },
     less: {
       name: "Less",
       aliases: ["less"],
+    },
+    lua: {
+      name: "Lua",
+      aliases: ["lua"],
     },
     markdown: {
       name: "Markdown",
@@ -97,9 +112,21 @@ export const codeBlockOptions = {
       name: "MDX",
       aliases: ["mdx"],
     },
+    mermaid: {
+      name: "Mermaid",
+      aliases: ["mermaid", "mmd"],
+    },
+    "objective-c": {
+      name: "Objective C",
+      aliases: ["objective-c", "objc"],
+    },
     php: {
       name: "PHP",
       aliases: ["php"],
+    },
+    text: {
+      name: "Plain Text",
+      aliases: ["text", "txt", "plain"],
     },
     postcss: {
       name: "PostCSS",
@@ -121,9 +148,25 @@ export const codeBlockOptions = {
       name: "RegExp",
       aliases: ["regexp", "regex"],
     },
+    ruby: {
+      name: "Ruby",
+      aliases: ["ruby", "rb"],
+    },
+    haml: {
+      name: "Ruby Haml",
+      aliases: ["haml"],
+    },
+    rust: {
+      name: "Rust",
+      aliases: ["rust", "rs"],
+    },
     sass: {
       name: "Sass",
       aliases: ["sass"],
+    },
+    scala: {
+      name: "Scala",
+      aliases: ["scala"],
     },
     scss: {
       name: "SCSS",
@@ -140,6 +183,14 @@ export const codeBlockOptions = {
     svelte: {
       name: "Svelte",
       aliases: ["svelte"],
+    },
+    swift: {
+      name: "Swift",
+      aliases: ["swift"],
+    },
+    tsx: {
+      name: "TSX",
+      aliases: ["tsx", "typescriptreact"],
     },
     typescript: {
       name: "TypeScript",
@@ -168,54 +219,6 @@ export const codeBlockOptions = {
     yaml: {
       name: "YAML",
       aliases: ["yaml", "yml"],
-    },
-    tsx: {
-      name: "TSX",
-      aliases: ["tsx", "typescriptreact"],
-    },
-    haskell: {
-      name: "Haskell",
-      aliases: ["haskell", "hs"],
-    },
-    csharp: {
-      name: "C#",
-      aliases: ["c#", "csharp", "cs"],
-    },
-    latex: {
-      name: "LaTeX",
-      aliases: ["latex"],
-    },
-    lua: {
-      name: "Lua",
-      aliases: ["lua"],
-    },
-    mermaid: {
-      name: "Mermaid",
-      aliases: ["mermaid", "mmd"],
-    },
-    ruby: {
-      name: "Ruby",
-      aliases: ["ruby", "rb"],
-    },
-    rust: {
-      name: "Rust",
-      aliases: ["rust", "rs"],
-    },
-    scala: {
-      name: "Scala",
-      aliases: ["scala"],
-    },
-    swift: {
-      name: "Swift",
-      aliases: ["swift"],
-    },
-    kotlin: {
-      name: "Kotlin",
-      aliases: ["kotlin", "kt", "kts"],
-    },
-    "objective-c": {
-      name: "Objective C",
-      aliases: ["objective-c", "objc"],
     },
   },
 } satisfies CodeBlockOptions;

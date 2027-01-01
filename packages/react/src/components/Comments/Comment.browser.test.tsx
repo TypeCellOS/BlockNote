@@ -4,7 +4,7 @@ import {
   DefaultThreadStoreAuth,
 } from "@blocknote/core/comments";
 import { YjsThreadStore } from "@blocknote/core/y";
-import { ThreadsSidebar } from "@blocknote/react";
+import { ThreadsSidebar } from "@blocknote/react/comments";
 import * as Y from "@y/y";
 
 import { describe, expect, type TestContext } from "vite-plus/test";
@@ -24,7 +24,13 @@ async function openComments(
     setupEditor,
     onTestFinished,
   }: Pick<BrowserContext, "setupEditor"> & Pick<TestContext, "onTestFinished">,
-  { resolved = false } = {},
+  {
+    resolved = false,
+    skin,
+  }: {
+    resolved?: boolean;
+    skin?: "mantine" | "ariakit" | "shadcn";
+  } = {},
 ) {
   const doc = new Y.Doc();
   onTestFinished(() => doc.destroy());
@@ -48,6 +54,7 @@ async function openComments(
   ]);
   await users.loadUsers(["user"]);
   await setupEditor({
+    skin,
     initialContent: editorDocument,
     extensions: [CommentsExtension({ threadStore, resolveUsers: users })],
     children: <ThreadsSidebar filter="all" />,
@@ -89,6 +96,45 @@ async function focusCommentActionWithAssertions(
     .toBe("1");
   return { toolbar, button };
 }
+
+describe("integration", () => {
+  it.for(["mantine", "ariakit", "shadcn"] as const)(
+    "%s shows local times for comments and resolution events",
+    async (skin, { setupEditor, onTestFinished }) => {
+      const { threadStore, threadId } = await openComments(
+        { setupEditor, onTestFinished },
+        { resolved: true, skin },
+      );
+      const thread = threadStore.getThread(threadId);
+      const dates = [thread.comments[0].createdAt, thread.resolvedUpdatedAt!];
+      await expect
+        .poll(() =>
+          Array.from(
+            document.querySelectorAll<HTMLTimeElement>(
+              ".bn-thread-comment time",
+            ),
+            (time) => ({
+              text: time.textContent,
+              title: time.title,
+              dateTime: time.dateTime,
+            }),
+          ),
+        )
+        .toEqual(
+          dates.map((date) => ({
+            text: date.toLocaleString(undefined, {
+              month: "short",
+              day: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+            }),
+            title: date.toLocaleString(),
+            dateTime: date.toISOString(),
+          })),
+        );
+    },
+  );
+});
 
 describe("keyboard", () => {
   it("comment actions toolbar: Add reaction", async ({

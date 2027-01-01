@@ -378,7 +378,7 @@ const links: LinkItemType[] = [
 export function baseOptions(): BaseLayoutProps {
   return {
     themeSwitch: {
-      enabled: false,
+      mode: "light-dark-system",
     },
     nav: {
       title: (

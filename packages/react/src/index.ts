@@ -4,6 +4,7 @@ export * from "./editor/BlockNoteDefaultUI.js";
 export * from "./editor/BlockNoteView.js";
 export * from "./editor/ComponentsContext.js";
 export * from "./i18n/dictionary.js";
+export * from "./util/useIsomorphicLayoutEffect.js";
 
 export * from "./blocks/Audio/block.js";
 export * from "./blocks/File/block.js";
@@ -25,8 +26,6 @@ export * from "./blocks/SourceWithPreview/inlineContent/SourceInlineContentWithP
 export * from "./blocks/SourceWithPreview/inlineContent/useSourceInlineContentPreviewPopup.js";
 export * from "./blocks/Video/block.js";
 
-export * from "./components/FormattingToolbar/DefaultButtons/AddCommentButton.js";
-export * from "./components/FormattingToolbar/DefaultButtons/AddTiptapCommentButton.js";
 export * from "./components/FormattingToolbar/DefaultButtons/BasicTextStyleButton.js";
 export * from "./components/FormattingToolbar/DefaultButtons/ColorStyleButton.js";
 export * from "./components/FormattingToolbar/DefaultButtons/CreateLinkButton.js";
@@ -34,7 +33,6 @@ export * from "./components/Form/ScreenReaderOnlySubmit.js";
 export * from "./components/FormattingToolbar/DefaultButtons/FileCaptionButton.js";
 export * from "./components/FormattingToolbar/DefaultButtons/FileDeleteButton.js";
 export * from "./components/FormattingToolbar/DefaultButtons/FileDownloadButton.js";
-export * from "./components/FormattingToolbar/DefaultButtons/FilePreviewButton.js";
 export * from "./components/FormattingToolbar/DefaultButtons/FileRenameButton.js";
 export * from "./components/FormattingToolbar/DefaultButtons/FileReplaceButton.js";
 export * from "./components/FormattingToolbar/DefaultButtons/NestBlockButtons.js";
@@ -117,15 +115,7 @@ export * from "./components/TableHandles/TableHandleMenu/DefaultButtons/DeleteBu
 export * from "./components/TableHandles/TableHandleMenu/TableHandleMenu.js";
 export * from "./components/TableHandles/TableHandleMenu/TableHandleMenuProps.js";
 
-// TODO: Revise comments exports/packaging
-export * from "./components/Comments/Comment.js";
-export * from "./components/Comments/Comments.js";
-export * from "./components/Comments/FloatingComposer.js";
-export { default as FloatingComposerController } from "./components/Comments/FloatingComposerController.js";
-export { default as FloatingThreadController } from "./components/Comments/FloatingThreadController.js";
-export * from "./components/Comments/Thread.js";
-export * from "./components/Comments/ThreadsSidebar.js";
-export * from "./components/Comments/useThreads.js";
+export * from "./components/Timestamp.js";
 
 export * from "./hooks/useActiveStyles.js";
 export * from "./hooks/useBlockNoteEditor.js";

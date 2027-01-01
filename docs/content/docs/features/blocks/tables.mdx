@@ -5,9 +5,7 @@ description: How to use tables in BlockNote.
 
 # Table Blocks
 
-Tables are a simple way to display data in a grid.
-
-Tables by default are a simple way to display data in a grid. But, BlockNote also supports more advanced features like:
+Tables display data in a grid. By default, each cell holds inline content, such as styled text and links. You can also enable:
 
 - Split cells
 - Cell background color
@@ -32,7 +30,7 @@ const editor = new BlockNoteEditor({
 });
 ```
 
-You can choose to enable only certain features, or none at all. Giving you the flexibility to use tables how you need in your app.
+You can enable each option independently.
 
 ## Block Shape
 
@@ -127,3 +125,37 @@ const editor = new BlockNoteEditor({
   },
 });
 ```
+
+## Block Tables
+
+Use a **block table** when your cells need more than the inline content supported by default tables. Each cell can contain one or more blocks from your schema, such as images, paragraphs, and checklist items.
+
+BlockNote AI does not support editing block tables.
+
+We recommend using one table type per [schema](/docs/features/custom-schemas). To use block tables, remove the default `table` with `.except()` and add `blockTable` with `.extend()`:
+
+```ts
+import { BlockNoteSchema } from "@blocknote/core";
+import { blockTable } from "@blocknote/core/blocks/block-table";
+import { useCreateBlockNote } from "@blocknote/react";
+
+const schema = BlockNoteSchema.create()
+  .except({ blockSpecs: ["table"] })
+  .extend({ blockSpecs: { blockTable } });
+
+export function useTableEditor() {
+  return useCreateBlockNote({ schema });
+}
+```
+
+To create a block table, use `type: "blockTable"` in `initialContent` or `editor.insertBlocks`. Its `blockTableContent` has the same rows and column widths as a [regular table](#block-shape), but each `blockTableCell` holds an array of blocks in `content`.
+
+In this example, each photo cell contains an [`image`](/docs/features/blocks/embeds#image) followed by a [`paragraph`](/docs/features/blocks/typography#paragraph) for the title. Each review note uses a [`checkListItem`](/docs/features/blocks/list-types#check-list-item) so you can check it off. The header row uses the same [table options](#options) as a regular table.
+
+<Example name="custom-schema/block-table" />
+
+Tab and Shift+Tab move between cells. In a list item, they indent or outdent the item when possible.
+
+### Existing documents
+
+Changing the schema doesn't convert existing tables. If you need to open documents that still contain `table` blocks, omit `.except()` until you've migrated them to `blockTable`.

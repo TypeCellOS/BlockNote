@@ -22,6 +22,7 @@ import {
   type ComponentProps,
 } from "../../editor/ComponentsContext.js";
 import { BlockNoteViewRaw } from "../../editor/BlockNoteView.js";
+import { Timestamp } from "../Timestamp.js";
 
 function Container(props: { className?: string; children?: ReactNode }) {
   return <div className={props.className}>{props.children}</div>;
@@ -157,6 +158,7 @@ function VersioningSidebar(props: ComponentProps["Versioning"]["Sidebar"]) {
     <section
       className={props.className}
       aria-label={props["aria-label"]}
+      // eslint-disable-next-line jsx-a11y/no-redundant-roles -- Keep the test fixture's explicit region role.
       role="region"
     >
       {props.children}
@@ -222,11 +224,21 @@ function VersioningSnapshot(props: ComponentProps["Versioning"]["Snapshot"]) {
           : undefined
       }
       aria-busy={props["aria-busy"]}
-      tabIndex={props.tabIndex}
-      onClick={props.onClick}
-      onFocus={props.onFocus}
-      onKeyDown={props.onKeyDown}
+      onFocusCapture={props.onFocus}
     >
+      <button
+        type="button"
+        className="bn-snapshot-preview"
+        aria-label={props["aria-label"]}
+        aria-current={
+          props.state === "selected" || props.state === "comparison-source"
+            ? "true"
+            : undefined
+        }
+        tabIndex={props.tabIndex}
+        onClick={props.onClick}
+        onKeyDown={props.onKeyDown}
+      />
       {props.name}
       {props.date && <span>{props.date}</span>}
       {props.restoredFrom && <span>{props.restoredFrom}</span>}
@@ -293,6 +305,7 @@ const testComponents: Components = {
   },
   AttributionTooltip: { Root: Container },
   Generic: {
+    Timestamp,
     Badge: { Root: Empty, Group: Container },
     Form: { Root: Container, TextInput: Empty },
     Menu: {
@@ -316,10 +329,11 @@ export function VersioningTestView<
 >(props: {
   editor: BlockNoteEditor<BSchema, ISchema, SSchema>;
   children?: ReactNode;
+  renderEditor?: boolean;
 }) {
   return (
     <ComponentsContext.Provider value={testComponents}>
-      <BlockNoteViewRaw editor={props.editor}>
+      <BlockNoteViewRaw editor={props.editor} renderEditor={props.renderEditor}>
         {props.children}
       </BlockNoteViewRaw>
     </ComponentsContext.Provider>

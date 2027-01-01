@@ -66,6 +66,8 @@ type ToolbarSelectType = {
    * gets it.
    */
   preventFocusOnOpen?: boolean;
+  /** Called during the capture phase of a click on the trigger. */
+  onTriggerClick?: () => void;
 };
 
 type MenuButtonType = {
@@ -186,7 +188,6 @@ export type ComponentProps = {
       className?: string;
       draggable: boolean;
       onDragStart: (e: React.DragEvent) => void;
-      onDragEnd: () => void;
       style?: CSSProperties;
     } & (
       | { children: ReactNode; label?: string }
@@ -229,7 +230,8 @@ export type ComponentProps = {
       className?: string;
       children?: ReactNode;
       authorInfo: "loading" | User;
-      timeString: string;
+      /** When the comment was created or the thread was resolved. */
+      timestamp: Date;
       edited: boolean;
       actions?: ReactNode;
       showActions?: boolean | "hover";
@@ -272,8 +274,10 @@ export type ComponentProps = {
         };
     /**
      * A single row in the version-history sidebar — the current version or a
-     * stored one. Rendered as a `role="listitem"` inside the sidebar's list,
-     * which is why it takes the roving-tabindex and focus props below.
+     * stored one. Render a `role="listitem"` containing a preview button with
+     * class `bn-snapshot-preview`, alongside the name and action controls.
+     * Apply tabIndex, onClick, and onKeyDown to the preview button. Keep
+     * onFocus on the row as onFocusCapture to track its descendant controls.
      */
     Snapshot: {
       "aria-label"?: string;
@@ -326,6 +330,9 @@ export type ComponentProps = {
   };
   // TODO: We should try to make everything as generic as we can
   Generic: {
+    Timestamp: {
+      timestamp: Date;
+    };
     Badge: {
       Root: {
         className?: string;
@@ -364,6 +371,7 @@ export type ComponentProps = {
       TextInput: {
         className?: string;
         name: string;
+        dir?: "ltr" | "rtl" | "auto";
         label?: string;
         variant?: "default" | "large";
         icon: ReactNode;
@@ -459,9 +467,10 @@ export type Components = {
     >;
   };
 } & {
-  // only needed as Generic Root/etc elements are 1 level of nesting deeper
   Generic: {
-    [GenericComponents in keyof ComponentProps["Generic"]]: {
+    Timestamp: ComponentType<ComponentProps["Generic"]["Timestamp"]>;
+  } & {
+    [GenericComponents in keyof Omit<ComponentProps["Generic"], "Timestamp">]: {
       [
         Component in keyof ComponentProps["Generic"][GenericComponents]
       ]: ComponentType<ComponentProps["Generic"][GenericComponents][Component]>;

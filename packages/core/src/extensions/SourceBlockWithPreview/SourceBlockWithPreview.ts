@@ -1,6 +1,7 @@
+import { GapCursor } from "prosemirror-gapcursor";
 import { TextSelection } from "prosemirror-state";
 
-import type { BlockNoteEditor } from "../../editor/BlockNoteEditor";
+import type { BlockNoteEditor } from "../../editor/BlockNoteEditor.js";
 import {
   createExtension,
   createStore,
@@ -29,7 +30,9 @@ export const SourceBlockWithPreviewExtension = createExtension(
     // A block has a preview iff its spec's implementation declares
     // `meta.hasPreview` (read from the spec, like the syntax-highlighting
     // extension reads `meta.highlight`).
+    // At a gap, getTextCursorPosition reports a neighbour, not an active block.
     const blockHasPreview = (block: Block<any, any, any>) =>
+      !(editor.prosemirrorState.selection instanceof GapCursor) &&
       !!editor.schema.blockSpecs[block.type]?.implementation.meta.hasPreview;
 
     const handleArrow =
@@ -38,6 +41,19 @@ export const SourceBlockWithPreviewExtension = createExtension(
         const { block, prevBlock, nextBlock } = editor.getTextCursorPosition();
         if (!blockHasPreview(block) || store.state.popupOpen === block.id) {
           return false;
+        }
+
+        // A closed preview acts like a single node. Its hidden text cursor
+        // can be anywhere in the source, so endOfTextblock isn't reliable.
+        const { $head } = editor.prosemirrorState.selection;
+        if ($head.parent.type.name === block.type && $head.depth >= 2) {
+          const pos = direction === "prev" ? $head.before(-1) : $head.after(-1);
+          const gap = new GapCursor($head.doc.resolve(pos));
+          // Bookmark resolution falls back to a normal selection at invalid gaps.
+          if (gap.getBookmark().resolve($head.doc) instanceof GapCursor) {
+            editor.transact((tr) => tr.setSelection(gap).scrollIntoView());
+            return true;
+          }
         }
 
         const targetBlock = direction === "prev" ? prevBlock : nextBlock;
@@ -135,7 +151,7 @@ export const SourceBlockWithPreviewExtension = createExtension(
 
           const selected = blockHasPreview(block) ? block.id : undefined;
           const popupOpen =
-            store.state.popupOpen && store.state.popupOpen !== block.id
+            store.state.popupOpen && store.state.popupOpen !== selected
               ? undefined
               : store.state.popupOpen;
 

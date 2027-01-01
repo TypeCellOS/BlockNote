@@ -1,38 +1,31 @@
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 
-import { Block } from "../../blocks/defaultBlocks.js";
 import {
   createExtension,
   createStore,
   ExtensionOptions,
 } from "../../editor/BlockNoteExtension.js";
 import { UiElementPosition } from "../../extensions-shared/UiElementPosition.js";
-import {
-  BlockSchema,
-  InlineContentSchema,
-  StyleSchema,
-} from "../../schema/index.js";
+import { BlockIdentifier } from "../../schema/index.js";
+import { isDOMNode } from "../../util/browser.js";
 import { registerBlockDropHandlers } from "./blockDropHandling.js";
 import { dragStart, unsetDragImage } from "./dragging.js";
 import {
+  getBlockTableCell,
   HoveredBlock,
   isHeadingToMenu,
   Point,
   resolveHoveredBlock,
 } from "./sideMenuHover.js";
 
-export type SideMenuState<
-  BSchema extends BlockSchema,
-  I extends InlineContentSchema,
-  S extends StyleSchema,
-> = UiElementPosition & {
+export type SideMenuState = UiElementPosition & {
   /**
-   * The block that the side menu is attached to. While the menu is hidden
-   * (`show` is `false`), the block it was last attached to, so it can animate
-   * out next to it. The store's state is `undefined` until the menu first
-   * shows.
+   * The ID of the block the side menu is attached to. Read the current block
+   * from the editor when needed. Hiding normally retains the last ID;
+   * entering a block-table cell clears the target and the entire menu state.
+   * The store's state is `undefined` until the menu first shows.
    */
-  block: Block<BSchema, I, S>;
+  blockId: string;
 };
 
 /**
@@ -65,13 +58,12 @@ const INTENT_TIMEOUT = 350;
 
 /** The event's target as an element (text nodes resolve to their parent). */
 function targetElement(target: EventTarget | null): Element | null {
-  if (!target || !("nodeType" in target)) {
+  if (!isDOMNode(target)) {
     return null;
   }
-  const node = target as Node;
-  return node.nodeType === Node.ELEMENT_NODE
-    ? (node as Element)
-    : node.parentElement;
+  return target.nodeType === Node.ELEMENT_NODE
+    ? (target as Element)
+    : target.parentElement;
 }
 
 export const sideMenuPluginKey = new PluginKey("SideMenuPlugin");
@@ -96,9 +88,7 @@ export const SideMenuExtension = createExtension(
     editor,
     options,
   }: ExtensionOptions<{ sideMenu?: SideMenuOptions } | undefined>) => {
-    const store = createStore<SideMenuState<any, any, any> | undefined>(
-      undefined,
-    );
+    const store = createStore<SideMenuState | undefined>(undefined);
 
     const hoverMargin = options?.sideMenu?.hoverMargin ?? 0;
 
@@ -134,17 +124,12 @@ export const SideMenuExtension = createExtension(
     }
 
     function showMenu(hovered: HoveredBlock) {
-      const block = editor.getBlock(hovered.id);
-      if (!block) {
-        hideMenu();
-        return;
-      }
       store.setState({
         show: true,
         // The hovered block's box: the menu goes next to the block itself, as
         // the React UI anchors it to the block's element.
         referencePos: hovered.node.getBoundingClientRect(),
-        block,
+        blockId: hovered.id,
       });
     }
 
@@ -196,9 +181,17 @@ export const SideMenuExtension = createExtension(
         // On other UI of the editor (e.g. a toolbar): keep the menu as it is.
         return;
       }
+      if (resolution.kind === "blockTableCell") {
+        clearIntent();
+        // There is no ordinary block target to pin if a resize freezes the menu.
+        if (store.state) {
+          store.setState(undefined);
+        }
+        return;
+      }
 
       const state = store.state;
-      const active = state?.show ? state.block.id : undefined;
+      const active = state?.show ? state.blockId : undefined;
       if (resolution.kind === "block" && resolution.block.id === active) {
         clearIntent();
         lastOnActive = point;
@@ -306,6 +299,26 @@ export const SideMenuExtension = createExtension(
           signal,
         );
 
+        root.addEventListener(
+          "mousedown",
+          (event) => {
+            const target = targetElement(event.target);
+            const view = editor.prosemirrorView;
+            if (
+              !menuFrozen &&
+              store.state &&
+              target?.closest(".bn-editor") === view.dom &&
+              getBlockTableCell(view, target)
+            ) {
+              // A cell may have moved under a stationary pointer. Clear the
+              // old target before a resize handler can freeze and show it.
+              clearIntent();
+              store.setState(undefined);
+            }
+          },
+          { signal, capture: true },
+        );
+
         // Shows or updates the menu whenever the pointer moves, unless frozen.
         root.addEventListener(
           // `mousemove`, not `pointermove`: iOS Safari delivers a tap as a hover
@@ -406,8 +419,12 @@ export const SideMenuExtension = createExtension(
        */
       blockDragStart(
         event: { dataTransfer: DataTransfer | null; clientY: number },
-        block: Block<any, any, any>,
+        blockIdentifier: BlockIdentifier,
       ) {
+        const block = editor.getBlock(blockIdentifier);
+        if (!block) {
+          return;
+        }
         isDragOrigin = true;
         dragStart(event, block, editor);
       },
@@ -450,9 +467,12 @@ export const SideMenuExtension = createExtension(
        * attached to the same block regardless of which block is hovered by the
        * mouse cursor.
        */
-      unfreezeMenu() {
+      unfreezeMenu({ restoreFocus = true } = {}) {
         menuFrozen = false;
         hideMenu();
+        if (!restoreFocus || !editor.domElement) {
+          return;
+        }
         // Restore keyboard focus after menu actions, but don't steal it from
         // another input. In shadow roots, check the focused element, not its host.
         const view = editor.prosemirrorView;

@@ -11,6 +11,7 @@ export const TextInput = forwardRef<
   const {
     className,
     name,
+    dir,
     label,
     variant,
     icon,
@@ -42,6 +43,9 @@ export const TextInput = forwardRef<
       )}
       ref={setRefs}
       name={name}
+      // Mantine applies its dir prop to the wrapper. Keep direction on the
+      // input itself so dir="auto" follows the field's value.
+      attributes={{ input: { dir } }}
       label={label}
       leftSection={icon}
       value={value}

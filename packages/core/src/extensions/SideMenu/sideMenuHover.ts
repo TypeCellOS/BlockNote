@@ -1,7 +1,10 @@
 import { EditorView } from "@tiptap/pm/view";
 
 import { getBlockElement, getDraggableBlockFromElement } from "../blockDOM.js";
-import { getNestedBlockAtCursor } from "./blockGeometry.js";
+import {
+  BLOCK_TABLE_CELL_SELECTOR,
+  getNestedBlockAtCursor,
+} from "./blockGeometry.js";
 
 export type Point = { x: number; y: number };
 
@@ -17,6 +20,12 @@ const PROBE_INSET = 10;
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
+}
+
+export function getBlockTableCell(view: EditorView, element: Element) {
+  const cell = element.closest(BLOCK_TABLE_CELL_SELECTOR);
+  const table = cell?.closest('[data-content-type="blockTable"]');
+  return table && view.dom.contains(table) ? cell : null;
 }
 
 /** Returns the block of this editor at a visible point, if there is one. */
@@ -54,10 +63,19 @@ function probeBlockAtHeight(
     return undefined;
   }
   const inset = Math.min(PROBE_INSET, blocks.width / 2);
-  const reference = getBlockAtPoint(view, {
+  let reference = getBlockAtPoint(view, {
     x: clamp(pointer.x, blocks.left + inset, blocks.right - inset),
     y: pointer.y,
   });
+  // The gutter probe can hit a cell in a horizontally overflowing table.
+  // Start the geometry walk at the outer table when the pointer is outside it.
+  while (reference) {
+    const cell = getBlockTableCell(view, reference);
+    if (!cell) {
+      break;
+    }
+    reference = getBlockElement(cell, view);
+  }
   return reference ? getNestedBlockAtCursor(reference, pointer) : undefined;
 }
 
@@ -66,6 +84,8 @@ export type HoverResolution =
   | { kind: "block"; block: HoveredBlock }
   /** The pointer is over UI that belongs to this editor; keep the menu as is. */
   | { kind: "editorUI" }
+  /** The pointer is inside a block table cell; hide the ordinary side menu. */
+  | { kind: "blockTableCell" }
   /** The pointer is not over this editor's blocks. */
   | { kind: "none" };
 
@@ -97,6 +117,9 @@ export function resolveHoveredBlock(
     // Embedded editors own their blocks, even though their DOM is inside ours.
     if (target.closest(".bn-editor") !== view.dom) {
       return { kind: "none" };
+    }
+    if (getBlockTableCell(view, target)) {
+      return { kind: "blockTableCell" };
     }
     // Over a block (its content, its indentation, a container's padding):
     // the deepest block at the pointer's height. Over the editor's own

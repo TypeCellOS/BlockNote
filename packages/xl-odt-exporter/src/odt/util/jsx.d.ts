@@ -1,3 +1,5 @@
+import "react/jsx-runtime";
+
 declare module "react/jsx-runtime" {
   namespace JSX {
     interface IntrinsicElements {
@@ -29,6 +31,8 @@ declare module "react/jsx-runtime" {
       "table:table-cell": any;
       "table:covered-table-cell": any;
       "table:table-column": any;
+      "table:table-header-columns": any;
+      "table:table-header-rows": any;
       "manifest:manifest": any;
       "manifest:file-entry": any;
       "style:paragraph-properties": any;

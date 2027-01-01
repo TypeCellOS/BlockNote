@@ -1,14 +1,21 @@
+import { useTheme } from "next-themes";
 import React from "react";
+import { EditorVideo, type EditorClip } from "./EditorVideo";
 import { WindowChrome } from "./WindowChrome";
 
 // Content definitions
 export type ContentItem =
   | { type: "code"; file: string; code: string }
-  | { type: "image"; src: string; alt: string; className?: string }
+  | {
+      type: "image";
+      src: string;
+      darkSrc?: string;
+      alt: string;
+      className?: string;
+    }
   | {
       type: "video";
-      src: string;
-      className?: string; // object-cover etc
+      clip: EditorClip;
     }
   | { type: "component"; component: React.ReactNode; chrome?: boolean }; // fallback
 
@@ -24,12 +31,17 @@ export const FeatureWindow: React.FC<FeatureWindowProps> = ({
   className = "",
 }) => {
   const isDark = theme === "dark";
+  const { resolvedTheme } = useTheme();
 
   // Case 1: Image - often rendered without chrome or full bleed
   if (content.type === "image") {
     return (
       <img
-        src={content.src}
+        src={
+          resolvedTheme === "dark" && content.darkSrc
+            ? content.darkSrc
+            : content.src
+        }
         alt={content.alt}
         className={`h-full w-full ${content.className || ""}`}
       />
@@ -40,7 +52,7 @@ export const FeatureWindow: React.FC<FeatureWindowProps> = ({
   return (
     <div
       className={`relative h-[380px] w-full overflow-hidden ${
-        isDark ? "bg-[#0F0F11]" : "bg-white"
+        isDark ? "bg-[#0F0F11]" : "bg-white dark:bg-[#1f1f1f]"
       } ${className}`}
     >
       {/* Chrome */}
@@ -51,17 +63,7 @@ export const FeatureWindow: React.FC<FeatureWindowProps> = ({
 
       {/* Content Area */}
       <div className="relative h-[calc(100%-48px)] w-full">
-        {content.type === "video" && (
-          <video
-            src={content.src}
-            autoPlay
-            loop
-            muted
-            playsInline
-            preload="none"
-            className={`h-full w-full ${content.className}`}
-          />
-        )}
+        {content.type === "video" && <EditorVideo clip={content.clip} />}
         {content.type === "code" && (
           <div
             className="overflow-x-auto p-6 text-sm [&>pre]:!bg-transparent"

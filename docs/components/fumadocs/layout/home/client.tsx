@@ -50,7 +50,7 @@ const MobileMenuContext = createContext<{
   setOpen: (open: boolean) => void;
 } | null>(null);
 
-export const navItemVariants = cva("[&_svg]:size-4", {
+const navItemVariants = cva("[&_svg]:size-4", {
   variants: {
     variant: {
       main: "inline-flex items-center gap-1 p-2 text-fd-muted-foreground transition-colors hover:text-fd-accent-foreground data-[active=true]:text-fd-primary data-[popup-open]:text-fd-primary",
@@ -218,7 +218,7 @@ export function Header({
               }}
             >
               {/* bg changed from fd-background/80 to white */}
-              <NavigationMenu.Popup className="relative h-(--popup-height) w-(--popup-width) max-w-(--fd-layout-width,1400px) origin-(--transform-origin) rounded-xl border bg-white shadow-lg backdrop-blur-lg transition-[opacity,transform,width,height,scale,translate] duration-(--duration) ease-(--easing) data-[ending-style]:scale-90 data-[ending-style]:opacity-0 data-[ending-style]:duration-150 data-[starting-style]:scale-90 data-[starting-style]:opacity-0">
+              <NavigationMenu.Popup className="bg-fd-card relative h-(--popup-height) w-(--popup-width) max-w-(--fd-layout-width,1400px) origin-(--transform-origin) rounded-xl border shadow-lg backdrop-blur-lg transition-[opacity,transform,width,height,scale,translate] duration-(--duration) ease-(--easing) data-[ending-style]:scale-90 data-[ending-style]:opacity-0 data-[ending-style]:duration-150 data-[starting-style]:scale-90 data-[starting-style]:opacity-0">
                 <NavigationMenu.Viewport className="relative size-full overflow-hidden" />
               </NavigationMenu.Popup>
             </NavigationMenu.Positioner>

@@ -3,11 +3,7 @@ import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { render } from "vitest-browser-react";
 import { userEvent } from "../../utils/context.js";
 import { EDITOR_SELECTOR, EMOJI_PICKER_SELECTOR } from "../../utils/const.js";
-import {
-  focusOnEditor,
-  waitForSelector,
-  waitForTextInEditor,
-} from "../../utils/editor.js";
+import { waitForSelector, waitForTextInEditor } from "../../utils/editor.js";
 import { waitForSelectedEmoji } from "../../utils/emojipicker.js";
 import { executeSlashCommand } from "../../utils/slashmenu.js";
 
@@ -42,24 +38,23 @@ async function expectPickerToLeaveKeyUnhandled(
   }
 }
 
-beforeEach(async () => {
-  submitCount = 0;
-  await render(
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        submitCount += 1;
-      }}
-    >
-      <App />
-    </form>,
-  );
-  await waitForSelector(EDITOR_SELECTOR);
-});
-
 describe("Check Emoji Picker Functionality", () => {
+  beforeEach(async () => {
+    submitCount = 0;
+    await render(
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          submitCount += 1;
+        }}
+      >
+        <App />
+      </form>,
+    );
+    (await waitForSelector(EDITOR_SELECTOR)).focus();
+    await window.__blockNoteWaitForEditorFocus();
+  });
   test("should open only after two characters and select the top-left emoji", async () => {
-    await focusOnEditor();
     await userEvent.keyboard(":");
     expect(document.querySelector(EMOJI_PICKER_SELECTOR)).toBeNull();
     await userEvent.keyboard("s");
@@ -76,7 +71,6 @@ describe("Check Emoji Picker Functionality", () => {
     );
   });
   test("should leave Enter to the editor for a bare colon", async () => {
-    await focusOnEditor();
     await userEvent.keyboard(":");
 
     await userEvent.keyboard("{Enter}");
@@ -88,7 +82,6 @@ describe("Check Emoji Picker Functionality", () => {
     });
   });
   test("should navigate and reveal emoji rows without moving the editor caret", async () => {
-    await focusOnEditor();
     const editor = await waitForSelector(EDITOR_SELECTOR);
     await userEvent.keyboard(":an");
     const selector = ".bn-frimousse-emoji[data-selected]";
@@ -137,7 +130,6 @@ describe("Check Emoji Picker Functionality", () => {
     });
   });
   test("should preserve the selected skin tone when the query changes and insert with Enter", async () => {
-    await focusOnEditor();
     await userEvent.keyboard(":waving hand");
     await waitForSelector(".bn-frimousse-emoji[data-selected]");
 
@@ -161,7 +153,6 @@ describe("Check Emoji Picker Functionality", () => {
     await waitForTextInEditor("👋🏻 ");
   });
   test("should insert the selected skin tone when clicked without submitting a form", async () => {
-    await focusOnEditor();
     await userEvent.keyboard(":waving hand");
     await waitForSelector(".bn-frimousse-emoji[data-selected]");
 
@@ -184,10 +175,8 @@ describe("Check Emoji Picker Functionality", () => {
     );
   });
   test("should navigate emojis while focus remains in the editor", async () => {
-    await focusOnEditor();
     const editor = await waitForSelector(EDITOR_SELECTOR);
     await userEvent.keyboard(":sm");
-    await waitForSelector(EMOJI_PICKER_SELECTOR);
 
     const selectedSelector = ".bn-frimousse-emoji[data-selected]";
     const first = await waitForSelector(selectedSelector);
@@ -227,14 +216,10 @@ describe("Check Emoji Picker Functionality", () => {
     await waitForTextInEditor(`${selectedAfterQuery} `);
   });
   test("should clamp navigation to the last item in a partial row", async () => {
-    await focusOnEditor();
     await userEvent.keyboard(":keycap");
     await waitForSelector(".bn-frimousse-emoji[data-selected]");
 
-    for (let index = 0; index < 8; index++) {
-      await userEvent.keyboard("{ArrowRight}");
-    }
-    await userEvent.keyboard("{ArrowDown}");
+    await userEvent.keyboard("{ArrowRight}".repeat(8) + "{ArrowDown}");
 
     const lastEmoji = await vi.waitFor(() => {
       const selected = document.querySelector<HTMLButtonElement>(
@@ -253,7 +238,6 @@ describe("Check Emoji Picker Functionality", () => {
     expect(lastEmoji.getAttribute("aria-selected")).toBe("true");
   });
   test("should wrap horizontally between neighboring rows", async () => {
-    await focusOnEditor();
     await userEvent.keyboard(":keycap");
     await waitForSelector(".bn-frimousse-emoji[data-selected]");
     const selection = window.getSelection()!;
@@ -286,42 +270,8 @@ describe("Check Emoji Picker Functionality", () => {
     });
   });
   test.each(["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"])(
-    "should leave %s at a grid boundary to the editor",
-    async (key) => {
-      await focusOnEditor();
-      const editor = await waitForSelector(EDITOR_SELECTOR);
-      await userEvent.keyboard(" tail");
-      window
-        .getSelection()!
-        .collapse(editor.querySelector(".bn-inline-content")!.firstChild, 0);
-      // A synthetic caret change must reach ProseMirror before typing;
-      // merely waiting one animation frame can leave its selection stale.
-      document.dispatchEvent(new Event("selectionchange"));
-      expect(editorCaretOffset(editor)).toBe(0);
-      await userEvent.keyboard(":keycap");
-      await waitForSelector(".bn-frimousse-emoji[data-selected]");
-      expect(editor.textContent).toBe(":keycap tail");
-      if (key === "ArrowRight" || key === "ArrowDown") {
-        await userEvent.keyboard("{ArrowRight}".repeat(8) + "{ArrowDown}");
-        await waitForSelector(
-          '[aria-rowindex="1"] .bn-frimousse-emoji[data-selected][aria-colindex="3"]',
-        );
-      }
-      const offset = editorCaretOffset(editor);
-      await expectPickerToLeaveKeyUnhandled(editor, key);
-      if (key === "ArrowLeft" || key === "ArrowRight") {
-        await vi.waitFor(() =>
-          expect(editorCaretOffset(editor)).toBe(
-            offset + (key === "ArrowLeft" ? -1 : 1),
-          ),
-        );
-      }
-    },
-  );
-  test.each(["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"])(
     "should not consume %s when there are no results",
     async (key) => {
-      await focusOnEditor();
       const editor = await waitForSelector(EDITOR_SELECTOR);
       await userEvent.keyboard(":qq");
       expect((await waitForSelector(".bn-frimousse-empty")).textContent).toBe(
@@ -331,7 +281,6 @@ describe("Check Emoji Picker Functionality", () => {
     },
   );
   test("should dismiss only after more than three unmatched query characters", async () => {
-    await focusOnEditor();
     const editor = await waitForSelector(EDITOR_SELECTOR);
     await userEvent.keyboard(":qqq");
     await waitForSelector(".bn-frimousse-empty");
@@ -346,7 +295,6 @@ describe("Check Emoji Picker Functionality", () => {
     });
   });
   test("should count unmatched characters from the last useful query", async () => {
-    await focusOnEditor();
     await userEvent.keyboard(":frog");
     await waitForSelectedEmoji();
 
@@ -361,7 +309,6 @@ describe("Check Emoji Picker Functionality", () => {
     await waitForTextInEditor(":frogzzzz");
   });
   test("should dismiss with Escape and continue typing at the same caret", async () => {
-    await focusOnEditor();
     const editor = await waitForSelector(EDITOR_SELECTOR);
     await userEvent.keyboard(":keycap");
     await waitForSelector(".bn-frimousse-emoji[data-selected]");
@@ -377,7 +324,6 @@ describe("Check Emoji Picker Functionality", () => {
     expect(editor.textContent).toBe(":keycaps");
   });
   test("should expose the editor selection rather than the hovered emoji", async () => {
-    await focusOnEditor();
     const editor = await waitForSelector(EDITOR_SELECTOR);
     await userEvent.keyboard(":keycap");
     await waitForSelector(
@@ -418,7 +364,6 @@ describe("Check Emoji Picker Functionality", () => {
     });
   });
   test("should leave composing navigation keys to the editor", async () => {
-    await focusOnEditor();
     const editor = await waitForSelector(EDITOR_SELECTOR);
     await userEvent.keyboard(":frog");
     const selected = await waitForSelector(
@@ -426,10 +371,8 @@ describe("Check Emoji Picker Functionality", () => {
     );
     const emoji = selected.textContent;
 
-    // Synthetic composition flags exercise the bridge, not an OS IME's UI.
-    editor.dispatchEvent(
-      new CompositionEvent("compositionstart", { bubbles: true }),
-    );
+    // Exercise the picker's composition guards independently of the editor's
+    // composition handling, which requires an actual IME session.
     for (const key of [
       "ArrowRight",
       "ArrowDown",
@@ -447,8 +390,22 @@ describe("Check Emoji Picker Functionality", () => {
           bubbles: true,
           cancelable: true,
         });
-        editor.dispatchEvent(event);
-        expect(event.defaultPrevented, key).toBe(false);
+        // Observe the picker before ProseMirror's own key handler runs.
+        let preventedByPicker: boolean | undefined;
+        function observe(event: KeyboardEvent) {
+          preventedByPicker = event.defaultPrevented;
+          event.stopPropagation();
+        }
+        editor.addEventListener("keydown", observe, {
+          capture: true,
+          once: true,
+        });
+        try {
+          editor.dispatchEvent(event);
+          expect(preventedByPicker, key).toBe(false);
+        } finally {
+          editor.removeEventListener("keydown", observe, true);
+        }
         await new Promise(requestAnimationFrame);
         expect(
           document.querySelector(".bn-frimousse-emoji[data-selected]")
@@ -458,9 +415,6 @@ describe("Check Emoji Picker Functionality", () => {
     }
     expect(editor.textContent).toContain(":frog");
     expect(document.activeElement).toBe(editor);
-    editor.dispatchEvent(
-      new CompositionEvent("compositionend", { bubbles: true }),
-    );
     await userEvent.keyboard("{Enter}");
     await waitForTextInEditor(`${emoji} `);
     await vi.waitFor(() =>
@@ -470,7 +424,6 @@ describe("Check Emoji Picker Functionality", () => {
   test.each(["an", "in"])(
     "should allow mouse scrolling and picking with query '%s'",
     async (query) => {
-      await focusOnEditor();
       await userEvent.keyboard(`:${query}`);
       const viewport = await waitForSelector("[frimousse-viewport]");
       await waitForSelectedEmoji();
@@ -553,7 +506,6 @@ describe("Check Emoji Picker Functionality", () => {
     },
   );
   test("should scroll to a mounted emoji without estimating its position", async () => {
-    await focusOnEditor();
     await userEvent.keyboard(":an");
     await waitForSelectedEmoji();
     const viewport = await waitForSelector("[frimousse-viewport]");
@@ -583,7 +535,6 @@ describe("Check Emoji Picker Functionality", () => {
     }
   });
   test("Should be able to insert emoji after slash command", async () => {
-    await focusOnEditor();
     await executeSlashCommand("emoji");
     await userEvent.keyboard("frog");
     expect((await waitForSelectedEmoji()).textContent).toBe("🐸");
@@ -591,3 +542,34 @@ describe("Check Emoji Picker Functionality", () => {
     await waitForTextInEditor("🐸 ");
   });
 });
+
+it.for(["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"])(
+  "should leave %s at a grid boundary to the editor",
+  async (key, { setupEditor }) => {
+    const { editor: blockNote } = await setupEditor({
+      initialContent: [{ type: "paragraph", content: " tail" }],
+    });
+    const editor = await waitForSelector(EDITOR_SELECTOR);
+    blockNote.setTextCursorPosition(blockNote.document[0], "start");
+    blockNote.focus();
+    await vi.waitFor(() => expect(editorCaretOffset(editor)).toBe(0));
+    await userEvent.keyboard(":keycap");
+    await waitForSelector(".bn-frimousse-emoji[data-selected]");
+    expect(editor.textContent).toBe(":keycap tail");
+    if (key === "ArrowRight" || key === "ArrowDown") {
+      await userEvent.keyboard("{ArrowRight}".repeat(8) + "{ArrowDown}");
+      await waitForSelector(
+        '[aria-rowindex="1"] .bn-frimousse-emoji[data-selected][aria-colindex="3"]',
+      );
+    }
+    const offset = editorCaretOffset(editor);
+    await expectPickerToLeaveKeyUnhandled(editor, key);
+    if (key === "ArrowLeft" || key === "ArrowRight") {
+      await vi.waitFor(() =>
+        expect(editorCaretOffset(editor)).toBe(
+          offset + (key === "ArrowLeft" ? -1 : 1),
+        ),
+      );
+    }
+  },
+);

@@ -45,6 +45,7 @@ export const createToggleListItemBlockSpec = createBlockSpec(
     },
     meta: {
       isolating: false,
+      listItem: true,
       // A block dragged onto the toggle becomes its first child.
       dropsIntoChildren: () => true,
     },

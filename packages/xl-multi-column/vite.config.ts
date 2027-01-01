@@ -1,8 +1,8 @@
 import * as path from "path";
-import { webpackStats } from "rollup-plugin-webpack-stats";
 import { configDefaults, defineConfig, type UserConfig } from "vite-plus";
 import pkg from "./package.json";
-import { buildCacheInputs } from "../../scripts/build-cache-inputs.js";
+import { libraryBuildTask } from "../../scripts/build-cache-inputs.js";
+import { typescriptBuild } from "../../scripts/vite-typescript-build.js";
 // import eslintPlugin from "vite-plugin-eslint";
 
 // https://vitejs.dev/config/
@@ -10,26 +10,13 @@ export default defineConfig(
   (conf) =>
     ({
       run: {
-        tasks: {
-          build: {
-            command:
-              "tsc --project tsconfig.json --composite false --incremental false --rootDir . && vp build",
-            cache: {
-              input: [
-                ...buildCacheInputs("packages/xl-multi-column"),
-                { pattern: "!**/*.tsbuildinfo", base: "workspace" },
-              ],
-              // `types/**` must be declared too: a cache replay that restores only
-              // dist/ leaves consumers without declarations (tsc is skipped).
-              output: ["dist/**", "types/**", "!dist/*.tsbuildinfo"],
-            },
-          },
-        },
+        tasks: { build: libraryBuildTask("packages/xl-multi-column") },
       },
       test: {
         // Preserve Vitest 4 mock history during the toolchain upgrade.
         clearMocks: false,
-        environment: "jsdom",
+        // Reuse the editor module graph within each worker.
+        isolate: false,
         setupFiles: [
           "./vitestSetup.ts",
           "../../tests/vitestSetup.node-fixtures.ts",
@@ -38,15 +25,12 @@ export default defineConfig(
         // browser suite runs them.
         exclude: [...configDefaults.exclude, "**/*.browser.test.*"],
       },
-      plugins: [webpackStats()],
+      plugins: [typescriptBuild()],
       resolve: {
         alias:
           conf.command === "build"
-            ? ({
-                "@shared": path.resolve(__dirname, "../../shared/"),
-              } as Record<string, string>)
+            ? ({} as Record<string, string>)
             : ({
-                "@shared": path.resolve(__dirname, "../../shared/"),
                 // load live from sources with live reload working
                 "@blocknote/core": path.resolve(__dirname, "../core/src/"),
               } as Record<string, string>),

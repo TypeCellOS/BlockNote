@@ -1,4 +1,3 @@
-import { CommentsExtension } from "@blocknote/core/comments";
 import {
   FilePanelExtension,
   FormattingToolbarExtension,
@@ -20,13 +19,12 @@ import { TableHandlesController } from "../components/TableHandles/TableHandlesC
 import { useBlockNoteEditor } from "../hooks/useBlockNoteEditor.js";
 import { PortalElementsMap, resolvePortalElement } from "./portalElements.js";
 
-// Lazily load the comments components to avoid pulling in the comments extensions into the main bundle
-const FloatingComposerController = lazy(
-  () => import("../components/Comments/FloatingComposerController.js"),
-);
-const FloatingThreadController = lazy(
-  () => import("../components/Comments/FloatingThreadController.js"),
-);
+const FloatingComposerController = lazy(async () => ({
+  default: (await import("../comments.js")).FloatingComposerController,
+}));
+const FloatingThreadController = lazy(async () => ({
+  default: (await import("../comments.js")).FloatingThreadController,
+}));
 
 export type BlockNoteDefaultUIProps = {
   /**
@@ -152,7 +150,7 @@ export function BlockNoteDefaultUI(props: BlockNoteDefaultUIProps) {
         props.tableHandles !== false && (
           <TableHandlesController portalElement={tableHandlesPortal} />
         )}
-      {editor.getExtension(CommentsExtension) && props.comments !== false && (
+      {editor.getExtension("comments") && props.comments !== false && (
         <Suspense>
           <FloatingComposerController portalElement={commentsPortal} />
           <FloatingThreadController portalElement={commentsPortal} />

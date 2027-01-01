@@ -1,0 +1,19 @@
+[
+  {
+    "attrs": {
+      "id": "1",
+    },
+    "content": [
+      {
+        "attrs": {
+          "backgroundColor": "default",
+          "caption": "",
+          "name": "",
+          "url": "",
+        },
+        "type": "audio",
+      },
+    ],
+    "type": "blockContainer",
+  },
+]

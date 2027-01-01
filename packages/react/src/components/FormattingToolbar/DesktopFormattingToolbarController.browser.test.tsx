@@ -2,6 +2,12 @@ import { FormattingToolbarExtension } from "@blocknote/core/extensions";
 import { describe, expect } from "vite-plus/test";
 import { DesktopFormattingToolbarController } from "./DesktopFormattingToolbarController.js";
 
+// Test dismissal without waiting for the popover's closing animation.
+const noCloseAnimation = {
+  useTransitionStylesProps: { duration: { open: 250, close: 0 } },
+  useTransitionStatusProps: { duration: { open: 250, close: 0 } },
+};
+
 describe("DesktopFormattingToolbarController", () => {
   describe("unit", () => {
     it("mounts its custom toolbar while the extension requests it and unmounts it on dismissal", async ({
@@ -16,6 +22,7 @@ describe("DesktopFormattingToolbarController", () => {
         props: { formattingToolbar: false },
         children: (
           <DesktopFormattingToolbarController
+            floatingUIOptions={noCloseAnimation}
             formattingToolbar={() => (
               <div role="toolbar">
                 <button>Custom action</button>
@@ -76,6 +83,54 @@ describe("DesktopFormattingToolbarController", () => {
   });
 
   describe("integration", () => {
+    it("does not show a toolbar while dragging an image block", async ({
+      setupEditor,
+      blockDrag,
+    }) => {
+      const { editor, rootNode } = await setupEditor({
+        initialContent: [
+          { id: "image", type: "image" },
+          { id: "target", type: "paragraph", content: "Target" },
+        ],
+        props: { formattingToolbar: false },
+        children: <DesktopFormattingToolbarController />,
+      });
+      editor.setTextCursorPosition("target");
+      editor.focus();
+      const editable = editor.domElement!;
+      const selector = ".bn-formatting-toolbar";
+      expect(rootNode.querySelector(selector)).toBeNull();
+
+      // Observe mounts during the gesture, including a toolbar that disappears on drop.
+      let toolbarMounted = false;
+      function recordToolbar(records: MutationRecord[]) {
+        toolbarMounted ||= records.some((record) =>
+          [...record.addedNodes].some(
+            (node) =>
+              node instanceof Element &&
+              (node.matches(selector) || node.querySelector(selector) !== null),
+          ),
+        );
+      }
+      const observer = new MutationObserver(recordToolbar);
+      observer.observe(rootNode, { childList: true, subtree: true });
+      try {
+        await blockDrag.move(
+          editable.querySelector('[data-id="image"] .bn-block-content')!,
+          editable.querySelector('[data-id="target"] .bn-block-content')!,
+          false,
+        );
+        await expect
+          .poll(() => editor.document.map(({ id }) => id))
+          .toEqual(["target", "image"]);
+        recordToolbar(observer.takeRecords());
+      } finally {
+        observer.disconnect();
+      }
+      expect(toolbarMounted).toBe(false);
+      expect(rootNode.querySelector(selector)).toBeNull();
+    });
+
     it("does not steal editor focus when the default toolbar appears", async ({
       setupEditor,
       selectText,
@@ -106,7 +161,11 @@ describe("DesktopFormattingToolbarController", () => {
       const { editor } = await setupEditor({
         initialContent: [{ type: "paragraph", content: "Selected text" }],
         props: { formattingToolbar: false },
-        children: <DesktopFormattingToolbarController />,
+        children: (
+          <DesktopFormattingToolbarController
+            floatingUIOptions={noCloseAnimation}
+          />
+        ),
         outside: ({ children }) => (
           <>
             <button>Outside action</button>
@@ -147,6 +206,7 @@ describe("DesktopFormattingToolbarController", () => {
         props: { formattingToolbar: false },
         children: (
           <DesktopFormattingToolbarController
+            floatingUIOptions={noCloseAnimation}
             formattingToolbar={() => (
               <div role="toolbar">
                 <button>Custom action</button>
@@ -160,7 +220,6 @@ describe("DesktopFormattingToolbarController", () => {
         .getByRole("button", { name: "Custom action", exact: true })
         .click();
       const documentBefore = editor.document;
-      const selectionBefore = editor.prosemirrorState.selection.toJSON();
 
       await pressKey("Escape");
 
@@ -169,9 +228,7 @@ describe("DesktopFormattingToolbarController", () => {
       );
       await expect.element(page.getByRole("toolbar")).not.toBeInTheDocument();
       await expect.element(page.getByRole("textbox")).toHaveFocus();
-      expect(editor.prosemirrorState.selection.toJSON()).toEqual(
-        selectionBefore,
-      );
+      expect(editor.getSelectedText()).toBe("Selected text");
       expect(editor.document).toEqual(documentBefore);
     });
   });

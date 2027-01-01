@@ -3,12 +3,10 @@ import {
   createPageBreakBlockSpec,
   defaultBlockSpecs,
 } from "@blocknote/core";
+import { blockTable } from "@blocknote/core/blocks/block-table";
 import { ColumnBlock, ColumnListBlock } from "@blocknote/xl-multi-column";
-import { partialBlocksToBlocksForTesting } from "@shared/formatConversionTestUtil.js";
-import { testDocument } from "@shared/testDocument.js";
-import { testResolveFileUrl } from "@shared/util/testFileResolver.js";
-import { compileTypstForTesting } from "@shared/util/typstTestUtil.js";
-import { describe, expect, it } from "vite-plus/test";
+import { testDocument } from "../../../tests/src/fixtures/exporters/testDocument.js";
+import { describe, expect } from "vite-plus/test";
 import { typstDefaultSchemaMappings } from "./defaultSchema/index.js";
 import { TypstExporter } from "./typstExporter.js";
 
@@ -17,6 +15,52 @@ const schema = BlockNoteSchema.create({
     ...defaultBlockSpecs,
     pageBreak: createPageBreakBlockSpec(),
   },
+});
+
+it("pads short rich rows and preserves literal cell colors", async ({
+  setupEditor,
+}) => {
+  const schema = BlockNoteSchema.create().extend({
+    blockSpecs: { blockTable },
+  });
+  const { editor } = await setupEditor({
+    schema,
+    initialContent: [
+      {
+        type: "blockTable",
+        content: {
+          type: "blockTableContent",
+          rows: [
+            {
+              cells: [
+                {
+                  type: "blockTableCell",
+                  props: { textColor: "#123456", backgroundColor: "#aabbcc" },
+                  content: [{ type: "paragraph", content: "First" }],
+                },
+              ],
+            },
+            {
+              cells: [
+                {
+                  type: "blockTableCell",
+                  content: [{ type: "paragraph", content: "Second" }],
+                },
+                { type: "blockTableCell" },
+              ],
+            },
+          ],
+        },
+      },
+    ],
+  });
+  const typ = await new TypstExporter(
+    schema,
+    typstDefaultSchemaMappings,
+  ).toTypst(editor.document);
+  expect(typ).toMatch(/First[^\n]*, \[\],\n[^\n]*Second/);
+  expect(typ).toContain('fill: rgb("#aabbcc")');
+  expect(typ).toContain('#text(fill: rgb("#123456"))');
 });
 
 // Schema including the multi-column blocks, matching the shared testDocument.
@@ -30,7 +74,9 @@ const fullSchema = BlockNoteSchema.create({
 });
 
 describe("TypstExporter", () => {
-  it("exports a real BlockNote document to Typst", async () => {
+  it("exports a real BlockNote document to Typst", async ({
+    testResolveFileUrl,
+  }) => {
     // fullSchema (incl. multi-column) matches the shared testDocument. The
     // document's images resolve through the network-free test resolver, like
     // the other exporters' tests. emojiFontFamily matches the example +
@@ -68,7 +114,9 @@ describe("TypstExporter", () => {
     await expect(typ).toMatchFileSnapshot("__snapshots__/testDocument.typ");
   });
 
-  it("fabricates no document metadata when none is given", async () => {
+  it("fabricates no document metadata when none is given", async ({
+    partialBlocksToBlocksForTesting,
+  }) => {
     const exporter = new TypstExporter(schema, typstDefaultSchemaMappings);
 
     const typ = await exporter.toTypst(
@@ -88,7 +136,9 @@ describe("TypstExporter", () => {
     );
   });
 
-  it("propagates font (constructor) and document (export) options into the preamble", async () => {
+  it("propagates font (constructor) and document (export) options into the preamble", async ({
+    partialBlocksToBlocksForTesting,
+  }) => {
     // Font/theme config -> constructor; document metadata -> export call.
     const exporter = new TypstExporter(schema, typstDefaultSchemaMappings, {
       fontFamily: "Times New Roman",
@@ -121,7 +171,9 @@ describe("TypstExporter", () => {
     expect(typ).toContain('#set page(paper: "us-letter", margin: 2cm)');
   });
 
-  it("escapes Typst-significant characters in text content", async () => {
+  it("escapes Typst-significant characters in text content", async ({
+    partialBlocksToBlocksForTesting,
+  }) => {
     const exporter = new TypstExporter(schema, typstDefaultSchemaMappings);
 
     const typ = await exporter.toTypst(
@@ -136,7 +188,9 @@ describe("TypstExporter", () => {
     expect(typ).toContain('#"Backslash \\\\ quote \\" hash # star *"');
   });
 
-  it("sets a running page header and footer when provided", async () => {
+  it("sets a running page header and footer when provided", async ({
+    partialBlocksToBlocksForTesting,
+  }) => {
     const exporter = new TypstExporter(schema, typstDefaultSchemaMappings);
 
     const typ = await exporter.toTypst(
@@ -155,7 +209,9 @@ describe("TypstExporter", () => {
     );
   });
 
-  it("omits header/footer from the page setup by default", async () => {
+  it("omits header/footer from the page setup by default", async ({
+    partialBlocksToBlocksForTesting,
+  }) => {
     const exporter = new TypstExporter(schema, typstDefaultSchemaMappings);
 
     const typ = await exporter.toTypst(
@@ -169,7 +225,10 @@ describe("TypstExporter", () => {
     expect(typ).not.toContain("footer:");
   });
 
-  it("embeds a resolved image as a Typst image() shadow file", async () => {
+  it("embeds a resolved image as a Typst image() shadow file", async ({
+    testResolveFileUrl,
+    partialBlocksToBlocksForTesting,
+  }) => {
     const exporter = new TypstExporter(schema, typstDefaultSchemaMappings, {
       resolveFileUrl: testResolveFileUrl,
     });
@@ -199,7 +258,9 @@ describe("TypstExporter", () => {
     expect(asset!.byteLength).toBeGreaterThan(0);
   });
 
-  it("keeps nested children outside the parent's alignment scope", async () => {
+  it("keeps nested children outside the parent's alignment scope", async ({
+    partialBlocksToBlocksForTesting,
+  }) => {
     // Typst's `align` styles everything in its scope, but in the editor a
     // block's alignment applies to its own content only - indenting a block
     // under a right-aligned heading must not right-align the child.
@@ -232,7 +293,9 @@ describe("TypstExporter", () => {
     expect(typ.indexOf("#pad(left: 1.5em)")).toBeLessThan(typ.indexOf(child));
   });
 
-  it("keeps every heading with the block that follows it", async () => {
+  it("keeps every heading with the block that follows it", async ({
+    partialBlocksToBlocksForTesting,
+  }) => {
     // Typst headings are sticky, but stickiness doesn't carry out of the
     // spacing block they're wrapped in - a heading could be left alone at the
     // bottom of a page. So the wrapping block is made sticky, in every path a
@@ -268,7 +331,9 @@ describe("TypstExporter", () => {
     expect(typ.match(/sticky: true/g)).toHaveLength(4);
   });
 
-  it("fails the export when an image can't be resolved", async () => {
+  it("fails the export when an image can't be resolved", async ({
+    partialBlocksToBlocksForTesting,
+  }) => {
     // An unreachable image is an environment failure, not expected input -
     // the export fails loudly instead of silently degrading the document
     // (see the error-handling conventions in AGENTS.md).
@@ -287,7 +352,34 @@ describe("TypstExporter", () => {
     ).rejects.toThrow("offline");
   });
 
-  it("keeps header-column styling on the true column across row spans", async () => {
+  it("uses automatic tracks for invalid and sparse column widths", async ({
+    partialBlocksToBlocksForTesting,
+  }) => {
+    const [table] = partialBlocksToBlocksForTesting(schema, [
+      {
+        type: "table",
+        content: {
+          type: "tableContent",
+          rows: [{ cells: ["A", "B", "C", "D", "E", "F", "G", "H"] }],
+        },
+      },
+    ]);
+    if (table.type !== "table") {
+      throw new Error("expected a table");
+    }
+    const widths = [80, NaN, Infinity, -Infinity, -48, 0];
+    widths[7] = 104.5; // Leave a hole at index 6.
+    Object.freeze(widths);
+    table.content.columnWidths = widths;
+    const exporter = new TypstExporter(schema, typstDefaultSchemaMappings);
+    expect(await exporter.toTypst([table])).toContain(
+      "columns: (60.0pt, auto, auto, auto, auto, auto, auto, 78.4pt)",
+    );
+  });
+
+  it("keeps header-column styling on the true column across row spans", async ({
+    partialBlocksToBlocksForTesting,
+  }) => {
     const exporter = new TypstExporter(schema, typstDefaultSchemaMappings);
 
     const typ = await exporter.toTypst(
@@ -327,10 +419,166 @@ describe("TypstExporter", () => {
     expect(typ).not.toContain('#strong[#"B2"]');
   });
 
+  it("uses the same mappings, list grouping, and image assets inside a block table", async ({
+    setupEditor,
+    testResolveFileUrl,
+    compileTypstForTesting,
+  }) => {
+    const tableSchema = BlockNoteSchema.create()
+      .except({ blockSpecs: ["table"] })
+      .extend({
+        blockSpecs: { blockTable, pageBreak: createPageBreakBlockSpec() },
+      });
+    const { editor } = await setupEditor({
+      schema: tableSchema,
+      initialContent: [
+        {
+          type: "blockTable",
+          content: {
+            type: "blockTableContent",
+            headerRows: 1,
+            columnWidths: [240],
+            rows: [
+              {
+                cells: [
+                  {
+                    type: "blockTableCell",
+                    props: { backgroundColor: "blue", textAlignment: "right" },
+                    content: [{ type: "quote", content: "Mapped header" }],
+                  },
+                ],
+              },
+              {
+                cells: [
+                  {
+                    type: "blockTableCell",
+                    content: [
+                      {
+                        type: "numberedListItem",
+                        props: { start: 5 },
+                        content: "First item",
+                        children: [{ type: "pageBreak" }],
+                      },
+                      {
+                        type: "pageBreak",
+                        children: [
+                          {
+                            type: "numberedListItem",
+                            props: { start: 12 },
+                            content: "Second item",
+                          },
+                        ],
+                      },
+                      {
+                        type: "blockTable",
+                        content: {
+                          type: "blockTableContent",
+                          rows: [
+                            {
+                              cells: [
+                                {
+                                  type: "blockTableCell",
+                                  content: [
+                                    {
+                                      type: "image",
+                                      props: {
+                                        url: "https://placehold.co/60x60.png",
+                                        caption: "Nested image",
+                                      },
+                                    },
+                                  ],
+                                },
+                              ],
+                            },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    });
+    const exporter = new TypstExporter(
+      tableSchema,
+      {
+        ...typstDefaultSchemaMappings,
+        blockMapping: {
+          ...typstDefaultSchemaMappings.blockMapping,
+          quote: (block, exporter) =>
+            `#emph[${exporter.transformInlineContent(block.content).join("")}]`,
+        },
+      },
+      { resolveFileUrl: testResolveFileUrl },
+    );
+
+    const typ = await exporter.toTypst(editor.document);
+
+    expect(typ.match(/#table\(/g)).toHaveLength(2);
+    expect(typ).toContain("columns: (180.0pt,)");
+    expect(typ).toMatch(/table\.header\(table\.cell\(fill: .*align: right\)/);
+    expect(typ).toContain('#emph[#"Mapped header"]');
+    expect(typ.match(/#enum\(/g)).toHaveLength(2);
+    expect(typ).toMatch(
+      /#enum\(\s+start: 5,[\s\S]*"First item"[\s\S]*#enum\(\s+start: 12,[\s\S]*"Second item"/,
+    );
+    expect(typ).not.toContain("#pagebreak(");
+    expect(typ).toContain('#figure(image("/assets/asset-0"');
+    const pdf = await compileTypstForTesting(typ, {
+      assets: exporter.assetFiles,
+    });
+    expect(pdf.length).toBeGreaterThan(0);
+  });
+
+  it("dispatches a custom page-break mapping inside a table cell", async ({
+    setupEditor,
+  }) => {
+    const tableSchema = BlockNoteSchema.create()
+      .except({ blockSpecs: ["table"] })
+      .extend({
+        blockSpecs: { blockTable, pageBreak: createPageBreakBlockSpec() },
+      });
+    const { editor } = await setupEditor({
+      schema: tableSchema,
+      initialContent: [
+        {
+          type: "blockTable",
+          content: {
+            type: "blockTableContent",
+            rows: [
+              {
+                cells: [
+                  {
+                    type: "blockTableCell",
+                    content: [{ type: "pageBreak" }],
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    });
+    const exporter = new TypstExporter(tableSchema, {
+      ...typstDefaultSchemaMappings,
+      blockMapping: {
+        ...typstDefaultSchemaMappings.blockMapping,
+        pageBreak: () => "#text[Custom divider]",
+      },
+    });
+
+    const typ = await exporter.toTypst(editor.document);
+
+    expect(typ).toContain("#text[Custom divider]");
+  });
+
   it(
     "spans merged table cells and emits a single multi-row header",
     { timeout: 20000 },
-    async () => {
+    async ({ partialBlocksToBlocksForTesting, compileTypstForTesting }) => {
       const exporter = new TypstExporter(schema, typstDefaultSchemaMappings);
 
       const typ = await exporter.toTypst(
@@ -392,7 +640,9 @@ describe("TypstExporter", () => {
     },
   );
 
-  it("keeps the default colors when a caller forwards undefined for them", async () => {
+  it("keeps the default colors when a caller forwards undefined for them", async ({
+    partialBlocksToBlocksForTesting,
+  }) => {
     // A caller forwarding its own optional (`{ colors: maybeColors }`) must
     // not erase the default palette - the constructor defaults per key.
     const exporter = new TypstExporter(schema, typstDefaultSchemaMappings, {
@@ -412,7 +662,9 @@ describe("TypstExporter", () => {
     expect(typ).toContain('rgb("#994a37")');
   });
 
-  it("renders header-column cells with the header treatment", async () => {
+  it("renders header-column cells with the header treatment", async ({
+    partialBlocksToBlocksForTesting,
+  }) => {
     const exporter = new TypstExporter(schema, typstDefaultSchemaMappings);
 
     const typ = await exporter.toTypst(
@@ -438,7 +690,9 @@ describe("TypstExporter", () => {
     expect(typ).not.toContain("table.header(");
   });
 
-  it("renders a placeholder figure only for a *named* image without a URL", async () => {
+  it("renders a placeholder figure only for a *named* image without a URL", async ({
+    partialBlocksToBlocksForTesting,
+  }) => {
     const exporter = new TypstExporter(schema, typstDefaultSchemaMappings);
 
     // Neither URL nor name: the editor's un-uploaded "Add image"

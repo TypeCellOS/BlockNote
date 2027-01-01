@@ -1,3 +1,4 @@
+import { isDOMNode } from "@blocknote/core";
 import { LinkToolbarExtension } from "@blocknote/core/extensions";
 import { flip, offset, safePolygon } from "@floating-ui/react";
 import { Range } from "@tiptap/core";
@@ -72,7 +73,10 @@ export const LinkToolbarController = (props: {
 
     const textCursorCallback = () => {
       const textCursorLink = linkToolbar.getLinkAtSelection();
-      if (!textCursorLink) {
+      const element = textCursorLink
+        ? linkToolbar.getLinkElementAtPos(textCursorLink.range.from)
+        : null;
+      if (!textCursorLink || !element) {
         setLink(undefined);
 
         if (!toolbarPositionFrozen) {
@@ -87,7 +91,7 @@ export const LinkToolbarController = (props: {
         url: textCursorLink.mark.attrs.href as string,
         text: textCursorLink.text,
         range: textCursorLink.range,
-        element: linkToolbar.getLinkElementAtPos(textCursorLink.range.from)!,
+        element,
       });
 
       if (!toolbarPositionFrozen) {
@@ -106,12 +110,15 @@ export const LinkToolbarController = (props: {
         return;
       }
 
-      if (!(event.target instanceof HTMLElement)) {
+      if (!isDOMNode(event.target)) {
         return;
       }
 
       const mouseCursorLink = linkToolbar.getLinkAtElement(event.target);
-      if (!mouseCursorLink) {
+      const element = mouseCursorLink
+        ? linkToolbar.getLinkElementAtPos(mouseCursorLink.range.from)
+        : null;
+      if (!mouseCursorLink || !element) {
         return;
       }
 
@@ -120,7 +127,7 @@ export const LinkToolbarController = (props: {
         url: mouseCursorLink.mark.attrs.href as string,
         text: mouseCursorLink.text,
         range: mouseCursorLink.range,
-        element: linkToolbar.getLinkElementAtPos(mouseCursorLink.range.from)!,
+        element,
       });
     };
 

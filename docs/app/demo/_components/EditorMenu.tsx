@@ -35,7 +35,7 @@ export function EditorMenu({
   };
 
   return (
-    <div className="flex items-center justify-between border-b border-stone-200 bg-stone-50 px-2 py-2 sm:px-4">
+    <div className="border-fd-border bg-fd-secondary flex items-center justify-between border-b px-2 py-2 sm:px-4">
       <div className="hidden gap-1.5 sm:flex">
         <div className="h-3 w-3 rounded-full bg-red-400" />
         <div className="h-3 w-3 rounded-full bg-amber-400" />
@@ -44,9 +44,9 @@ export function EditorMenu({
 
       <div className="flex items-center gap-1 sm:gap-2">
         <div
-          className={`flex items-center gap-1 rounded-md border border-stone-200 bg-white px-2 py-1 sm:gap-2 ${disabled ? "opacity-50" : ""}`}
+          className={`border-fd-border bg-fd-card flex items-center gap-1 rounded-md border px-2 py-1 sm:gap-2 ${disabled ? "opacity-50" : ""}`}
         >
-          <User className="h-3 w-3 text-stone-500" />
+          <User className="text-fd-muted-foreground h-3 w-3" />
           <select
             className="w-[80px] bg-transparent text-xs outline-none sm:w-[100px]"
             value={user.id}
@@ -66,13 +66,13 @@ export function EditorMenu({
           </select>
         </div>
 
-        <div className="mx-1 h-4 w-px bg-stone-300 sm:mx-2" />
+        <div className="mx-1 h-4 w-px bg-stone-300 sm:mx-2 dark:bg-stone-600" />
 
         <div
           className={`flex gap-1 ${disabled ? "pointer-events-none opacity-50" : ""}`}
         >
           <button
-            className="flex items-center gap-1 rounded-md border border-stone-200 bg-white px-2 py-1 text-xs hover:bg-stone-50"
+            className="border-fd-border bg-fd-card hover:bg-fd-secondary flex items-center gap-1 rounded-md border px-2 py-1 text-xs"
             onClick={() => {
               navigator.clipboard.writeText(window.location.href);
             }}
@@ -83,7 +83,7 @@ export function EditorMenu({
           </button>
           <div className="relative" ref={exportRef} onBlur={handleBlur}>
             <button
-              className="flex items-center gap-1 rounded-md border border-stone-200 bg-white px-2 py-1 text-xs hover:bg-stone-50"
+              className="border-fd-border bg-fd-card hover:bg-fd-secondary flex items-center gap-1 rounded-md border px-2 py-1 text-xs"
               disabled={disabled}
               onClick={() => setExportOpen(!exportOpen)}
             >
@@ -91,9 +91,9 @@ export function EditorMenu({
               <span className="hidden sm:inline">Export</span>
             </button>
             {exportOpen && (
-              <div className="absolute top-full right-0 z-10 flex w-20 flex-col rounded-md border border-stone-200 bg-white py-1 shadow-md">
+              <div className="border-fd-border bg-fd-card absolute top-full right-0 z-10 flex w-20 flex-col rounded-md border py-1 shadow-md">
                 <button
-                  className="px-3 py-1 text-left text-xs hover:bg-stone-50"
+                  className="hover:bg-fd-secondary px-3 py-1 text-left text-xs"
                   onClick={() => {
                     onExport("pdf");
                     setExportOpen(false);
@@ -102,7 +102,7 @@ export function EditorMenu({
                   PDF
                 </button>
                 <button
-                  className="px-3 py-1 text-left text-xs hover:bg-stone-50"
+                  className="hover:bg-fd-secondary px-3 py-1 text-left text-xs"
                   onClick={() => {
                     onExport("docx");
                     setExportOpen(false);
@@ -111,7 +111,7 @@ export function EditorMenu({
                   DOCX
                 </button>
                 <button
-                  className="px-3 py-1 text-left text-xs hover:bg-stone-50"
+                  className="hover:bg-fd-secondary px-3 py-1 text-left text-xs"
                   onClick={() => {
                     onExport("odt");
                     setExportOpen(false);
@@ -124,13 +124,13 @@ export function EditorMenu({
           </div>
         </div>
 
-        <div className="mx-1 hidden h-4 w-px bg-stone-300 sm:mx-2 sm:block" />
+        <div className="mx-1 hidden h-4 w-px bg-stone-300 sm:mx-2 sm:block dark:bg-stone-600" />
 
         <button
-          className={`hidden items-center gap-1 rounded-md border border-stone-200 px-2 py-1 text-xs hover:bg-stone-50 sm:flex ${
+          className={`border-fd-border hover:bg-fd-secondary hidden items-center gap-1 rounded-md border px-2 py-1 text-xs sm:flex ${
             sidebarOpen
-              ? "bg-stone-100 text-stone-900"
-              : "bg-white text-stone-500"
+              ? "bg-fd-muted text-fd-foreground"
+              : "bg-fd-card text-fd-muted-foreground"
           } ${disabled ? "cursor-not-allowed opacity-50" : ""}`}
           onClick={onToggleSidebar}
           title="Toggle Sidebar"

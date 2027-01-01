@@ -8,7 +8,6 @@ import {
 import { useResolveUrl } from "../File/useResolveUrl.js";
 import { FigureWithCaption } from "../File/helpers/toExternalHTML/FigureWithCaption.js";
 import { ResizableFileBlockWrapper } from "../File/helpers/render/ResizableFileBlockWrapper.js";
-import { LinkWithCaption } from "../File/helpers/toExternalHTML/LinkWithCaption.js";
 
 export const VideoPreview = (
   props: Omit<
@@ -40,30 +39,23 @@ export const VideoToExternalHTML = (
     "contentRef"
   >,
 ) => {
-  if (!props.block.props.url) {
-    return <p>Add video</p>;
+  // The upload placeholder (no URL) is not in the export.
+  if (!props.block.props.url?.trim()) {
+    return null;
   }
 
-  const video = props.block.props.showPreview ? (
+  const video = (
     <video
       src={props.block.props.url}
       width={props.block.props.previewWidth || undefined}
     />
-  ) : (
-    <a href={props.block.props.url}>
-      {props.block.props.name || props.block.props.url}
-    </a>
   );
 
   if (props.block.props.caption) {
-    return props.block.props.showPreview ? (
+    return (
       <FigureWithCaption caption={props.block.props.caption}>
         {video}
       </FigureWithCaption>
-    ) : (
-      <LinkWithCaption caption={props.block.props.caption}>
-        {video}
-      </LinkWithCaption>
     );
   }
 

@@ -1,5 +1,9 @@
 import { assertEmpty } from "@blocknote/core";
-import { ComponentProps, useDictionary } from "@blocknote/react";
+import {
+  ComponentProps,
+  useComponentsContext,
+  useDictionary,
+} from "@blocknote/react";
 import { forwardRef } from "react";
 
 import { cn } from "../lib/utils.js";
@@ -9,11 +13,12 @@ const AuthorInfo = forwardRef<
   HTMLDivElement,
   Pick<
     ComponentProps["Comments"]["Comment"],
-    "authorInfo" | "timeString" | "edited"
+    "authorInfo" | "timestamp" | "edited"
   >
 >((props, _ref) => {
-  const { authorInfo, timeString, edited, ...rest } = props;
+  const { authorInfo, timestamp, edited, ...rest } = props;
   const dict = useDictionary();
+  const Components = useComponentsContext()!;
 
   assertEmpty(rest, false);
 
@@ -34,11 +39,12 @@ const AuthorInfo = forwardRef<
 
   return (
     <div className={"flex flex-row flex-nowrap items-center gap-4"}>
-      <ShadCNComponents.Avatar.Avatar>
+      {/* The size is on the avatar, not on its image: the image fills the
+          avatar, and the circle of the avatar has the same size. */}
+      <ShadCNComponents.Avatar.Avatar className={"size-7"}>
         <ShadCNComponents.Avatar.AvatarImage
           src={authorInfo.avatarUrl}
           alt={authorInfo.username}
-          className={"h-7 rounded-full"}
         />
         <ShadCNComponents.Avatar.AvatarFallback>
           {authorInfo.username[0]}
@@ -48,7 +54,8 @@ const AuthorInfo = forwardRef<
       <div className={"flex flex-row flex-nowrap items-center gap-2"}>
         <span className={"text-sm font-bold"}>{authorInfo.username}</span>
         <span className={"text-xs"}>
-          {timeString} {edited && `(${dict.comments.edited})`}
+          <Components.Generic.Timestamp timestamp={timestamp} />{" "}
+          {edited && `(${dict.comments.edited})`}
         </span>
       </div>
     </div>
@@ -63,7 +70,7 @@ export const Comment = forwardRef<
     className,
     showActions,
     authorInfo: _authorInfo,
-    timeString: _timeString,
+    timestamp: _timestamp,
     actions,
     edited: _edited,
     emojiPickerOpen,

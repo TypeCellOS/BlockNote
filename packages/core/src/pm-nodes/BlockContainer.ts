@@ -70,6 +70,8 @@ export const BlockContainer = Node.create<{
   group: "blockGroupChild bnBlock",
   // A block always contains content, and optionally a blockGroup which contains nested blocks
   content: "blockContent blockGroup?",
+  // Insert at a sibling boundary so typing never reuses this block's ID.
+  allowGapCursor: false,
   // Ensures content-specific keyboard handlers trigger first.
   priority: 50,
   defining: true,

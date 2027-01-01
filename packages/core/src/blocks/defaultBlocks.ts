@@ -126,8 +126,16 @@ const BackgroundColor = createStyleSpec(
       };
     },
     parse: (element) => {
-      if (element.tagName === "SPAN" && element.style.backgroundColor) {
+      if (
+        ["SPAN", "MARK"].includes(element.tagName) &&
+        element.style.backgroundColor
+      ) {
         return element.style.backgroundColor;
+      }
+
+      // Browsers highlight a `<mark>` in yellow unless it has its own color.
+      if (element.tagName === "MARK") {
+        return "yellow";
       }
 
       return undefined;

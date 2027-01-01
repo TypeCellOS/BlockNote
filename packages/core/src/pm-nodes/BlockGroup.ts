@@ -11,6 +11,7 @@ export const BlockGroup = Node.create<{
   name: "blockGroup",
   group: CHILD_CONTAINER_GROUP,
   content: "blockGroupChild+",
+  allowGapCursor: true,
   marks() {
     return suggestionMarks(this.editor);
   },

@@ -1,16 +1,10 @@
 import "@blocknote/core/style.css";
 
-import {
-  BlockNoteEditor,
-  BlockNoteSchema,
-  createExtension,
-} from "@blocknote/core";
+import { BlockNoteSchema, createExtension } from "@blocknote/core";
 import { SourceInlineContentWithPreviewExtension } from "@blocknote/core/extensions";
-import { BlockNoteViewRaw } from "@blocknote/react";
-import { Plugin, TextSelection } from "prosemirror-state";
+import { Plugin } from "prosemirror-state";
 import { flushSync } from "react-dom";
-import { createRoot } from "react-dom/client";
-import { expect, it, vi } from "vite-plus/test";
+import { describe, expect, vi } from "vite-plus/test";
 
 import { createReactInlineMathSpec } from "./createReactMathInlineContentSpec.js";
 
@@ -18,7 +12,200 @@ const schema = BlockNoteSchema.create().extend({
   inlineContentSpecs: { math: createReactInlineMathSpec() },
 });
 
-it.each([
+function canClickCenter(control: Element) {
+  const root = control.getRootNode();
+  const target = root instanceof ShadowRoot ? root : control.ownerDocument;
+  const { x, y, width, height } = control.getBoundingClientRect();
+  return control.contains(
+    target.elementFromPoint(x + width / 2, y + height / 2),
+  );
+}
+
+describe("MathInlinePreviewWithPopup", () => {
+  function scrollingTable(content: string) {
+    return {
+      type: "table" as const,
+      content: {
+        type: "tableContent" as const,
+        rows: [
+          {
+            cells: [
+              "A",
+              [{ type: "math" as const, content }],
+              "C",
+              "D",
+              "E",
+              "F",
+            ],
+          },
+        ],
+      },
+    };
+  }
+
+  describe("integration", () => {
+    it.for(["document", "shadow"] as const)(
+      "edits a clipped table cell's equation and returns the caret after it on OK (%s)",
+      async (mode, { setupEditor, userEvent }) => {
+        const { editor, rootNode } = await setupEditor({
+          skin: "raw",
+          shadowDOM: mode === "shadow",
+          // Even if floating UI leaves the shadow root, editable content must stay.
+          props: { portalElements: { default: document.body } },
+          schema,
+          trailingBlock: false,
+          // A transformed scroll container also clips fixed-position descendants.
+          outside: ({ children }) => (
+            <div style={{ overflow: "hidden", transform: "translateZ(0)" }}>
+              {children}
+            </div>
+          ),
+          initialContent: [
+            {
+              type: "table",
+              content: {
+                type: "tableContent",
+                rows: [{ cells: [[{ type: "math", content: "x^2" }]] }],
+              },
+            },
+          ],
+        });
+        await userEvent.click(
+          rootNode.querySelector<HTMLElement>(".bn-preview-container")!,
+        );
+        const popup = rootNode.querySelector<HTMLElement>(
+          ".bn-source-block-popup",
+        )!;
+        const ok = popup.querySelector("button")!;
+        expect(popup.getRootNode() instanceof ShadowRoot).toBe(
+          mode === "shadow",
+        );
+        await vi.waitFor(() => {
+          expect(canClickCenter(popup.querySelector("pre")!)).toBe(true);
+          expect(canClickCenter(ok)).toBe(true);
+        });
+        await userEvent.keyboard("+1");
+        await userEvent.click(ok);
+        await expect.poll(() => editor.isFocused()).toBe(true);
+        // Blur alone can dismiss the popup. Type again to check the caret moved
+        // out of the source and into the same cell, immediately after the equation.
+        await userEvent.keyboard("!");
+        await expect
+          .poll(() => editor.document[0].content)
+          .toMatchObject({
+            rows: [
+              {
+                cells: [
+                  {
+                    content: [
+                      { type: "math", content: "x^2+1" },
+                      { type: "text", text: "!" },
+                    ],
+                  },
+                ],
+              },
+            ],
+          });
+      },
+    );
+
+    it("tracks the equation as its table scrolls out of view and back", async ({
+      setupEditor,
+      userEvent,
+      dispatchClipboardEvent,
+      selectText,
+    }) => {
+      const { editor, rootNode } = await setupEditor({
+        skin: "raw",
+        schema,
+        outside: ({ children }) => <div style={{ width: 440 }}>{children}</div>,
+        initialContent: [scrollingTable("x")],
+      });
+      const table = rootNode.querySelector<HTMLElement>(".tableWrapper")!;
+      const preview = table.querySelector<HTMLElement>(
+        ".bn-preview-container",
+      )!;
+      const popup = table.querySelector<HTMLElement>(".bn-source-block-popup")!;
+      const ok = popup.querySelector("button")!;
+      const width = table.scrollWidth;
+      await userEvent.click(preview);
+
+      async function expectAligned() {
+        await vi.waitFor(() => {
+          expect(canClickCenter(ok)).toBe(true);
+          expect(
+            Math.abs(
+              popup.getBoundingClientRect().left -
+                preview.getBoundingClientRect().left,
+            ),
+          ).toBeLessThan(1);
+        });
+      }
+      async function scrollEquationOutOfView() {
+        table.scrollLeft = width;
+        await expect.poll(() => canClickCenter(ok)).toBe(false);
+      }
+      await expectAligned();
+      expect(table.scrollWidth).toBe(width);
+      table.scrollLeft = 60;
+      await expectAligned();
+      await scrollEquationOutOfView();
+      table.scrollLeft = 0;
+      await expectAligned();
+      await scrollEquationOutOfView();
+      await userEvent.keyboard("y");
+      await expectAligned();
+
+      const clipboard = new DataTransfer();
+      clipboard.setData("text/plain", "z");
+      await scrollEquationOutOfView();
+      dispatchClipboardEvent(editor.domElement!, "paste", clipboard);
+      await expect
+        .poll(() => popup.querySelector("code")?.textContent)
+        .toBe("xyz");
+      await expectAligned();
+
+      selectText(editor, "z");
+      expect(editor.getSelectedText()).toBe("z");
+      await scrollEquationOutOfView();
+      dispatchClipboardEvent(editor.domElement!, "cut", new DataTransfer());
+      await expectAligned();
+      await userEvent.keyboard("{Enter}");
+      await expect.poll(() => popup.offsetHeight).toBe(0);
+      expect(popup.querySelector("code")?.textContent).toBe("xy");
+    });
+  });
+
+  describe("keyboard", () => {
+    it("reveals an offscreen equation when moving the caret inside it", async ({
+      setupEditor,
+      userEvent,
+    }) => {
+      const { editor, rootNode } = await setupEditor({
+        schema,
+        skin: "raw",
+        outside: ({ children }) => <div style={{ width: 440 }}>{children}</div>,
+        initialContent: [scrollingTable("xy")],
+      });
+      const table = rootNode.querySelector<HTMLElement>(".tableWrapper")!;
+      await userEvent.click(
+        table.querySelector<HTMLElement>(".bn-preview-container")!,
+      );
+      const source = table.querySelector(".bn-source-block-popup pre")!;
+      await expect
+        .poll(() => editor.isFocused() && canClickCenter(source))
+        .toBe(true);
+      table.scrollLeft = table.scrollWidth;
+      await expect.poll(() => canClickCenter(source)).toBe(false);
+      await userEvent.keyboard("{ArrowLeft}");
+      await expect.poll(() => canClickCenter(source)).toBe(true);
+      await userEvent.keyboard("+");
+      await expect.poll(() => source.textContent).toBe("x+y");
+    });
+  });
+});
+
+it.for([
   { editable: false, batched: false, pluginReadOnly: false },
   { editable: true, batched: false, pluginReadOnly: false },
   { editable: true, batched: true, pluginReadOnly: false },
@@ -26,14 +213,19 @@ it.each([
   { editable: true, batched: true, pluginReadOnly: true },
 ])(
   "inline math popup follows editability (#3291): %j",
-  async ({ editable, batched, pluginReadOnly }) => {
+  async (
+    { editable, batched, pluginReadOnly },
+    { setupEditor, selectText },
+  ) => {
     const pluginEditability = createExtension(() => ({
       key: "testPluginEditability",
       prosemirrorPlugins: [
         new Plugin({ props: { editable: () => !pluginReadOnly } }),
       ],
     }));
-    const editor = BlockNoteEditor.create({
+    const { editor, rootNode: host } = await setupEditor({
+      skin: "raw",
+      props: { editable },
       schema,
       extensions: [pluginEditability()],
       trailingBlock: false,
@@ -44,126 +236,78 @@ it.each([
         },
       ],
     });
-    const host = document.createElement("div");
-    document.body.append(host);
-    const root = createRoot(host);
 
-    try {
+    async function expectPopup(open: boolean) {
+      expect(editor.getSelectedText()).toBe("x^2");
+      const selected = editor.getExtension(
+        SourceInlineContentWithPreviewExtension,
+      )!.store.state.selected;
+      expect(selected !== undefined).toBe(open);
+      await vi.waitFor(() =>
+        expect(
+          host
+            .querySelector(".bn-preview-with-source-popup")
+            ?.getAttribute("data-open"),
+        ).toBe(String(open)),
+      );
+    }
+
+    // Read-only ProseMirror views still move the selection on click. Exercise
+    // that selection path directly, independently of the guarded preview click.
+    flushSync(() => {
+      selectText(editor, "x^2");
+    });
+
+    await expectPopup(editable && !pluginReadOnly);
+
+    if (editable) {
       flushSync(() => {
-        root.render(<BlockNoteViewRaw editor={editor} editable={editable} />);
-      });
-
-      let mathPos: number | undefined;
-      editor.prosemirrorState.doc.descendants((node, pos) => {
-        if (node.type.name === "math") {
-          mathPos = pos;
+        if (batched) {
+          editor.transact(() => {
+            editor.isEditable = false;
+          });
+        } else {
+          editor.isEditable = false;
         }
       });
-      if (mathPos === undefined) {
-        throw new Error("Inline math node not found");
-      }
-      const sourcePos = mathPos + 1;
 
-      async function expectPopup(open: boolean) {
-        expect(editor.prosemirrorState.selection.from).toBe(sourcePos);
-        expect(
-          editor.getExtension(SourceInlineContentWithPreviewExtension)!.store
-            .state.selected,
-        ).toBe(open ? mathPos : undefined);
-        await vi.waitFor(() =>
-          expect(
-            host
-              .querySelector(".bn-preview-with-source-popup")
-              ?.getAttribute("data-open"),
-          ).toBe(String(open)),
-        );
-      }
+      await expectPopup(false);
 
-      // Read-only ProseMirror views still move the selection on click. Exercise
-      // that selection path directly, independently of the guarded preview click.
       flushSync(() => {
-        editor.transact((tr) =>
-          tr.setSelection(TextSelection.create(tr.doc, sourcePos)),
-        );
+        if (batched) {
+          editor.transact(() => {
+            editor.isEditable = true;
+          });
+        } else {
+          editor.isEditable = true;
+        }
       });
 
-      await expectPopup(editable && !pluginReadOnly);
-
-      if (editable) {
-        flushSync(() => {
-          if (batched) {
-            editor.transact(() => {
-              editor.isEditable = false;
-            });
-          } else {
-            editor.isEditable = false;
-          }
-        });
-
-        await expectPopup(false);
-
-        flushSync(() => {
-          if (batched) {
-            editor.transact(() => {
-              editor.isEditable = true;
-            });
-          } else {
-            editor.isEditable = true;
-          }
-        });
-
-        await expectPopup(!pluginReadOnly);
-      }
-    } finally {
-      root.unmount();
-      editor._tiptapEditor.destroy();
-      host.remove();
+      await expectPopup(!pluginReadOnly);
     }
   },
 );
 
-it("tracks inline source popups through the editor API", () => {
-  const editor = BlockNoteEditor.create({
+it("tracks inline source popups through the editor API", async ({
+  setupEditor,
+  selectText,
+}) => {
+  const { editor } = await setupEditor({
+    mountType: "dom",
     schema,
     initialContent: [
       { type: "paragraph", content: [{ type: "math", content: "x^2" }] },
     ],
   });
-  const host = document.createElement("div");
-  document.body.append(host);
-
-  try {
-    editor.mount(host);
-    expect(editor.prosemirrorView).toBeDefined();
-    let mathPos: number | undefined;
-    editor.prosemirrorState.doc.descendants((node, pos) => {
-      if (node.type.name === "math") {
-        mathPos = pos;
-      }
-    });
-    if (mathPos === undefined) {
-      throw new Error("Inline math node not found");
-    }
-    const sourcePos = mathPos + 1;
-    editor.transact((tr) =>
-      tr.setSelection(TextSelection.create(tr.doc, sourcePos)),
-    );
-    expect(
-      editor.getExtension(SourceInlineContentWithPreviewExtension)!.store.state
-        .selected,
-    ).toBe(mathPos);
-    editor.isEditable = false;
-    expect(
-      editor.getExtension(SourceInlineContentWithPreviewExtension)!.store.state
-        .selected,
-    ).toBeUndefined();
-    editor.isEditable = true;
-    expect(
-      editor.getExtension(SourceInlineContentWithPreviewExtension)!.store.state
-        .selected,
-    ).toBe(mathPos);
-  } finally {
-    editor._tiptapEditor.destroy();
-    host.remove();
-  }
+  expect(editor.domElement?.isConnected).toBe(true);
+  selectText(editor, "x^2").collapseToStart();
+  const { store } = editor.getExtension(
+    SourceInlineContentWithPreviewExtension,
+  )!;
+  const selected = store.state.selected;
+  expect(selected).toBeDefined();
+  editor.isEditable = false;
+  expect(store.state.selected).toBeUndefined();
+  editor.isEditable = true;
+  expect(store.state.selected).toBe(selected);
 });

@@ -1,4 +1,4 @@
-import { basename } from "node:path";
+import { basename, dirname } from "node:path";
 
 const groups = ["unit", "integration", "aria", "axe", "keyboard"];
 const testModules = new Set(["vite-plus/test", "vitest"]);
@@ -109,7 +109,9 @@ const structure = {
     }
     // File owner, not imported symbol: NestBlockButtons deliberately owns both
     // NestBlockButton and UnnestBlockButton. Controllers retain their full name.
-    const owner = filename.replace(/\.browser\.test\.[cm]?[jt]sx?$/, "");
+    // Block tests named `block.browser.test.*` are owned by their block directory.
+    const stem = filename.replace(/\.browser\.test\.[cm]?[jt]sx?$/, "");
+    const owner = stem === "block" ? basename(dirname(context.filename)) : stem;
     const suites = [];
     const tests = [];
 
