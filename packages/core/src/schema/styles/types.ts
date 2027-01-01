@@ -40,7 +40,7 @@ export type StyleImplementation<T extends StyleConfig> = {
 export type StyleSpec<T extends StyleConfig> = {
   config: T;
   implementation: StyleImplementation<T>;
-  extensions?: (Extension | ExtensionFactoryInstance)[];
+  extensions?: (Extension | ExtensionFactoryInstance)[] | undefined;
 };
 
 // A Schema contains all the types (Configs) supported in an editor

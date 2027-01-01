@@ -47,6 +47,17 @@ const createHeadingKeyboardShortcut =
     return true;
   };
 
+type HeadingPropSchema = Readonly<typeof defaultProps> & {
+  readonly level: {
+    readonly default: (typeof HEADING_LEVELS)[number];
+    readonly values: readonly number[];
+  };
+  readonly isToggleable?: {
+    readonly default: false;
+    readonly optional: true;
+  };
+};
+
 export type HeadingBlockConfig = ReturnType<typeof createHeadingBlockConfig>;
 
 export const createHeadingBlockConfig = createBlockConfig(
@@ -54,18 +65,24 @@ export const createHeadingBlockConfig = createBlockConfig(
     defaultLevel = 1,
     levels = HEADING_LEVELS,
     allowToggleHeadings = true,
-  }: HeadingOptions = {}) =>
-    ({
+  }: HeadingOptions = {}) => {
+    const propSchema: HeadingPropSchema = allowToggleHeadings
+      ? {
+          ...defaultProps,
+          level: { default: defaultLevel, values: levels },
+          isToggleable: { default: false, optional: true },
+        }
+      : {
+          ...defaultProps,
+          level: { default: defaultLevel, values: levels },
+        };
+
+    return {
       type: "heading" as const,
-      propSchema: {
-        ...defaultProps,
-        level: { default: defaultLevel, values: levels },
-        ...(allowToggleHeadings
-          ? { isToggleable: { default: false, optional: true } as const }
-          : {}),
-      },
+      propSchema,
       content: "inline",
-    }) as const,
+    } as const;
+  },
 );
 
 export const createHeadingBlockSpec = createBlockSpec(
