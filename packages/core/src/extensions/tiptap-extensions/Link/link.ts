@@ -37,9 +37,10 @@ function shouldAutoLink(url: string): boolean {
   if (hasProtocol || (hasMaybeProtocol && !url.includes("@"))) {
     return true;
   }
-  // Strip userinfo (user:pass@) if present, then extract hostname
-  const urlWithoutUserinfo = url.includes("@") ? url.split("@").pop()! : url;
-  const hostname = urlWithoutUserinfo.split(/[/?#:]/)[0];
+  // Strip the path and the userinfo (user:pass@) if present, then the port. An
+  // `@` in the path, as in `youtube.com/@blender`, is no userinfo.
+  const authority = url.split(/[/?#]/)[0];
+  const hostname = authority.split("@").pop()!.split(":")[0];
 
   // Don't auto-link IP addresses without protocol
   if (/^\d{1,3}(\.\d{1,3}){3}$/.test(hostname)) {

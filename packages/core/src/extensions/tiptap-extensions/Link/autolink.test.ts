@@ -106,6 +106,17 @@ describe("Link extension autolink behavior", () => {
       expect(links[0].text).toBe("münchen.de");
     });
 
+    it("autolinks URL with an @ in the path", async ({ createEditor }) => {
+      const editor = await createEditor();
+      const links = typeTextThenSpace(
+        editor,
+        "test-block",
+        "youtube.com/@blender",
+      );
+      expect(links).toHaveLength(1);
+      expect(links[0].href).toBe("https://youtube.com/@blender");
+    });
+
     it("autolinks URL with path and query", async ({ createEditor }) => {
       const editor = await createEditor();
       const links = typeTextThenSpace(
