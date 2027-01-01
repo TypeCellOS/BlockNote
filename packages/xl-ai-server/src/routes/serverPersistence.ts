@@ -20,7 +20,7 @@ export const serverPersistenceRoute = new Hono();
 // Setup your model
 const model = createOpenAI({
   apiKey: process.env.OPENAI_API_KEY,
-})("gpt-4o");
+})("gpt-6-luna");
 
 // Stores chats in memory
 // for a more realistic pattern,
@@ -100,6 +100,8 @@ serverPersistenceRoute.post("/streamText", async (c) => {
     ),
     tools,
     toolChoice: "required",
+    // Skip reasoning so that edits start streaming sooner
+    providerOptions: { openai: { reasoningEffort: "none" } },
   });
 
   return result.toUIMessageStreamResponse({

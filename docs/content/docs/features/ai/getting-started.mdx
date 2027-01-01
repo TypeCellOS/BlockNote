@@ -98,13 +98,15 @@ export async function POST(req: Request) {
   const { messages, toolDefinitions } = await req.json();
 
   const result = streamText({
-    model: openai("gpt-4.1"), // see https://ai-sdk.dev/docs/foundations/providers-and-models
+    model: openai("gpt-6-luna"), // see https://ai-sdk.dev/docs/foundations/providers-and-models
     instructions: aiDocumentFormats.html.systemPrompt,
     messages: await convertToModelMessages(
       injectDocumentStateMessages(messages),
     ),
     tools: toolDefinitionsToToolSet(toolDefinitions),
     toolChoice: "required",
+    // Skip reasoning so that edits start streaming sooner
+    providerOptions: { openai: { reasoningEffort: "none" } },
   });
 
   return result.toUIMessageStreamResponse();

@@ -20,7 +20,7 @@ export const regularRoute = new Hono();
 // Setup your model
 const model = createOpenAI({
   apiKey: process.env.OPENAI_API_KEY,
-})("gpt-4o");
+})("gpt-6-luna");
 
 // Use `streamText` to stream text responses from the LLM
 regularRoute.post("/streamText", async (c) => {
@@ -34,6 +34,8 @@ regularRoute.post("/streamText", async (c) => {
     ),
     tools: toolDefinitionsToToolSet(toolDefinitions),
     toolChoice: "required",
+    // Skip reasoning so that edits start streaming sooner
+    providerOptions: { openai: { reasoningEffort: "none" } },
   });
 
   return result.toUIMessageStreamResponse();
