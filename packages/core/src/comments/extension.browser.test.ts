@@ -120,16 +120,12 @@ describe("CommentsExtension with threads that load after the editor", () => {
 
   /** The text that currently shows as commented. */
   function highlightedText(editor: BlockNoteEditor) {
-    let text = "";
-    editor.prosemirrorState.doc.descendants((node) => {
-      const highlighted = node.marks.some(
-        (mark) => mark.type.name === "comment" && !mark.attrs.orphan,
-      );
-      if (node.isText && highlighted) {
-        text += node.text;
-      }
-    });
-    return text;
+    return Array.from(
+      editor.domElement!.querySelectorAll(
+        '.bn-thread-mark:not([data-orphan="true"])',
+      ),
+      (mark) => mark.textContent,
+    ).join("");
   }
 
   // A document with one comment. Its threads live in a second Y.Doc, so that a
@@ -150,7 +146,10 @@ describe("CommentsExtension with threads that load after the editor", () => {
       onTestFinished(() => doc.destroy());
       await use(doc);
     },
-    openClient: async ({ setupEditor, savedThreads, onTestFinished }, use) => {
+    openClient: async (
+      { setupEditor, selectText, savedThreads, onTestFinished },
+      use,
+    ) => {
       async function open(content: Y.Doc, threads: Y.Doc) {
         const threadStore = new YjsThreadStore(
           "author",
@@ -187,7 +186,7 @@ describe("CommentsExtension with threads that load after the editor", () => {
           ],
         },
       ]);
-      author.editor._tiptapEditor.commands.selectAll();
+      selectText(author.editor, commented);
       await author.editor.getExtension(CommentsExtension)!.createThread({
         initialComment: { body: "Review this" },
       });
