@@ -1,5 +1,6 @@
 import { FilePanelExtension } from "@blocknote/core/extensions";
 import { flip, offset } from "@floating-ui/react";
+import { activeElement } from "@floating-ui/react/utils";
 import { FC, useMemo } from "react";
 
 import { useBlockNoteEditor } from "../../hooks/useBlockNoteEditor.js";
@@ -49,6 +50,17 @@ export const FilePanelController = (props: {
         ...props.floatingUIOptions?.focusManagerProps,
       },
       elementProps: {
+        onSubmit: ({ currentTarget }) => {
+          // The embed form updates the block before submit bubbles here.
+          // Leave focus alone if the panel stayed open or another control took it.
+          if (
+            filePanel.store.state === undefined &&
+            editor.isEditable &&
+            currentTarget.contains(activeElement(currentTarget.ownerDocument))
+          ) {
+            editor.focus();
+          }
+        },
         style: {
           zIndex: 90,
         },
