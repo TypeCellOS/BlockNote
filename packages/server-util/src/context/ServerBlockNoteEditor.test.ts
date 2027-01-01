@@ -111,6 +111,24 @@ describe("Test ServerBlockNoteEditor", () => {
     expect(blockOutput).toMatchSnapshot();
   });
 
+  it("exports expanded toggles without browser storage", async () => {
+    const html = await editor.blocksToFullHTML([
+      {
+        type: "toggleListItem",
+        content: "Parent",
+        children: [{ type: "paragraph", content: "Child" }],
+      },
+      { type: "heading", props: { isToggleable: true }, content: "Heading" },
+    ]);
+
+    const root = document.createElement("div");
+    root.innerHTML = html;
+    expect(
+      root.querySelectorAll('.bn-toggle-button[aria-expanded="true"]'),
+    ).toHaveLength(2);
+    expect(root.querySelector(".bn-toggle-add-block-button")).toBeNull();
+  });
+
   it("converts to HTML (blocksToFullHTML)", async () => {
     const html = await editor.blocksToFullHTML(blocks);
     expect(
