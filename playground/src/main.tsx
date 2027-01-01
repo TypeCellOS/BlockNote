@@ -1,4 +1,3 @@
-import { usePrefersColorScheme } from "@blocknote/react";
 import {
   AppShell,
   MantineProvider,
@@ -14,6 +13,8 @@ import {
   createBrowserRouter,
 } from "react-router-dom";
 
+// Import the hook directly so opening the menu in dev doesn't load the editor.
+import { usePrefersColorScheme } from "../../packages/react/src/hooks/usePrefersColorScheme.js";
 import { examples } from "./examples.gen.js";
 import "./style.css";
 

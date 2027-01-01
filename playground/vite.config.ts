@@ -124,9 +124,6 @@ export default defineConfig((conf): UserConfig => ({
     Inspect(),
     tailwindcss(),
   ],
-  optimizeDeps: {
-    // link: ['vite-react-ts-components'],
-  },
   build: {
     outDir,
     rolldownOptions: {
@@ -138,6 +135,17 @@ export default defineConfig((conf): UserConfig => ({
             {
               name: "react-client",
               test: /node_modules\/react-dom\/client\.js$/,
+            },
+            // Keep the router and menu cached when the example list changes.
+            {
+              name: "router",
+              test: /node_modules\/(?:@remix-run\/router|react-router(?:-dom)?)\//,
+            },
+            {
+              name: "mantine-shell",
+              // Group only the menu components. Matching all of Mantine would
+              // preload controls used exclusively by lazy examples.
+              test: /node_modules\/@mantine\/core\/esm\/components\/(?:AppShell|TextInput|ScrollArea)\//,
             },
           ],
         },
