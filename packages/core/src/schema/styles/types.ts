@@ -14,9 +14,19 @@ export type StyleConfig = {
   readonly propSchema: StylePropSchema;
 };
 
-// StyleImplementation contains the "implementation" info about a Style element.
-// Currently, the implementation is always a TipTap Mark
+// StyleImplementation contains the "implementation" info for a style.
+// Currently, the implementation is always a TipTap Mark.
 export type StyleImplementation<T extends StyleConfig> = {
+  /**
+   * Names of other BlockNote text styles that cannot be active on the same text.
+   * Applying this style replaces any listed style. Applying a listed style while
+   * this style is active has no effect unless the listed style also excludes
+   * this one. This applies both to selected text and to styles set for typing.
+   *
+   * Names outside the editor's style schema are ignored. A style still excludes
+   * itself. Omit this option to keep the style's existing exclusion behavior.
+   */
+  readonly excludes?: readonly string[];
   mark: Mark;
   render: (
     value: T["propSchema"] extends "boolean" ? undefined : string,

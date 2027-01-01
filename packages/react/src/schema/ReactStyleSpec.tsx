@@ -3,6 +3,7 @@ import {
   type Extension,
   type ExtensionFactoryInstance,
   StyleConfig,
+  type StyleImplementation,
   addStyleAttributes,
   createInternalStyleSpec,
   getStyleParseRules,
@@ -19,7 +20,10 @@ import { renderToDOMSpec } from "./@util/ReactRenderUtil.js";
 // this file is mostly analogoues to `customBlocks.ts`, but for React blocks
 
 // extend BlockConfig but use a React render function
-export type ReactCustomStyleImplementation<T extends StyleConfig> = {
+export type ReactCustomStyleImplementation<T extends StyleConfig> = Pick<
+  StyleImplementation<T>,
+  "excludes"
+> & {
   render: FC<{
     value: T["propSchema"] extends "boolean" ? undefined : string;
     contentRef: (el: HTMLElement | null) => void;
