@@ -23,6 +23,7 @@ export * from "./SuggestionMenu/SuggestionMenu.js";
 export * from "./TableHandles/TableHandles.js";
 export * from "./TableHandles/TableReorder.js";
 export * from "../blocks/Table/TableBehaviorExtension.js";
+export * from "./TableOfContents/TableOfContents.js";
 export * from "./TrailingNode/TrailingNode.js";
 export * from "./tiptap-extensions/UniqueID/UniqueID.js";
 export * from "./Versioning/index.js";
