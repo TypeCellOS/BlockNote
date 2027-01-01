@@ -63,7 +63,9 @@ BASIC STYLES
 .bn-block-content::before {
   content: "";
   margin-inline-end: 0;
-  transition: all 0.2s;
+  transition:
+    min-width 0.2s,
+    padding-inline-end 0.2s;
   /* Workaround for selection issue on Chrome, see #1588 and also here:
   https://discuss.prosemirror.net/t/mouse-down-selection-behaviour-different-on-chrome/8426
   The :before element causes the selection to be set in the wrong place vs
@@ -123,7 +125,7 @@ NESTED BLOCKS
   position: absolute;
   inset-inline-start: -20px;
   height: 100%;
-  transition: all 0.2s 0.1s;
+  transition: height 0.2s 0.1s;
 }
 
 .bn-block-group
@@ -671,6 +673,9 @@ NESTED BLOCKS
   border-radius: 0;
   box-shadow: none;
   color: transparent;
+  font-size: 16px;
+  font-style: normal;
+  font-weight: 400;
   height: 0;
   left: 0;
   margin-top: 4px;
