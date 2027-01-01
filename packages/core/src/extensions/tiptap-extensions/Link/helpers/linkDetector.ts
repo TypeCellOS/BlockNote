@@ -429,17 +429,13 @@ function linkToken(
   end: number,
   defaultProtocol: string,
 ): LinkMatch {
-  const type =
-    value.includes("@") &&
-    !value.includes("://") &&
-    !value.startsWith("mailto:")
-      ? "email"
-      : "url";
+  // isSingleUrl() accepts no bare email addresses. An `@` is part of the path,
+  // as in `youtube.com/@blender`.
   return {
-    type,
+    type: "url",
     value,
     isLink: true,
-    href: buildHref(value, type, defaultProtocol),
+    href: buildHref(value, "url", defaultProtocol),
     start,
     end,
   };
