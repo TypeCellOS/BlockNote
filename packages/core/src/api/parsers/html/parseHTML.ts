@@ -100,7 +100,11 @@ export function HTMLToBlocks<
   // Lift images before list normalization so a nested list after an image
   // stays in its item. Without an image block, keep the surrounding text together.
   if (pmSchema.nodes["image"]) {
-    moveImagesOutOfText(htmlNode);
+    moveImagesOutOfText(htmlNode, {
+      // With both table types in the schema, the HTML parses as a simple table.
+      cellsHoldBlocks:
+        !!pmSchema.nodes["blockTable"] && !pmSchema.nodes["table"],
+    });
   }
   normalizeNestedLists(htmlNode);
   preprocessHTMLWhitespace(htmlNode);
