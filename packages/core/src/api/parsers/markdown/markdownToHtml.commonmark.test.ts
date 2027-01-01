@@ -149,6 +149,18 @@ describe("markdownToHtml CommonMark 0.31.2 examples", () => {
       [268, "003. ok\n", '<ol start="3"><li><p>ok</p></li></ol>'],
       [277, "-  foo\n\n   bar\n", "<ul><li><p>foo</p><p>bar</p></li></ul>"],
       [
+        281,
+        "- foo\n-\n- bar\n",
+        "<ul><li><p>foo</p></li><li><p></p></li><li><p>bar</p></li></ul>",
+      ],
+      [
+        283,
+        "1. foo\n2.\n3. bar\n",
+        "<ol><li><p>foo</p></li><li><p></p></li><li><p>bar</p></li></ol>",
+      ],
+      [284, "*\n", "<ul><li><p></p></li></ul>"],
+      [285, "foo\n*\n\nfoo\n1.\n", "<p>foo<br>*</p><p>foo<br>1.</p>"],
+      [
         291,
         "  1.  A paragraph\n    with two lines.\n",
         "<ol><li><p>A paragraph<br>with two lines.</p></li></ol>",
