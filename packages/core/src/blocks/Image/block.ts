@@ -67,16 +67,16 @@ export const imageParse =
     };
   };
 
-export const imageRender =
-  (config: ImageOptions = {}) =>
-  (
+export const imageRender = (config: ImageOptions = {}) =>
+  function (
+    this: { renderType?: "dom" | "nodeView" } | void,
     block: BlockFromConfig<ReturnType<typeof createImageBlockConfig>, any, any>,
     editor: BlockNoteEditor<
       Record<"image", ReturnType<typeof createImageBlockConfig>>,
       any,
       any
     >,
-  ) => {
+  ) {
     const icon = document.createElement("div");
     icon.innerHTML = config.icon ?? FILE_IMAGE_ICON_SVG;
 
@@ -86,9 +86,21 @@ export const imageRender =
     const image = document.createElement("img");
     image.className = "bn-visual-media";
     if (editor.resolveFileUrl) {
-      void editor.resolveFileUrl(block.props.url).then((downloadUrl) => {
-        image.src = downloadUrl;
-      });
+      // Hide the broken image in the editor while keeping its alt text
+      // accessible. Static HTML can't wait for the URL to resolve.
+      if (this?.renderType === "nodeView") {
+        image.style.opacity = "0";
+      }
+      void editor.resolveFileUrl(block.props.url).then(
+        (downloadUrl) => {
+          image.src = downloadUrl;
+          image.style.opacity = "";
+        },
+        () => {
+          // Let the browser show the alternative text on failure.
+          image.style.opacity = "";
+        },
+      );
     } else {
       image.src = block.props.url;
     }
