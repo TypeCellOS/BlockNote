@@ -186,6 +186,12 @@ describe("findLinks() baseline behavior", () => {
       expect(findLinks("https://")).toHaveLength(0);
     });
 
+    it("skips invalid URLs and keeps the other links", () => {
+      const results = findLinks("münchen.de:99999 xn--é.de example.org");
+      expect(results).toHaveLength(1);
+      expect(results[0].value).toBe("example.org");
+    });
+
     it("does not detect bare IP addresses", () => {
       expect(findLinks("192.168.1.1")).toHaveLength(0);
     });
