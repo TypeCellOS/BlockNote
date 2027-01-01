@@ -37,10 +37,14 @@ function shouldAutoLink(url: string): boolean {
   if (hasProtocol || (hasMaybeProtocol && !url.includes("@"))) {
     return true;
   }
-  // Strip the path and the userinfo (user:pass@) if present, then the port. An
-  // `@` in the path, as in `youtube.com/@blender`, is no userinfo.
-  const authority = url.split(/[/?#]/)[0];
-  const hostname = authority.split("@").pop()!.split(":")[0];
+  // Strip the path, as an `@` in it is no userinfo (`youtube.com/@blender`). The
+  // address of a mailto URL can be in its query (`mailto:?to=user@example.com`).
+  const authority = /^mailto:/i.test(url) ? url : url.split(/[/?#]/)[0];
+  // Strip userinfo (user:pass@) if present, then extract hostname
+  const hostname = authority
+    .split("@")
+    .pop()!
+    .split(/[/?#:]/)[0];
 
   // Don't auto-link IP addresses without protocol
   if (/^\d{1,3}(\.\d{1,3}){3}$/.test(hostname)) {

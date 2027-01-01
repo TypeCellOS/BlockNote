@@ -117,6 +117,19 @@ describe("Link extension autolink behavior", () => {
       expect(links[0].href).toBe("https://youtube.com/@blender");
     });
 
+    it("autolinks a mailto URL with its address in the query", async ({
+      createEditor,
+    }) => {
+      const editor = await createEditor();
+      const links = typeTextThenSpace(
+        editor,
+        "test-block",
+        "mailto:?to=user@example.com",
+      );
+      expect(links).toHaveLength(1);
+      expect(links[0].href).toBe("mailto:?to=user@example.com");
+    });
+
     it("autolinks URL with path and query", async ({ createEditor }) => {
       const editor = await createEditor();
       const links = typeTextThenSpace(
