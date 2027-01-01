@@ -26,7 +26,7 @@ import {
 } from "../extensions/index.js";
 import { UniqueID } from "../extensions/tiptap-extensions/UniqueID/UniqueID.js";
 import type { Dictionary } from "../i18n/dictionary.js";
-import { en } from "../i18n/locales/index.js";
+import { en } from "../i18n/locales/en.js";
 import type {
   BlockIdentifier,
   BlockNoteDOMAttributes,

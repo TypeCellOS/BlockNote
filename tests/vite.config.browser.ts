@@ -3,7 +3,16 @@ import * as fs from "fs";
 import * as path from "path";
 import { configDefaults, defineConfig, type UserConfig } from "vite-plus";
 import { playwright } from "vite-plus/test/browser/providers/playwright";
+import { BaseSequencer, type TestSpecification } from "vite-plus/test/node";
+import { selectBrowserShard } from "./src/browserSharding.js";
 import * as commands from "./src/commands/transport/index.js";
+
+class BrowserSequencer extends BaseSequencer {
+  override async shard(files: TestSpecification[]) {
+    const { root, shard } = this.ctx.config;
+    return shard ? selectBrowserShard(files, root, shard) : files;
+  }
+}
 
 // For the desktop instances: end-to-end/mobile runs only in the "android"
 // instance. An instance-level `exclude` replaces the resolved base exclude
@@ -190,6 +199,10 @@ export default defineConfig(
         },
       },
       test: {
+        sequence:
+          process.env.BLOCKNOTE_E2E_GROUP === "non-pdf"
+            ? { sequencer: BrowserSequencer }
+            : undefined,
         // Preserve Vitest 4 mock history during the toolchain upgrade.
         clearMocks: false,
         name: "e2e",

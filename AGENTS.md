@@ -29,6 +29,13 @@ Workspace tasks are defined in the root `package.json` and `vite.config.ts`.
 
 ONLY USE `vp` or `pnpm`, never `npm` or `yarn`. `vpx` can do what `pnpx` does
 
+# Fast feedback
+
+- After `vp install`, use `vpr <script>` as shorthand for `vp run <script>`. Use `vp check --fix <files>` for quick local checks and review the diff.
+- After an edit, run `vp test run --since-last-run` from the owning package (experimental). If selection is empty or uncertain, run the full package with `vp test run`. Use `--last-failed` only to retry known failures.
+- `vp run test:node` skips built-package smoke tests. After building, use `vp run test:fresh` for an uncached CI-equivalent Node and docs run with shared workers, or `vp run test` to reuse per-package results after edits. Before finishing, run `vp run lint`, check formatting, build, and run the full tests. Use the browser workflows above for browser changes.
+- Diagnose cache misses with `vp run --dry-run --json <task>`.
+
 # Common Entry Points
 
 When writing a new feature, bug fix, or other modification, it may not be immediately clear where the code for it should be. There are a few files which are good to start looking in when this is the case:

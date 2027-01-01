@@ -137,9 +137,9 @@ describe("CheckListItem", () => {
       page,
     }) => {
       await setupEditor({ initialContent: checklist(), props });
-      await expect
-        .element(page.getByRole("checkbox"))
-        .toHaveAccessibleName("Task");
+      const checkbox = page.getByRole("checkbox");
+      await expect.element(checkbox).toBeVisible();
+      expect(checkbox.element()).toHaveAccessibleName("Task");
     });
     it("exposes checked state through the native checkbox", async ({
       setupEditor,
@@ -188,10 +188,11 @@ describe("CheckListItem", () => {
       checkbox.element().focus();
       await pressKey("Space");
       await expect.element(checkbox).toBeChecked();
-      await expect.element(checkbox).toHaveFocus();
+      // A later refocus would mask the loss of focus during the toggle.
+      expect(checkbox.element()).toHaveFocus();
       await pressKey("Space");
       await expect.element(checkbox).not.toBeChecked();
-      await expect.element(checkbox).toHaveFocus();
+      expect(checkbox.element()).toHaveFocus();
     });
     it("allows forward and backward traversal past a disabled read-only checkbox", async ({
       setupEditor,

@@ -306,9 +306,11 @@ describe("Code", () => {
         ],
         props,
       });
-      await expect
-        .element(page.getByRole("combobox").filter({ hasText: "JavaScript" }))
-        .toHaveAccessibleName(/language/i);
+      const picker = page
+        .getByRole("combobox")
+        .filter({ hasText: "JavaScript" });
+      await expect.element(picker).toBeVisible();
+      expect(picker.element()).toHaveAccessibleName(/language/i);
     });
 
     it.for([true, false])(
@@ -596,7 +598,8 @@ describe("Code", () => {
       // Native select typeahead chooses Shell without relying on OS popup keys.
       await pressKey("s");
       await expect.element(picker).toHaveValue("shellscript");
-      await expect.element(picker).toHaveFocus();
+      // Check retention at the value change, before focus can be restored.
+      expect(picker.element()).toHaveFocus();
     });
 
     it("skips the disabled picker in read-only mode", async ({
