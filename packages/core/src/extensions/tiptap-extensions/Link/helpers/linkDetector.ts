@@ -173,6 +173,18 @@ function isValidTld(hostname: string): boolean {
 }
 
 /**
+ * Get the hostname of a schemeless URL. Returns `undefined` for a text that only
+ * looks like a URL, such as `münchen.de:99999`.
+ */
+function parseHostname(value: string): string | undefined {
+  try {
+    return new URL("http://" + value).hostname;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Build the href for a URL value, prepending the default protocol if needed.
  */
 function buildHref(
@@ -291,8 +303,8 @@ export function findLinks(text: string, options?: FindOptions): LinkMatch[] {
 
     // For schemeless URLs, validate TLD
     if (raw.type === "url" && !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(value)) {
-      const hostname = new URL("http://" + value).hostname;
-      if (!isValidTld(hostname)) {
+      const hostname = parseHostname(value);
+      if (hostname === undefined || !isValidTld(hostname)) {
         continue;
       }
     }
