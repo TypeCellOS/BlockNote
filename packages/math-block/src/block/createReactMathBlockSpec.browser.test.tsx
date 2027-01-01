@@ -1,6 +1,7 @@
 import "@blocknote/core/style.css";
 
 import { BlockNoteSchema } from "@blocknote/core";
+import { TextSelection } from "prosemirror-state";
 import { flushSync } from "react-dom";
 import { describe, expect } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
@@ -295,6 +296,196 @@ describe("Math block source popup keyboard handling", () => {
     });
   });
 
+  describe("deleting a block with an empty source", () => {
+    async function setupEmpty(setupEditor: SetupEditor) {
+      await setup(setupEditor, [
+        { id: "math", type: "mathBlock", content: "" },
+        { id: "after", type: "paragraph", content: "after" },
+      ]);
+    }
+
+    /** Clicks the preview, which opens the source popup on the empty source. */
+    async function openEmptySource() {
+      const preview = previewRoot()?.querySelector<HTMLElement>(
+        ".bn-preview-container",
+      );
+      if (!preview) {
+        throw new Error("Math preview did not render");
+      }
+
+      await userEvent.click(preview);
+      await expectPopup(true);
+    }
+
+    it.for(["Delete", "Backspace"])(
+      "%s removes the block and keeps the next block",
+      async (key, { setupEditor }) => {
+        await setupEmpty(setupEditor);
+        await openEmptySource();
+
+        // Core's forward delete would remove the next block and drop its text.
+        expect(pressKey(key)).toBe(true);
+        expect(editor.document.map((block) => block.id)).toEqual(["after"]);
+        expect(editor.getBlock("after")?.content).toEqual([
+          { type: "text", text: "after", styles: {} },
+        ]);
+      },
+    );
+
+    it.for(["Delete", "Backspace"])(
+      "%s turns a block with children into a paragraph and keeps them",
+      async (key, { setupEditor }) => {
+        await setup(setupEditor, [
+          {
+            id: "math",
+            type: "mathBlock",
+            content: "",
+            children: [
+              { id: "child", type: "paragraph", content: "child" },
+              { id: "last", type: "paragraph", content: "last" },
+            ],
+          },
+          { id: "after", type: "paragraph", content: "after" },
+        ]);
+        const [math, after] = editor.document;
+        await openEmptySource();
+
+        expect(pressKey(key)).toBe(true);
+        expect(editor.document).toEqual([
+          expect.objectContaining({
+            id: "math",
+            type: "paragraph",
+            content: [],
+            children: math.children,
+          }),
+          after,
+        ]);
+        expect(editor.getTextCursorPosition().block.id).toBe("math");
+      },
+    );
+  });
+
+  describe("deleting a selection that reaches past the block", () => {
+    it.for([
+      { open: true, key: "Delete" },
+      { open: true, key: "Backspace" },
+      { open: false, key: "Delete" },
+      { open: false, key: "Backspace" },
+    ])(
+      "keeps unselected children with $key and popup open: $open",
+      async ({ open, key }, { setupEditor }) => {
+        await setup(setupEditor, [
+          {
+            id: "math",
+            type: "mathBlock",
+            content: "",
+            children: [
+              { id: "child", type: "paragraph", content: "abcdef" },
+              { id: "last", type: "paragraph", content: "last" },
+            ],
+          },
+          { id: "after", type: "paragraph", content: "after" },
+        ]);
+        const [math, after] = editor.document;
+        editor.setTextCursorPosition("child", "start");
+        const childStart = editor.transact((tr) => tr.selection.from);
+        editor.setTextCursorPosition("math", "end");
+        if (open) {
+          pressKey("Enter");
+          await expectPopup(true);
+        }
+
+        // Selects from the empty source to the middle of the first child.
+        editor.transact((tr) =>
+          tr.setSelection(
+            TextSelection.create(tr.doc, tr.selection.from, childStart + 3),
+          ),
+        );
+        await expectPopup(open);
+        pressKey(key);
+
+        expect(editor.document).toEqual([
+          {
+            ...math,
+            content: [{ type: "text", text: "def", styles: {} }],
+            children: [math.children[1]],
+          },
+          after,
+        ]);
+      },
+    );
+
+    it.for([
+      { open: true, key: "Delete" },
+      { open: false, key: "Backspace" },
+    ])(
+      "preserves unselected source with $key and popup open: $open",
+      async ({ open, key }, { setupEditor }) => {
+        await setup(setupEditor, [
+          { id: "before", type: "paragraph", content: "" },
+          { id: "math", type: "mathBlock", content: "a^2" },
+          { id: "after", type: "paragraph", content: "after" },
+        ]);
+        editor.setTextCursorPosition("math", "start");
+        if (open) {
+          pressKey("Enter");
+          await expectPopup(true);
+        }
+
+        // The anchor is at the source start and the head at the preceding
+        // empty paragraph end, so none of the formula text is selected.
+        editor.setSelection("math", "before");
+        expect(editor.getSelection()?.blocks.map(({ id }) => id)).toEqual([
+          "before",
+          "math",
+        ]);
+        await expectPopup(open);
+        pressKey(key);
+
+        // The selected empty paragraph is gone, so the deletion did happen.
+        expect(editor.document.map(({ id }) => id)).toEqual(["math", "after"]);
+        expect(editor.getBlock("math")?.content).toEqual([
+          { type: "text", text: "a^2", styles: {} },
+        ]);
+        expect(editor.getBlock("after")?.content).toEqual([
+          { type: "text", text: "after", styles: {} },
+        ]);
+      },
+    );
+
+    it.for([
+      { open: true, key: "Backspace" },
+      { open: false, key: "Delete" },
+    ])(
+      "deletes selected following text with $key and popup open: $open",
+      async ({ open, key }, { setupEditor }) => {
+        await setup(setupEditor, [
+          { id: "before", type: "paragraph", content: "before" },
+          { id: "math", type: "mathBlock", content: "" },
+          { id: "after", type: "paragraph", content: "after" },
+        ]);
+        editor.setTextCursorPosition("math", "start");
+        if (open) {
+          pressKey("Enter");
+          await expectPopup(true);
+        }
+        editor.setSelection("math", "after");
+        expect(editor.getSelection()?.blocks.map(({ id }) => id)).toEqual([
+          "math",
+          "after",
+        ]);
+        await expectPopup(open);
+        pressKey(key);
+
+        expect(editor.document).toHaveLength(2);
+        expect(editor.getBlock("before")?.content).toEqual([
+          { type: "text", text: "before", styles: {} },
+        ]);
+        expect(editor.document[1].content).toEqual([]);
+      },
+    );
+  });
+
   it.for(["mathBlock", "image"] as const)(
     "stops between a closed equation and a following %s (#3508)",
     async (type, { setupEditor }) => {
@@ -313,6 +504,29 @@ describe("Math block source popup keyboard handling", () => {
         first,
         expect.objectContaining({ type: "paragraph", content: [] }),
         last,
+      ]);
+    },
+  );
+
+  it.for(["Delete", "Backspace"])(
+    "%s at the gap between two equations keeps both",
+    async (key, { setupEditor }) => {
+      await setup(setupEditor, [
+        { id: "math", type: "mathBlock", content: "a^2" },
+        { id: "next", type: "mathBlock", content: "b^2" },
+      ]);
+      const before = editor.document;
+      editor.setTextCursorPosition("math", "start");
+      editor.focus();
+      await userEvent.keyboard(`{ArrowRight}{${key}}`);
+      expect(editor.document).toEqual(before);
+
+      // Typing lands between the equations, so the caret was at the gap.
+      await userEvent.keyboard("x");
+      expect(editor.document).toMatchObject([
+        before[0],
+        { type: "paragraph", content: [{ text: "x" }] },
+        before[1],
       ]);
     },
   );

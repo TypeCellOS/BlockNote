@@ -166,22 +166,55 @@ export const SourceBlockWithPreviewExtension = createExtension(
         });
         signal.addEventListener("abort", unsubscribeSelectionChange);
 
-        // While the popup is closed, prevents editing of the (hidden) source. Handled here rather
-        // than in `keyboardShortcuts` as it needs to match any text-input key, which a keymap
-        // can't express.
+        // Prevents editing of the hidden source while the popup is closed, and
+        // removes the block on deletion while the popup is closed, whatever
+        // its content. While the popup is open, deletion in an empty source
+        // removes the block, or resets it if it has children. Handled here
+        // rather than in `keyboardShortcuts` as it needs to match any
+        // text-input key, which a keymap can't express.
         const handleKeyDown = (event: KeyboardEvent) => {
           if (!editor.isEditable) {
             return;
           }
 
           const { block } = editor.getTextCursorPosition();
-          if (!blockHasPreview(block) || store.state.popupOpen === block.id) {
+          if (!blockHasPreview(block)) {
             return;
           }
 
-          if (event.key === "Backspace" || event.key === "Delete") {
+          const editing = store.state.popupOpen === block.id;
+          const deleting = event.key === "Backspace" || event.key === "Delete";
+          // Let ProseMirror delete selections that reach into another block,
+          // including a child, so only the selected content is deleted.
+          const { $from, $to } = editor.prosemirrorState.selection;
+          if (deleting && !$from.sameParent($to)) {
+            return;
+          }
+
+          // Deleting in a visible source is left to ProseMirror. An empty
+          // source has nothing to delete there, and a forward delete would let
+          // core delete the next block and drop its text, as the `text*` source
+          // can't hold its styles - so an empty source is handled below.
+          const sourceEmpty =
+            Array.isArray(block.content) && block.content.length === 0;
+          if (editing && (!deleting || !sourceEmpty)) {
+            return;
+          }
+
+          if (deleting) {
             event.preventDefault();
             event.stopImmediatePropagation();
+            if (editing && block.children.length > 0) {
+              // Removing the block would remove its children too, so reset it,
+              // as core's Backspace does.
+              const { implementation } = editor.schema.blockSpecs[block.type];
+              editor.updateBlock(
+                block.id,
+                implementation.keyboard(block).resetsTo,
+              );
+
+              return;
+            }
             editor.removeBlocks([block.id]);
 
             return;
