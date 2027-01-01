@@ -220,6 +220,12 @@ export default defineConfig({
       "blocknote/css-variable-layering": "error",
       "blocknote-dom/no-realm-dependent-dom-instanceof": "error",
       "no-console": "error",
+      "no-eval": "error",
+      "typescript/no-floating-promises": "error",
+      "typescript/switch-exhaustiveness-check": [
+        "error",
+        { considerDefaultExhaustiveForUnions: true },
+      ],
       curly: "warn",
       "@typescript-eslint/no-non-null-assertion": "off",
       "@typescript-eslint/no-explicit-any": "off",
