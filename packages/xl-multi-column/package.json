@@ -70,7 +70,7 @@
     "@tiptap/pm": "^3.31.4",
     "prosemirror-model": "^1.25.11",
     "prosemirror-state": "^1.4.4",
-    "prosemirror-view": "^1.42.5"
+    "prosemirror-view": "^1.44.4"
   },
   "devDependencies": {
     "react-icons": "^5.5.0",

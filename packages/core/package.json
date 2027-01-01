@@ -138,8 +138,8 @@
     "prosemirror-model": "^1.25.11",
     "prosemirror-state": "^1.4.4",
     "prosemirror-tables": "^1.8.5",
-    "prosemirror-transform": "^1.12.1",
-    "prosemirror-view": "^1.42.5",
+    "prosemirror-transform": "^1.13.0",
+    "prosemirror-view": "^1.44.4",
     "react-fast-compare": "^3.2.3"
   },
   "devDependencies": {

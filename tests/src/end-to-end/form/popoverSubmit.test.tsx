@@ -170,7 +170,7 @@ describe("Submitting a toolbar popover with Enter", () => {
       await mountTestingApp();
       await focusOnEditor();
       await userEvent.keyboard("link me");
-      await userEvent.keyboard("{Home}{Shift>}{End}{/Shift}");
+      await userEvent.keyboard("{Shift>}{Home}{/Shift}");
       await userEvent.click(await waitForSelector(LINK_BUTTON_SELECTOR));
       const input = (await waitForSelector(
         'input[name="url"]',
