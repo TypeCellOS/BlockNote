@@ -203,6 +203,25 @@ describe("findLinks() baseline behavior", () => {
       expect(results).toHaveLength(1);
       expect(results[0].value).toBe("sub.domain.example.com");
     });
+
+    it("detects domains with accented letters", () => {
+      expect(findLinks("siehe münchen.de und www.café.fr")).toMatchObject([
+        { value: "münchen.de", href: "http://münchen.de" },
+        { value: "www.café.fr", href: "http://www.café.fr" },
+      ]);
+    });
+
+    it("detects domains with accents as separate characters", () => {
+      const results = findLinks("mu\u0308nchen.de");
+      expect(results).toHaveLength(1);
+      expect(results[0].value).toBe("mu\u0308nchen.de");
+    });
+
+    it("detects domains in text without spaces", () => {
+      const results = findLinks("访问example.com查看");
+      expect(results).toHaveLength(1);
+      expect(results[0].value).toBe("example.com");
+    });
   });
 
   describe("URL position in text", () => {
@@ -250,6 +269,15 @@ describe("findLinks() baseline behavior", () => {
         isLink: true,
         value: "user@example.com",
         href: "mailto:user@example.com",
+      });
+    });
+
+    it("detects email addresses with accented letters", () => {
+      const results = findLinks("jürgen@müller.de");
+      expect(results).toHaveLength(1);
+      expect(results[0]).toMatchObject({
+        value: "jürgen@müller.de",
+        href: "mailto:jürgen@müller.de",
       });
     });
   });
