@@ -1,7 +1,10 @@
 import { describe, expect } from "vite-plus/test";
 
 import { BlockNoteSchema } from "../../../../blocks/BlockNoteSchema.js";
-import { defaultBlockSpecs } from "../../../../blocks/defaultBlocks.js";
+import {
+  defaultBlockSpecs,
+  type PartialBlock,
+} from "../../../../blocks/defaultBlocks.js";
 import { createBlockSpec } from "../../../../schema/index.js";
 
 // A block that leaves itself out of the external HTML.
@@ -116,5 +119,138 @@ describe("a block that exports as nothing", () => {
     expect(
       Array.from(dom.querySelectorAll("ol > li"), (item) => item.textContent),
     ).toEqual(["B"]);
+  });
+});
+
+describe("numbered list items with nested blocks", () => {
+  const lists = (dom: HTMLElement) =>
+    Array.from(dom.children, (el) => [
+      el.tagName,
+      el.getAttribute("start"),
+      el.textContent,
+    ]);
+
+  it("keeps counting after blocks that are un-nested from an item", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor({ mountType: false });
+    const blocks: PartialBlock[] = [
+      { type: "numberedListItem", content: "A" },
+      {
+        type: "numberedListItem",
+        content: "B",
+        children: [{ type: "paragraph", content: "note" }],
+      },
+      { type: "numberedListItem", content: "C" },
+      { type: "numberedListItem", content: "D" },
+    ];
+
+    expect(lists(parseHTML(editor.blocksToHTMLLossy(blocks)))).toEqual([
+      ["OL", null, "AB"],
+      ["P", null, "note"],
+      ["OL", "3", "CD"],
+    ]);
+    expect(editor.blocksToMarkdownLossy(blocks)).toBe(
+      "1. A\n2. B\n\nnote\n\n3. C\n4. D\n",
+    );
+  });
+
+  it("counts on from a custom start number", async ({ setupEditor }) => {
+    const { editor } = await setupEditor({ mountType: false });
+
+    expect(
+      editor.blocksToMarkdownLossy([
+        {
+          type: "numberedListItem",
+          content: "A",
+          props: { start: 5 },
+          children: [{ type: "paragraph", content: "note" }],
+        },
+        { type: "numberedListItem", content: "B" },
+      ]),
+    ).toBe("5. A\n\nnote\n\n6. B\n");
+  });
+
+  it("does not add an item to a list un-nested from the item before it", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor({ mountType: false });
+
+    expect(
+      lists(
+        parseHTML(
+          editor.blocksToHTMLLossy([
+            {
+              type: "numberedListItem",
+              content: "A",
+              children: [
+                { type: "paragraph", content: "note" },
+                { type: "numberedListItem", content: "nested" },
+              ],
+            },
+            { type: "numberedListItem", content: "B" },
+          ]),
+        ),
+      ),
+    ).toEqual([
+      ["OL", null, "A"],
+      ["P", null, "note"],
+      ["OL", null, "nested"],
+      ["OL", "2", "B"],
+    ]);
+  });
+
+  it("does not add an item to a list un-nested from a paragraph before it", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor({ mountType: false });
+
+    expect(
+      lists(
+        parseHTML(
+          editor.blocksToHTMLLossy([
+            {
+              type: "paragraph",
+              content: "intro",
+              children: [{ type: "numberedListItem", content: "X" }],
+            },
+            {
+              type: "numberedListItem",
+              content: "B",
+              children: [{ type: "paragraph", content: "note" }],
+            },
+            { type: "numberedListItem", content: "C" },
+          ]),
+        ),
+      ),
+    ).toEqual([
+      ["P", null, "intro"],
+      ["OL", null, "X"],
+      ["OL", null, "B"],
+      ["P", null, "note"],
+      ["OL", "2", "C"],
+    ]);
+  });
+
+  it("starts at 1 again after a block that is not in the list", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor({ mountType: false });
+
+    expect(
+      lists(
+        parseHTML(
+          editor.blocksToHTMLLossy([
+            { type: "numberedListItem", content: "A" },
+            { type: "paragraph", content: "break" },
+            { type: "numberedListItem", content: "B" },
+          ]),
+        ),
+      ),
+    ).toEqual([
+      ["OL", null, "A"],
+      ["P", null, "break"],
+      ["OL", null, "B"],
+    ]);
   });
 });
