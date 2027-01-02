@@ -359,7 +359,7 @@ export function tokenizeLink(
 }
 
 /**
- * Check if a string is a single complete URL (no extra chars).
+ * Check if a string is a single complete URL or email address (no extra chars).
  */
 function isSingleUrl(text: string): boolean {
   // Protocol URLs
@@ -375,6 +375,13 @@ function isSingleUrl(text: string): boolean {
   // Special hosts (e.g., localhost)
   if (SPECIAL_HOSTS.has(text.toLowerCase())) {
     return true;
+  }
+
+  // Bare email addresses: user@hostname.tld
+  const emailFull =
+    /^[a-zA-Z0-9._%+-]+@(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}$/;
+  if (emailFull.test(text)) {
+    return isValidTld(text);
   }
 
   // Schemeless URLs: hostname.tld with optional port and path

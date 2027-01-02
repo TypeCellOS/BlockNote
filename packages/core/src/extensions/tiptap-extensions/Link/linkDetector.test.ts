@@ -317,6 +317,17 @@ describe("tokenizeLink() baseline behavior", () => {
       });
     });
 
+    it("tokenizes email address as single email token", () => {
+      const tokens = tokenizeToObjects("first.last+tag@mail.example.com");
+      expect(tokens).toHaveLength(1);
+      expect(tokens[0]).toMatchObject({
+        type: "email",
+        isLink: true,
+        value: "first.last+tag@mail.example.com",
+        href: "mailto:first.last+tag@mail.example.com",
+      });
+    });
+
     it("tokenizes short TLD (2 chars) as link", () => {
       const tokens = tokenizeToObjects("test.co");
       expect(tokens).toHaveLength(1);
@@ -379,6 +390,15 @@ describe("tokenizeLink() baseline behavior", () => {
       expect(tokens).toHaveLength(1);
       expect(tokens[0].isLink).toBe(false);
     });
+
+    it.each(["user@", "@example.com", "user@example", "a@b@example.com"])(
+      "tokenizes incomplete email address %s as non-link",
+      (text) => {
+        const tokens = tokenizeToObjects(text);
+        expect(tokens).toHaveLength(1);
+        expect(tokens[0].isLink).toBe(false);
+      },
+    );
 
     it("tokenizes domain with trailing number as non-link", () => {
       // This is a key behavior: example.com1 is NOT a valid link

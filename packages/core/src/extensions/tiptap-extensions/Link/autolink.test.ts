@@ -110,6 +110,44 @@ describe("Link extension autolink behavior", () => {
     });
   });
 
+  describe("email addresses", () => {
+    it("autolinks an email address with a mailto href", async ({
+      createEditor,
+    }) => {
+      const editor = await createEditor();
+      const links = typeTextThenSpace(editor, "test-block", "user@example.com");
+      expect(links).toHaveLength(1);
+      expect(links[0].href).toBe("mailto:user@example.com");
+      expect(links[0].text).toBe("user@example.com");
+    });
+
+    it("autolinks an email address in parentheses, linking only the address", async ({
+      createEditor,
+    }) => {
+      const editor = await createEditor();
+      const links = typeTextThenSpace(
+        editor,
+        "test-block",
+        "(user@example.com)",
+      );
+      expect(links).toHaveLength(1);
+      expect(links[0].href).toBe("mailto:user@example.com");
+      expect(links[0].text).toBe("user@example.com");
+    });
+
+    it("does not autolink an email address with an invalid TLD", async ({
+      createEditor,
+    }) => {
+      const editor = await createEditor();
+      const links = typeTextThenSpace(
+        editor,
+        "test-block",
+        "user@example.com1",
+      );
+      expect(links).toHaveLength(0);
+    });
+  });
+
   describe("should NOT autolink", () => {
     it("does not autolink plain text", async ({ createEditor }) => {
       const editor = await createEditor();
