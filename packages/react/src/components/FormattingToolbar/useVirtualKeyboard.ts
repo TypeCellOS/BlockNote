@@ -98,19 +98,36 @@ export function useVirtualKeyboard(): boolean {
     const scrollContainers = () =>
       document.querySelectorAll<HTMLElement>(".bn-scroll-container");
 
-    const publishViewport = () => {
-      html.style.setProperty("--bn-vv-top", `${vp?.offsetTop ?? 0}px`);
-      html.style.setProperty("--bn-vv-left", `${vp?.offsetLeft ?? 0}px`);
-      html.style.setProperty(
+    function setViewportProperty(
+      property: (typeof VIEWPORT_PROPERTIES)[number],
+      value: string,
+    ) {
+      if (html.style.getPropertyValue(property) !== value) {
+        html.style.setProperty(property, value);
+      }
+    }
+
+    function clearViewport() {
+      for (const property of VIEWPORT_PROPERTIES) {
+        if (html.style.getPropertyValue(property) !== "") {
+          html.style.removeProperty(property);
+        }
+      }
+    }
+
+    function publishViewport() {
+      setViewportProperty("--bn-vv-top", `${vp?.offsetTop ?? 0}px`);
+      setViewportProperty("--bn-vv-left", `${vp?.offsetLeft ?? 0}px`);
+      setViewportProperty(
         "--bn-vv-width",
         `${vp?.width ?? window.innerWidth}px`,
       );
-      html.style.setProperty(
+      setViewportProperty(
         "--bn-vv-height",
         `${vp?.height ?? window.innerHeight}px`,
       );
-      html.style.setProperty("--bn-vv-scale", `${vp?.scale ?? 1}`);
-    };
+      setViewportProperty("--bn-vv-scale", `${vp?.scale ?? 1}`);
+    }
 
     // A pinned `bn-scroll-container` contains its overscroll, except at its
     // top with the keyboard closed, where the overscroll must reach the
@@ -125,8 +142,13 @@ export function useVirtualKeyboard(): boolean {
     const update = () => {
       const keyboardOpen = isVirtualKeyboardOpen();
       setOpen(keyboardOpen);
-      publishViewport();
-      for (const container of scrollContainers()) {
+      const containers = scrollContainers();
+      if (keyboardOpen || containers.length > 0) {
+        publishViewport();
+      } else {
+        clearViewport();
+      }
+      for (const container of containers) {
         markPullToRefresh(container, keyboardOpen);
       }
     };
@@ -161,9 +183,7 @@ export function useVirtualKeyboard(): boolean {
       if (viewportPublishers === 0) {
         // Last publisher gone: nothing on the page positions itself from the
         // properties any more, so take them and the keyboard baseline down.
-        for (const property of VIEWPORT_PROPERTIES) {
-          html.style.removeProperty(property);
-        }
+        clearViewport();
         for (const container of scrollContainers()) {
           container.removeAttribute("data-bn-allow-pull-to-refresh");
         }
