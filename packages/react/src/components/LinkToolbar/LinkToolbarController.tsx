@@ -72,6 +72,10 @@ export const LinkToolbarController = (props: {
     }
 
     const textCursorCallback = () => {
+      if (!editor.isFocused({ includeEditorUI: true })) {
+        return;
+      }
+
       const textCursorLink = linkToolbar.getLinkAtSelection();
       const element = textCursorLink
         ? linkToolbar.getLinkElementAtPos(textCursorLink.range.from)
@@ -131,15 +135,49 @@ export const LinkToolbarController = (props: {
       });
     };
 
-    const destroyOnChangeHandler = editor.onChange(textCursorCallback);
+    const destroyOnChangeHandler = editor.onChange(() => {
+      if (!editor.isFocused({ includeEditorUI: true })) {
+        // Document edits can shift or remove a hovered link's stored range;
+        // invalidate it so a later edit or delete cannot target a stale position.
+        if (link !== undefined) {
+          setLink(undefined);
+          setToolbarOpen(false);
+          setToolbarPositionFrozen(false);
+        }
+        return;
+      }
+
+      textCursorCallback();
+    });
     const destroyOnSelectionChangeHandler =
       editor.onSelectionChange(textCursorCallback);
+    const destroyOnFocusChangeHandler = editor.onFocusChange(
+      (_editor, { focused }) => {
+        if (!focused) {
+          if (link?.cursorType === "text") {
+            setLink(undefined);
+            setToolbarOpen(false);
+            setToolbarPositionFrozen(false);
+          }
+          return;
+        }
+
+        // Only re-evaluate when focus enters the content area itself; moving
+        // focus into editor UI (such as a hover toolbar's edit form) should not
+        // replace or clear a hover-opened toolbar.
+        if (editor.isFocused()) {
+          textCursorCallback();
+        }
+      },
+      { includeEditorUI: true },
+    );
 
     editorDOMElement?.addEventListener("mouseover", mouseCursorCallback);
 
     return () => {
       destroyOnChangeHandler();
       destroyOnSelectionChangeHandler();
+      destroyOnFocusChangeHandler();
       editorDOMElement?.removeEventListener("mouseover", mouseCursorCallback);
     };
   }, [
