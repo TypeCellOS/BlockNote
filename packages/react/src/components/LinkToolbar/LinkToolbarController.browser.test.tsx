@@ -481,6 +481,37 @@ describe("LinkToolbarController", () => {
         .element(page.getByPlaceholder("Edit URL"))
         .toHaveValue("https://other.example");
     });
+
+    it("closes a hover toolbar when an unfocused document update shifts its link", async ({
+      setupEditor,
+      page,
+      positionalMouse,
+    }) => {
+      const { editor } = await setupEditor({
+        initialContent,
+        props: viewProps,
+        children: controller,
+      });
+      const toolbar = page.getByRole("toolbar");
+      const otherLink = page.getByRole("link", {
+        name: "Other link",
+        exact: true,
+      });
+
+      await otherLink.hover();
+      const box = otherLink.element().getBoundingClientRect();
+      await positionalMouse({
+        type: "move",
+        x: box.left + box.width / 4,
+        y: box.top + box.height / 2,
+      });
+      await expect.element(toolbar).toBeVisible();
+
+      editor.updateBlock("plain", {
+        content: "Inserted text shifting positions before the hovered link",
+      });
+      await expect.element(toolbar).not.toBeInTheDocument();
+    });
   });
 
   describe("keyboard", () => {

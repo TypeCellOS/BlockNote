@@ -135,7 +135,20 @@ export const LinkToolbarController = (props: {
       });
     };
 
-    const destroyOnChangeHandler = editor.onChange(textCursorCallback);
+    const destroyOnChangeHandler = editor.onChange(() => {
+      if (!editor.isFocused({ includeEditorUI: true })) {
+        // Document edits can shift or remove a hovered link's stored range;
+        // invalidate it so a later edit or delete cannot target a stale position.
+        if (link !== undefined) {
+          setLink(undefined);
+          setToolbarOpen(false);
+          setToolbarPositionFrozen(false);
+        }
+        return;
+      }
+
+      textCursorCallback();
+    });
     const destroyOnSelectionChangeHandler =
       editor.onSelectionChange(textCursorCallback);
     const destroyOnFocusChangeHandler = editor.onFocusChange(
