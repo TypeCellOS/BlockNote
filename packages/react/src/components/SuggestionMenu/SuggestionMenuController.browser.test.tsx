@@ -1,4 +1,5 @@
 import { SuggestionMenu as SuggestionMenuExtension } from "@blocknote/core/extensions";
+import { useLayoutEffect, useRef } from "react";
 import {
   assert,
   assertType,
@@ -8,6 +9,7 @@ import {
   vi,
 } from "vite-plus/test";
 
+import { useBlockNoteEditor } from "../../hooks/useBlockNoteEditor.js";
 import { SuggestionMenuController } from "./SuggestionMenuController.js";
 
 type MenuProps<GetItems extends (query: string) => Promise<unknown[]>> =
@@ -25,8 +27,52 @@ const controller = (
   <SuggestionMenuController triggerCharacter="/" getItems={getItems} />
 );
 
+// Types once, as soon as the editor is mounted and before any passive effect.
+function TypeOnMount(props: { text: string }) {
+  const editor = useBlockNoteEditor();
+  const typed = useRef(false);
+  useLayoutEffect(() => {
+    if (typed.current) {
+      return;
+    }
+    typed.current = true;
+    const view = editor.prosemirrorView;
+    const { from, to } = view.state.selection;
+    function insertText() {
+      return view.state.tr.insertText(props.text, from, to);
+    }
+    if (
+      !view.someProp("handleTextInput", (handleTextInput) =>
+        handleTextInput(view, from, to, props.text, insertText),
+      )
+    ) {
+      view.dispatch(insertText());
+    }
+  }, [editor, props.text]);
+  return null;
+}
+
 describe("SuggestionMenuController", () => {
   describe("unit", () => {
+    it("opens for a trigger typed as soon as the editor is mounted", async ({
+      setupEditor,
+      page,
+    }) => {
+      await setupEditor({
+        props,
+        children: (
+          <>
+            {controller}
+            <TypeOnMount text="/" />
+          </>
+        ),
+      });
+
+      await expect
+        .element(page.getByRole("option", { name: "First" }))
+        .toBeVisible();
+    });
+
     it("requires a custom renderer only for custom suggestion items", () => {
       async function getDefaultItems() {
         return [{ title: "hello", onItemClick() {} }];
