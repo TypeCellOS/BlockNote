@@ -1,3 +1,4 @@
+import type { MathRenderer } from "../MathRenderExtension.js";
 import { latexToHTMLString } from "../latexToHTMLString.js";
 
 // Converts LaTeX to a MathML element (via KaTeX), for the external HTML.
@@ -9,17 +10,23 @@ import { latexToHTMLString } from "../latexToHTMLString.js";
 export const latexToMathMLElement = (
   latex: string,
   inline = false,
+  render: MathRenderer["render"] = latexToHTMLString,
 ): { error?: undefined; mathMLElement: MathMLElement } | { error: string } => {
-  const { htmlString: mathMLString, error } = latexToHTMLString(
-    latex,
-    inline,
-    true,
-  );
+  const { htmlString: mathMLString, error } = render(latex, inline, true);
 
   // Katex wraps the `math` element in a `span`, which we don't need.
-  const wrapper = document.createElement("div");
+  const wrapper = document.createElement("template");
   wrapper.innerHTML = mathMLString;
-  const mathMLElement = wrapper.querySelector("math");
+  const mathMLElement = wrapper.content.querySelector("math");
+  if (
+    render !== latexToHTMLString &&
+    mathMLElement?.querySelector('annotation[encoding="application/x-tex"]')
+      ?.textContent !== latex
+  ) {
+    return error !== undefined
+      ? { error }
+      : latexToMathMLElement(latex, inline);
+  }
   if (mathMLElement) {
     return { mathMLElement };
   }

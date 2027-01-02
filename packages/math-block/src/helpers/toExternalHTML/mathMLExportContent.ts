@@ -1,3 +1,5 @@
+import type { MathRenderer } from "../MathRenderExtension.js";
+import { latexToHTMLString } from "../latexToHTMLString.js";
 import { latexToMathMLElement } from "./latexToMathMLElement.js";
 
 /**
@@ -13,8 +15,16 @@ import { latexToMathMLElement } from "./latexToMathMLElement.js";
  * In the two cases, the HTML parse reads the formula back with its source
  * (from the annotation), and the Markdown export writes the source.
  */
-export function mathMLExportContent(latex: string, inline = false): string {
-  const result = latexToMathMLElement(latex, inline);
+export function mathMLExportContent(
+  latex: string,
+  inline = false,
+  renderer?: MathRenderer,
+): string {
+  const render =
+    renderer?.render === latexToHTMLString
+      ? undefined
+      : renderer?.render.bind(renderer);
+  const result = latexToMathMLElement(latex, inline, render);
   if (result.error === undefined) {
     return result.mathMLElement.innerHTML;
   }
