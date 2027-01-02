@@ -64,6 +64,7 @@ describe("LinkToolbarController", () => {
         ),
       });
       await expect.element(page.getByRole("toolbar")).not.toBeInTheDocument();
+      editor.focus();
       selectText(editor, "Linked").collapseToEnd();
       const toolbar = page.getByRole("toolbar", {
         name: "Custom links",
@@ -111,6 +112,7 @@ describe("LinkToolbarController", () => {
           />
         ),
       });
+      editor.focus();
       selectText(editor, "Linked").collapseToEnd();
       const toolbar = page.getByRole("toolbar");
       await expect.element(toolbar).toBeVisible();
@@ -196,6 +198,7 @@ describe("LinkToolbarController", () => {
         props: viewProps,
         children: controller,
       });
+      editor.focus();
       selectText(editor, "Linked").collapseToEnd();
       const toolbar = page.getByRole("toolbar");
       await expect.element(toolbar).toBeVisible();
@@ -222,6 +225,7 @@ describe("LinkToolbarController", () => {
         props: viewProps,
         children: controller,
       });
+      editor.focus();
       selectText(editor, "Linked").collapseToEnd();
       await page
         .getByRole("button", { name: "Edit link", exact: true })
@@ -310,6 +314,7 @@ describe("LinkToolbarController", () => {
         ),
       });
       const before = editor.document;
+      editor.focus();
       selectText(editor, "Linked").collapseToEnd();
       await expect.element(page.getByRole("toolbar")).toBeVisible();
       const outside = page.getByRole("button", {
@@ -332,6 +337,7 @@ describe("LinkToolbarController", () => {
         props: viewProps,
         children: controller,
       });
+      editor.focus();
       selectText(editor, "Linked").collapseToEnd();
       const toolbar = page.getByRole("toolbar");
       await expect.element(toolbar).toBeVisible();
@@ -346,6 +352,7 @@ describe("LinkToolbarController", () => {
       await expect.element(toolbar).not.toBeInTheDocument();
 
       rerender({ editable: true });
+      editor.focus();
       selectText(editor, "Other").collapseToEnd();
       await expect.element(toolbar).toBeVisible();
     });
@@ -363,14 +370,116 @@ describe("LinkToolbarController", () => {
       selectText(editor, "Linked").collapseToEnd();
       await expect.element(page.getByRole("toolbar")).not.toBeInTheDocument();
       rerender({ editable: true });
+      editor.focus();
       selectText(editor, "Other").collapseToEnd();
       await expect.element(page.getByRole("toolbar")).toBeVisible();
       rerender({ editable: false });
       await expect.element(page.getByRole("toolbar")).not.toBeInTheDocument();
       rerender({ editable: true });
       await expect.element(page.getByRole("toolbar")).not.toBeInTheDocument();
+      editor.focus();
       selectText(editor, "Linked").collapseToEnd();
       await expect.element(page.getByRole("toolbar")).toBeVisible();
+    });
+
+    it("stays closed on unfocused selection or document changes and closes on blur", async ({
+      setupEditor,
+      selectText,
+      page,
+    }) => {
+      const { editor } = await setupEditor({
+        initialContent,
+        props: viewProps,
+        children: controller,
+        outside: ({ children }) => (
+          <>
+            <button>Outside action</button>
+            {children}
+          </>
+        ),
+      });
+      const toolbar = page.getByRole("toolbar");
+      const outside = page.getByRole("button", {
+        name: "Outside action",
+        exact: true,
+      });
+
+      selectText(editor, "Linked").collapseToEnd();
+      await expect.element(toolbar).not.toBeInTheDocument();
+
+      editor.updateBlock("plain", { content: "Remote update" });
+      await expect.element(page.getByText("Remote update")).toBeVisible();
+      await expect.element(toolbar).not.toBeInTheDocument();
+
+      editor.focus();
+      await expect.element(toolbar).toBeVisible();
+
+      outside.element().focus();
+      await expect.element(outside).toHaveFocus();
+      await expect.element(toolbar).not.toBeInTheDocument();
+
+      editor.updateBlock("plain", { content: "Another remote update" });
+      await expect
+        .element(page.getByText("Another remote update"))
+        .toBeVisible();
+      await expect.element(toolbar).not.toBeInTheDocument();
+    });
+
+    it("keeps focus inside its own UI open and still opens on hover while unfocused", async ({
+      setupEditor,
+      selectText,
+      page,
+      positionalMouse,
+    }) => {
+      const { editor } = await setupEditor({
+        initialContent,
+        props: viewProps,
+        children: controller,
+        outside: ({ children }) => (
+          <>
+            <button>Outside action</button>
+            {children}
+          </>
+        ),
+      });
+      const toolbar = page.getByRole("toolbar");
+      const outside = page.getByRole("button", {
+        name: "Outside action",
+        exact: true,
+      });
+
+      editor.focus();
+      selectText(editor, "Linked").collapseToEnd();
+      await expect.element(toolbar).toBeVisible();
+
+      await toolbar
+        .getByRole("button", { name: "Edit link", exact: true })
+        .click();
+      await expect.element(page.getByPlaceholder("Edit URL")).toHaveFocus();
+      await expect.element(toolbar).toBeVisible();
+
+      outside.element().focus();
+      await expect.element(outside).toHaveFocus();
+      await expect.element(toolbar).not.toBeInTheDocument();
+
+      const otherLink = page.getByRole("link", {
+        name: "Other link",
+        exact: true,
+      });
+      await otherLink.hover();
+      const box = otherLink.element().getBoundingClientRect();
+      await positionalMouse({
+        type: "move",
+        x: box.left + box.width / 4,
+        y: box.top + box.height / 2,
+      });
+      await expect.element(toolbar).toBeVisible();
+      await toolbar
+        .getByRole("button", { name: "Edit link", exact: true })
+        .click();
+      await expect
+        .element(page.getByPlaceholder("Edit URL"))
+        .toHaveValue("https://other.example");
     });
   });
 
