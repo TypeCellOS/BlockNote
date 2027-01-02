@@ -66,6 +66,11 @@
       "import": "./src/blocknoteStyles.css",
       "style": "./src/blocknoteStyles.css",
       "default": "./src/blocknoteStyles.css"
+    },
+    "./mantineStyles.css": {
+      "import": "./src/mantineStyles.css",
+      "style": "./src/mantineStyles.css",
+      "default": "./src/mantineStyles.css"
     }
   },
   "scripts": {
