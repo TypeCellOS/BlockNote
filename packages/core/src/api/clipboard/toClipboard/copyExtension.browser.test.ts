@@ -315,4 +315,70 @@ describe("selectedFragmentToHTML", () => {
 
     expect(markdown).toBe("formula $x^2$ end\n");
   });
+
+  it("preserves custom inline images in plain text copied from within a single block", async ({
+    setupEditor,
+  }) => {
+    const inlineImage = createInlineContentSpec(
+      {
+        type: "inlineImage",
+        propSchema: {
+          src: { default: "" },
+          alt: { default: "" },
+        },
+        content: "none",
+      },
+      {
+        render: (inlineContent) => {
+          const img = document.createElement("img");
+          img.src = inlineContent.props.src;
+          img.alt = inlineContent.props.alt;
+          return { dom: img };
+        },
+        toExternalHTML: (inlineContent) => {
+          const img = document.createElement("img");
+          img.src = inlineContent.props.src;
+          img.alt = inlineContent.props.alt;
+          return { dom: img };
+        },
+      },
+    );
+
+    const schema = BlockNoteSchema.create({
+      inlineContentSpecs: {
+        ...defaultInlineContentSpecs,
+        inlineImage,
+      },
+    });
+
+    const { editor } = await setupEditor({
+      mountType: "dom",
+      schema,
+      initialContent: [
+        {
+          type: "paragraph",
+          content: [
+            "before ",
+            {
+              type: "inlineImage",
+              props: { src: "https://example.com/logo.png", alt: "Logo" },
+            },
+            " after",
+          ],
+        },
+      ],
+      trailingBlock: false,
+    });
+
+    const doc = editor.prosemirrorState.doc;
+    editor.transact((tr) =>
+      tr.setSelection(TextSelection.create(doc, 3, doc.content.size - 3)),
+    );
+
+    const { markdown } = selectedFragmentToHTML(editor.prosemirrorView, editor);
+
+    expect(markdown).toBe(
+      "before ![Logo](https://example.com/logo.png) after\n",
+    );
+  });
 });

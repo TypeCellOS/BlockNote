@@ -19,6 +19,7 @@ import { createExternalHTMLExporter } from "../../exporters/html/externalHTMLExp
 import {
   escapeMarkdownText,
   extractMathLatexSource,
+  formatImageLink,
   formatLink,
 } from "../../exporters/markdown/htmlToMarkdown.js";
 import { cleanHTMLToMarkdown } from "../../exporters/markdown/markdownExporter.js";
@@ -163,6 +164,12 @@ function inlineNodeToPlainText(node: globalThis.Node): string {
       .map((line) => line.trim())
       .join(" ");
     return `$${latex}$`;
+  }
+
+  if (tag === "img") {
+    const src = el.getAttribute("src") ?? "";
+    const alt = el.getAttribute("alt") ?? "";
+    return src ? formatImageLink(alt, src) : alt;
   }
 
   const content = Array.from(el.childNodes, inlineNodeToPlainText).join("");

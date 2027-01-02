@@ -432,7 +432,7 @@ function formatTableRow(cells: string[], colWidths: number[]): string {
 
 // ─── Media Serializers ───────────────────────────────────────────────────────
 
-function formatImageLink(label: string, src: string): string {
+export function formatImageLink(label: string, src: string): string {
   // Old bare media destinations wrote backslashes literally. Use the angle
   // form when escaping a new destination so the importer can distinguish it.
   const destination = formatLinkDestination(src, /[\\()]/.test(src));
