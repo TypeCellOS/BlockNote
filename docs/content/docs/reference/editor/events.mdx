@@ -127,6 +127,8 @@ editor.onBeforeChange(({ getChanges, tr }) => {
 });
 ```
 
+A new block's `id` isn't final yet at this point, so don't store it. Use `onChange` for that.
+
 See [Understanding Changes](#understanding-changes) for more information about the `getChanges` function.
 
 ## Understanding Changes

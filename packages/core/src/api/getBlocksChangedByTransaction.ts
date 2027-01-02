@@ -41,17 +41,20 @@ import { isNodeBlock } from "./nodeUtil.js";
  * overlaps the range too (and nodeToBlock converts its full subtree regardless).
  */
 /**
- * Gets the parent block of a node, if it has one.
+ * Gets the ID of a node's parent block, if it has one.
  */
-function getParentBlockId(doc: Node, pos: number): string | undefined {
+function getParentBlockId(
+  doc: Node,
+  pos: number,
+  idByPos: Map<number, string>,
+): string | undefined {
   if (pos === 0) {
     return undefined;
   }
   const resolvedPos = doc.resolve(pos);
   for (let i = resolvedPos.depth; i > 0; i--) {
-    const parent = resolvedPos.node(i);
-    if (isNodeBlock(parent)) {
-      return getNodeId(parent, doc);
+    if (isNodeBlock(resolvedPos.node(i))) {
+      return idByPos.get(resolvedPos.before(i));
     }
   }
   return undefined;
@@ -178,6 +181,7 @@ function collectSnapshot<
     }
   > = {};
   const childrenByParent: Record<string, string[]> = {};
+  const idByPos = new Map<number, string>();
   // Clamp to valid positions; nodesBetween throws on out-of-range ones.
   const from = Math.max(0, Math.min(range.from, doc.content.size));
   const to = Math.max(from, Math.min(range.to, doc.content.size));
@@ -187,13 +191,16 @@ function collectSnapshot<
     if (!isNodeBlock(node)) {
       return true;
     }
-    const parentId = getParentBlockId(doc, pos);
+    const parentId = getParentBlockId(doc, pos, idByPos);
     const key = parentId ?? ROOT_KEY;
     if (!childrenByParent[key]) {
       childrenByParent[key] = [];
     }
     const block = nodeToBlock(node, doc);
-    const nodeId = getNodeId(node, doc);
+    // `onBeforeChange` runs before the UniqueID plugin, so a new block's node
+    // can still lack an ID. `nodeToBlock` then makes a temporary one.
+    const nodeId = node.attrs.id ? getNodeId(node, doc) : block.id;
+    idByPos.set(pos, nodeId);
     byId[nodeId] = { block, parentId };
     childrenByParent[key].push(nodeId);
     return true;

@@ -19,6 +19,12 @@ export const BlockChangeExtension = createExtension(() => {
       new Plugin({
         key: new PluginKey("blockChange"),
         filterTransaction: (tr) => {
+          // The UniqueID plugin gives new blocks their ID in a transaction of its
+          // own. The edit that added them was already checked.
+          if (tr.getMeta("uniqueID")) {
+            return true;
+          }
+
           let changes:
             | ReturnType<typeof getBlocksChangedByTransaction<any, any, any>>
             | undefined = undefined;
