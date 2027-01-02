@@ -16,7 +16,11 @@ import {
 import { isDOMElement } from "../../../util/browser.js";
 import { detachedDoc } from "../../../util/detachedDoc.js";
 import { createExternalHTMLExporter } from "../../exporters/html/externalHTMLExporter.js";
-import { formatLinkDestination } from "../../exporters/markdown/formatLinkDestination.js";
+import {
+  escapeMarkdownText,
+  extractMathLatexSource,
+  formatLink,
+} from "../../exporters/markdown/htmlToMarkdown.js";
 import { cleanHTMLToMarkdown } from "../../exporters/markdown/markdownExporter.js";
 import { fragmentToBlocks } from "../../nodeConversions/fragmentToBlocks.js";
 import {
@@ -153,6 +157,14 @@ function inlineNodeToPlainText(node: globalThis.Node): string {
     return "\n";
   }
 
+  if (tag === "math") {
+    const latex = extractMathLatexSource(el)
+      .split("\n")
+      .map((line) => line.trim())
+      .join(" ");
+    return `$${latex}$`;
+  }
+
   const content = Array.from(el.childNodes, inlineNodeToPlainText).join("");
 
   if (tag === "a") {
@@ -160,12 +172,7 @@ function inlineNodeToPlainText(node: globalThis.Node): string {
     if (!href) {
       return content;
     }
-    if (!content) {
-      return href;
-    }
-    return content === href
-      ? href
-      : `[${content}](${formatLinkDestination(href)})`;
+    return formatLink(escapeMarkdownText(content, false), href, content);
   }
 
   return content;

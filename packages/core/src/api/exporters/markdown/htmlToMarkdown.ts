@@ -194,7 +194,7 @@ function serializeCodeBlock(el: HTMLElement, ctx: SerializeContext): string {
 // The LaTeX source of a MathML element, taken from the annotation KaTeX
 // embeds in its output (also what external HTML parsing reads). Falls back to
 // the element's text content for MathML from other sources.
-function extractMathLatexSource(el: Element): string {
+export function extractMathLatexSource(el: Element): string {
   const annotation = el.querySelector(
     'annotation[encoding="application/x-tex"]',
   );
@@ -606,7 +606,7 @@ function serializeBlockLink(el: HTMLElement, ctx: SerializeContext): string {
  * `[url](url)` markup. Otherwise emit `[text](url)` with the URL escaped so
  * a `)` inside the URL does not prematurely close the destination.
  */
-function formatLink(
+export function formatLink(
   text: string,
   href: string,
   plainText: string | null,
@@ -784,7 +784,7 @@ function serializeCodeSpan(text: string): string {
  * Escape literal inline punctuation before joining it with syntax generated
  * by other nodes. Double preceding backslashes so they remain literal.
  */
-function escapeMarkdownText(text: string, inTable: boolean): string {
+export function escapeMarkdownText(text: string, inTable: boolean): string {
   const escaped = text
     .replace(
       /(?<!\\)(\\*)([`*_~[\]]|<(?=[A-Za-z/!?]))/g,

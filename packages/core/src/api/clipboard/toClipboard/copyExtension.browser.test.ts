@@ -4,6 +4,11 @@ import { describe, expect } from "vite-plus/test";
 
 import { createExtension } from "../../../editor/BlockNoteExtension.js";
 import { BLOCK_LEVEL_SUGGESTION_GROUP } from "../../../pm-nodes/suggestionMarks.js";
+import {
+  BlockNoteSchema,
+  createInlineContentSpec,
+  defaultInlineContentSpecs,
+} from "../../../index.js";
 import { selectedFragmentToHTML } from "./copyExtension.js";
 
 describe("selectedFragmentToHTML", () => {
@@ -198,5 +203,116 @@ describe("selectedFragmentToHTML", () => {
     expect(markdown).toBe(
       "First italic\nsee [link](https://example.com) here\n",
     );
+  });
+
+  it("escapes markdown punctuation in labeled inline links", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor({
+      mountType: "dom",
+      initialContent: [
+        {
+          type: "paragraph",
+          content: [
+            "see ",
+            {
+              type: "link",
+              href: "https://example.com",
+              content: "a]b",
+            },
+            " here",
+          ],
+        },
+      ],
+      trailingBlock: false,
+    });
+
+    const doc = editor.prosemirrorState.doc;
+    editor.transact((tr) =>
+      tr.setSelection(TextSelection.create(doc, 3, doc.content.size - 3)),
+    );
+
+    const { markdown } = selectedFragmentToHTML(editor.prosemirrorView, editor);
+
+    expect(markdown).toBe("see [a\\]b](https://example.com) here\n");
+  });
+
+  it("emits inline math LaTeX source once without duplicating MathML text", async ({
+    setupEditor,
+  }) => {
+    const inlineMath = createInlineContentSpec(
+      {
+        type: "inlineMath",
+        propSchema: {
+          latex: { default: "" },
+        },
+        content: "none",
+      },
+      {
+        render: (inlineContent) => {
+          const dom = document.createElement("span");
+          dom.textContent = inlineContent.props.latex;
+          return { dom };
+        },
+        toExternalHTML: (inlineContent) => {
+          const math = document.createElementNS(
+            "http://www.w3.org/1998/Math/MathML",
+            "math",
+          );
+          const semantics = document.createElementNS(
+            "http://www.w3.org/1998/Math/MathML",
+            "semantics",
+          );
+          const mrow = document.createElementNS(
+            "http://www.w3.org/1998/Math/MathML",
+            "mrow",
+          );
+          mrow.textContent = "x2";
+          const annotation = document.createElementNS(
+            "http://www.w3.org/1998/Math/MathML",
+            "annotation",
+          );
+          annotation.setAttribute("encoding", "application/x-tex");
+          annotation.textContent = inlineContent.props.latex;
+          semantics.append(mrow, annotation);
+          math.append(semantics);
+          const fragment = document.createDocumentFragment();
+          fragment.append(math);
+          return { dom: fragment };
+        },
+      },
+    );
+
+    const schema = BlockNoteSchema.create({
+      inlineContentSpecs: {
+        ...defaultInlineContentSpecs,
+        inlineMath,
+      },
+    });
+
+    const { editor } = await setupEditor({
+      mountType: "dom",
+      schema,
+      initialContent: [
+        {
+          type: "paragraph",
+          content: [
+            "formula ",
+            { type: "inlineMath", props: { latex: "x^2" } },
+            " end",
+          ],
+        },
+      ],
+      trailingBlock: false,
+    });
+
+    const doc = editor.prosemirrorState.doc;
+    editor.transact((tr) =>
+      tr.setSelection(TextSelection.create(doc, 3, doc.content.size - 3)),
+    );
+
+    const { markdown } = selectedFragmentToHTML(editor.prosemirrorView, editor);
+
+    expect(markdown).toBe("formula $x^2$ end\n");
   });
 });
