@@ -71,4 +71,132 @@ describe("selectedFragmentToHTML", () => {
       }
     },
   );
+
+  it("keeps line breaks in plain text copied from within a single block", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor({
+      mountType: "dom",
+      initialContent: [
+        {
+          type: "paragraph",
+          content: "hello\nworld\n\nagain",
+        },
+      ],
+      trailingBlock: false,
+    });
+
+    const doc = editor.prosemirrorState.doc;
+    editor.transact((tr) =>
+      tr.setSelection(TextSelection.create(doc, 3, doc.content.size - 3)),
+    );
+
+    const { externalHTML, markdown } = selectedFragmentToHTML(
+      editor.prosemirrorView,
+      editor,
+    );
+
+    expect(externalHTML).toBe("hello<br>world<br><br>again");
+    expect(markdown).toBe("hello\nworld\n\nagain\n");
+  });
+
+  it("keeps an inline link on the same line as its surrounding text", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor({
+      mountType: "dom",
+      initialContent: [
+        {
+          type: "paragraph",
+          content: [
+            "see ",
+            {
+              type: "link",
+              href: "https://example.com",
+              content: "link",
+            },
+            " here",
+          ],
+        },
+      ],
+      trailingBlock: false,
+    });
+
+    const doc = editor.prosemirrorState.doc;
+    editor.transact((tr) =>
+      tr.setSelection(TextSelection.create(doc, 3, doc.content.size - 3)),
+    );
+
+    const { markdown } = selectedFragmentToHTML(editor.prosemirrorView, editor);
+
+    expect(markdown).toBe("see [link](https://example.com) here\n");
+  });
+
+  it("keeps a bare URL link on the same line without redundant markdown brackets", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor({
+      mountType: "dom",
+      initialContent: [
+        {
+          type: "paragraph",
+          content: [
+            "visit ",
+            {
+              type: "link",
+              href: "https://example.com",
+              content: "https://example.com",
+            },
+            " now",
+          ],
+        },
+      ],
+      trailingBlock: false,
+    });
+
+    const doc = editor.prosemirrorState.doc;
+    editor.transact((tr) =>
+      tr.setSelection(TextSelection.create(doc, 3, doc.content.size - 3)),
+    );
+
+    const { markdown } = selectedFragmentToHTML(editor.prosemirrorView, editor);
+
+    expect(markdown).toBe("visit https://example.com now\n");
+  });
+
+  it("keeps line breaks and inline links together while preserving plain styled text", async ({
+    setupEditor,
+  }) => {
+    const { editor } = await setupEditor({
+      mountType: "dom",
+      initialContent: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "First ", styles: {} },
+            { type: "text", text: "italic", styles: { italic: true } },
+            "\nsee ",
+            {
+              type: "link",
+              href: "https://example.com",
+              content: "link",
+            },
+            " here",
+          ],
+        },
+      ],
+      trailingBlock: false,
+    });
+
+    const doc = editor.prosemirrorState.doc;
+    editor.transact((tr) =>
+      tr.setSelection(TextSelection.create(doc, 3, doc.content.size - 3)),
+    );
+
+    const { markdown } = selectedFragmentToHTML(editor.prosemirrorView, editor);
+
+    expect(markdown).toBe(
+      "First italic\nsee [link](https://example.com) here\n",
+    );
+  });
 });
