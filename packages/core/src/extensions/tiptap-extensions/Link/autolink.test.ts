@@ -98,6 +98,38 @@ describe("Link extension autolink behavior", () => {
       expect(links[0].href).toBe("https://www.example.com");
     });
 
+    it("autolinks a domain with accented letters", async ({ createEditor }) => {
+      const editor = await createEditor();
+      const links = typeTextThenSpace(editor, "test-block", "münchen.de");
+      expect(links).toHaveLength(1);
+      expect(links[0].href).toBe("https://münchen.de");
+      expect(links[0].text).toBe("münchen.de");
+    });
+
+    it("autolinks URL with an @ in the path", async ({ createEditor }) => {
+      const editor = await createEditor();
+      const links = typeTextThenSpace(
+        editor,
+        "test-block",
+        "youtube.com/@blender",
+      );
+      expect(links).toHaveLength(1);
+      expect(links[0].href).toBe("https://youtube.com/@blender");
+    });
+
+    it("autolinks a mailto URL with its address in the query", async ({
+      createEditor,
+    }) => {
+      const editor = await createEditor();
+      const links = typeTextThenSpace(
+        editor,
+        "test-block",
+        "mailto:?to=user@example.com",
+      );
+      expect(links).toHaveLength(1);
+      expect(links[0].href).toBe("mailto:?to=user@example.com");
+    });
+
     it("autolinks URL with path and query", async ({ createEditor }) => {
       const editor = await createEditor();
       const links = typeTextThenSpace(

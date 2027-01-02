@@ -186,6 +186,12 @@ describe("findLinks() baseline behavior", () => {
       expect(findLinks("https://")).toHaveLength(0);
     });
 
+    it("skips invalid URLs and keeps the other links", () => {
+      const results = findLinks("münchen.de:99999 xn--é.de example.org");
+      expect(results).toHaveLength(1);
+      expect(results[0].value).toBe("example.org");
+    });
+
     it("does not detect bare IP addresses", () => {
       expect(findLinks("192.168.1.1")).toHaveLength(0);
     });
@@ -202,6 +208,25 @@ describe("findLinks() baseline behavior", () => {
       const results = findLinks("sub.domain.example.com");
       expect(results).toHaveLength(1);
       expect(results[0].value).toBe("sub.domain.example.com");
+    });
+
+    it("detects domains with accented letters", () => {
+      expect(findLinks("siehe münchen.de und www.café.fr")).toMatchObject([
+        { value: "münchen.de", href: "http://münchen.de" },
+        { value: "www.café.fr", href: "http://www.café.fr" },
+      ]);
+    });
+
+    it("detects domains with accents as separate characters", () => {
+      const results = findLinks("mu\u0308nchen.de");
+      expect(results).toHaveLength(1);
+      expect(results[0].value).toBe("mu\u0308nchen.de");
+    });
+
+    it("detects domains in text without spaces", () => {
+      const results = findLinks("访问example.com查看");
+      expect(results).toHaveLength(1);
+      expect(results[0].value).toBe("example.com");
     });
   });
 
@@ -250,6 +275,15 @@ describe("findLinks() baseline behavior", () => {
         isLink: true,
         value: "user@example.com",
         href: "mailto:user@example.com",
+      });
+    });
+
+    it("detects email addresses with accented letters", () => {
+      const results = findLinks("jürgen@müller.de");
+      expect(results).toHaveLength(1);
+      expect(results[0]).toMatchObject({
+        value: "jürgen@müller.de",
+        href: "mailto:jürgen@müller.de",
       });
     });
   });
