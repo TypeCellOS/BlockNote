@@ -14,7 +14,14 @@ import {
   StyleSchema,
 } from "../../../schema/index.js";
 import { isDOMElement } from "../../../util/browser.js";
+import { detachedDoc } from "../../../util/detachedDoc.js";
 import { createExternalHTMLExporter } from "../../exporters/html/externalHTMLExporter.js";
+import {
+  escapeMarkdownText,
+  extractMathLatexSource,
+  formatImageLink,
+  formatLink,
+} from "../../exporters/markdown/htmlToMarkdown.js";
 import { cleanHTMLToMarkdown } from "../../exporters/markdown/markdownExporter.js";
 import { fragmentToBlocks } from "../../nodeConversions/fragmentToBlocks.js";
 import {
@@ -103,7 +110,10 @@ function fragmentToExternalHTML<
       const blocks = fragmentToBlocks<BSchema, I, S>(
         Fragment.from(container.copy(Fragment.from(selectedTable))),
       );
-      return externalHTMLExporter.exportBlocks(blocks, {});
+      return {
+        externalHTML: externalHTMLExporter.exportBlocks(blocks, {}),
+        isWithinBlockContent: false,
+      };
     }
 
     const ic = contentNodeToTableContent(
@@ -130,7 +140,59 @@ function fragmentToExternalHTML<
     const blocks = fragmentToBlocks<BSchema, I, S>(selectedFragment);
     externalHTML = externalHTMLExporter.exportBlocks(blocks, {});
   }
-  return externalHTML;
+  return { externalHTML, isWithinBlockContent };
+}
+
+function inlineNodeToPlainText(node: globalThis.Node): string {
+  if (node.nodeType === 3 /* Node.TEXT_NODE */) {
+    return node.textContent ?? "";
+  }
+  if (node.nodeType !== 1 /* Node.ELEMENT_NODE */) {
+    return "";
+  }
+
+  const el = node as HTMLElement;
+  const tag = el.tagName.toLowerCase();
+
+  if (tag === "br") {
+    return "\n";
+  }
+
+  if (tag === "math") {
+    const latex = extractMathLatexSource(el)
+      .split("\n")
+      .map((line) => line.trim())
+      .join(" ");
+    return `$${latex}$`;
+  }
+
+  if (tag === "img") {
+    const src = el.getAttribute("src") ?? "";
+    const alt = el.getAttribute("alt") ?? "";
+    return src ? formatImageLink(alt, src) : alt;
+  }
+
+  const content = Array.from(el.childNodes, inlineNodeToPlainText).join("");
+
+  if (tag === "a") {
+    const href = el.getAttribute("href") ?? "";
+    if (!href) {
+      return content;
+    }
+    return formatLink(escapeMarkdownText(content, false), href, content);
+  }
+
+  return content;
+}
+
+// Inline selections export without a block wrapper, so passing them to
+// `cleanHTMLToMarkdown` treats `<br>` as empty and `<a>` as a block-level file
+// link with trailing blank lines.
+function inlineHTMLToPlainText(html: string): string {
+  const container = detachedDoc().createElement("div");
+  container.innerHTML = html;
+  const text = Array.from(container.childNodes, inlineNodeToPlainText).join("");
+  return text.trim() + "\n";
 }
 
 export function selectedFragmentToHTML<
@@ -206,11 +268,11 @@ export function selectedFragmentToHTML<
     ),
   ).dom.innerHTML;
 
-  const externalHTML = fragmentToExternalHTML<BSchema, I, S>(
-    view,
-    selectedSlice.content,
-    editor,
-  );
+  const { externalHTML, isWithinBlockContent } = fragmentToExternalHTML<
+    BSchema,
+    I,
+    S
+  >(view, selectedSlice.content, editor);
 
   // Code blocks are treated differently for copying: text/plain is the raw
   // selected text instead of markdown.
@@ -223,7 +285,9 @@ export function selectedFragmentToHTML<
 
   const markdown = isPurelyInsideCodeBlock
     ? view.state.doc.textBetween($from.pos, $to.pos)
-    : cleanHTMLToMarkdown(externalHTML);
+    : isWithinBlockContent
+      ? inlineHTMLToPlainText(externalHTML)
+      : cleanHTMLToMarkdown(externalHTML);
 
   return { clipboardHTML, externalHTML, markdown };
 }

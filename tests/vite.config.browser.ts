@@ -89,6 +89,7 @@ const LOCAL_BROWSER_FILES = [
   "src/integration/formatConversion/markdown.browser.test.ts",
   "../packages/core/src/api/clipboard/fromClipboard/officeHTML.browser.test.ts",
   "../packages/core/src/api/clipboard/fromClipboard/pasteExtension.browser.test.ts",
+  "../packages/core/src/api/clipboard/toClipboard/copyExtension.browser.test.ts",
   "../packages/core/src/api/exporters/markdown/htmlToMarkdown.browser.test.ts",
   "../packages/core/src/blocks/Code/block.browser.test.tsx",
   "../packages/core/src/blocks/Heading/block.browser.test.tsx",
